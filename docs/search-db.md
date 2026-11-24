@@ -276,6 +276,36 @@ exactly what the EN index then has to retrieve. The evidence supports a
 **routed/hybrid** index (JA index for JA queries and names, EN index for
 English topical queries), not a wholesale replacement.
 
+### 5.7 Script-based routing (offline, post-hoc over E14 runs)
+
+Routing rule: any CJK char (kana/kanji) in the query → JA index, else → EN
+index. Computed offline from the saved per-query ranks of the two full-corpus
+runs (route_eval.py, preserved in the research dir) — no re-embedding needed:
+
+| group (n) | JA-only | EN-only | **ROUTED** | oracle (best-of) |
+|---|---|---|---|---|
+| **overall (277)** | 0.2371 | 0.1727 | **0.2938** | 0.3242 |
+| member (50) | 0.7234 | 0.4903 | **0.8730** | 0.8913 |
+| shortEn (164) | 0.0750 | 0.0997 | **0.1117** | 0.1436 |
+| shortJa (30) | 0.3415 | 0.0023 | 0.3415 | 0.3425 |
+| v1 long (33) | 0.2106 | 0.2089 | **0.2777** | 0.3454 |
+
+(EN index = FuguMT + granite-small-english-r2 chunk; with bge-small the routed
+overall is 0.2883 — same story.)
+
+**Reading:** pure script routing, using the *existing* FuguMT translations,
+takes overall MRR **0.2371 → 0.2938 (+24 %)**, with no group left behind:
+member +21 % (script split picks the right index per query), shortEn +49 %,
+shortJa unchanged, v1 +32 %. It captures most of the query-both oracle
+(0.324). A hard route (not a score merge) is also the *right* mechanism here:
+scores from different embedding models don't share a scale, so merged ranking
+would need per-model calibration. The remaining oracle gap lives in queries
+where the non-routed index happened to win — a reranker over both indexes'
+top-k could capture some of it later.
+
+Expected to improve further once the Gemma 4 backfill replaces FuguMT
+translations (E16 will re-run this table).
+
 ## 6. Experiments log
 
 | # | What | Setup | Result |
