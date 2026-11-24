@@ -1,0 +1,386 @@
+# Search DB — design, experiments, and tracker
+
+> Design/decision/tracker doc for the semantic-search stack. Numbers here are
+> measured unless marked *(est.)*. Hardware context: experiments ran on an RTX
+> 3090 (24 GB) unless noted; the production server is CPU-only (SSE4.2, no
+> AVX), so big models must run off-box.
+
+## 0. Status / current decision
+
+- Current production index: `granite-embedding-278m-multilingual` (768 d, CLS,
+  q8), cleaned-title vector + ~280-char body chunks, sqlite-vec.
+- Open question: does **translate-ja→en + monolingual English embedding** beat
+  the current cross-lingual setup for English queries?
+- **Answered (v3 eval, full corpus):** only partially. The translated English
+  index improves English topical queries by ~50 % (MRR 0.142 → 0.208–0.213)
+  and short English queries by ~29–53 % (0.075 → 0.097–0.114), but it regresses
+  member-name queries (0.72 → 0.46–0.49) and collapses Japanese queries
+  (0.34 → ~0.00). Overall MRR goes *down* because the query mix is half
+  Japanese. See §5.5.
+- **Recommended direction:** keep the Japanese index and add a **routed/hybrid**
+  layer — English topical queries → translated EN index; Japanese queries and
+  member-name queries → JA index. Do not wholesale-replace the JA index.
+- **Corrected methodology:** earlier headline numbers (E1–E3) were measured on
+  a 238-post candidate pool; on the full 36k-post corpus the same v1 queries
+  score 0.21, not 0.68. Treat those earlier A/Bs as directional only.
+- Storage cost of a *separate* English index is a non-issue (~0.3–0.6 GB) —
+  see §2.
+- **Translation model:** FuguMT (61 M) translates the full corpus in ~49 min on
+  the 3090 but mangles names. For quality, **Gemma 4 26B A4B** (UD-Q4_K_M GGUF
+  on llama.cpp) is the best measured — correct names, no whole-post loops.
+  Batched (16 slots) it does 258 src chars/s ⇒ a **~29 h one-off** full
+  backfill; Qwen3.8-27B is equal on content but slips on names and is ~3.3×
+  slower (~97 h). See §3.1 and §8.
+
+## 1. Current stack (schema v6)
+
+- `viewer/scripts/db.mjs`: `posts` + `messages` mirrored from `media/`, FTS5
+  **trigram** index, kuromoji `reading` columns, embeddings in sqlite-vec.
+- `vec_posts`: cleaned-title vector (`idx=-1`) + ~280-char sentence-boundary
+  body chunks (`chunkText(size=280, overlap=60)`), one vector per chunk.
+- `vec_messages`: whole-message vectors.
+- `viewer/scripts/embed.mjs`: local ONNX via transformers.js; model chosen by
+  `EMBED_MODEL` (`granite` default, `e5`, `bge`). Pooling/prefixes are part of
+  the contract (granite/bge = CLS, e5 = mean + `query:`/`passage:`).
+- Search API: `exact` (FTS5 bm25) + `related` (cosine groups), deduped.
+
+## 2. Measured storage (server, 2026-11)
+
+| Metric | Value |
+|---|---|
+| DB file | 1,323,589,632 B = **1.32 GB** |
+| Posts | 36,106 (36,112 rows) |
+| Body text | **32,284,483 chars** (titles 388,980) |
+| `post_chunks` / `vec_posts` | 196,790 vectors (~5.45 / post) |
+| `vec_posts` (768 d fp32) | **579.8 MB** (44 %) |
+| `posts_fts_data` + `posts_fts_content` | 342.6 MB + 153 MB ≈ **496 MB** (38 %) |
+| `posts` base table | ~160 MB (12 %) |
+| `post_chunks` table | 9.4 MB |
+| `vec_messages` | 3.0 MB (837 messages) |
+
+Server hardware: **QEMU Virtual CPU, 12 cores, 18 GB RAM, SSE4.2 only — no
+AVX/AVX2/FMA**. ONNX inference here is 3–10× slower than a modern CPU; this is
+the dominant constraint on any re-index / translation job.
+
+### Separate-index cost *(est.)*
+
+| Component | 768 d fp32 | 384 d fp32 |
+|---|---|---|
+| EN embeddings, 280-char chunks (~191 k vec) | ~587 MB | ~293 MB |
+| EN embeddings, whole-post + title (~72 k vec) | ~221 MB | ~111 MB |
+| EN FTS (`unicode61` word tokenizer, ~45 MB text) | ~70–90 MB | ~70–90 MB |
+| EN base/text table | ~50 MB | ~50 MB |
+| **EN index total** | **~0.4–0.7 GB** | **~0.25–0.45 GB** |
+
+Keeping the current JA index: ~1.3 GB. Rebuilding JA with a 384 d r2 model +
+whole-post vectors: ~0.8–1.0 GB (trigram FTS then dominates). **Verdict:
+storage is not the bottleneck.**
+
+**Measured correction:** English text expands ~2.9× in characters, so the
+280-char chunker produces **298,319 EN chunks** vs 195,638 JA chunks. At
+384 d fp32 that is **~458 MB** of vectors; at 768 d, ~916 MB. The estimates
+above assumed ~191 k chunks and understate the EN index by ~50 %.
+
+## 3. Japanese→English translation options
+
+| Model (HF id) | Params | fp32 | ONNX q8 | Notes |
+|---|---|---|---|---|
+| `staka/fugumt-ja-en` (ONNX `Kadonox/fugumt-ja-en-onnx`) | 61 M | 116 MB | ~138 MB | best-known small ja→en |
+| `Helsinki-NLP/opus-mt-ja-en` (ONNX `Xenova/opus-mt-ja-en`) | 77 M | 289 MB | ~104 MB | classic; Tatoeba BLEU 41.7 |
+| `Mitsua/elan-mt-bt-ja-en` | 61 M | 118 MB | none | openly-licensed only; FLORES+ BLEU 24.9 / chrF 55.0 |
+| `Mitsua/elan-mt-tiny-ja-en` | 15 M | — | none | fastest, weakest |
+
+**Throughput on the server CPU (batched, q8):** opus 103 src chars/s, FuguMT
+118 src chars/s ⇒ full 32.3 M-char backfill **~76 h (FuguMT) – 116 h (opus)**.
+
+**Quality (checked on real posts):** beam search made **no** difference;
+fp32 only marginally better than q8. Proper nouns are routinely mangled
+(`五百城茉央` → "Gohjo Iokimao"/"Five Hundred Castles"; `櫻坂46四期生` →
+"464th season"; `カイロ靴下` → "Cairo socks"), with occasional repetition loops
+and hallucination. Thematic retrieval tolerates it; **name queries do not.**
+
+### 3.1 Larger models (GPU-only — measured on the 3090)
+
+These are too big/slow for the server CPU; they are only viable as a one-off
+batch on the RTX 3090. Two runtimes: AWQ via transformers + `gptqmodel`, and
+**GGUF via `llama.cpp`** (`llama-server`, CUDA 12.8, `-ngl 99`). Quality and
+throughput are measured — see §8.
+
+| Model (HF id) | Params | Weights | Notes |
+|---|---|---|---|
+| `facebook/nllb-200-distilled-600M` | 615 M | 2.46 GB fp32 | better syntax than Marian; still mangles names. 184 src chars/s |
+| `facebook/nllb-200-distilled-1.3B` | 1.3 B | 5.48 GB fp32 | marginal gain over 600M for 2× size; 24 src chars/s |
+| `Qwen/Qwen2.5-7B-Instruct-AWQ` | 7.6 B | 5.57 GB (4-bit AWQ) | strong; 43 src chars/s sequential |
+| `QuantTrio/Qwen3.5-9B-AWQ` | 9.7 B | 12.4 GB (4-bit AWQ) | reasoning model — emits a visible "Thinking Process:" preamble; 2 src chars/s, unusable as-is |
+| `Qwen/Qwen3.8-27B` (GGUF `unsloth/Qwen3.8-27B-GGUF`) | 27 B | 16.56 GB (UD-Q4_K_M) | **excellent content quality**; still slips on names (`五百城茉央`→"Igo Moe"); 43 cps single / **77 cps batched** (16 slots) |
+| `google/gemma-4-26B-A4B-it` (GGUF `unsloth/gemma-4-26B-A4B-it-GGUF`) | 26 B / 4 B active | 16.95 GB (UD-Q4_K_M) | **best measured: names correct** (`五百城茉央`→"Mao Ioki", `川﨑桜`→"Sakura Kawasaki") and **~3.3× faster** than Qwen3.8; 124 cps single / **258 cps batched** (16 slots) |
+
+No ONNX build was used for NLLB here. The GGUF Q4_K_M quants fit the 24 GB
+3090 with an 8 k context (`-c 8192`, 4 server slots) and are the reason the
+26–27 B class is usable at all.
+
+**Practical read:** the 3090 turns a small Marian backfill into ~1–2 h, and
+makes the 26–27 B class a viable *one-off* (~29 h batched for Gemma). Quality
+vs speed: FuguMT < NLLB-600M ≈ NLLB-1.3B < Qwen2.5-7B < Qwen3.8-27B ≈ Gemma4-26B
+(Gemma wins on names and speed). None of the big models is fast enough to
+iterate on or to re-index frequently — see the batching numbers in §8.
+
+**Model availability:** with Gemma 4 selected, the other translation models
+were dropped from the working machine (opus-mt-ja-en, fugumt-ja-en,
+NLLB-600M/1.3B, Qwen2.5-7B-AWQ, Qwen3.5-9B/27B-AWQ, the two Gemma-4 AWQ
+quants, and the Qwen3.8-27B GGUF). All are listed above with exact HF repo ids
+and quants, so re-downloading for a re-test is straightforward.
+
+## 4. English embedding options
+
+MTEB retrieval means (published results; directional only — task counts
+differ):
+
+| Model | Params | Dim | ONNX q8 | Retr mean |
+|---|---|---|---|---|
+| `ibm-granite/granite-embedding-english-r2` | 149 M | 768 | 150 MB | **0.6044** |
+| `ibm-granite/granite-embedding-small-english-r2` | 47 M | 384 | **50 MB** | **0.5786** |
+| `BAAI/bge-base-en-v1.5` | 110 M | 768 | 105 MB | 0.5397 |
+| `intfloat/e5-base-v2` | 110 M | 768 | 105 MB | 0.5136 |
+| `intfloat/e5-small-v2` | 33 M | 384 | 32 MB | 0.4989 |
+| `Snowflake/snowflake-arctic-embed-s` | 33 M | 384 | 32 MB | 0.4685 |
+| `BAAI/bge-small-en-v1.5` | 33 M | 384 | 32 MB | 0.4619 |
+| `sentence-transformers/all-MiniLM-L6-v2` | 22 M | 384 | 22 MB | 0.4540 |
+
+`granite-embedding-small-english-r2` is much stronger than `bge-small-en-v1.5`
+on long-document retrieval (CoIR 53.4 vs 45.8, MLDR 40.1 vs 31.4), which suits
+long blog posts. ONNX: `onnx-community/granite-embedding-small-english-r2-ONNX`.
+
+**Multilingual r2 family** (the no-translation alternative):
+
+| Model | Params | Dim | ONNX q8 | MTEB retr |
+|---|---|---|---|---|
+| `yuiseki/granite-embedding-278m-multilingual-ONNX` (current) | 278 M | 768 | ~280 MB | 0.3547 (8) |
+| `granite-embedding-97m-multilingual-r2` | 97 M | 384 | 94 MB | 0.6105 (8) / 60.3 (18) |
+| `granite-embedding-311m-multilingual-r2` | 311 M | 1024 | 299 MB | 0.6705 (8) |
+
+Both r2 models have **32 k context** (vs 512 for the current model), so they
+can embed whole posts without chunking — fewer vectors, much less storage.
+
+## 5. Evaluation
+
+### 5.1 Harnesses
+- **Server harness** `viewer/scripts/eval-semantic.mjs`: title / excerpt /
+  labeled query sets, in-memory ONNX, small candidate pools.
+- **GPU harness** (Python, not in the repo): mirrors production 280/60
+  chunking, embeds with sentence-transformers on the RTX 3090, and scores MRR /
+  R@k over the **full 36,112-post corpus**. Flags: `--text ja|en` (EN reads the
+  FuguMT translation), `--variant chunk|whole`, `--maxchars` cap, per-group
+  breakdowns. This is the harness all §5.3–5.5 numbers come from.
+
+### 5.2 Query sets
+- **v1** (`viewer/scripts/eval-queries.json`): 33 hand-written queries (26 EN, 7 JA),
+  all **long and descriptive** ("a member apologizing after breaking a bone in
+  her foot…"). This biases toward models that handle long queries and is a
+  likely reason MTEB gains didn't show up in real use.
+- **v2** (`viewer/scripts/eval-queries-v2.json`): 247 queries = v1 + 160 curated short
+  English queries + 54 member/group name queries (JA + romaji).
+- **v3** (`viewer/scripts/eval-queries-v3.json`, *current*): 277 queries = v2 +
+  explicit `group` labels (`v1`, `shortEn`, `member`) + 30 short **Japanese**
+  mirrors of the curated EN queries (`shortJa`). The shortJa set exists to
+  separate "short query" from "cross-lingual query" as the failure mode.
+
+### 5.3 Results
+
+Full-corpus runs on the RTX 3090 (fp32 PyTorch, production 280/60 chunking,
+clean-title vectors + body chunks = 195,638 vectors for 36,112 posts).
+`overall` is all 247 v2 queries; `EN`/`JA` split by query language. The v3
+group breakdown is in §5.4.
+
+| Model | Corpus | overall MRR | R@5 | R@10 | EN-only MRR | JA-only MRR |
+|---|---|---|---|---|---|---|
+| **granite-278m-multilingual** (current) | JA | **0.2244** | 0.2672 | 0.3077 | **0.1415** | **0.7434** |
+| granite-97m-multilingual-r2 | JA | 0.1436 | 0.1700 | 0.2105 | 0.0525 | 0.7144 |
+| granite-311m-multilingual-r2 | JA | 0.1863 | 0.2348 | 0.2672 | 0.1025 | 0.7111 |
+
+*(v2 = 247 queries. The v2 `lang_ja` figure is inflated by 27 easy
+member-name queries; v3 below breaks it down.)*
+
+### 5.4 By query group (v3, 277 queries, granite-278m, full corpus)
+
+| Group | n | MRR | R@1 | R@5 | R@10 | mean rank |
+|---|---|---|---|---|---|---|
+| `v1` — original long descriptive | 33 | 0.2106 | 0.152 | 0.242 | 0.364 | 450 |
+| `shortEn` — curated short English | 164 | **0.0750** | 0.049 | 0.079 | 0.116 | 2375 |
+| `shortJa` — short Japanese mirrors | 30 | **0.3415** | 0.233 | 0.500 | 0.567 | 467 |
+| `member` — member/group names | 50 | 0.7234 | 0.600 | 0.900 | 0.900 | 22 |
+| **overall** | 277 | 0.2371 | 0.181 | 0.292 | 0.336 | 1514 |
+
+**Three findings from the JA baseline:**
+
+1. **Short cross-lingual queries are the real weak spot.** The same model on
+the same corpus scores **0.075** for short English queries vs **0.342** for
+near-identical short Japanese queries — a 4.6× gap. The multilingual model is
+not effectively cross-lingual for short queries.
+2. **The previous session's headline numbers were pool-inflated.** v1's long
+queries scored 0.6835 on a 238-post candidate pool; on the full 36k-post
+corpus they score **0.2106**. Every earlier A/B (E1–E3) used a small pool and
+should be re-read with that in mind.
+3. **Member-name queries are easy** (0.72) and were masking the topical
+weakness in aggregate numbers.
+
+### 5.5 English index vs Japanese index (same 277 queries, full corpus)
+
+JA corpus = original text; EN corpus = FuguMT translation of the same 36,108
+posts (§8 for quality). Chunk = 280-char chunks: 298,319 EN chunks vs 195,638
+JA chunks (English expands ~2.9× in characters).
+
+| Corpus / model | overall | **EN queries** | shortEn | member | v1 long | shortJa |
+|---|---|---|---|---|---|---|
+| **JA + granite-278m** (current) | **0.2371** | 0.1415 | 0.0750 | **0.7234** | 0.2106 | **0.3415** |
+| EN + granite-small-english-r2 (chunk) | 0.1709 | **0.2130** | 0.0968 | 0.4903 | 0.2089 | 0.0023 |
+| EN + granite-small-english-r2 (whole) | 0.1644 | 0.1977 | 0.1073 | 0.4659 | 0.1241 | 0.0181 |
+| EN + granite-english-r2 149M (chunk) | 0.1692 | 0.2077 | 0.0967 | 0.4595 | 0.2419 | 0.0018 |
+| EN + bge-small-en-v1.5 (chunk) | 0.1736 | 0.2081 | **0.1144** | 0.4884 | 0.1487 | 0.0003 |
+
+**Verdict:** the translated English index is **~50% better on English queries**
+(0.1415 → 0.208–0.213) and **29–53% better on short English queries**
+(0.0750 → 0.097–0.114). But it **regresses member-name queries** (0.72 → 0.46–0.49,
+because FuguMT mangles romaji names) and, as expected, **collapses Japanese
+queries** (0.34 → ~0.00). Overall MRR goes *down* because the query mix is
+half Japanese.
+
+So the answer to "does translate→EN win?" is **only for English topical
+queries** — by ~0.03–0.04 absolute MRR, not the step change MTEB suggested.
+The gap is capped by translation quality: FuguMT's name/artifact errors are
+exactly what the EN index then has to retrieve. The evidence supports a
+**routed/hybrid** index (JA index for JA queries and names, EN index for
+English topical queries), not a wholesale replacement.
+
+## 6. Experiments log
+
+| # | What | Setup | Result |
+|---|---|---|---|
+| E1 | current vs 97m-r2 | server, 1538 posts, 280-char chunks, 33 queries | cur MRR 0.4931 / R@5 0.6364; r2-97m MRR 0.3134 / R@5 0.3939 (**r2 worse in-domain**) |
+| E2 | whole-post vs chunked | server, 1538 posts | cur whole MRR 0.5731 / R@5 0.6667 (r2 whole not captured) |
+| E3 | translate→EN end-to-end | server, 238 posts, FuguMT→bge-small-en-v1.5 | EN MRR 0.6680 / R@5 0.6970 vs JA granite-278m MRR 0.6835 / R@5 0.8485 (**EN not better; confounded by mismatched chunking + weak EN model**) |
+| E4 | translation quality | server, 6 posts, FuguMT/opus × greedy/beam/q8/fp32 | beam no-op; fp32 ≈ q8; names mangled; loops |
+| E5 | GPU env | RTX 3090 (WSL2) | torch 2.15.0+cu132, transformers 5.24, CUDA ok |
+| E6 | eval v2 built | 247 queries: 213 EN + 34 JA; 190 single-target, 50 member/group | `viewer/scripts/eval-queries-v2.json` |
+| E7 | full-corpus JA baseline | 3090, 36,112 posts, 195,638 vectors, granite-278m | overall MRR 0.2244 / R@5 0.2672; **EN 0.1415**, JA 0.7434 |
+| E8 | 97m-r2 in-domain | same setup | overall MRR 0.1436 / R@5 0.1700; **EN 0.0525**, JA 0.7144 — worse than 278m despite better MTEB |
+| E9 | 311m-r2 in-domain | same setup | overall MRR 0.1863 / R@5 0.2348; **EN 0.1025**, JA 0.7111 — still worse than 278m despite MTEB 0.6705 vs 0.3547 |
+| E10 | translation quality (larger models) | 3090, 40 real sentences / 30 posts, greedy | FuguMT(61M) names mangled/loops; NLLB-600M "pine wand"/"mafra towel"; NLLB-1.3B "pine stick"/"maffra towel"; Qwen2.5-7B-AWQ strong; Qwen3.5-9B-AWQ emits a visible "Thinking Process:" preamble; **Qwen3.8-27B and Gemma4-26B-A4B are the leaders — Gemma corrects names** ("Mao Ioki", "Sakura Kawasaki") and has no whole-post loops |
+| E11 | translation throughput (3090) | sequential, greedy | FuguMT ~4,400–6,000 src chars/s ⇒ full 32.3M corpus ≈ **1.5–2 h**; NLLB-600M 184; NLLB-1.3B 24; Qwen-7B-AWQ 43; Qwen3.5-9B 2; Qwen3.8-27B 43; **Gemma4-26B-A4B 106–124 cps** ⇒ full corpus ~60–70 h sequential (GGUF Q4_K_M on llama.cpp); batched numbers in E15 |
+| E12 | eval v3 group breakdown | 277 queries, granite-278m, full corpus | shortEn **0.075** vs shortJa **0.342** (4.6× language gap); v1 long 0.211 (vs 0.684 on the old 238-post pool); member 0.723 |
+| E13 | full-corpus translation | 3090, FuguMT, batch 256, greedy | 36,108 posts / 26.8M chars in **49 min** at ~9,000 cps (26.8M chars, resumable) |
+| E14 | EN index vs JA index | same 277 queries, full corpus | EN index: EN queries **0.1415→0.208–0.213** (+50%), shortEn **0.075→0.097–0.114** (+29–53%), but member **0.72→0.46–0.49** and JA queries ~0.00; overall MRR *down* (0.237→0.169–0.174) |
+| E15 | GGUF batching throughput | llama-server `-np 16 -c 32768 -fa on`, 400 sentences, concurrency 1/4/8/16 | Gemma4-26B-A4B: 124→200→230→**258** cps ⇒ full corpus **~29 h**; Qwen3.8-27B: 43→66→70→**77** cps ⇒ ~97 h. Sublinear past ~8 slots (memory-bandwidth-bound) |
+
+## 7. Open items / next steps
+
+### Settled (evidence in §5–§8)
+
+- [x] Eval v2/v3 built — 277 queries with `v1` / `shortEn` / `shortJa` /
+      `member` groups. The key diagnostic: short EN **0.075** vs short JA
+      **0.342** on the same corpus/model (§5.4).
+- [x] Full-corpus JA baseline + multilingual r2 models: current 278m beats both
+      97m-r2 and 311m-r2 in-domain despite the r2 models' better MTEB (§5.3).
+- [x] Fair EN-index A/B on the full corpus: EN topical **+50 %**, short EN
+      **+29–53 %**, but member **−32 %** and JA ~0; overall MRR down (§5.5).
+- [x] Translation model selected: **Gemma 4 26B A4B** (Q4_K_M GGUF) — best
+      quality, correct names, no long-input loops; Qwen3.8-27B equal on content
+      but worse names and ~3.3× slower; FuguMT only for speed (§8).
+- [x] Batching measured (§8 / E15): 258 cps ⇒ full corpus **~29 h** one-off.
+- [x] Working machine cleared of superseded translation models; only the
+      Gemma 4 GGUF is kept locally (§3.1).
+- [x] Architecture direction: **routed/hybrid** index, not a wholesale switch
+      — EN index for English topical queries, JA index for JA + name queries
+      (§0, §5.5).
+
+### Next
+
+1. [ ] **Gemma 4 backfill → rebuild EN index → re-run v3 eval.** This is the
+   one experiment that would justify the routing design: does the corrected
+   name handling close the member-query regression (0.72 → 0.49)? Batch 16
+   slots, resumable, expect ~29 h. Compare EN index (Gemma) vs EN index
+   (FuguMT) vs JA baseline on `shortEn` and `member`.
+2. [ ] **Decide the routing rule.** Options: query-script detection (kana/kanji
+   → JA), a lightweight language ID, or always query both indexes and merge.
+   Needs a precision/cost look before wiring into `server.mjs`.
+3. [ ] **Cross-encoder reranker over top-k** — still untested and cheap; often
+   the biggest real-world gain, independent of the translate-or-not decision.
+4. [ ] **Query-side translation** — translate the query to JA at search time
+   (one Gemma call, ~ms) instead of translating the corpus; sidesteps the
+   name-mangling regression entirely and needs no EN index. Cheap to prototype
+   and a good fallback if (1) shows the Gemma EN index still misses names.
+5. [ ] **Whole-post variants for 97m/311m-r2** — started, aborted on GPU
+   memory (long posts pad huge); the GPU harness's `--maxchars` cap addresses
+   it. Re-run if the multilingual line is revisited.
+
+**Cheap rebuilds on the 3090 (for planning):** FuguMT at batch 256 runs
+~9,000 src chars/s, so a full JA re-translation is ~1 h; Gemma 4 batched is
+~29 h. Re-embedding the 195 k JA chunks with a r2 model is ~2–4 min. So
+embedding/chunking changes are cheap to iterate; full-corpus translation with
+a big model is the only multi-hour step.
+
+### Known caveats to carry forward
+
+- Absolute MRR on the full corpus is low (~0.24 overall for the current
+  model); the eval is deliberately pessimistic (only listed targets count).
+- Short EN queries remain hard even for the EN index (best shortEn ~0.11).
+- Any EN index stores ~2.9× more chunks than JA (English expansion), so plan
+  ~0.5 GB of extra vectors at 384 d or ~0.9 GB at 768 d (§2).
+
+## 8. Translation quality — models measured on the 3090
+
+Two sample sets, all greedy decoding, on the 3090. Q-set models = 40 real
+sentences from 4 posts (incl. the two whose names broke under small Marian
+models). Post-set models = 30 whole posts.
+
+- AWQ rows: transformers + `gptqmodel` (fp16/AWQ).
+- GGUF rows: `llama-server` (CUDA 12.8, `-ngl 99`, `-c 8192`, `--jinja`,
+  thinking disabled).
+
+Throughput is per-run src chars/s, **sequential** (batch 1) unless noted, so
+it is comparable within the table. The GGUF server was launched with 4 slots,
+so concurrent requests would raise its effective throughput above these
+numbers.
+
+| Model | Params | Sample quality | Throughput |
+|---|---|---|---|
+| `staka/fugumt-ja-en` | 61 M | usable; names mangled (`五百城茉央`→"Gohjo Iokimao"); loops badly on whole-post/beam settings | 854 cps (post set); 6,044 cps at batch 128 |
+| `Helsinki-NLP/opus-mt-ja-en` | 77 M | classic Marian; worse than FuguMT on this corpus (more hallucination/loops) — only measured on the server CPU (E4); the 3090 run produced no saved output | — (server q8: 103 cps) |
+| `facebook/nllb-200-distilled-600M` | 600 M | better syntax than Marian, still name errors: `松葉杖`→"pine wand", `マフラータオル`→"mafra towel", `五百城茉央`→"the 500th" | 184 cps |
+| `facebook/nllb-200-distilled-1.3B` | 1.3 B | better syntax; still `松葉杖`→"pine stick", `マフラータオル`→"maffra towel" | 24 cps |
+| `Qwen/Qwen2.5-7B-Instruct-AWQ` | 7 B | strong: "5th generation group's song", "walking cane", "Meiji Jingu Baseball Stadium"; minor slips ("heat continues to subside") | 43 cps |
+| `QuantTrio/Qwen3.5-9B-AWQ` | 9 B | reasoning model — emits a visible "Thinking Process:" preamble; needs thinking-stripping | 2 cps |
+| **`Qwen/Qwen3.8-27B`** (Q4_K_M GGUF) | 27 B | **excellent content**: "transitions between attack and defense… momentum shifting every second"; `松葉杖`→"crutches"; **but names slip** (`五百城茉央`→"Igo Moe", `川﨑桜`→"Kawasakizakura") | 43–44 cps single (whole-post 537 chars: 8.6 s) |
+| **`google/gemma-4-26B-A4B-it`** (Q4_K_M GGUF) | 26 B / 4 B active | **best measured**: same content quality, and **names correct** (`五百城茉央`→"Mao Ioki", `川﨑桜`→"Sakura Kawasaki", `松葉杖`→"crutches"); clean whole-post, no loops | 106 cps (Q set) / 124 cps (400-sentence bench); whole-post 537 chars: 3.3 s |
+
+**Reading:** quality is a real, monotonic axis up to the 26–27 B class, and
+the two GGUF 4-bit models are the clear leaders — a step above Qwen2.5-7B,
+which is itself a step above NLLB/Marian. **Gemma 4 26B A4B is the pick**: same
+content quality as Qwen3.8-27B, correct names, and ~2.4× faster (its 4 B active
+params). The whole-post test (537 chars) came back coherent with no repetition
+loops — the failure mode that plagued FuguMT on long inputs. It is ~2.4×
+faster than Qwen3.8-27B on the small set and ~3.3× faster batched.
+
+**Batching (measured):** `llama-server -np 16 -c 32768 -fa on`, 400 real
+sentences, concurrency swept 1→16:
+
+| Model | c1 | c4 | c8 | c16 | full 26.8 M chars (c16) |
+|---|---|---|---|---|---|
+| Gemma 4 26B A4B | 124 cps | 200 | 230 | **258** | **~29 h** |
+| Qwen3.8-27B | 43 cps | 66 | 70 | 77 | ~97 h |
+
+Batching gives ~2.1× (Gemma) / ~1.8× (Qwen) but saturates by ~8 slots — decode
+is memory-bandwidth-bound, so extra slots buy little. Gemma stays ~3.3× faster
+than Qwen thanks to its 4 B active params.
+
+**Throughput reality check:** even Gemma's batched 258 cps is ~35× slower than
+FuguMT (9,016 cps on the full corpus). So a full backfill is a **one-off
+~29 h** job for Gemma (vs ~1 h for FuguMT), and incremental updates (new posts
+only) are cheap because they translate a few hundred sentences. The big models
+are for **quality** — or for targeted use (query-time translation,
+re-translating only name-heavy posts) — not for frequent re-indexing.
+
+**Cost/benefit:** FuguMT's errors are proper nouns and occasional loops —
+hurting *name* queries but leaving thematic retrieval intact. Gemma 4 fixes
+names and long-input looping; use it if name queries matter, accepting the
+**~29 h batched one-off** (16 slots) — or ~1 h with FuguMT if names don't.

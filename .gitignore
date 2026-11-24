@@ -7,8 +7,6 @@ media/
 viewer/public/index.json
 viewer/public/index.sqlite*
 viewer/model-cache/
-# local design doc — deliberately not in the repo (see docs/search-db.md)
-docs/search-db.md
 viewer/public/thumbs/
 
 # node / vite
@@ -55,6 +53,3 @@ tools/record-api.py
 logs/api-capture-*.jsonl
 logs/chrome-blog-profile/
 *.jpg
-
-# local-only notes — never useful from another box
-docs/search-db.md

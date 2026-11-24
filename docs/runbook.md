@@ -3,7 +3,7 @@
 Everything an agent (or a future you) needs to work in this repo without
 re-learning the hard way. For architecture and design rationale see
 `README.md` (§ file map) and `docs/deployment.md`; for the search stack's
-design decisions see the local `docs/search-db.md` (untracked, see §7).
+design decisions see `docs/search-db.md`.
 
 ## 1. Environment map
 
@@ -152,9 +152,9 @@ new posts instead of the whole archive, which was ~10 min of ffmpeg per boot).
 11. **Commit style**: `type(scope): subject — detail` — see AGENTS.md for the
     full convention (types, scopes, the em-dash detail clause). Deploy runs
     `git push` — never leave the tree dirty when deploying.
-12. **`docs/search-db.md` stays untracked** (gitignored with a pointer
-    comment) — it's the local design/tracker doc with §7 checkboxes.
-    Everything else in docs/ is committed.
+12. **`docs/search-db.md` is committed** (tracked since 2026-11) — it's the
+    search stack's design/tracker doc with §7 checkboxes. Keep machine-specific
+    values (paths, cache state) out of it.
 13. **Blog bodies in the search DB are HTML-stripped** (`stripHtml` in
     `build-index.mjs`) — including `<style>`/`<script>` *content* (official
     blogs embed mail-app CSS; before the fix, "margin" matched every post).

@@ -16,16 +16,17 @@ House rules:
   - `scope` is the area touched — `viewer` for the app, `tools` for the
     grabber/repair scripts;
   - the subject names the feature/fix (no stage/phase prefixes like
-    "stage N of the search DB") and stays under 100 characters;
-  - all detail — the why, the behavior it fixes, how it works — lives in
-    the commit body (one blank line after the subject); the subject line
-    carries no em-dash detail clause
+    "stage N of the search DB");
+  - after the em dash, one clause of why or the behavior it fixes
+    (e.g. `feat(viewer): blog directory settings gear — hide graduated
+    members, persisted per device`).
 - Commit before deploying — `./deploy.sh` pushes the remotes itself (`omv`, the
   deploy target, and `origin`, the GitHub mirror), so the deploy always ships what's
   already in git, never work sitting only in the local tree.
 - When an agent commits finished work, deploy it right away with `./deploy.sh` —
   don't leave commits pending a deploy decision or batch them up. Only skip the
   push (`--no-push`) when the deploy is explicitly a rebuild-only request.
-- `docs/search-db.md` is intentionally untracked — leave it that way.
+- `docs/search-db.md` is the tracked search-stack design/tracker doc — keep
+  machine-specific values (local paths, cache state) out of it.
 - `media/`, `logs/`, `chrome-profile/` never go into git or images.
 - When running headless Chrome, only kill the PIDs you spawned.
