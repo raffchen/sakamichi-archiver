@@ -11,9 +11,9 @@ import { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { EMBED_DIM, EMBED_MODEL } from './embed.mjs'
+import { EMBED_DIM, EMBED_MODEL, EN_DIM, EN_MODEL_ID } from './embed.mjs'
 
-export const SCHEMA_VERSION = 6
+export const SCHEMA_VERSION = 7
 
 /* identifies the *derived* search-DB shape: a change here (schema step, model,
    dim) means every vector must be rebuilt even when the media is unchanged —
@@ -96,6 +96,33 @@ CREATE TABLE IF NOT EXISTS post_chunks (
 CREATE VIRTUAL TABLE IF NOT EXISTS vec_posts USING vec0(embedding float[${EMBED_DIM}] distance_metric=cosine);
 CREATE VIRTUAL TABLE IF NOT EXISTS vec_messages USING vec0(embedding float[${EMBED_DIM}] distance_metric=cosine);`
 
+/* v7: the routed/hybrid English index (search-db.md §5.7). Latin-script
+   queries route to an EN index over ja→en translations of the body; CJK
+   queries keep the JA index. The translations live in post_trans (src marks
+   which model produced them — gemma4 backfill vs fugumt filler, §7.1), the
+   chunked vectors in post_chunks_en/vec_posts_en. Both are derived from
+   post_trans, never from posts themselves, so re-translating re-embeds via
+   the en_md5 gate without touching the JA tables. EN has no title vector —
+   the translation already starts with the title (translate_all prepends it). */
+const SCHEMA_EN_PLAIN = `
+CREATE TABLE IF NOT EXISTS post_trans (
+  post_rowid INTEGER PRIMARY KEY,   -- posts.rowid
+  src        TEXT NOT NULL,         -- 'gemma4' | 'fugumt' | ...
+  en_md5     TEXT,                  -- gate: md5(chunks digest + en embed sig)
+  body_en    TEXT NOT NULL
+);`
+/* the vec half needs sqlite-vec loaded, so it applies only alongside SCHEMA_VEC */
+const SCHEMA_EN_VEC = `
+CREATE TABLE IF NOT EXISTS post_chunks_en (
+  id         INTEGER PRIMARY KEY,
+  vec_rowid  INTEGER NOT NULL,
+  post_rowid INTEGER NOT NULL,
+  idx        INTEGER NOT NULL,
+  md5        TEXT NOT NULL,
+  UNIQUE (post_rowid, idx)
+);
+CREATE VIRTUAL TABLE IF NOT EXISTS vec_posts_en USING vec0(embedding float[${EN_DIM}] distance_metric=cosine);`
+
 /* sentence-boundary chunking for the embedding model's context. ~280 chars is
    ~160 tokens for XLM-R on Japanese — comfortably inside the 512-token window,
    while small enough that one chunk ≈ one topic (the eval in
@@ -104,10 +131,10 @@ CREATE VIRTUAL TABLE IF NOT EXISTS vec_messages USING vec0(embedding float[${EMB
    sentences. Sentences join with NO space after CJK text (the tokenizer else
    injects a standalone '▁' token per join — measured noise), but keep a space
    after ASCII so English doesn't glue. */
-export function chunkText(text, size = 280, overlap = 60) {
+export function chunkText(text, size = 280, overlap = 60, splitRe = /(?<=[。！？!?\n])/) {
   const body = String(text ?? '').trim()
   if (!body) return []
-  const sentences = body.split(/(?<=[。！？!?\n])/)
+  const sentences = body.split(splitRe)
   // CJK ideographs / kana / fullwidth forms (incl. long-vowel ー) → no space
   const sepAfter = (s) =>
     /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/.test(s.replace(/\s+$/, '').slice(-1)) ? '' : ' '
@@ -154,6 +181,22 @@ export function postVectors(body, title, memberName) {
   return { work, digest: md5(work.map((w) => w.text).join('\u0000')) }
 }
 
+/* English chunking for the routed EN index: sentence boundaries are ASCII
+   periods (plus .!?), not 。 — otherwise a translated post would chunk into
+   one giant block. Everything else (size/overlap/packing) matches the JA
+   chunker so both indexes stay comparable. */
+export function enChunkText(text, size = 280, overlap = 60) {
+  return chunkText(text, size, overlap, /(?<=[.!?])\s+|\n/)
+}
+
+/* The EN per-post vector set: body-translation chunks only (idx 0..n-1). The
+   digest covers the translation + the EN embed signature, so swapping the EN
+   model or re-translating re-embeds; a no-op build doesn't. */
+export function enVectors(bodyEn) {
+  const work = [...enChunkText(bodyEn).entries()].map(([i, c]) => ({ idx: i, text: c }))
+  return { work, digest: md5(`${bodyEn}\u0000${work.map((w) => w.text).join('\u0000')}`) }
+}
+
 /**
  * Open (and migrate) the search DB. Async: loads the vec extension when an
  * embedder is wired in. Returns null when the DB is disabled — missing
@@ -179,6 +222,7 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
       }
     }
     db.exec(SCHEMA)
+    db.exec(SCHEMA_EN_PLAIN) // plain table: safe on fresh DBs and every migration path
     const ver = db.prepare('PRAGMA user_version').get().user_version
     if (ver > 0 && ver < 3) {
       // v1/v2 base tables lack the reading columns — add them, then drop FTS
@@ -220,6 +264,14 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
       if (cols('messages').includes('embed_md5')) db.exec('UPDATE messages SET embed_md5 = NULL, vec_rowid = NULL')
       log('search schema v5 → v6: model change (dim bump + title vectors) — vectors reset, will re-embed')
     }
+    if (ver > 0 && ver < 7) {
+      // v7: routed EN index. Adds the EN tables only — the JA tables (posts,
+      // chunks, vec_posts) are untouched, so nothing re-embeds. The vec0 table
+      // only when the extension is loaded (same gate as SCHEMA_VEC below);
+      // post_trans is plain sqlite and was created above unconditionally.
+      if (embed) db.exec(SCHEMA_EN_VEC)
+      log('search schema v6 → v7: EN translations + routed index tables added')
+    }
     // Robust model/dim switch: the vec tables bake in float[EMBED_DIM], so a
     // different EMBED_MODEL must recreate them even when SCHEMA_VERSION didn't
     // move (the v6 step only covers the first e5→granite transition). Derived
@@ -237,6 +289,19 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
       db.prepare(
         'INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
       ).run('embed_sig', embedSig)
+      // same robustness for the EN side: a model/dim switch must recreate the
+      // EN vec table (baked-in float[EN_DIM]) and re-embed via the en_md5 gate
+      const enSig = `${EN_MODEL_ID}:${EN_DIM}`
+      const prevEnSig = db.prepare('SELECT value FROM meta WHERE key = ?').get('en_embed_sig')?.value ?? null
+      if (prevEnSig && prevEnSig !== enSig) {
+        db.exec('DROP TABLE IF EXISTS post_chunks_en; DROP TABLE IF EXISTS vec_posts_en')
+        db.exec('UPDATE post_trans SET en_md5 = NULL')
+        log(`EN embedding model changed (${prevEnSig} → ${enSig}) — EN vectors reset, will re-embed`)
+      }
+      db.exec(SCHEMA_EN_VEC)
+      db.prepare(
+        'INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+      ).run('en_embed_sig', enSig)
     }
     db.exec(SCHEMA_FTS)
     // readings for any base row that lacks one (the v3 migration lands here;
@@ -543,6 +608,111 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
         } catch (e) {
           db.exec('ROLLBACK')
           throw e
+        }
+        return stat
+      },
+      /**
+       * Mirror ja→en translations (routed index). rowsByPostKey:
+       * Map<'${member_key}/${post_id}', { en, src }>. Only upserts rows present
+       * in the map (the translations file grows over time — a partial file must
+       * not erase earlier rows); translations for posts that no longer exist
+       * are dropped. Returns { added, updated, unchanged, orphans }.
+       */
+      syncTranslations(rowsByPostKey) {
+        const stat = { added: 0, updated: 0, unchanged: 0, orphans: 0 }
+        db.exec('BEGIN')
+        try {
+          const sel = db.prepare('SELECT rowid FROM posts WHERE member_key = ? AND post_id = ?')
+          const selTrans = db.prepare('SELECT src, body_en FROM post_trans WHERE post_rowid = ?')
+          const ins = db.prepare('INSERT INTO post_trans (post_rowid, src, body_en) VALUES (?, ?, ?)')
+          const upd = db.prepare('UPDATE post_trans SET src = ?, body_en = ? WHERE post_rowid = ?')
+          for (const [key, t] of rowsByPostKey) {
+            const i = key.lastIndexOf('/')
+            const row = sel.get(key.slice(0, i), key.slice(i + 1))
+            if (!row) {
+              stat.orphans++
+              continue
+            }
+            const en = String(t.en ?? '')
+            const prev = selTrans.get(row.rowid)
+            if (prev && prev.body_en === en && prev.src === t.src) stat.unchanged++
+            else if (prev) {
+              upd.run(t.src, en, row.rowid)
+              stat.updated++
+            } else {
+              ins.run(row.rowid, t.src, en)
+              stat.added++
+            }
+          }
+          db.exec('COMMIT')
+        } catch (e) {
+          db.exec('ROLLBACK')
+          throw e
+        }
+        return stat
+      },
+      /**
+       * Embed the EN translation chunks (routed index, stage: post-sync pass).
+       * enEmbedder: { passage(text) => Float32Array(EN_DIM) }. Gated by
+       * post_trans.en_md5 = md5(chunks digest + EN embed sig), so re-translations
+       * and EN model swaps re-embed; unchanged posts are skipped. Also drops
+       * translations/vectors for posts that no longer exist. Returns stats.
+       */
+      async syncEnChunks(enEmbedder, log = () => {}) {
+        const stat = { embedded: 0, failed: 0, orphans: 0 }
+        if (!enEmbedder) return stat
+        const enSig = `${EN_MODEL_ID}:${EN_DIM}`
+        const selChunkIds = db.prepare('SELECT vec_rowid FROM post_chunks_en WHERE post_rowid = ?')
+        const insChunk = db.prepare('INSERT INTO post_chunks_en (vec_rowid, post_rowid, idx, md5) VALUES (?, ?, ?, ?)')
+        const delChunks = db.prepare('DELETE FROM post_chunks_en WHERE post_rowid = ?')
+        const vecDel = db.prepare('DELETE FROM vec_posts_en WHERE rowid = ?')
+        const vecIns = db.prepare('INSERT INTO vec_posts_en (embedding) VALUES (?)')
+        const setGate = db.prepare('UPDATE post_trans SET en_md5 = ? WHERE post_rowid = ?')
+        const postExists = db.prepare('SELECT 1 FROM posts WHERE rowid = ?')
+        const dropTrans = db.prepare('DELETE FROM post_trans WHERE post_rowid = ?')
+        // gate = md5(chunks digest + EN embed sig): re-translating or swapping
+        // the EN model re-embeds; an unchanged translation is skipped in O(1)
+        const all = db.prepare('SELECT post_rowid, body_en, en_md5 FROM post_trans').all()
+        const stale = []
+        for (const r of all) {
+          const want = md5(`${enVectors(r.body_en).digest}\u0000${enSig}`)
+          if (r.en_md5 !== want) stale.push({ ...r, want })
+        }
+        if (stale.length) log(`en chunks: ${stale.length}/${all.length} translations to embed`)
+        const t0 = Date.now()
+        let done = 0
+        // sweep translations whose post vanished — gate state is irrelevant here,
+        // so this must run over ALL rows, not just the stale ones
+        for (const r of db.prepare('SELECT post_rowid FROM post_trans').all()) {
+          if (!postExists.get(r.post_rowid)) {
+            for (const c of selChunkIds.all(r.post_rowid)) vecDel.run(c.vec_rowid)
+            delChunks.run(r.post_rowid)
+            dropTrans.run(r.post_rowid)
+            stat.orphans++
+          }
+        }
+        for (const r of stale) {
+          if (!postExists.get(r.post_rowid)) continue // swept above
+          for (const c of selChunkIds.all(r.post_rowid)) vecDel.run(c.vec_rowid)
+          delChunks.run(r.post_rowid)
+          let ok = true
+          const { work } = enVectors(r.body_en)
+          for (const { idx, text } of work) {
+            const v = await enEmbedder.passage(text).catch(() => null)
+            if (!v) {
+              ok = false
+              continue
+            }
+            const { lastInsertRowid } = vecIns.run(Buffer.from(v.buffer, v.byteOffset, v.byteLength))
+            insChunk.run(lastInsertRowid, r.post_rowid, idx, md5(text))
+            stat.embedded++
+          }
+          // only mark clean when every vector embedded — partial failures retry
+          if (ok) setGate.run(r.want, r.post_rowid)
+          else stat.failed++
+          done++
+          if (done % 200 === 0)
+            log(`en chunks: ${done}/${stale.length} posts, ${stat.embedded} vectors — ${Date.now() - t0}ms`)
         }
         return stat
       },

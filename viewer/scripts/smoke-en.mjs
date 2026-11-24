@@ -1,0 +1,81 @@
+// Smoke test for the routed EN index (schema v7): mock embedders, temp DB.
+import { DatabaseSync } from 'node:sqlite'
+import fs from 'node:fs'
+import { openSearchDb, enChunkText, enVectors, SCHEMA_VERSION } from './db.mjs'
+
+const DB = './tmp-smoke.sqlite'
+for (const f of [DB, `${DB}-wal`, `${DB}-shm`]) fs.rmSync(f, { force: true })
+
+// deterministic mock embedders; dims must match the vec tables (768 JA / 384 EN)
+const vec = (seed, dims) => {
+  const v = new Float32Array(dims)
+  for (let i = 0; i < dims; i++) v[i] = Math.sin(seed + i * 0.01)
+  return v
+}
+const ja = { passage: async (t) => vec(t.length, 768), query: async (t) => vec(t.length, 768) }
+const en = { passage: async (t) => vec(t.length * 2, 384), query: async (t) => vec(t.length * 2, 384) }
+const log = (m) => console.log('  ', m)
+
+const db = await openSearchDb(DB, log, null, ja)
+console.log('schema version:', SCHEMA_VERSION, '| user_version:', new DatabaseSync(DB, { readOnly: true }).prepare('PRAGMA user_version').get().user_version)
+
+// posts
+await db.syncBlogPosts(new Map([
+  ['五百城_茉央', { site: 'nogizaka', uuid: 'u1', name: '五百城茉央', src_mtime: 1, posts: [
+    { id: '101', title: 'はじまるよ五百城 茉央', at: '2026/11/20 10:00:00', body: 'こんにちは。今日は散歩に行きました。空が青かったです。' },
+    { id: '102', title: 'はじまるよ五百城 茉央', at: '2026/11/21 10:00:00', body: '最近腱鞘炎が痛むので松葉杖なしで歩いています。' },
+  ] }],
+  ['cowboyish_rintaro', { site: 'sakurazaka', uuid: 'u2', name: 'Rintaro', src_mtime: 1, posts: [
+    { id: '201', title: 'hello', at: '2026/11/22 10:00:00', body: 'Test post with no translation.' },
+  ] }],
+]))
+console.log('posts synced')
+
+// translations (one post intentionally unmatched → orphan)
+const tr = new Map([
+  ['五百城_茉央/101', { en: 'Hello everyone. Today I went for a walk. The sky was blue. It was a good walk, I enjoyed it very much indeed.', src: 'gemma4' }],
+  ['ghost_member/999', { en: 'orphan translation', src: 'gemma4' }],
+])
+console.log('translations:', JSON.stringify(db.syncTranslations(tr)))
+const es = await db.syncEnChunks(en, log)
+console.log('en chunks:', JSON.stringify(es))
+const es2 = await db.syncEnChunks(en, log)
+console.log('re-run (should be all zeros):', JSON.stringify(es2))
+
+// KNN against both indexes with a latin query vector
+const rows = new DatabaseSync(DB, { readOnly: true })
+console.log('tables:', rows.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'vec%' OR name LIKE 'post_%' ORDER BY name").all().map(r => r.name).join(' '))
+console.log('post_trans:', JSON.stringify(rows.prepare('SELECT src, length(body_en) len, en_md5 IS NOT NULL gated FROM post_trans').all()))
+const { load } = await import('sqlite-vec')
+const vecDb = new DatabaseSync(DB, { allowExtension: true })
+load(vecDb)
+console.log('en knn vectors:', vecDb.prepare('SELECT count(*) c FROM vec_posts_en').get())
+// and a real KNN query against the EN index (vec0 wants the LIMIT on its own scan)
+const qbuf = Buffer.from(vec('hello world'.length * 2, 384).buffer)
+const knn = vecDb.prepare('SELECT rowid, distance FROM vec_posts_en WHERE embedding MATCH ? ORDER BY distance LIMIT 3').all(qbuf)
+const join = vecDb.prepare('SELECT p.post_id, p.member_key FROM post_chunks_en c JOIN posts p ON p.rowid = c.post_rowid WHERE c.vec_rowid = ?')
+console.log('en knn hits:', knn.map((k) => ({ ...join.get(k.rowid), cos: +(1 - k.distance).toFixed(3) })))
+vecDb.close()
+
+// orphan cleanup: delete the translated post's member, re-run syncEnChunks
+rows.close()
+const w = new DatabaseSync(DB)
+w.exec("DELETE FROM posts WHERE member_key = '五百城_茉央'")
+w.close()
+const es3 = await db.syncEnChunks(en, log)
+console.log('after post delete (expect orphans=1):', JSON.stringify(es3))
+const rows2 = new DatabaseSync(DB, { readOnly: true })
+console.log('post_trans rows left (expect 0):', rows2.prepare('SELECT count(*) c FROM post_trans').get())
+rows2.close()
+
+console.log('enChunkText sample:', JSON.stringify(enChunkText('First sentence. Second one! Third? And a fourth.')))
+console.log('enVectors digest stable:', enVectors('abc').digest === enVectors('abc').digest)
+db.close()
+for (const f of [DB, `${DB}-wal`, `${DB}-shm`]) {
+  try {
+    fs.rmSync(f, { force: true })
+  } catch {
+    /* Windows can lag releasing handles; leftovers are harmless */
+  }
+}
+console.log('SMOKE OK')

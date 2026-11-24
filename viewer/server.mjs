@@ -146,6 +146,27 @@ const getEmbedder = () =>
     .then((m) => m.buildEmbedder(say))
     .catch(() => null))
 
+/* routed/hybrid EN index (search-db.md §5.7): latin-script queries route to
+   the EN index (vec_posts_en over ja→en translations), CJK queries keep the
+   JA index. Hard route, not a score merge — the two models' cosines don't
+   share a scale. The EN side is lazy on top of lazy: model loads + tables
+   probed on the first latin query, then cached; any failure (no model, no
+   table, empty index) falls back to the JA path. Only blog posts are routed —
+   messages have no translations, so they always stay on the JA vectors. */
+let enStatePromise = null
+async function getEnState() {
+  enStatePromise ??= import(path.join(VIEWER, 'scripts', 'embed.mjs'))
+    .then(async (m) => {
+      const embedder = await m.buildEmbedder(say, m.EN_MODEL_ID)
+      if (!embedder) return null
+      return { embedder, dims: m.EN_DIM }
+    })
+    .catch(() => null)
+  return enStatePromise
+}
+/* CJK = kana, CJK ideographs, fullwidth forms — the JA index's script */
+const CJK_RE = /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/
+
 /* semantic cutoffs: absolute cosines are model-specific (median body-chunk cos
    ≈0.83 e5-small / 0.59 granite / 0.39 bge-m3), so the default tracks the
    configured model — here granite-embedding-278m (the scripts/eval-semantic
@@ -153,6 +174,12 @@ const getEmbedder = () =>
    the best hit. Both tunable per env. */
 const SEMANTIC_MIN_COS = Number(process.env.SEMANTIC_MIN_COS) || 0.45
 const SEMANTIC_GAP = Number(process.env.SEMANTIC_GAP) || 0.06
+/* EN cutoffs are the bge-small-en equivalents of the above (not yet measured
+   on this corpus — the JA medians don't transfer across models; tune with
+   SEMANTIC_LOG=1 once real traffic shows up). bge-small-relevant pairs sit
+   ~0.55–0.8 cos; the floor is deliberately lower than the JA one. */
+const EN_MIN_COS = Number(process.env.EN_MIN_COS) || 0.4
+const EN_GAP = Number(process.env.EN_GAP) || 0.1
 /* unscoped (mixed-corpus) related budgets per group; a scoped search gives the
    active group the full 20 */
 const BLOG_CAP = 12
@@ -804,7 +831,21 @@ const app = http.createServer(async (req, res) => {
       const related = []
       const embedder = await getEmbedder()
       if (embedder) {
-        const qv = await embedder.query(raw).catch(() => null)
+        /* routed/hybrid (search-db.md §5.7): a latin-script blog query goes to
+           the EN index when it has content; CJK queries (and any EN failure or
+           empty index) keep the JA path. Messages always use the JA vectors. */
+        let en = null
+        if (!CJK_RE.test(raw)) {
+          const st = await getEnState()
+          if (st) {
+            try {
+              if (db.prepare('SELECT 1 FROM post_chunks_en LIMIT 1').get()) en = st
+            } catch {
+              /* no EN tables yet — stay on the JA path */
+            }
+          }
+        }
+        const qv = await (en ? en.embedder.query(raw) : embedder.query(raw)).catch(() => null)
         if (qv) {
           const qbuf = Buffer.from(qv.buffer, qv.byteOffset, qv.byteLength)
           const dists = []
@@ -819,11 +860,11 @@ const app = http.createServer(async (req, res) => {
             // same number of distinct posts.
             const knnLimit = memberKey ? 800 : 150
             const knnPosts = db
-              .prepare(`SELECT rowid, distance FROM vec_posts WHERE embedding MATCH ? ORDER BY distance LIMIT ${knnLimit}`)
+              .prepare(`SELECT rowid, distance FROM ${en ? 'vec_posts_en' : 'vec_posts'} WHERE embedding MATCH ? ORDER BY distance LIMIT ${knnLimit}`)
               .all(qbuf)
             const resolve = db.prepare(
               `SELECT p.member_key AS "key", p.site, p.post_id AS id, p.title, p.member_name AS member, p.at, p.body
-               FROM post_chunks c JOIN posts p ON p.rowid = c.post_rowid WHERE c.vec_rowid = ?`,
+               FROM ${en ? 'post_chunks_en' : 'post_chunks'} c JOIN posts p ON p.rowid = c.post_rowid WHERE c.vec_rowid = ?`,
             )
             const byPost = new Map()
             for (const k of knnPosts) {
@@ -843,13 +884,15 @@ const app = http.createServer(async (req, res) => {
                group ranks with its own gap rule + budget. */
             const blogCap = scope === 'blog' ? 20 : scope === 'message' ? 0 : BLOG_CAP
             const msgCap = scope === 'message' ? 20 : scope === 'blog' ? 0 : MSG_CAP
+            const minCos = en ? EN_MIN_COS : SEMANTIC_MIN_COS
+            const gap = en ? EN_GAP : SEMANTIC_GAP
             const cand = [...byPost.values()]
-              .filter((c) => !exactBlog.has(`${c.key}/${c.id}`) && c.score >= SEMANTIC_MIN_COS)
+              .filter((c) => !exactBlog.has(`${c.key}/${c.id}`) && c.score >= minCos)
               .sort((a, b) => b.score - a.score)
             const best = cand[0]?.score ?? 0
             let blogAdded = 0
             for (const c of cand) {
-              if (c.score < best - SEMANTIC_GAP) break
+              if (c.score < best - gap) break
               if (blogAdded >= blogCap) break
               related.push({
                 type: 'blog',
@@ -868,12 +911,18 @@ const app = http.createServer(async (req, res) => {
             // Skip the query entirely when the scope excludes messages —
             // otherwise sparse blog results would leave room for messages.
             if (msgCap > 0) {
+              /* messages are never translated, so even an EN-routed query
+                 searches them on the JA index with a JA query vector */
+              const jqv = en ? await embedder.query(raw).catch(() => null) : qv
+              const jqbuf = jqv ? Buffer.from(jqv.buffer, jqv.byteOffset, jqv.byteLength) : null
               // like posts: a member scope needs a wider net to find that
               // member's nearest messages among everyone else's
               const knnLimitMsg = memberKey ? 400 : 60
-              const knnMsgs = db
-                .prepare(`SELECT rowid, distance FROM vec_messages WHERE embedding MATCH ? ORDER BY distance LIMIT ${knnLimitMsg}`)
-                .all(qbuf)
+              const knnMsgs = jqbuf
+                ? db
+                    .prepare(`SELECT rowid, distance FROM vec_messages WHERE embedding MATCH ? ORDER BY distance LIMIT ${knnLimitMsg}`)
+                    .all(jqbuf)
+                : []
               const resolveMsg = db.prepare(
                 `SELECT slug, msg_id AS id, at, type, text FROM messages WHERE vec_rowid = ?`,
               )

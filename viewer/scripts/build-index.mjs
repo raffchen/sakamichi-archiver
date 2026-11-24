@@ -21,8 +21,30 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { dbSignature, openSearchDb, readDbMeta } from './db.mjs'
 import { buildTokenizer } from './tokenize.mjs'
-import { buildEmbedder } from './embed.mjs'
+import { buildEmbedder, EN_MODEL_ID } from './embed.mjs'
 import { fileURLToPath } from 'node:url'
+
+/* translations source for the routed EN index (search-db.md §5.7/§7.1): a
+   JSONL of {k: "<member_key>/<post_id>", en, src?} — the Gemma 4 backfill
+   writes it off-box; TRANSLATIONS_EN points at it (empty ⇒ no EN index rows,
+   which the server handles by serving the JA index to every query). */
+const TRANSLATIONS_EN = process.env.TRANSLATIONS_EN ?? ''
+
+function loadTranslations(file) {
+  if (!file || !fs.existsSync(file)) return null
+  const map = new Map()
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    if (!line.trim()) continue
+    try {
+      const r = JSON.parse(line)
+      if (r.k && typeof r.en === 'string' && r.en.trim())
+        map.set(r.k, { en: r.en, src: r.src ?? 'gemma4' })
+    } catch {
+      /* tolerate a torn final line (crash mid-append); the rest is fine */
+    }
+  }
+  return map
+}
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const VIEWER = path.resolve(HERE, '..')
@@ -639,6 +661,24 @@ if (
       const msgRows = new Map(members.map((m) => [m.slug, m.messages.map((msg) => ({ id: msg.id, at: msg.at, type: msg.type, text: msg.text ?? null }))]))
       const ps = await db.syncBlogPosts(blogRows)
       const ms = await db.syncMessages(msgRows)
+      // routed EN index (search-db.md §5.7): mirror translations + embed their
+      // chunks. Runs after both syncs so rowids are current; an empty/missing
+      // translations file just means the EN tables stay empty.
+      let ts = null
+      const translations = loadTranslations(TRANSLATIONS_EN)
+      if (translations?.size) {
+        ts = db.syncTranslations(translations)
+        const enEmbedder = await buildEmbedder(say, EN_MODEL_ID)
+        if (enEmbedder) {
+          const es = await db.syncEnChunks(enEmbedder, say)
+          say(
+            `db: EN translations +${ts.added}/~${ts.updated} (${ts.unchanged} unchanged, ${ts.orphans} unmatched), ` +
+              `${es.embedded} EN chunks embedded (${es.failed} failed) — routed index ready`,
+          )
+        } else {
+          say(`db: EN translations mirrored (+${ts.added}/~${ts.updated}) but the EN embedder is unavailable — routed index stays empty`)
+        }
+      }
       // mark only after both syncs completed — a kill must leave the DB
       // unmarked so the next build retries
       db.setMeta('content_hash', hash)

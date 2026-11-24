@@ -26,6 +26,11 @@ const MODELS = {
   'Xenova/multilingual-e5-small': { pooling: 'mean', dims: 384, query: 'query: ', passage: 'passage: ' },
   'yuiseki/granite-embedding-278m-multilingual-ONNX': { pooling: 'cls', dims: 768, query: '', passage: '' },
   'Xenova/bge-m3': { pooling: 'cls', dims: 1024, query: '', passage: '' },
+  /* routed/hybrid index (search-db.md §5.7): the English index for latin-
+     script queries. bge-small-en-v1.5 won the short-EN eval (0.1145 MRR) and
+     is the only strong EN retriever with ready ONNX weights — the granite
+     english r2 repos ship no ONNX, so transformers.js can't run them. */
+  'Xenova/bge-small-en-v1.5': { pooling: 'cls', dims: 384, query: '', passage: '' },
 }
 const ALIASES = {
   e5: 'Xenova/multilingual-e5-small',
@@ -39,24 +44,32 @@ if (!SPEC) throw new Error(`unknown EMBED_MODEL "${requested}" — known: ${Obje
 
 export const EMBED_MODEL = MODEL_ID
 export const EMBED_DIM = SPEC.dims
+
+/* the routed EN index's model — fixed, not env-selectable: the two embedders
+   must not be confused (different dims + score scales; server.mjs routes by
+   query script and never mixes their scores). */
+export const EN_MODEL_ID = 'Xenova/bge-small-en-v1.5'
+export const EN_DIM = MODELS[EN_MODEL_ID].dims
 const MAX_CHARS = 4000 // pipeline truncates at 512 tokens; this is the belt
 
-export async function buildEmbedder(log = () => {}) {
+export async function buildEmbedder(log = () => {}, modelId = EMBED_MODEL) {
+  const spec = MODELS[modelId]
+  if (!spec) throw new Error(`unknown embed model "${modelId}"`)
   try {
     env.cacheDir = process.env.MODEL_DIR || path.join(VIEWER, 'model-cache')
     const t0 = Date.now()
-    const ex = await pipeline('feature-extraction', EMBED_MODEL, { dtype: 'q8' })
-    log(`embedder: ${EMBED_MODEL} (q8, ${SPEC.pooling} pool, ${EMBED_DIM}d) ready — ${Date.now() - t0}ms`)
+    const ex = await pipeline('feature-extraction', modelId, { dtype: 'q8' })
+    log(`embedder: ${modelId} (q8, ${spec.pooling} pool, ${spec.dims}d) ready — ${Date.now() - t0}ms`)
     const run = async (text, kind) => {
-      const out = await ex(`${SPEC[kind]}${String(text ?? '').slice(0, MAX_CHARS)}`, {
-        pooling: SPEC.pooling,
+      const out = await ex(`${spec[kind]}${String(text ?? '').slice(0, MAX_CHARS)}`, {
+        pooling: spec.pooling,
         normalize: true,
       })
-      return out.data // Float32Array(EMBED_DIM), unit length
+      return out.data // Float32Array(spec.dims), unit length
     }
     return {
-      model: EMBED_MODEL,
-      dims: EMBED_DIM,
+      model: modelId,
+      dims: spec.dims,
       passage: (text) => run(text, 'passage'),
       query: (text) => run(text, 'query'),
     }
