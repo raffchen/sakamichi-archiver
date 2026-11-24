@@ -16,7 +16,9 @@
   and short English queries by ~29–53 % (0.075 → 0.097–0.114), but it regresses
   member-name queries (0.72 → 0.46–0.49) and collapses Japanese queries
   (0.34 → ~0.00). Overall MRR goes *down* because the query mix is half
-  Japanese. See §5.5.
+  Japanese. See §5.5. **Script split (§5.6):** the member regression is
+  entirely the kanji half — romaji name searches actually *improve* on the EN
+  index (0.61 → 0.91); kanji name searches collapse (0.84 → 0.075).
 - **Recommended direction:** keep the Japanese index and add a **routed/hybrid**
   layer — English topical queries → translated EN index; Japanese queries and
   member-name queries → JA index. Do not wholesale-replace the JA index.
@@ -240,10 +242,32 @@ JA chunks (English expands ~2.9× in characters).
 
 **Verdict:** the translated English index is **~50% better on English queries**
 (0.1415 → 0.208–0.213) and **29–53% better on short English queries**
-(0.0750 → 0.097–0.114). But it **regresses member-name queries** (0.72 → 0.46–0.49,
-because FuguMT mangles romaji names) and, as expected, **collapses Japanese
-queries** (0.34 → ~0.00). Overall MRR goes *down* because the query mix is
-half Japanese.
+(0.0750 → 0.097–0.114). But it **regresses member-name queries** (0.72 → 0.46–0.49)
+and, as expected, **collapses Japanese queries** (0.34 → ~0.00). Overall MRR
+goes *down* because the query mix is half Japanese.
+
+### 5.6 Member queries split by script (post-hoc, from eval_results.json)
+
+The `member` group is 50 queries = the same 25 members queried in **romaji**
+(`en`, "Suzuka Tomita") and **Japanese** (`ja`, `富田 鈴花`), each targeting every
+post by that member. The blend above hides opposite behaviors:
+
+| member queries (n=25 each) | JA index (278m) | EN index (small-r2) | EN (149m-r2) | EN (bge-small) |
+|---|---|---|---|---|
+| **romaji** | 0.607 (R@10 80%) | **0.906** (R@10 96%) | 0.816 | 0.827 |
+| **Japanese script** | **0.840** (R@10 100%) | 0.075 (R@10 12%) | 0.103 | 0.150 |
+
+**Read:** the member "regression" is entirely the Japanese-script half. A
+romaji name search ("Kyoko Saito") is the **best-case query for the EN index**
+(0.82–0.91 MRR — the translation writes names in romaji, so romaji queries
+match romaji text; targeting *all* posts by a member also makes R@10 easy).
+What breaks on the EN index is searching a name in kanji: FuguMT replaces the
+kanji with (often wrong) romaji, so the kanji query has nothing to match
+(0.075–0.15). Conversely the JA index handles kanji perfectly (0.840) but is
+mediocre on romaji (0.607) — cross-lingual romaji↔kanji matching is the gap.
+
+So script-based routing fixes member queries too, with no re-translation:
+romaji member query → EN index, kanji member query → JA index.
 
 So the answer to "does translate→EN win?" is **only for English topical
 queries** — by ~0.03–0.04 absolute MRR, not the step change MTEB suggested.
