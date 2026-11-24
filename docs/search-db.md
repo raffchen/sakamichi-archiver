@@ -351,6 +351,29 @@ a big model is the only multi-hour step.
 - Any EN index stores ~2.9× more chunks than JA (English expansion), so plan
   ~0.5 GB of extra vectors at 384 d or ~0.9 GB at 768 d (§2).
 
+### 7.1 Incremental operation (new posts after a one-off backfill)
+
+The 3090 is a personal desktop, not 24/7 — a Gemma 4 backfill is a one-off, so
+new posts need a filler translation path on the always-on server. Measured
+volume: **~300 posts / ~330 k body chars per month** (278 posts / 277 k chars
+in the last 30 days), i.e. ~10 posts / ~11 k chars per day.
+
+| Option | Cost | Assessment |
+|---|---|---|
+| FuguMT on the server CPU (q8) | 103 cps ⇒ **~11 s/post, <1 h/month** | **recommended filler** — offline, no external dependency, measured on this box (E4) |
+| Gemma 4 upgrade on the 3090 | 258 cps ⇒ a month's backlog is **~21 min** | optional upgrade job whenever the desktop happens to be on; store `src` per translation so upgrades are targeted |
+| `googletrans` | free, but unofficial | **avoid** — scrapes Google's web endpoint (breaks on token changes / 429s), needs outbound internet + a runtime dep, and its name romanization is no better than FuguMT's |
+| Official Google Translate API | ~$4/month at this volume | viable fallback if server-side FuguMT proves painful |
+
+Design: keep translations as first-class rows (`post_chunks_en` or a
+translations table with a `src` column: `gemma4` / `fugumt`), backfill once
+with Gemma on the 3090 (resumable across desktop sessions), fill incrementally
+with FuguMT server-side, and upgrade opportunistically. Mixed-source quality
+is acceptable because names — FuguMT's weak spot — are handled by routing
+(§5.6): romaji name queries hit the EN index, kanji name queries hit the JA
+index.
+
+
 ## 8. Translation quality — models measured on the 3090
 
 Two sample sets, all greedy decoding, on the 3090. Q-set models = 40 real
