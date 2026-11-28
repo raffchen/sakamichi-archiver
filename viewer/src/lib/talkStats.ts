@@ -33,6 +33,47 @@ export interface TalkPanel {
   perMessage: boolean // false when the index served emptied message arrays
 }
 
+/* days of subscription age (first message → reference instant), min 1 —
+   shared by the panel's top-talker ranking and the per-chip pulse */
+export function subscriptionDays(first: string, toMs: number): number {
+  return Math.max(1, Math.ceil((toMs - Date.parse(first)) / 86_400_000))
+}
+
+export interface MemberPulse {
+  days: number | null // subscription age in days (needs m.first)
+  perDay: number | null // messages per subscription day
+  busiestDay: { day: string; count: number } | null // local day key 'YYYY-MM-DD'
+  last7: number | null // messages within 7 days of generated_at
+  listen: number | null // seconds of voice + video
+}
+
+/* per-chip stats for the Info panel's expanded member box. The rate uses the
+   same fair subscription-age metric as the panel's top talker; the pulse
+   rows (busiest day, last 7 days, listen/watch time) need per-message rows —
+   the rate survives emptied message arrays, the pulse doesn't (all nulls). */
+export function memberPulse(member: Member, generatedAt: string): MemberPulse {
+  const refMs = Date.parse(generatedAt) || Date.now()
+  const days = member.first ? subscriptionDays(member.first, refMs) : null
+  const perDay = days != null ? member.message_count / days : null
+  if (!member.messages.some((msg) => msg.at))
+    return { days, perDay, busiestDay: null, last7: null, listen: null }
+  const byDay = new Map<string, number>()
+  const cutoff = refMs - 7 * 86_400_000
+  let last7 = 0
+  let listen = 0
+  for (const msg of member.messages) {
+    if (!msg.at) continue
+    const k = dayKey(msg.at)
+    byDay.set(k, (byDay.get(k) ?? 0) + 1)
+    if (Date.parse(msg.at) >= cutoff) last7++
+    if ((msg.type === 'voice' || msg.type === 'video') && msg.dur) listen += msg.dur
+  }
+  let busiestDay: MemberPulse['busiestDay'] = null
+  for (const [day, count] of byDay)
+    if (!busiestDay || count > busiestDay.count) busiestDay = { day, count }
+  return { days, perDay, busiestDay, last7, listen }
+}
+
 export function talkPanel(archive: Archive): TalkPanel | null {
   const members = archive.members.filter((m) => m.message_count > 0)
   if (!members.length) return null
@@ -59,7 +100,7 @@ export function talkPanel(archive: Archive): TalkPanel | null {
   const lastMs = last ? Date.parse(last) : 0
   for (const m of members) {
     if (!m.first) continue
-    const days = Math.max(1, Math.ceil((lastMs - Date.parse(m.first)) / 86_400_000))
+    const days = subscriptionDays(m.first, lastMs)
     const perDay = m.message_count / days
     if (!top || perDay > top.perDay) top = { member: m, perDay, msgs: m.message_count, days }
   }

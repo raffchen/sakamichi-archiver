@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { rosterGroups, talkPanel } from './talkStats'
+import { memberPulse, rosterGroups, talkPanel } from './talkStats'
 import type { Archive, Member, Msg } from './types'
 
 const msg = (o: Partial<Msg>): Msg => ({
@@ -163,6 +163,56 @@ describe('talkPanel', () => {
     expect(p.last7).toBeNull()
     expect(p.listen).toBeNull()
     expect(p.topRate!.member.slug).toBe('a') // still derivable from member fields
+  })
+})
+
+describe('memberPulse', () => {
+  it('computes the same per-chip stats as the panel, scoped to one member', () => {
+    const p = memberPulse(
+      member({
+        message_count: 5,
+        counts: { voice: 1, video: 1, text: 3 },
+        first: '2026-11-01T00:00:00Z',
+        last: '2026-11-25T00:00:00Z',
+        messages: [
+          msg({ id: 1, at: '2026-11-24T23:30:00Z', type: 'voice', dur: 90 }),
+          msg({ id: 2, at: '2026-11-25T10:00:00Z', type: 'video', dur: 60 }),
+          msg({ id: 3, at: '2026-11-20T00:00:00Z' }),
+          msg({ id: 4, at: '2026-11-18T12:00:00Z' }),
+          msg({ id: 5, at: '2026-11-24T23:30:00Z' }),
+        ],
+      }),
+      '2026-11-26T00:00:00Z',
+    )
+    expect(p.days).toBe(25) // 2026-11-01 → 2026-11-26, ceil
+    expect(p.perDay).toBeCloseTo(5 / 25, 5)
+    expect(p.busiestDay).toEqual({ day: '2026-11-24', count: 2 })
+    expect(p.last7).toBe(4)
+    expect(p.listen).toBe(150)
+  })
+
+  it('keeps the rate but nulls the pulse when message rows were emptied', () => {
+    const p = memberPulse(
+      member({
+        message_count: 9,
+        first: '2026-10-01T00:00:00Z',
+        last: '2026-11-20T00:00:00Z',
+      }),
+      '2026-11-26T00:00:00Z',
+    )
+    expect(p.perDay).toBeCloseTo(9 / 56, 5) // Oct 1 → Nov 26 = 56 days
+    expect(p.busiestDay).toBeNull()
+    expect(p.last7).toBeNull()
+    expect(p.listen).toBeNull()
+  })
+
+  it('returns all nulls for a member with no first message', () => {
+    const p = memberPulse(member({ message_count: 3 }), '2026-11-26T00:00:00Z')
+    expect(p.days).toBeNull()
+    expect(p.perDay).toBeNull()
+    expect(p.busiestDay).toBeNull()
+    expect(p.last7).toBeNull()
+    expect(p.listen).toBeNull()
   })
 })
 

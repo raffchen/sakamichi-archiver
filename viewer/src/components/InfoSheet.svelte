@@ -12,7 +12,7 @@
   } from '../lib/format'
   import { disp } from '../lib/display'
   import { blogPanel, blogMonth, stackedChart } from '../lib/blogStats'
-  import { talkPanel, rosterGroups, TYPE_EMOJI } from '../lib/talkStats'
+  import { talkPanel, rosterGroups, memberPulse, TYPE_EMOJI } from '../lib/talkStats'
   import { ui } from '../lib/store.svelte'
   import { fade, slide } from 'svelte/transition'
   import { cubicOut } from 'svelte/easing'
@@ -88,6 +88,26 @@
     ]
       .filter(Boolean)
       .join('\n')
+  /* expanded-chip stats (memberPulse): subscription-age rate, most active
+     day, last-7-days volume, listen/watch time — computed only for the one
+     chip that's open, since each call walks the member's message rows */
+  const openPulse = $derived.by(() => {
+    if (!talk || !chipOpen) return null
+    const m = archive.members.find((x) => x.slug === chipOpen)
+    return m ? memberPulse(m, archive.generated_at) : null
+  })
+  /* pulse line for the open chip: parts joined so separators only render
+     when both sides exist (matches the panel's pulse lines) */
+  const chipPulse = $derived.by(() => {
+    if (!openPulse) return ''
+    const parts: string[] = []
+    if (openPulse.busiestDay)
+      parts.push(`most active ${fmtDayShort(openPulse.busiestDay.day)} — ${openPulse.busiestDay.count}`)
+    if (openPulse.last7 != null) parts.push(`${openPulse.last7} in the last 7 days`)
+    if (openPulse.listen != null && openPulse.listen >= 60)
+      parts.push(`${fmtListen(openPulse.listen)} listen/watch`)
+    return parts.join(' · ')
+  })
   /* svelte's slide animates height only; the chip detail is wider than the
      header, so it also needs the horizontal axis — slide both at once */
   function slideChip(node: HTMLElement, { duration = 180 }: { duration?: number } = {}) {
@@ -311,9 +331,12 @@
               </span>
               {#if chipOpen === m.slug}
                 <span class="cd" transition:slideChip>
-                  {m.message_count} messages<br />
+                  {m.message_count} messages{#if openPulse?.perDay != null}
+                    · {openPulse.perDay.toFixed(1)}/day over {openPulse.days}
+                    {openPulse.days === 1 ? 'day' : 'days'}{/if}<br />
                   📷 {m.counts.picture ?? 0} · 🎬 {m.counts.video ?? 0} · 🔊 {m.counts.voice ?? 0}<br />
-                  {#if m.first && m.last}{fmtDateTime(m.first)} → {fmtDateTime(m.last)}{/if}
+                  {#if m.first && m.last}{fmtDateTime(m.first)} → {fmtDateTime(m.last)}<br />{/if}
+                  {#if chipPulse}{chipPulse}{/if}
                 </span>
               {/if}
             </button>
