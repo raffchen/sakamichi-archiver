@@ -59,7 +59,7 @@
     if (!talk) return ''
     const parts: string[] = []
     if (talk.last7 != null) parts.push(`${talk.last7} in the last 7 days`)
-    if (talk.listen != null && talk.listen >= 60) parts.push(`listen/watch time ${fmtListen(talk.listen)}`)
+    if (talk.listen) parts.push(`listen/watch time ${fmtListen(talk.listen)}`)
     return parts.join(' · ')
   })
   /* compact member roster: chips by message count (desc, kana order on
@@ -96,18 +96,8 @@
     const m = archive.members.find((x) => x.slug === chipOpen)
     return m ? memberPulse(m, archive.generated_at) : null
   })
-  /* pulse line for the open chip: parts joined so separators only render
-     when both sides exist (matches the panel's pulse lines) */
-  const chipPulse = $derived.by(() => {
-    if (!openPulse) return ''
-    const parts: string[] = []
-    if (openPulse.busiestDay)
-      parts.push(`most active ${fmtDayShort(openPulse.busiestDay.day)} — ${openPulse.busiestDay.count}`)
-    if (openPulse.last7 != null) parts.push(`${openPulse.last7} in the last 7 days`)
-    if (openPulse.listen != null && openPulse.listen >= 60)
-      parts.push(`${fmtListen(openPulse.listen)} listen/watch`)
-    return parts.join(' · ')
-  })
+  /* the pulse lines render as separate rows — one stat per line reads far
+     better in a chip-sized box than a joined ' · ' run */
   /* svelte's slide animates height only; the chip detail is wider than the
      header, so it also needs the horizontal axis — slide both at once */
   function slideChip(node: HTMLElement, { duration = 180 }: { duration?: number } = {}) {
@@ -331,12 +321,16 @@
               </span>
               {#if chipOpen === m.slug}
                 <span class="cd" transition:slideChip>
-                  {m.message_count} messages{#if openPulse?.perDay != null}
-                    · {openPulse.perDay.toFixed(1)}/day over {openPulse.days}
-                    {openPulse.days === 1 ? 'day' : 'days'}{/if}<br />
-                  📷 {m.counts.picture ?? 0} · 🎬 {m.counts.video ?? 0} · 🔊 {m.counts.voice ?? 0}<br />
-                  {#if m.first && m.last}{fmtDateTime(m.first)} → {fmtDateTime(m.last)}<br />{/if}
-                  {#if chipPulse}{chipPulse}{/if}
+                  <span class="cdrow">
+                    {m.message_count} messages{#if openPulse?.perDay != null}
+                      · {openPulse.perDay.toFixed(1)}/day over {openPulse.days}
+                      {openPulse.days === 1 ? 'day' : 'days'}{/if}
+                  </span>
+                  <span class="cdrow">📷 {m.counts.picture ?? 0} · 🎬 {m.counts.video ?? 0} · 🔊 {m.counts.voice ?? 0}</span>
+                  {#if m.first && m.last}<span class="cdrow">{fmtDateTime(m.first)} → {fmtDateTime(m.last)}</span>{/if}
+                  {#if openPulse?.busiestDay}<span class="cdrow">most active {fmtDayShort(openPulse.busiestDay.day)} — {openPulse.busiestDay.count}</span>{/if}
+                  {#if openPulse?.last7 != null}<span class="cdrow">{openPulse.last7} in the last 7 days</span>{/if}
+                  {#if openPulse?.listen}<span class="cdrow">{fmtListen(openPulse.listen)} listen/watch</span>{/if}
                 </span>
               {/if}
             </button>
@@ -651,13 +645,16 @@
     gap: 6px;
   }
   .cd {
-    display: block;
+    display: flex;
+    flex-direction: column;
     margin-top: 4px;
     padding-top: 4px;
     border-top: 1px solid var(--line);
     font-size: 12px;
     color: var(--muted);
-    white-space: nowrap;
+  }
+  .cdrow {
+    display: block;
   }
   .cn {
     font-size: 13px;
