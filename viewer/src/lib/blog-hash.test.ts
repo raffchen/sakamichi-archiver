@@ -17,6 +17,8 @@ const base: BlogUrlState = {
   blogFeedPage: 1,
   blogMemberSort: 'latest',
   blogPage: 1,
+  blogGradHiddenSites: [],
+  blogHiddenGens: [],
 }
 
 describe('parseBlogHash — directory', () => {
@@ -26,6 +28,8 @@ describe('parseBlogHash — directory', () => {
       site: 'nogizaka46',
       sort: 'gen-asc',
       page: 1,
+      gradHidden: false,
+      hiddenGens: [],
       legacy: false,
     })
   })
@@ -62,6 +66,8 @@ describe('parseBlogHash — directory', () => {
       site: 'nogizaka46',
       sort: 'oldest',
       page: 2,
+      gradHidden: false,
+      hiddenGens: [],
       legacy: true,
     })
     expect(parseBlogHash('#/blog/nogizaka46/p/2', isSite)).toMatchObject({
@@ -77,6 +83,54 @@ describe('parseBlogHash — directory', () => {
     /* junk segments land on the defaults without a redirect (as before) */
     expect(parseBlogHash('#/blog/nogizaka46/junk', isSite)).toMatchObject({
       sort: 'gen-asc',
+      page: 1,
+      legacy: false,
+    })
+  })
+})
+
+describe('parseBlogHash — ⚙ filter params (directory only)', () => {
+  it('reads one gen=<n> per hidden generation and grad=hidden', () => {
+    expect(parseBlogHash('#/blog/nogizaka46?sort=oldest&gen=4&gen=5&grad=hidden&p=2', isSite)).toEqual({
+      kind: 'directory',
+      site: 'nogizaka46',
+      sort: 'oldest',
+      page: 2,
+      gradHidden: true,
+      hiddenGens: [4, 5],
+      legacy: false,
+    })
+  })
+
+  it('gen=other maps to the gen-less section (null)', () => {
+    expect(parseBlogHash('#/blog/nogizaka46?gen=other', isSite)).toMatchObject({
+      gradHidden: false,
+      hiddenGens: [null],
+    })
+    expect(parseBlogHash('#/blog/nogizaka46?gen=1&gen=other', isSite)).toMatchObject({
+      hiddenGens: [1, null],
+    })
+  })
+
+  it('junk gen values and non-hidden grad values are ignored', () => {
+    expect(parseBlogHash('#/blog/nogizaka46?gen=junk&gen=3&grad=shown', isSite)).toMatchObject({
+      gradHidden: false,
+      hiddenGens: [3],
+    })
+  })
+
+  it('duplicate gen params collapse', () => {
+    expect(parseBlogHash('#/blog/nogizaka46?gen=3&gen=3', isSite)).toMatchObject({
+      hiddenGens: [3],
+    })
+  })
+
+  it('filter params on the member/post routes are not a thing', () => {
+    /* gen/grad only ride the directory — the member list has no ⚙ menu */
+    expect(parseBlogHash('#/blog/m1?gen=4&grad=hidden', isSite)).toEqual({
+      kind: 'member',
+      member: 'm1',
+      sort: 'latest',
       page: 1,
       legacy: false,
     })
@@ -156,6 +210,41 @@ describe('blogHash — serialization', () => {
     expect(blogHash({ ...base, blogMember: 'm1' })).toBe('#/blog/m1')
   })
 
+  it('emits the ⚙ filters after the sort, before the page', () => {
+    expect(
+      blogHash({
+        ...base,
+        blogSort: 'oldest',
+        blogFeedPage: 2,
+        blogGradHiddenSites: ['nogizaka46'],
+        blogHiddenGens: ['nogizaka46:4'],
+      }),
+    ).toBe('#/blog/nogizaka46?sort=oldest&gen=4&grad=hidden&p=2')
+    expect(
+      blogHash({ ...base, blogGradHiddenSites: ['nogizaka46'], blogHiddenGens: ['nogizaka46:other'] }),
+    ).toBe('#/blog/nogizaka46?gen=other&grad=hidden')
+  })
+
+  it('emits only the current site\'s filters', () => {
+    expect(
+      blogHash({
+        ...base,
+        site: 'sakurazaka46',
+        blogGradHiddenSites: ['nogizaka46', 'sakurazaka46'],
+        blogHiddenGens: ['nogizaka46:2', 'sakurazaka46:3'],
+      }),
+    ).toBe('#/blog/sakurazaka46?gen=3&grad=hidden')
+  })
+
+  it('canonical gen order: numeric ascending, その他 last, deduped', () => {
+    expect(
+      blogHash({
+        ...base,
+        blogHiddenGens: ['nogizaka46:other', 'nogizaka46:5', 'nogizaka46:1', 'nogizaka46:5'],
+      }),
+    ).toBe('#/blog/nogizaka46?gen=1&gen=5&gen=other')
+  })
+
   it('emits ?sort= and ?p= only when non-default', () => {
     expect(blogHash({ ...base, blogSort: 'oldest', blogFeedPage: 2 })).toBe(
       '#/blog/nogizaka46?sort=oldest&p=2',
@@ -197,6 +286,10 @@ describe('round-trips', () => {
           site: s.site,
           sort: s.blogSort,
           page: s.blogFeedPage,
+          gradHidden: s.blogGradHiddenSites.includes(s.site),
+          hiddenGens: s.blogHiddenGens
+            .map((k) => (k.endsWith(':other') ? null : Number(k.split(':')[1])))
+            .filter((g) => !Number.isNaN(g)),
           legacy: false,
         })
       } else if (s.blogPost != null) {
@@ -213,13 +306,27 @@ describe('round-trips', () => {
     })
   }
 
-  it('feed (directory) states round-trip too', () => {
-    for (const s of [base, { ...base, blogSort: 'oldest' as const, blogFeedPage: 5 }]) {
+  it('feed (directory) states round-trip too, filters included', () => {
+    const states: BlogUrlState[] = [
+      base,
+      { ...base, blogSort: 'oldest', blogFeedPage: 5 },
+      {
+        ...base,
+        blogSort: 'latest',
+        blogGradHiddenSites: ['nogizaka46'],
+        blogHiddenGens: ['nogizaka46:4', 'nogizaka46:other'],
+      },
+    ]
+    for (const s of states) {
       expect(parseBlogHash(blogHash(s), isSite)).toEqual({
         kind: 'directory',
         site: s.site,
         sort: s.blogSort,
         page: s.blogFeedPage,
+        gradHidden: s.blogGradHiddenSites.includes(s.site),
+        hiddenGens: s.blogHiddenGens.map((k) =>
+          k.endsWith(':other') ? null : Number(k.split(':')[1]),
+        ),
         legacy: false,
       })
     }

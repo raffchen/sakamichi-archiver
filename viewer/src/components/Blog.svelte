@@ -9,7 +9,6 @@
     BLOG_PER_PAGE,
     genSettingKey,
     gradHiddenFor,
-    migrateHideGraduated,
     setGradHiddenFor,
     toggleGenHidden,
     toggleTheme,
@@ -24,16 +23,6 @@
   import BlogPost from './BlogPost.svelte'
 
   let { archive }: { archive: Archive } = $props()
-
-  /* one-time migration of the old all-sites "hide graduated" boolean into the
-     per-site list (needs the archive's site keys, so it waits for them) */
-  let migratedGrad = false
-  $effect(() => {
-    const sites = Object.keys(archive.sites)
-    if (migratedGrad || !sites.length) return
-    migratedGrad = true
-    migrateHideGraduated(sites)
-  })
 
   const siteKeys = $derived(Object.keys(archive.sites))
   /* generation visibility (the ⚙ menu): every gen starts shown; unchecking one

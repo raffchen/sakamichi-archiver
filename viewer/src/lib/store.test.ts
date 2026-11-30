@@ -508,6 +508,9 @@ describe('theme (dark mode preference)', () => {
 })
 
 describe('per-site graduated filter', () => {
+  /* the filter itself is URL content state now (grad=hidden on the
+     directory's address, parseHash-reconciled) — the URL side is covered in
+     blog-hash.test.ts; these pin the in-store toggle semantics */
   it('starts with every site showing graduated members', () => {
     expect(store.ui.blogGradHiddenSites).toEqual([])
     expect(store.gradHiddenFor('nogizaka46')).toBe(false)
@@ -517,96 +520,32 @@ describe('per-site graduated filter', () => {
     store.setGradHiddenFor('hinatazaka46', true)
     expect(store.gradHiddenFor('hinatazaka46')).toBe(true)
     expect(store.gradHiddenFor('nogizaka46')).toBe(false) // other site unaffected
-    expect(localStorage.getItem('sakamichi-viewer:blog-hide-graduated-sites')).toBe(
-      JSON.stringify(['hinatazaka46']),
-    )
     store.setGradHiddenFor('nogizaka46', true)
-    expect(localStorage.getItem('sakamichi-viewer:blog-hide-graduated-sites')).toBe(
-      JSON.stringify(['hinatazaka46', 'nogizaka46']),
-    )
+    expect(store.gradHiddenFor('hinatazaka46')).toBe(true)
+    expect(store.gradHiddenFor('nogizaka46')).toBe(true)
     store.setGradHiddenFor('hinatazaka46', false)
     expect(store.gradHiddenFor('hinatazaka46')).toBe(false)
     expect(store.gradHiddenFor('nogizaka46')).toBe(true) // nogi keeps its own value
   })
-
-  it('migrates the legacy all-sites boolean to every site', async () => {
-    localStorage.setItem('sakamichi-viewer:blog-hide-graduated', '1')
-    vi.resetModules()
-    store = await import('./store.svelte')
-    store.migrateHideGraduated(['nogizaka46', 'sakurazaka46', 'hinatazaka46'])
-    expect(store.ui.blogGradHiddenSites).toEqual(['nogizaka46', 'sakurazaka46', 'hinatazaka46'])
-    expect(localStorage.getItem('sakamichi-viewer:blog-hide-graduated')).toBeNull() // consumed
-    expect(localStorage.getItem('sakamichi-viewer:blog-hide-graduated-sites')).toBe(
-      JSON.stringify(['nogizaka46', 'sakurazaka46', 'hinatazaka46']),
-    )
-  })
-
-  it('migrating with the legacy toggle off clears it and hides nothing', async () => {
-    localStorage.setItem('sakamichi-viewer:blog-hide-graduated', '0')
-    vi.resetModules()
-    store = await import('./store.svelte')
-    store.migrateHideGraduated(['nogizaka46'])
-    expect(store.ui.blogGradHiddenSites).toEqual([])
-    expect(localStorage.getItem('sakamichi-viewer:blog-hide-graduated')).toBeNull()
-  })
-
-  it('migration runs once — the new key marks it done', async () => {
-    localStorage.setItem(
-      'sakamichi-viewer:blog-hide-graduated-sites',
-      JSON.stringify(['sakurazaka46']),
-    )
-    localStorage.setItem('sakamichi-viewer:blog-hide-graduated', '1') // stale legacy key
-    vi.resetModules()
-    store = await import('./store.svelte')
-    store.migrateHideGraduated(['nogizaka46', 'sakurazaka46'])
-    expect(store.ui.blogGradHiddenSites).toEqual(['sakurazaka46']) // untouched
-  })
-
-  it('restores hidden sites on load', async () => {
-    localStorage.setItem(
-      'sakamichi-viewer:blog-hide-graduated-sites',
-      JSON.stringify(['hinatazaka46']),
-    )
-    vi.resetModules()
-    store = await import('./store.svelte')
-    expect(store.gradHiddenFor('hinatazaka46')).toBe(true)
-  })
 })
 
 describe('blog generation visibility', () => {
-  it('starts with every generation shown (no hidden-gens key)', () => {
+  /* URL content state now (gen=<n> params, parseHash-reconciled) — URL side
+     covered in blog-hash.test.ts; these pin the in-store toggle semantics */
+  it('starts with every generation shown', () => {
     expect(store.ui.blogHiddenGens).toEqual([])
   })
 
-  it('toggleGenHidden hides then re-shows a generation, persisting each step', () => {
+  it('toggleGenHidden hides then re-shows a generation', () => {
     const key = store.genSettingKey('hinatazaka46', 4)
     store.toggleGenHidden(key)
     expect(store.ui.blogHiddenGens).toEqual([key])
-    expect(localStorage.getItem('sakamichi-viewer:blog-hidden-gens')).toBe(JSON.stringify([key]))
     store.toggleGenHidden(key) // back to shown
     expect(store.ui.blogHiddenGens).toEqual([])
-    expect(localStorage.getItem('sakamichi-viewer:blog-hidden-gens')).toBe('[]')
   })
 
   it('genSettingKey maps null gen to "other" (the その他 row)', () => {
     expect(store.genSettingKey('nogizaka46', null)).toBe('nogizaka46:other')
     expect(store.genSettingKey('nogizaka46', 1)).toBe('nogizaka46:1')
-  })
-
-  it('restores hidden generations on load', async () => {
-    localStorage.setItem(
-      'sakamichi-viewer:blog-hidden-gens',
-      JSON.stringify(['hinatazaka46:1', 'sakurazaka46:other']),
-    )
-    vi.resetModules()
-    store = await import('./store.svelte')
-    expect(store.ui.blogHiddenGens).toEqual(['hinatazaka46:1', 'sakurazaka46:other'])
-  })
-
-  it('corrupt persisted state falls back to none hidden', async () => {
-    localStorage.setItem('sakamichi-viewer:blog-hidden-gens', '{oops')
-    vi.resetModules()
-    store = await import('./store.svelte')
-    expect(store.ui.blogHiddenGens).toEqual([])
   })
 })

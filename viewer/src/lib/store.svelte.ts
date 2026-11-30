@@ -21,39 +21,10 @@ export const BLOG_SORT_IDS: readonly BlogSort[] = [
 /* a member's list is flat — only the two feed directions apply */
 export type MemberSort = 'latest' | 'oldest'
 
-/* legacy all-sites form of the graduated filter (boolean per device); kept
-   only to migrate the old value into the per-site list below */
-const HIDE_GRAD_KEY = 'sakamichi-viewer:blog-hide-graduated'
-/* blog directory: sites whose graduated members are hidden, persisted as a
-   list of site keys — absent = shown, so every site starts unfiltered */
-const HIDE_GRAD_SITES_KEY = 'sakamichi-viewer:blog-hide-graduated-sites'
-
-function loadGradSites(): string[] {
-  try {
-    const v: unknown = JSON.parse(localStorage.getItem(HIDE_GRAD_SITES_KEY) ?? '[]')
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
-  } catch {
-    return []
-  }
-}
-
-/* blog directory: generations hidden via the ⚙ menu, persisted as a list of
-   "site:gen" entries ("site:other" for gen-less members). Absent = shown,
-   so every generation starts checked. */
-const HIDDEN_GENS_KEY = 'sakamichi-viewer:blog-hidden-gens'
-
-function loadHiddenGens(): string[] {
-  try {
-    const v: unknown = JSON.parse(localStorage.getItem(HIDDEN_GENS_KEY) ?? '[]')
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
-  } catch {
-    return []
-  }
-}
-
-/* dark mode: a binary device preference, persisted like volume and the blog
-   settings. The index.html inline script reads the same key before first
-   paint so a reload in dark doesn't flash light. */
+/* dark mode: a binary device preference, persisted like volume. The
+   index.html inline script reads the same key before first paint so a
+   reload in dark doesn't flash light. (The blog ⚙ filters are NOT device
+   prefs anymore — they're URL content state, see blogGradHiddenSites.) */
 export type Theme = 'light' | 'dark'
 const THEME_KEY = 'sakamichi-viewer:theme'
 
@@ -111,12 +82,20 @@ export const ui = $state({
      and it rides along through prev/next via the post links so back()
      computes the page in the same ordering. */
   blogMemberSort: 'latest' as MemberSort,
-  /* directory setting: sites hiding graduated members' cards (the ⚙ menu,
-     per site). A device preference, so it persists like volume does. */
-  blogGradHiddenSites: loadGradSites(),
-  /* directory setting: hidden generations (the ⚙ menu, per site) — see
-     loadHiddenGens above. A device preference too. */
-  blogHiddenGens: loadHiddenGens(),
+  /* directory setting: sites hiding graduated members (the ⚙ menu, per
+     site). URL content state, not a device pref: the directory's address
+     carries grad=hidden, and parseHash reconciles the current site's entry
+     from it, so a shared or reloaded URL reproduces the filter. Sites other
+     than the current one keep only their in-session value (the hash effect
+     writes addresses from this state, so a site switch must not leak one
+     site's filters onto another's URL). No localStorage: a reload of a
+     bare URL starts unfiltered — the cost of shareable state. */
+  blogGradHiddenSites: [] as string[],
+  /* directory setting: hidden generations (the ⚙ menu, per site) —
+     genSettingKey entries ("<site>:<gen>", null gen → "other"), mirrored
+     to the URL as one gen=<n> param per hidden generation. Same
+     URL-backed lifecycle as blogGradHiddenSites above. */
+  blogHiddenGens: [] as string[],
   /* light/dark surfaces (index.html applies it pre-paint; App keeps it in
      sync). The per-site header colors are theme-independent for now. */
   theme: loadTheme(),
@@ -130,39 +109,13 @@ export function setGradHiddenFor(site: string, v: boolean) {
   const i = ui.blogGradHiddenSites.indexOf(site)
   if (v && i < 0) ui.blogGradHiddenSites.push(site)
   else if (!v && i >= 0) ui.blogGradHiddenSites.splice(i, 1)
-  try {
-    localStorage.setItem(HIDE_GRAD_SITES_KEY, JSON.stringify(ui.blogGradHiddenSites))
-  } catch {
-    /* private mode — the toggle just won't survive reloads */
-  }
+  /* no persistence here — App's hash effect mirrors the toggle into the
+     directory's URL (grad=hidden), which is the whole of the memory now */
 }
 
-/* one-time migration: the old all-sites boolean becomes a per-site entry for
-   every site the archive knows. Runs once the archive is loaded (the Blog
-   tab calls it with its site keys); the new key's presence marks it done. */
-export function migrateHideGraduated(sites: string[]) {
-  let legacy: string | null = null
-  try {
-    legacy = localStorage.getItem(HIDE_GRAD_KEY)
-  } catch {
-    return
-  }
-  if (legacy == null || localStorage.getItem(HIDE_GRAD_SITES_KEY) != null) return
-  try {
-    localStorage.removeItem(HIDE_GRAD_KEY)
-  } catch {}
-  if (legacy === '1') {
-    ui.blogGradHiddenSites = [...sites]
-    try {
-      localStorage.setItem(HIDE_GRAD_SITES_KEY, JSON.stringify(ui.blogGradHiddenSites))
-    } catch {
-      /* private mode — in-memory value still applies for this session */
-    }
-  }
-}
-
-/* the persisted key for one generation of one site; "other" covers members
-   with no generation (the その他 section) */
+/* the key for one generation of one site; "other" covers members with no
+   generation (the その他 section). blog-hash.ts's genOfKey is the inverse
+   (key → gen) for the URL side. */
 export function genSettingKey(site: string, gen: number | null): string {
   return `${site}:${gen ?? 'other'}`
 }
@@ -171,11 +124,8 @@ export function toggleGenHidden(key: string) {
   const i = ui.blogHiddenGens.indexOf(key)
   if (i >= 0) ui.blogHiddenGens.splice(i, 1)
   else ui.blogHiddenGens.push(key)
-  try {
-    localStorage.setItem(HIDDEN_GENS_KEY, JSON.stringify(ui.blogHiddenGens))
-  } catch {
-    /* private mode — the toggles just won't survive reloads */
-  }
+  /* no persistence — the hash effect mirrors the toggle into the URL
+     (gen=<n> per hidden generation), which is the whole of the memory */
 }
 
 export function setTheme(t: Theme) {

@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import {
     closeLightbox,
+    genSettingKey,
     getArchive,
     getMember,
     info,
@@ -195,6 +196,22 @@
         ui.blogPage = 1
         ui.blogSort = route_.sort
         ui.blogFeedPage = route_.page
+        /* the ⚙ filters are URL content state (grad=hidden, one gen=<n> per
+           hidden generation): reconcile the CURRENT site's entries with the
+           parsed params. Other sites keep their in-session values — the hash
+           effect writes addresses from this state, so a site switch must not
+           leak one site's filters onto another site's URL. Skipped when
+           nothing changed: a fresh array on every parseHash would retrigger
+           the feed fetch even when the filter didn't move. */
+        const gradSites = route_.gradHidden
+          ? [...new Set([...ui.blogGradHiddenSites, route_.site])]
+          : ui.blogGradHiddenSites.filter((s) => s !== route_.site)
+        const genKeys = [
+          ...ui.blogHiddenGens.filter((k) => !k.startsWith(route_.site + ':')),
+          ...route_.hiddenGens.map((g) => genSettingKey(route_.site, g)),
+        ]
+        if (gradSites.join() !== ui.blogGradHiddenSites.join()) ui.blogGradHiddenSites = gradSites
+        if (genKeys.join() !== ui.blogHiddenGens.join()) ui.blogHiddenGens = genKeys
       } else {
         /* where is this post link landing FROM? Read before mutating state:
            a feed view (no member, feed sort) vs the search that surfaced the
