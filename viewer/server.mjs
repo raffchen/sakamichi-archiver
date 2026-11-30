@@ -35,6 +35,15 @@ import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
 import sirv from 'sirv'
+import {
+  blogRoots,
+  blogMedia,
+  blogThumb,
+  blogLead,
+  byAt,
+  scanBlogPosts,
+  siteNeighbors,
+} from './scripts/blog-feed.mjs'
 
 const VIEWER = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(VIEWER, '..')
@@ -1020,58 +1029,6 @@ const app = http.createServer(async (req, res) => {
   // --- blog posts (tools/grab-blog.py output) — bodies stay on disk and are
   //     fetched lazily: the list strips content to a plain-text lead, the
   //     detail endpoint returns the full HTML for one post
-  /* strip tags for the two-line lead. Official blog posts embed mail-app CSS
-     (p.p1 {margin: ...}) inside <style> blocks — drop block CONTENT first or
-     every lead would start with CSS (same rule as build-index's stripHtml) */
-  const blogLead = (html) =>
-    html
-      ? html
-          .replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
-          .replace(/<[^>]*>/g, ' ')
-          .replace(/&[a-z#0-9]+;/gi, ' ')
-          .replace(/\s+/g, ' ')
-          .trim()
-          .slice(0, 140)
-      : null
-
-  // /api/blog — the official app's "sort by upload time" view: the newest
-  // posts across EVERY archived member in one feed. ?site=<key> filters to
-  // one site, ?limit= caps the response (default 60, max 200), ?order=asc
-  // flips to oldest-first, ?exclude=<key,key,…> drops whole members (the
-  // viewer's hide-graduated / hide-generation settings are client-side
-  // state the DB doesn't know — without it, oldest-first would return only
-  // hidden members' posts and the client filter would empty the list).
-  // Reads each member's _blogs.json (small files; directory metadata only,
-  // no bodies).
-  /* blog member dirs live at media/<site>/blogs/<key>/blog (group-first
-     layout); the legacy flat tree media/blogs/<key> is still honored so the
-     server works before and after a migration. blogMedia() builds /media URLs
-     that match wherever the member's dir physically is. */
-  const blogRoots = () => {
-    const roots = []
-    try {
-      for (const d of fs.readdirSync(MEDIA, { withFileTypes: true }))
-        if (d.isDirectory() && d.name !== 'blogs' && !d.name.startsWith('.'))
-          roots.push({ root: path.join(MEDIA, d.name, 'blogs'), site: d.name })
-    } catch {}
-    roots.push({ root: path.join(MEDIA, 'blogs'), site: null }) // legacy flat tree
-    return roots.filter((r) => fs.existsSync(r.root))
-  }
-  const blogMedia = (site, key, rest) =>
-    site
-      ? `/media/${site}/blogs/${encodeURIComponent(key)}/blog/${rest}`
-      : `/media/blogs/${encodeURIComponent(key)}/blog/${rest}`
-  /* square card crops live under public/thumbs/blog/<key>/ (build-index
-     generates them alongside the chat grid thumbs). build-index's thumbName()
-     must stay in sync — files/<n>.<ext> -> <n>.jpg. */
-  const blogThumbName = (t) => {
-    const base = t.split('?')[0].split('/').pop() ?? ''
-    const i = base.lastIndexOf('.')
-    return (i > 0 ? base.slice(0, i) : base) + '.jpg'
-  }
-  const blogThumb = (key, t) =>
-    `/thumbs/blog/${encodeURIComponent(key)}/${encodeURIComponent(blogThumbName(t))}`
-
   /* /thumbs/blog/<key>/<name>.jpg can 404 while the thumb pipeline hasn't
      caught up (--no-thumbs, no ffmpeg, brand-new post before a re-index) —
      fall back to the archived original so cards keep rendering. thumbName
@@ -1085,7 +1042,7 @@ const app = http.createServer(async (req, res) => {
       const stem = parts[4].replace(/\.jpg$/i, '')
       if (!stem || stem.includes('..')) return next2()
       const fold = (w) => w.normalize('NFKC').replace(/\uFA11/g, '\u5D0E')
-      for (const { root, site } of blogRoots()) {
+      for (const { root, site } of blogRoots(MEDIA)) {
         const dir = fs.existsSync(path.join(root, parts[3]))
           ? parts[3]
           : fs.readdirSync(root).find((d) => fold(d) === fold(parts[3]))
@@ -1157,33 +1114,8 @@ const app = http.createServer(async (req, res) => {
       feed = null // corrupt DB / missing member dir — fall back below
     }
     if (feed) return sendJson(res, 200, { posts: feed, total: feedTotal })
-    const posts = []
-    for (const { root, site: rootSite } of blogRoots()) {
-      for (const key of fs.readdirSync(root)) {
-        let state = null
-        try {
-          state = JSON.parse(fs.readFileSync(path.join(root, key, 'blog', '_blogs.json'), 'utf8'))
-        } catch {}
-        if (!state?.entries?.length) continue
-        if (site && (state.site ?? rootSite ?? '') !== site) continue
-        if (exclude.has(key)) continue // whole member hidden — skip their file entirely
-        for (const e of state.entries)
-          posts.push({
-            key,
-            member: state.member ?? key.replace(/_/g, ' '),
-            site: state.site ?? rootSite ?? null,
-            id: e.id,
-            title: e.title,
-            at: e.at,
-            thumbnail: e.thumbnail ? blogMedia(rootSite, key, e.thumbnail) : null,
-            thumb: e.thumbnail ? blogThumb(key, e.thumbnail) : null,
-            lead: blogLead(e.content),
-          })
-      }
-    }
-    // "YYYY/MM/DD HH:mm:ss" sorts lexicographically
-    const desc = q.get('order') !== 'asc'
-    posts.sort((a, b) => (a.at < b.at ? (desc ? 1 : -1) : a.at > b.at ? (desc ? -1 : 1) : 0))
+    const posts = scanBlogPosts({ media: MEDIA, site, exclude })
+    posts.sort(byAt(q.get('order') !== 'asc'))
     return sendJson(res, 200, { posts: posts.slice(offset, offset + limit), total: posts.length })
   }
 
@@ -1196,7 +1128,7 @@ const app = http.createServer(async (req, res) => {
     const fold = (s) => s.normalize('NFKC').replace(/\uFA11/g, '\u5D0E')
     // resolve the member across site-scoped trees first, legacy flat tree last
     const found = (() => {
-      for (const { root, site } of blogRoots()) {
+      for (const { root, site } of blogRoots(MEDIA)) {
         if (fs.existsSync(path.join(root, key))) return { root, dir: key, site }
         const hit = fs.readdirSync(root).find((d) => fold(d) === fold(key))
         if (hit) return { root, dir: hit, site }
@@ -1227,21 +1159,65 @@ const app = http.createServer(async (req, res) => {
       const list = state.entries ?? []
       const idx = list.findIndex((e) => String(e.id) === parts[1])
       if (idx < 0) return sendJson(res, 404, { error: 'no such post' })
+      const entry = {
+        ...list[idx],
+        content: prefixLocal(list[idx].content, dir),
+        lead: blogLead(list[idx].content),
+      }
+      /* scope=site — the cross-member feed context: prev/next (and rank)
+         are computed across the WHOLE site's posts in the requested order,
+         honoring the same ?exclude= member list the feed list route uses,
+         so a post opened from the newest/oldest feed walks THAT feed
+         instead of chaining within its own author. Neighbors follow the
+         feed's reading order (asc: next = newer; desc: next = older).
+         Falls back to the member-scope chain below when the post can't be
+         placed in the feed (stale DB + files, or its member excluded), so
+         navigation never dead-ends. site is the physical dir's site; a
+         legacy flat-tree member (site null) reads the all-sites feed. */
+      if (q.get('scope') === 'site') {
+        const exclude = new Set(
+          (q.get('exclude') ?? '')
+            .split(',')
+            .filter(Boolean)
+            .map(decodeURIComponent),
+        )
+        const nb = siteNeighbors({
+          db: getFeedDb(),
+          media: MEDIA,
+          site: found.site,
+          key: dir, // physical dir name — matches rows/DB member_key
+          id: parts[1],
+          order: q.get('order') === 'asc' ? 'asc' : 'desc',
+          exclude,
+        })
+        if (nb)
+          return sendJson(res, 200, {
+            key,
+            member: state.member,
+            site: state.site ?? found.site,
+            scope: 'site',
+            rank: nb.rank,
+            entry,
+            prev: nb.prev,
+            next: nb.next,
+          })
+      }
       const stub = (e) => (e ? { id: String(e.id), title: e.title } : null)
-      /* rank = 0-based position in the ORDERING THE VIEWER IS READING
-         (?order=asc → oldest-first index, default newest-first) — the
-         viewer derives the back-to-list page from it, so the rank must
-         match the list sort the user came from */
+      /* member scope (default): rank = 0-based position in the ORDERING THE
+         VIEWER IS READING (?order=asc → oldest-first index, default
+         newest-first) — the viewer derives the back-to-list page from it,
+         so the rank must match the list sort the user came from */
       const rank = q.get('order') === 'asc' ? idx : list.length - 1 - idx
       return sendJson(res, 200, {
         key,
         member: state.member,
         site: state.site ?? found.site,
+        scope: 'member',
         /* 0-based position in the requested ordering — the viewer derives
            the back-to-list page from it (page size is a client setting, and
            the post URL never carries a page number) */
         rank,
-        entry: { ...list[idx], content: prefixLocal(list[idx].content, dir), lead: blogLead(list[idx].content) },
+        entry,
         prev: stub(list[idx - 1]), // older post (file is oldest-first)
         next: stub(list[idx + 1]), // newer post
       })
