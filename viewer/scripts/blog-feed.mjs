@@ -115,14 +115,20 @@ export function scanBlogPosts({ media, site, exclude }) {
 
 /* neighbors (and 0-based rank) for one post within an already-ordered row
    list. `rows` is in READING order — the order the feed is being read in —
-   and prev/next follow it: asc (oldest-first) next = newer, desc
-   (newest-first) next = older, so the buttons always advance through the
-   feed the way it's being read. Null when the post isn't in the list. */
-export function feedNeighbors(rows, key, id) {
+   and rank is the position in it. prev/next are CHRONOLOGICAL regardless of
+   the reading order (prev = older, next = newer), matching the member scope
+   so 前の投稿 (older, left) and 次の投稿 (newer, right) mean the same
+   thing in every view — a newest-first feed just numbers rank the other
+   way. Stubs carry the owning member's key: a chained post URL needs it
+   (the detail route resolves id within ONE member's file). Null when the
+   post isn't in the list. */
+export function feedNeighbors(rows, key, id, order = 'desc') {
   const idx = rows.findIndex((r) => r.key === key && String(r.id) === String(id))
   if (idx < 0) return null
-  const stub = (r) => (r ? { id: String(r.id), title: r.title ?? null } : null)
-  return { rank: idx, prev: stub(rows[idx - 1]), next: stub(rows[idx + 1]) }
+  const older = order === 'asc' ? rows[idx - 1] : rows[idx + 1]
+  const newer = order === 'asc' ? rows[idx + 1] : rows[idx - 1]
+  const stub = (r) => (r ? { id: String(r.id), key: r.key, title: r.title ?? null } : null)
+  return { rank: idx, prev: stub(older), next: stub(newer) }
 }
 
 /* one feed page from the posts table (the DB path behind siteNeighbors) */
@@ -144,13 +150,13 @@ function dbFeedRows(db, { site, exclude, order }) {
 export function siteNeighbors({ db, media, site, key, id, order, exclude }) {
   if (db) {
     try {
-      const hit = feedNeighbors(dbFeedRows(db, { site, exclude, order }), key, id)
+      const hit = feedNeighbors(dbFeedRows(db, { site, exclude, order }), key, id, order)
       if (hit) return hit
     } catch {} // corrupt DB — fall back to the file scan
   }
   try {
     const rows = scanBlogPosts({ media, site, exclude })
-    return feedNeighbors(rows.sort(byAt(order !== 'asc')), key, id)
+    return feedNeighbors(rows.sort(byAt(order !== 'asc')), key, id, order)
   } catch {
     return null
   }

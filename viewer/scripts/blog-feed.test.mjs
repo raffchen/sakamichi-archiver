@@ -121,20 +121,32 @@ describe('feedNeighbors', () => {
     { key: 'memberB', id: '201', title: 'B1' },
     { key: 'memberA', id: 102, title: 'A2' },
   ]
-  it('rank is the 0-based position; prev/next follow the rows (reading) order across members', () => {
-    expect(feedNeighbors(rows, 'memberB', '201')).toEqual({
+  it('rank is the 0-based reading-order position; prev/next are chronological with the owner key', () => {
+    /* rows are in asc reading order: memberB/201 sits between 101 (older)
+       and 102 (newer) — prev/next say so and name each post's member */
+    expect(feedNeighbors(rows, 'memberB', '201', 'asc')).toEqual({
       rank: 1,
-      prev: { id: '101', title: 'A1' },
-      next: { id: '102', title: 'A2' },
+      prev: { id: '101', key: 'memberA', title: 'A1' },
+      next: { id: '102', key: 'memberA', title: 'A2' },
+    })
+  })
+  it('prev/next stay chronological when the rows are in desc (newest-first) order', () => {
+    /* same rows reversed: rank flips with the reading order, but prev is
+       still the OLDER post and next the NEWER — 前の投稿/次の投稿 mean the
+       same thing whatever sort the feed was read in */
+    expect(feedNeighbors([...rows].reverse(), 'memberB', '201', 'desc')).toEqual({
+      rank: 1,
+      prev: { id: '101', key: 'memberA', title: 'A1' },
+      next: { id: '102', key: 'memberA', title: 'A2' },
     })
   })
   it('ends of the list get null neighbors; ids match across number/string', () => {
-    expect(feedNeighbors(rows, 'memberA', '101')).toEqual({
+    expect(feedNeighbors(rows, 'memberA', '101', 'asc')).toEqual({
       rank: 0,
       prev: null,
-      next: { id: '201', title: 'B1' },
+      next: { id: '201', key: 'memberB', title: 'B1' },
     })
-    expect(feedNeighbors(rows, 'memberA', '102').next).toBe(null)
+    expect(feedNeighbors(rows, 'memberA', '102', 'asc').next).toBe(null)
   })
   it('unknown post → null (caller falls back)', () => {
     expect(feedNeighbors(rows, 'memberA', '999')).toBe(null)
@@ -143,7 +155,7 @@ describe('feedNeighbors', () => {
 })
 
 describe('siteNeighbors', () => {
-  it('DB path: neighbors cross members in the feed order; exclude respected; direction follows order', () => {
+  it('DB path: neighbors cross members, chronological in both orders; exclude respected', () => {
     const media = mediaTree()
     const db = feedDb(path.join(media, 'db.sqlite'), [
       { key: 'memberA', id: '101', title: 'A1', at: '2025/01/01 09:00:00', member: 'memberA', site: 'sakurazaka46' },
@@ -151,7 +163,7 @@ describe('siteNeighbors', () => {
       { key: 'memberA', id: '102', title: 'A2', at: '2025/02/01 09:00:00', member: 'memberA', site: 'sakurazaka46' },
       { key: 'memberC', id: '301', title: 'C1', at: '2025/02/10 08:00:00', member: 'memberC', site: 'nogizaka46' },
     ])
-    // oldest-first: next = newer, across members
+    // oldest-first: rank 0, next = the newer post across members
     expect(
       siteNeighbors({
         db,
@@ -162,8 +174,9 @@ describe('siteNeighbors', () => {
         order: 'asc',
         exclude: new Set(),
       }),
-    ).toEqual({ rank: 0, prev: null, next: { id: '201', title: 'B1' } })
-    // newest-first: next = OLDER (the reading order of a newest-first feed)
+    ).toEqual({ rank: 0, prev: null, next: { id: '201', key: 'memberB', title: 'B1' } })
+    // newest-first: same chronological chain, only the rank flips — prev
+    // is STILL the older post (matching the member scope's 前の投稿)
     expect(
       siteNeighbors({
         db,
@@ -174,7 +187,7 @@ describe('siteNeighbors', () => {
         order: 'desc',
         exclude: new Set(),
       }),
-    ).toEqual({ rank: 0, prev: null, next: { id: '201', title: 'B1' } })
+    ).toEqual({ rank: 0, prev: { id: '201', key: 'memberB', title: 'B1' }, next: null })
     // excluded member's posts vanish from the chain
     expect(
       siteNeighbors({
@@ -186,7 +199,7 @@ describe('siteNeighbors', () => {
         order: 'asc',
         exclude: new Set(['memberB']),
       }),
-    ).toEqual({ rank: 1, prev: { id: '101', title: 'A1' }, next: null })
+    ).toEqual({ rank: 1, prev: { id: '101', key: 'memberA', title: 'A1' }, next: null })
     // site filter keeps other sites' posts out
     expect(
       siteNeighbors({
@@ -220,7 +233,7 @@ describe('siteNeighbors', () => {
       exclude: new Set(),
     })
     db.close() // release the handle before afterEach's rmSync (Windows locks)
-    expect(nb).toEqual({ rank: 4, prev: { id: '202', title: 'B2' }, next: null })
+    expect(nb).toEqual({ rank: 4, prev: { id: '202', key: 'memberB', title: 'B2' }, next: null })
   })
   it('no DB at all: pure file-scan path', () => {
     const media = mediaTree()
@@ -234,7 +247,7 @@ describe('siteNeighbors', () => {
         order: 'asc',
         exclude: new Set(),
       }),
-    ).toEqual({ rank: 1, prev: { id: '101', title: 'A1' }, next: { id: '102', title: 'A2' } })
+    ).toEqual({ rank: 1, prev: { id: '101', key: 'memberA', title: 'A1' }, next: { id: '102', key: 'memberA', title: 'A2' } })
   })
   it('corrupt DB falls back to the file scan', () => {
     const media = mediaTree()
@@ -254,7 +267,7 @@ describe('siteNeighbors', () => {
       exclude: new Set(),
     })
     handle?.close()
-    expect(nb).toEqual({ rank: 3, prev: { id: '102', title: 'A2' }, next: { id: '103', title: 'A3' } })
+    expect(nb).toEqual({ rank: 3, prev: { id: '102', key: 'memberA', title: 'A2' }, next: { id: '103', key: 'memberA', title: 'A3' } })
   })
   it('post unplaceable (member excluded) → null, so the route can fall back to member scope', () => {
     const media = mediaTree()
@@ -289,6 +302,6 @@ describe('siteNeighbors', () => {
         order: 'asc',
         exclude: new Set(),
       }),
-    ).toEqual({ rank: 4, prev: { id: '102', title: 'A2' }, next: { id: '202', title: 'B2' } })
+    ).toEqual({ rank: 4, prev: { id: '102', key: 'memberA', title: 'A2' }, next: { id: '202', key: 'memberB', title: 'B2' } })
   })
 })

@@ -24,13 +24,18 @@
      the member list is paginated (25/page), so a post view can't chain
      from it across page boundaries (ids are strings on the wire,
      ui.blogPost is a number — openBlog accepts both) */
-  let nav = $state<{ prev: { id: string; title: string | null } | null; next: { id: string; title: string | null } | null } | null>(null)
+  type NavStub = { id: string; title: string | null; key?: string }
+  let nav = $state<{ prev: NavStub | null; next: NavStub | null } | null>(null)
 
   /* the footer's prev/next carry the SAME context the post itself was
      opened with — blogHash re-serializes the state with the target post
      id, so a chained link keeps its listing (from= and everything it
      implies) and the chain's back target stays put */
-  const navHref = (id: string) => blogHash({ ...ui, blogPost: Number(id) })
+  /* Site-scope stubs also carry the owning member's key — a chained post
+     URL must name the TARGET post's member, or the detail route would
+     look for its id in the current member's file and 404. */
+  const navHref = (stub: NavStub) =>
+    blogHash({ ...ui, blogMember: stub.key ?? key, blogPost: Number(stub.id) })
 
   $effect(() => {
     entry = null
@@ -39,10 +44,11 @@
     screen?.scrollTo(0, 0) // a chained post opens at the top, like a fresh tap
     /* the URL's from= (mirrored in ui.blogPostFrom) picks the chain context: a
        feed-origin post asks the site-scope route — prev/next walk the
-       whole site's feed in its READING order (asc: next = newer), with
-       the ⚙ filters riding as exclude= (the same mapping the feed list
-       fetch uses). Member/search origins keep the author-scoped chain in
-       the member list's order. */
+       whole site's feed chronologically (prev = older, next = newer, the
+       same convention the member scope follows) with the ⚙ filters
+       riding as exclude= (the same mapping the feed list fetch uses).
+       Member/search origins keep the author-scoped chain in the member
+       list's order. */
     const inFeed = ui.blogPostFrom === 'feed'
     const site = archive.blogs?.members.find((b) => b.key === key)?.site
     const gradHidden = inFeed && site ? ui.blogGradHiddenSites.includes(site) : false
@@ -65,7 +71,7 @@
     const qs = qp.toString()
     fetch(`/api/blog/${encodeURIComponent(key)}/${postId}${qs ? '?' + qs : ''}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then((d: { entry: BlogEntry; prev: { id: string; title: string | null } | null; next: { id: string; title: string | null } | null }) => {
+      .then((d: { entry: BlogEntry; prev: NavStub | null; next: NavStub | null }) => {
         entry = d.entry
         nav = d
       })
@@ -125,7 +131,7 @@
     {#if nav && (nav.prev || nav.next)}
       <nav class="bp-nav" aria-label="post navigation">
         {#if nav.prev}
-          <a class="bp-nav-btn" href={navHref(nav.prev.id)}>
+          <a class="bp-nav-btn" href={navHref(nav.prev)}>
             <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
             <span class="txt">
               <span class="lbl">前の投稿</span>
@@ -136,7 +142,7 @@
           <span></span>
         {/if}
         {#if nav.next}
-          <a class="bp-nav-btn right" href={navHref(nav.next.id)}>
+          <a class="bp-nav-btn right" href={navHref(nav.next)}>
             <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
             <span class="txt">
               <span class="lbl">次の投稿</span>

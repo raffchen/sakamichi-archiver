@@ -1165,15 +1165,19 @@ const app = http.createServer(async (req, res) => {
         lead: blogLead(list[idx].content),
       }
       /* scope=site — the cross-member feed context: prev/next (and rank)
-         are computed across the WHOLE site's posts in the requested order,
-         honoring the same ?exclude= member list the feed list route uses,
-         so a post opened from the newest/oldest feed walks THAT feed
-         instead of chaining within its own author. Neighbors follow the
-         feed's reading order (asc: next = newer; desc: next = older).
-         Falls back to the member-scope chain below when the post can't be
-         placed in the feed (stale DB + files, or its member excluded), so
-         navigation never dead-ends. site is the physical dir's site; a
-         legacy flat-tree member (site null) reads the all-sites feed. */
+         are computed across the WHOLE site's posts, honoring the same
+         ?exclude= member list the feed list route uses, so a post opened
+         from the feed walks THAT feed instead of chaining within its own
+         author. prev/next are chronological in every scope (prev = older,
+         next = newer — the same convention the member chain follows, so
+         前の投稿/次の投稿 keep their meaning across views); only rank is
+         reading-order (?order=asc → oldest-first position). Stubs carry
+         the owning member's key — the viewer needs it to build the
+         chained post URL. Falls back to the member-scope chain below when
+         the post can't be placed in the feed (stale DB + files, or its
+         member excluded), so navigation never dead-ends. site is the
+         physical dir's site; a legacy flat-tree member (site null) reads
+         the all-sites feed. */
       if (q.get('scope') === 'site') {
         const exclude = new Set(
           (q.get('exclude') ?? '')
