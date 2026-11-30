@@ -1,20 +1,21 @@
 import { BLOG_SORT_IDS, type BlogPostFrom, type BlogSort, type MemberSort } from './store.svelte'
 
 /* Blog tab URL forms — hash query params (docs/blog-feed-navigation.md §2):
-     directory + cross-member feed:  #/blog/<site>?sort=<id>&gen=<n>&grad=hidden&p=<n>
+     directory + cross-member feed:  #/blog/<site>?sort=<id>&hide=<gens>&grad=hidden&p=<n>
      member post list:               #/blog/<key>?sort=<id>&p=<n>
      post detail:                    #/blog/<key>?…listing params…&post=<id>&from=<route>
    Bare = defaults: the directory's gen-asc, the member list's latest, page 1,
    every generation and graduated member shown — a param is in the URL only
    when it isn't the default, so params compose instead of multiplying route
    shapes. The ⚙ filters are content state wherever the feed context rides:
-   one gen=<n> param per hidden generation ('other' = the gen-less section)
+   one hide=<gens> comma list (a hidden generation per value; 'other' = the
+   gen-less section)
    and grad=hidden for the graduated toggle, scoped to the site the URL names
    (directly, for the directory; via the post's member, for feed posts).
    A post URL embeds the listing it was opened FROM, so prev/next and the
    back target derive from the address alone:
      member list → ?sort=&p=&post=<id>          (the list's sort and page)
-     feed        → ?sort=&gen=&grad=&p=&post=<id>&from=feed
+     feed        → ?sort=&hide=&grad=&p=&post=<id>&from=feed
                                                  (the feed's sort is ALWAYS
                                                  explicit — a bare #/blog/<site>
                                                  parses as the gen-asc grid)
@@ -73,19 +74,16 @@ function posPage(v: string | null): number | null {
   return Number.isFinite(n) && n >= 1 ? Math.floor(n) : null
 }
 
-/* the ⚙ filter params: one gen=<n> param per hidden generation ('other' =
-   the gen-less section), grad=hidden for the graduated toggle. Absent =
-   shown; junk values are ignored, duplicates collapse. Shared by the
+/* the ⚙ filter params: hide=<gens> — one comma list, a hidden generation
+   per value ('other' = the gen-less section), grad=hidden for the
+   graduated toggle. Absent = shown; junk values are ignored, duplicates
+   collapse. The old one-param-per-gen gen=<n> form still PARSES (links
+   shared before the rename) but is never emitted. Shared by the
    directory route and the feed-context post URL. */
 function qGens(qs: URLSearchParams): (number | null)[] {
-  return [
-    ...new Set(
-      qs
-        .getAll('gen')
-        .map((v) => (v === 'other' ? null : /^\d+$/.test(v) ? Number(v) : undefined))
-        .filter((g): g is number | null => g !== undefined),
-    ),
-  ]
+  const parse = (v: string) => (v === 'other' ? null : /^\d+$/.test(v) ? Number(v) : undefined)
+  const raw = qs.has('hide') ? (qs.get('hide') ?? '').split(',') : qs.getAll('gen')
+  return [...new Set(raw.map(parse).filter((g): g is number | null => g !== undefined))]
 }
 
 /* parse a #/blog hash into its route. isSite says whether a slug names a
@@ -188,12 +186,12 @@ function genOfKey(site: string, key: string): number | null | undefined {
   return /^\d+$/.test(v) ? Number(v) : undefined
 }
 
-/* the ⚙ filter params for a site (gen=<n> per hidden generation, then
-   grad=hidden) — shared by the directory URL and the feed-context post URL.
-   Hidden gens emit in a canonical order (numeric ascending, その他 last,
-   deduped) so a shared URL doesn't depend on toggle order. */
+/* the ⚙ filter params for a site (hide=<gens> comma list, then grad=hidden)
+   — shared by the directory URL and the feed-context post URL. Hidden gens
+   emit in a canonical order (numeric ascending, その他 last, deduped) so a
+   shared URL doesn't depend on toggle order. */
 function filterParams(s: BlogUrlState): string[] {
-  const ps: string[] = []
+  const vals: string[] = []
   const seen = new Set<string>()
   for (const g of s.blogHiddenGens
     .map((k) => genOfKey(s.site, k))
@@ -202,9 +200,11 @@ function filterParams(s: BlogUrlState): string[] {
     const v = g === null ? 'other' : String(g)
     if (!seen.has(v)) {
       seen.add(v)
-      ps.push(`gen=${v}`)
+      vals.push(v)
     }
   }
+  const ps: string[] = []
+  if (vals.length) ps.push(`hide=${vals.join(',')}`)
   if (s.blogGradHiddenSites.includes(s.site)) ps.push('grad=hidden')
   return ps
 }

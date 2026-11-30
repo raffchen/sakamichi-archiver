@@ -64,8 +64,8 @@ Hash routes, so Back / reload / pasting a link all work:
 #/blog-member-search/<member-key>  one member's blog posts only (back returns to their list)
 #/blog                             → rewritten to #/blog/<current-site>
 #/blog/<site-key>                  Blog directory for a site (e.g. #/blog/sakurazaka46);
-                                   ?sort=<id>&p=<n> for the feed sorts, ?gen=<n> per hidden
-                                   generation + grad=hidden for the ⚙ filters (shareable)
+                                   ?sort=<id>&p=<n> for the feed sorts, ?hide=<gens> (comma
+                                   list) + grad=hidden for the ⚙ filters (shareable)
 #/blog/<member-key>                one member's blog post list (?sort=&p=)
 #/blog/<member-key>?…&post=<id>    one blog post (deep-linkable) — the URL embeds the
                                    listing it was opened from (sort/page/filters, plus
@@ -196,7 +196,7 @@ a bottom player bar (leaving the tab stops playback)
   generation order, flat by name, or the cross-member posts feed
   (`/api/blog?site=&limit=&order=`). Site switcher pills; the directory URL
   carries the site and its view state — sort, feed page, and the ⚙ filter
-  settings (`gen=<n>` per hidden generation, `grad=hidden`) — so a filtered
+  settings (`hide=<gens>` comma list, `grad=hidden`) — so a filtered
   feed is a shareable URL, not a per-device preference. Member view is a
   thumbnail post list (pink title, two-line lead, stamp) with a
   `search <member>'s blog posts` bar that opens the member-scoped search.

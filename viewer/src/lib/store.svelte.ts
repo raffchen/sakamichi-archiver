@@ -90,7 +90,7 @@ export const ui = $state({
   blogGradHiddenSites: [] as string[],
   /* directory setting: hidden generations (the ⚙ menu, per site) —
      genSettingKey entries ("<site>:<gen>", null gen → "other"), mirrored
-     to the URL as one gen=<n> param per hidden generation. Same
+     to the URL as one hide=<gens> comma list. Same
      URL-backed lifecycle as blogGradHiddenSites above. */
   blogHiddenGens: [] as string[],
   /* light/dark surfaces (index.html applies it pre-paint; App keeps it in

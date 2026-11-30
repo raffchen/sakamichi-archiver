@@ -240,7 +240,7 @@
           if (ui.blogPostFrom !== route_.from) ui.blogPostFrom = route_.from
           /* a deep link names the member — adopt their site so the theme
              and the ⚙ filter scope match. The ⚙ filters are content state
-             ONLY on the feed-context URL (gen=/grad=) — reconcile them
+             ONLY on the feed-context URL (hide=/grad=) — reconcile them
              against the member's site, exactly like the directory branch.
              The member/search forms carry no filter params and must not
              touch the state: absent ≠ defaults there, the filters simply
