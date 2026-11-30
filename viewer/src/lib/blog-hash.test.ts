@@ -214,11 +214,11 @@ describe('parseBlogHash — member list and post', () => {
       legacy: false,
     })
     /* search form: search state isn't addressable — nothing but from= */
-    expect(parseBlogHash('#/blog/m1?post=123&from=search', isSite)).toMatchObject({
+    expect(parseBlogHash('#/blog/m1?post=123&from=blog-search', isSite)).toMatchObject({
       kind: 'post',
       sort: 'latest',
       page: 1,
-      from: 'search',
+      from: 'blog-search',
       gradHidden: false,
       hiddenGens: [],
     })
@@ -226,6 +226,7 @@ describe('parseBlogHash — member list and post', () => {
 
   it('junk from= is ignored; junk post= falls back to the member list', () => {
     expect(parseBlogHash('#/blog/m1?post=123&from=junk', isSite)).toMatchObject({ from: null })
+    expect(parseBlogHash('#/blog/m1?post=123&from=search', isSite)).toMatchObject({ from: null }) // legacy value, no route
     expect(parseBlogHash('#/blog/m1?post=abc', isSite)).toEqual({
       kind: 'member',
       member: 'm1',
@@ -327,7 +328,7 @@ describe('blogHash — serialization', () => {
         blogPost: 123,
         blogMemberSort: 'oldest',
         blogPage: 2,
-        blogPostFrom: { kind: 'member' },
+        blogPostFrom: null,
       }),
     ).toBe('#/blog/m1?sort=oldest&p=2&post=123')
     /* search form: just from=search */
@@ -336,9 +337,9 @@ describe('blogHash — serialization', () => {
         ...base,
         blogMember: 'm1',
         blogPost: 123,
-        blogPostFrom: { kind: 'search', scope: 'blog' },
+        blogPostFrom: 'blog-search',
       }),
-    ).toBe('#/blog/m1?post=123&from=search')
+    ).toBe('#/blog/m1?post=123&from=blog-search')
     /* feed form: the feed's sort is ALWAYS explicit, with its ⚙ filters and page */
     expect(
       blogHash({
@@ -349,7 +350,7 @@ describe('blogHash — serialization', () => {
         blogFeedPage: 2,
         blogGradHiddenSites: ['nogizaka46'],
         blogHiddenGens: ['nogizaka46:4'],
-        blogPostFrom: { kind: 'feed' },
+        blogPostFrom: 'feed',
       }),
     ).toBe('#/blog/m1?sort=oldest&gen=4&grad=hidden&p=2&post=123&from=feed')
   })
@@ -363,7 +364,7 @@ describe('round-trips', () => {
     { ...base, blogSort: 'name-desc', blogFeedPage: 2 },
     { ...base, blogMember: '煤_藤原_42' },
     { ...base, blogMember: '煤_藤原_42', blogMemberSort: 'oldest', blogPage: 3 },
-    { ...base, blogMember: 'm1', blogPost: 42, blogMemberSort: 'oldest', blogPostFrom: { kind: 'member' } },
+    { ...base, blogMember: 'm1', blogPost: 42, blogMemberSort: 'oldest', blogPostFrom: null },
   ]
 
   for (const s of states) {
@@ -436,7 +437,7 @@ describe('round-trips', () => {
   it('post URLs round-trip all three context forms', () => {
     const cases: [BlogUrlState, string][] = [
       [
-        { ...base, blogMember: 'm1', blogPost: 5, blogPostFrom: { kind: 'member' } },
+        { ...base, blogMember: 'm1', blogPost: 5, blogPostFrom: null },
         '#/blog/m1?post=5',
       ],
       [
@@ -446,7 +447,7 @@ describe('round-trips', () => {
           blogPost: 5,
           blogMemberSort: 'oldest',
           blogPage: 3,
-          blogPostFrom: { kind: 'member' },
+          blogPostFrom: null,
         },
         '#/blog/m1?sort=oldest&p=3&post=5',
       ],
@@ -455,9 +456,9 @@ describe('round-trips', () => {
           ...base,
           blogMember: 'm1',
           blogPost: 5,
-          blogPostFrom: { kind: 'search', scope: 'blog' },
+          blogPostFrom: 'blog-search',
         },
-        '#/blog/m1?post=5&from=search',
+        '#/blog/m1?post=5&from=blog-search',
       ],
       [
         {
@@ -468,7 +469,7 @@ describe('round-trips', () => {
           blogFeedPage: 2,
           blogGradHiddenSites: ['nogizaka46'],
           blogHiddenGens: ['nogizaka46:4', 'nogizaka46:other'],
-          blogPostFrom: { kind: 'feed' },
+          blogPostFrom: 'feed',
         },
         '#/blog/m1?sort=oldest&gen=4&gen=other&grad=hidden&p=2&post=5&from=feed',
       ],
@@ -484,9 +485,9 @@ describe('round-trips', () => {
         kind: 'post',
         member: 'm1',
         post: 5,
-        sort: from.kind === 'feed' ? s.blogSort : s.blogMemberSort,
-        page: from.kind === 'feed' ? s.blogFeedPage : s.blogPage,
-        from: from.kind === 'member' ? null : from.kind,
+        sort: from === 'feed' ? s.blogSort : s.blogMemberSort,
+        page: from === 'feed' ? s.blogFeedPage : s.blogPage,
+        from,
         gradHidden: s.blogGradHiddenSites.includes(s.site),
         legacy: false,
       })

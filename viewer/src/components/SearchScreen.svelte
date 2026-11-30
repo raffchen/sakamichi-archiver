@@ -126,18 +126,15 @@
      carry everything openHit used to set by hand: parseHash's thread/blog
      branches adopt the site from the member/blog lookup, the blog branch
      drops a stale search scope, and a blog hit's post URL names the search
-     it was opened from (from=search — the scope comes from the session
-     snapshot, search state itself isn't addressable). */
+     ROUTE it was opened from (from=blog-search|blog-member-search — back()
+     navigates that route; only the query text isn't addressable). */
   const hitHref = (h: Hit) =>
     h.type === 'blog' && h.key
       ? blogHash({
           ...ui,
           blogMember: h.key,
           blogPost: Number(h.id),
-          blogPostFrom: {
-            kind: 'search',
-            scope: ui.searchScope === 'blog-member' ? 'blog-member' : 'blog',
-          },
+          blogPostFrom: ui.searchScope === 'blog-member' ? 'blog-member-search' : 'blog-search',
         })
       : h.slug
         ? `#/thread/${encodeURIComponent(h.slug)}/${h.id}`

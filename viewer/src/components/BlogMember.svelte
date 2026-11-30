@@ -42,7 +42,7 @@
   /* the row links carry THIS list's context (sort + page) in the post URL,
      so the post's prev/next chain and back target derive from the address */
   const postHref = (id: string | number) =>
-    blogHash({ ...ui, blogPost: Number(id), blogPostFrom: { kind: 'member' } })
+    blogHash({ ...ui, blogPost: Number(id), blogPostFrom: null })
 
   let entries = $state<BlogEntry[] | null>(null)
   let total = $state(0)

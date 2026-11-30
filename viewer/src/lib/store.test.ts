@@ -170,8 +170,13 @@ describe('back()', () => {
     expect(store.ui.view).toBe('thread')
   })
 
+  /* back() reads the post URL's from= off the ADDRESS (the URL owns the
+     return context) — the tests set a hash the way a click would have. */
   it('goes post detail → member post list → directory', () => {
-    store.openBlog('m1', 5)
+    location.hash = '#/blog/m1?post=5'
+    store.ui.view = 'blog'
+    store.ui.blogMember = 'm1'
+    store.ui.blogPost = 5
     store.back(null)
     expect(store.ui.view).toBe('blog')
     expect(store.ui.blogPost).toBeNull()
@@ -180,31 +185,27 @@ describe('back()', () => {
     expect(store.ui.blogMember).toBeNull()
   })
 
-  it('back from a post lands on the list page holding that post', () => {
+  it('back from a member-origin post returns to the list page the URL named', () => {
+    location.hash = '#/blog/m1?sort=oldest&p=3&post=77'
+    store.ui.view = 'blog'
     store.ui.blogMember = 'm1'
-    store.ui.blogPage = 1 // deep-link state: hash carries no page
-    store.openBlog('m1', 77)
-    store.ui.blogPostRank = 30 // 0-based, newest-first — post 31 of the list
+    store.ui.blogPage = 3 // parseHash set it from the URL's p=
+    store.ui.blogMemberSort = 'oldest'
+    store.ui.blogPost = 77
     store.back(null)
     expect(store.ui.view).toBe('blog')
     expect(store.ui.blogPost).toBeNull()
     expect(store.ui.blogMember).toBe('m1')
-    expect(store.ui.blogPage).toBe(2)
-  })
-
-  it('back from a post before the rank lands keeps the current page', () => {
-    store.ui.blogMember = 'm1'
-    store.ui.blogPage = 1
-    store.openBlog('m1', 77)
-    store.back(null)
-    expect(store.ui.blogPage).toBe(1)
+    expect(store.ui.blogPage).toBe(3) // the URL's page, no rank math
   })
 
   it('back from a feed-opened post returns to the feed at its page', () => {
+    location.hash = '#/blog/m1?sort=oldest&p=3&post=77&from=feed'
+    store.ui.view = 'blog'
     store.ui.blogSort = 'oldest'
     store.ui.blogFeedPage = 3
-    store.openBlog('m1', 77)
-    store.ui.blogPostFrom = { kind: 'feed' }
+    store.ui.blogMember = 'm1'
+    store.ui.blogPost = 77
     store.back(null)
     expect(store.ui.view).toBe('blog')
     expect(store.ui.blogPost).toBeNull()
@@ -213,10 +214,25 @@ describe('back()', () => {
     expect(store.ui.blogFeedPage).toBe(3)
   })
 
-  it('back from a search-opened post returns to that search', () => {
+  it('back from a blog-search-opened post returns to the blog search', () => {
+    location.hash = '#/blog/m1?post=77&from=blog-search'
+    store.ui.view = 'blog'
     store.ui.query = '卒業'
-    store.openBlog('m1', 77)
-    store.ui.blogPostFrom = { kind: 'search', scope: 'blog-member' }
+    store.ui.blogMember = 'm1'
+    store.ui.blogPost = 77
+    store.back(null)
+    expect(store.ui.view).toBe('search')
+    expect(store.ui.searchScope).toBe('blog')
+    expect(store.ui.blogPost).toBeNull()
+    expect(store.ui.query).toBe('卒業') // the post has no bar — nothing cleared it
+  })
+
+  it('back from a member-search-opened post returns to that member search', () => {
+    location.hash = '#/blog/m1?post=77&from=blog-member-search'
+    store.ui.view = 'blog'
+    store.ui.query = '卒業'
+    store.ui.blogMember = 'm1'
+    store.ui.blogPost = 77
     store.back(null)
     expect(store.ui.view).toBe('search')
     expect(store.ui.searchScope).toBe('blog-member')

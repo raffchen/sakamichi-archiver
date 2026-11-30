@@ -3,7 +3,7 @@ import { BLOG_SORT_IDS, type BlogPostFrom, type BlogSort, type MemberSort } from
 /* Blog tab URL forms — hash query params (docs/blog-feed-navigation.md §2):
      directory + cross-member feed:  #/blog/<site>?sort=<id>&gen=<n>&grad=hidden&p=<n>
      member post list:               #/blog/<key>?sort=<id>&p=<n>
-     post detail:                    #/blog/<key>?…listing params…&post=<id>&from=<feed|search>
+     post detail:                    #/blog/<key>?…listing params…&post=<id>&from=<route>
    Bare = defaults: the directory's gen-asc, the member list's latest, page 1,
    every generation and graduated member shown — a param is in the URL only
    when it isn't the default, so params compose instead of multiplying route
@@ -18,7 +18,9 @@ import { BLOG_SORT_IDS, type BlogPostFrom, type BlogSort, type MemberSort } from
                                                  (the feed's sort is ALWAYS
                                                  explicit — a bare #/blog/<site>
                                                  parses as the gen-asc grid)
-     search      → ?post=<id>&from=search       (search state isn't addressable)
+     search      → ?post=<id>&from=blog-search|blog-member-search
+                                                 (the search screens' route hashes
+                                                 are addressable; only the query isn't)
    Legacy path forms (#/blog/<site>/<sort>/p/<n>, #/blog/<key>/<sort>/<post>,
    …) parse to the same state with legacy: true; App's hash effect then
    rewrites them to the query form with replaceState, so an old shared link
@@ -41,15 +43,16 @@ export type BlogRoute =
       post: number
       sort: MemberSort
       page: number // the embedded listing page (the feed's when from=feed)
-      from: 'feed' | 'search' | null // absent = the member's list
+      from: BlogPostFrom | null // absent = the member's list
       gradHidden: boolean
       hiddenGens: (number | null)[]
       legacy: boolean
     }
 
 /* the fields of ui that name the blog tab's screen — blogHash(ui) serializes
-   them, parseBlogHash produces them back. blogPostFrom decides a post URL's
-   form (the origin it embeds); store.svelte.ts owns the type. */
+   them, parseBlogHash produces them back. blogPostFrom is the URL's from=
+   value mirrored by parseHash; it decides a post URL's form (the origin
+   the address itself names). store.svelte.ts owns the type. */
 export type BlogUrlState = {
   site: string
   blogMember: string | null
@@ -152,7 +155,7 @@ export function parseBlogHash(hash: string, isSite: (key: string) => boolean): B
       post: Number(qPost),
       sort,
       page: posPage(qs.get('p')) ?? 1,
-      from: f === 'feed' || f === 'search' ? f : null,
+      from: f === 'feed' || f === 'blog-search' || f === 'blog-member-search' ? f : null,
       gradHidden: qs.get('grad') === 'hidden',
       hiddenGens: qGens(qs),
       legacy: legacySort != null,
@@ -209,9 +212,10 @@ function filterParams(s: BlogUrlState): string[] {
 /* serialize the blog tab's screen — the exact inverse of parseBlogHash.
    A post's form comes from blogPostFrom, the origin the URL itself named:
    feed → the directory's sort (ALWAYS explicit — a bare #/blog/<site> parses
-   as the gen-asc grid, not the feed), its ⚙ filters and page; search → just
-   from=search (search state isn't addressable); member (default, including
-   unknown origin) → the member list's sort and page, defaults omitted. */
+   as the gen-asc grid, not the feed), its ⚙ filters and page; the search
+   routes → just post=<id> + from=<route> (search state isn't addressable —
+   only its route hash is); member (default, including unknown origin) →
+   the member list's sort and page, defaults omitted. */
 export function blogHash(s: BlogUrlState): string {
   if (!s.blogMember) {
     /* param order matches the design doc's example: sort, gen…, grad, p */
@@ -223,13 +227,13 @@ export function blogHash(s: BlogUrlState): string {
   }
   const m = encodeURIComponent(s.blogMember)
   if (s.blogPost != null) {
-    if (s.blogPostFrom?.kind === 'search') return `#/blog/${m}?post=${s.blogPost}&from=search`
-    if (s.blogPostFrom?.kind === 'feed') {
+    if (s.blogPostFrom === 'feed') {
       const ps = [`sort=${encodeURIComponent(s.blogSort)}`, ...filterParams(s)]
       if (s.blogFeedPage > 1) ps.push(`p=${s.blogFeedPage}`)
       ps.push(`post=${s.blogPost}`, 'from=feed')
       return `#/blog/${m}?${ps.join('&')}`
     }
+    if (s.blogPostFrom) return `#/blog/${m}?post=${s.blogPost}&from=${s.blogPostFrom}`
     const q = listQuery(s.blogMemberSort, 'latest', s.blogPage)
     return `#/blog/${m}${q ? q + '&' : '?'}post=${s.blogPost}`
   }

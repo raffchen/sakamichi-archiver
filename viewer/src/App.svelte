@@ -14,7 +14,6 @@
     type View,
   } from './lib/store.svelte'
   import { blogHash, parseBlogHash } from './lib/blog-hash'
-  import type { BlogPostFrom } from './lib/store.svelte'
   import Gallery from './components/Gallery.svelte'
   import Blog from './components/Blog.svelte'
   import Home from './components/Home.svelte'
@@ -142,12 +141,6 @@
   function parseHash() {
     mediaWasPushed = false
     blogLegacy = false
-    /* the only origin state the URL can't carry: which search view a
-       from=search post link should return to (search isn't addressable).
-       Read BEFORE anything below mutates the store — the blog branch
-       overwrites view/scope on its way in. */
-    const wasView = ui.view
-    const wasSearchScope = ui.searchScope
     const parts = location.hash.replace(/^#\/?/, '').split('/')
     /* 'site' is the pre-2026-02 name of the talk-directory route — kept as a
        legacy alias so old shared links still resolve */
@@ -220,13 +213,10 @@
       } else {
         /* member list (#/blog/<key>?sort=&p=) or post detail
            (#/blog/<key>?…&post=<id>) — the post URL embeds the listing it
-           was opened FROM (from=feed | from=search | absent = the member's
-           list), so its prev/next and the in-app back target derive from
-           the address alone. */
-        /* chaining within the post view keeps the origin the chain started
-           with — back from the 3rd post in a row still returns to the
-           feed/search you started from */
-        const wasOnPost = wasView === 'blog' && ui.blogPost != null
+           was opened FROM (from=feed | from=blog-search |
+           from=blog-member-search | absent = the member's list), so its
+           prev/next and the in-app back target derive from the address
+           alone. No origin snapshot needed: the URL carries everything. */
         ui.blogMemberSort = route_.sort
         ui.blogMember = route_.member
         if (route_.kind === 'post') {
@@ -243,30 +233,11 @@
                doesn't name it in this form */
             ui.blogPage = route_.page
           }
-          /* the origin: read from the URL (from=). The search scope comes
-             from the snapshot above; prev/next chaining keeps the origin
-             the chain started with — the chained links carry from= again.
-             Assigned only on a real change: an anchor click fires BOTH
-             hashchange and popstate, and a fresh origin object on every
-             parse would retrigger BlogPost's fetch effect. */
-          const from: BlogPostFrom =
-            route_.from === 'feed'
-              ? { kind: 'feed' }
-              : route_.from === 'search'
-                ? wasOnPost && ui.blogPostFrom
-                  ? ui.blogPostFrom
-                  : {
-                      kind: 'search',
-                      scope:
-                        wasView === 'search' &&
-                        (wasSearchScope === 'blog' || wasSearchScope === 'blog-member')
-                          ? wasSearchScope
-                          : 'blog',
-                    }
-                : wasOnPost && ui.blogPostFrom
-                  ? ui.blogPostFrom
-                  : { kind: 'member' }
-          if (JSON.stringify(from) !== JSON.stringify(ui.blogPostFrom)) ui.blogPostFrom = from
+          /* mirror the URL's from= (the return route back() navigates to).
+             Guarded: an anchor click fires BOTH hashchange and popstate,
+             and an unconditional assignment would retrigger BlogPost's
+             fetch effect on the second, no-op parse. */
+          if (ui.blogPostFrom !== route_.from) ui.blogPostFrom = route_.from
           /* a deep link names the member — adopt their site so the theme
              and the ⚙ filter scope match. The ⚙ filters are content state
              ONLY on the feed-context URL (gen=/grad=) — reconcile them
@@ -285,6 +256,7 @@
              #/blog/<key>?p=2 to #/blog/<key> restores the first page */
           ui.blogPost = null
           ui.blogPage = route_.page
+          if (ui.blogPostFrom !== null) ui.blogPostFrom = null
         }
       }
     } else if (

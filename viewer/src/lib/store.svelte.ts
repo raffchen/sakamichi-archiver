@@ -36,25 +36,23 @@ function loadTheme(): Theme {
   }
 }
 
-/* posts per member-list page. Read by the pager and the back-from-post page
-   restore; a candidate for a user setting, so it lives here rather than in
-   the BlogMember component. */
+/* posts per member-list page. Read by the pager and the member list's
+   fetch; a candidate for a user setting, so it lives here rather than in
+   the BlogMember component. back() doesn't need it anymore — the post URL
+   carries the page it was opened from. */
 export const BLOG_PER_PAGE = 25
 
-/* where the on-screen post was opened FROM — the in-app back button returns
-   there (feed, the member's list, or the search that surfaced the post).
-   It's also the post URL's own form: parseHash reads it from the URL's
-   from= param (absent = the member list, the fallback), so a shared post
-   link carries its origin with it and back works after a refresh too.
-   search's scope isn't in the URL (search state isn't addressable) — it
-   comes from the session snapshot, defaulting to the directory-wide search
-   on a cold load. Kept across prev/next within the post view (the chained
-   links carry from= again). Null = unknown (programmatic open) — the URL
-   serializes as the member form. */
-export type BlogPostFrom =
-  | { kind: 'feed' }
-  | { kind: 'member' }
-  | { kind: 'search'; scope: 'blog' | 'blog-member' }
+/* where the on-screen post was opened FROM — the return route its URL
+   names in from= (absent = the member's list, the fallback). The store
+   only MIRRORS this from the address (parseHash keeps it in sync); the
+   URL is the owner, so back() re-reads it from the hash and a shared or
+   refreshed post link carries its origin with it. The values name the
+   return ROUTES: 'feed' = the site's cross-member feed, 'blog-search' /
+   'blog-member-search' = the search screens (their hashes are addressable,
+   only the query isn't), and the chained prev/next links keep the value
+   byte-identical. Null = unknown (programmatic open) — the URL serializes
+   as the member form. */
+export type BlogPostFrom = 'feed' | 'blog-search' | 'blog-member-search'
 
 export const ui = $state({
   view: 'home' as View,
@@ -70,14 +68,6 @@ export const ui = $state({
   blogMember: null as string | null, // directory key under media/blogs/
   blogPost: null as number | null,
   blogPage: 1 as number, // member-list page (1-based); baked into the URL as #/blog/<key>?p=<n> (bare = 1)
-  /* 0-based rank of the post on screen in the ordering being read (from
-     the detail fetch — the member list order, or the feed order in
-     site-scope responses). A navigation hint (never in the hash): back()
-     turns a member-origin rank into the list page holding that post, so
-     back works after refresh/deep links and under any page size (feed
-     origins return to the URL's own feed page instead). Null until the
-     detail fetch lands. */
-  blogPostRank: null as number | null,
   blogPostFrom: null as BlogPostFrom | null,
   /* directory sort (the official ⇅ menu) */
   blogSort: 'gen-asc' as BlogSort,
@@ -220,6 +210,12 @@ export function openMemberSearch(slug: string) {
   ui.slug = slug
   ui.searchScope = 'message-member'
 }
+/* programmatic blog open — the URL owns sorts/pages/filters now, so this
+   only resets the member-list page when the MEMBER switches (back from a
+   member's blog search re-opens their list at the page the user left:
+   same member = page kept). Post URLs are never serialized from here —
+   they are address-complete (listing context + post id) and every app
+   path into a post is an anchor click. */
 export function openBlog(member: string | null = null, post: number | null = null) {
   ui.view = 'blog'
   ui.searchScope = 'message'
@@ -239,26 +235,23 @@ export function openBlogTab() {
 export function back(archiveMembers: { slug: string }[] | null) {
   if (ui.view === 'gallery' && ui.slug) ui.view = 'thread'
   else if (ui.view === 'blog' && ui.blogPost != null) {
-    /* back returns to where the post was opened from (blogPostFrom, set by
-       parseHash). Member list (or unknown origin): the list page comes from
-       the post's rank, not from ui.blogPage — that way back lands on the
-       right page even after a refresh or a shared post link (whose hash
-       carries no page), and it tracks the page size setting. Falls back to
-       the current blogPage while the detail fetch is still in flight.
-       prev/next chaining updates the rank per post, so back follows the
-       post you're ON. openBlog keeps it (same member). Feed origin: the
-       sort and feed page are still in the store, so just drop the post. */
-    const from = ui.blogPostFrom
-    if (from?.kind === 'feed') {
-      openBlog(null) // blogMember=null → the newest/oldest feed, same page
-    } else if (from?.kind === 'search') {
-      ui.blogPost = null
+    /* the URL owns the return context: its from= names the listing the
+       post was opened from, and the listing's own params (sort/page/
+       filters) are ALREADY state — parsed from the same URL. Dropping the
+       post makes the hash writer re-emit the stripped listing address.
+       (No rank math, no page reconstruction: the post URL carries p=.) */
+    const from = location.hash.match(/[?&]from=([a-z-]+)/)?.[1] ?? null
+    ui.blogPost = null
+    if (from === 'feed') {
+      ui.blogMember = null // back to the site's feed: same sort/filters/page
+    } else if (from === 'blog-search' || from === 'blog-member-search') {
+      /* back to the search that surfaced the post — the search routes are
+         addressable (only the query isn't, and ui.query survived: the post
+         view has no bar, so the context-clear effect ignored it) */
       ui.view = 'search'
-      ui.searchScope = from.scope // ui.query is untouched — results re-fetch
-    } else {
-      if (ui.blogPostRank != null) ui.blogPage = Math.floor(ui.blogPostRank / BLOG_PER_PAGE) + 1
-      openBlog(ui.blogMember)
+      ui.searchScope = from === 'blog-search' ? 'blog' : 'blog-member'
     }
+    // absent: the member's list — nothing else to drop
   }
   else if (ui.view === 'blog' && ui.blogMember) openBlog()
   else if (ui.view === 'search' && ui.searchScope === 'message-member') ui.view = 'thread'

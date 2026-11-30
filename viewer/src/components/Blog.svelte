@@ -383,7 +383,7 @@
                 ...ui,
                 blogMember: p.key,
                 blogPost: Number(p.id),
-                blogPostFrom: { kind: 'feed' },
+                blogPostFrom: 'feed',
               })}
             >
               {#if p.thumbnail}

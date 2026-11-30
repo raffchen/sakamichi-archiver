@@ -35,16 +35,15 @@
   $effect(() => {
     entry = null
     nav = null
-    ui.blogPostRank = null // stale until this post's detail lands
     error = ''
     screen?.scrollTo(0, 0) // a chained post opens at the top, like a fresh tap
-    /* the URL's from= (via ui.blogPostFrom) picks the chain context: a
+    /* the URL's from= (mirrored in ui.blogPostFrom) picks the chain context: a
        feed-origin post asks the site-scope route — prev/next walk the
        whole site's feed in its READING order (asc: next = newer), with
        the ⚙ filters riding as exclude= (the same mapping the feed list
        fetch uses). Member/search origins keep the author-scoped chain in
        the member list's order. */
-    const inFeed = ui.blogPostFrom?.kind === 'feed'
+    const inFeed = ui.blogPostFrom === 'feed'
     const site = archive.blogs?.members.find((b) => b.key === key)?.site
     const gradHidden = inFeed && site ? ui.blogGradHiddenSites.includes(site) : false
     const exclude =
@@ -66,14 +65,9 @@
     const qs = qp.toString()
     fetch(`/api/blog/${encodeURIComponent(key)}/${postId}${qs ? '?' + qs : ''}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then((d: { entry: BlogEntry; rank: number; prev: { id: string; title: string | null } | null; next: { id: string; title: string | null } | null }) => {
+      .then((d: { entry: BlogEntry; prev: { id: string; title: string | null } | null; next: { id: string; title: string | null } | null }) => {
         entry = d.entry
         nav = d
-        /* position in the ordering being read (member list order, or the
-           feed order in site-scope responses) — back() derives the
-           member-list page from it for member-origin posts; feed origins
-           return to the URL's own feed page instead */
-        ui.blogPostRank = d.rank
       })
       .catch((e) => (error = String(e)))
   })
