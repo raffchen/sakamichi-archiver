@@ -15,11 +15,11 @@ House rules:
   - `type` is `feat` or `fix` (others like `docs:`/`refactor:` when they fit);
   - `scope` is the area touched — `viewer` for the app, `tools` for the
     grabber/repair scripts;
-  - the subject names the feature/fix (no stage/phase prefixes like
+  - the subject names the feature/fix, stays under 100 characters, and
+    carries no em-dash detail clause (no stage/phase prefixes like
     "stage N of the search DB");
-  - after the em dash, one clause of why or the behavior it fixes
-    (e.g. `feat(viewer): blog directory settings gear — hide graduated
-    members, persisted per device`).
+  - all detail — the why, the behavior it fixes, how it works — lives in
+    the commit body (one blank line after the subject);
 - Commit before deploying — `./deploy.sh` pushes the remotes itself (`omv`, the
   deploy target, and `origin`, the GitHub mirror), so the deploy always ships what's
   already in git, never work sitting only in the local tree.
