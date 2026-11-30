@@ -59,8 +59,10 @@ Per-site theming (nogizaka purple / sakurazaka pink) matches the official apps.
   search; the bar above each member's post list searches only that member's
   posts. A `⇅` menu switches the directory sort
   (generation old→new / new→old, name A→Z / Z→A, newest/oldest posts across
-  all members); site switcher pills and per-site shareable URLs
-  (`#/blog/sakurazaka46`)
+  all members); site switcher pills; the whole blog view state — sort, page,
+  the ⚙ generation/graduated filters, even which listing a post was opened
+  from — lives in the shareable URL (`#/blog/sakurazaka46?sort=oldest&gen=4`),
+  so a filtered feed or a post's feed context survives a share or a refresh
 - **Gallery** — per-member photos/videos as a month-grouped grid + voice list
   with a bottom player bar
 - **Search** — four scoped searches: the Talk page's bar searches

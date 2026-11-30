@@ -63,10 +63,19 @@ Hash routes, so Back / reload / pasting a link all work:
 #/blog-search                      blog-only search (opened from the Blogs header)
 #/blog-member-search/<member-key>  one member's blog posts only (back returns to their list)
 #/blog                             → rewritten to #/blog/<current-site>
-#/blog/<site-key>                  Blog directory for a site (e.g. #/blog/sakurazaka46)
-#/blog/<member-key>                one member's blog post list
-#/blog/<member-key>/<post-id>      one blog post (deep-linkable)
+#/blog/<site-key>                  Blog directory for a site (e.g. #/blog/sakurazaka46);
+                                   ?sort=<id>&p=<n> for the feed sorts, ?gen=<n> per hidden
+                                   generation + grad=hidden for the ⚙ filters (shareable)
+#/blog/<member-key>                one member's blog post list (?sort=&p=)
+#/blog/<member-key>?…&post=<id>    one blog post (deep-linkable) — the URL embeds the
+                                   listing it was opened from (sort/page/filters, plus
+                                   from=feed / from=blog-search / from=blog-member-search),
+                                   so the post footer's prev/next walk that listing and
+                                   the in-app back button returns to it
 ```
+
+Legacy path forms (`#/blog/<site>/<sort>/p/<n>`, `#/blog/<key>/<sort>/<post-id>`)
+still resolve — the router rewrites them to the query form in place.
 
 Opening a blog deep link adopts that member's site theme (nogi purple /
 sakura pink) even if the rest of the UI was on the other site. Inside a blog
@@ -186,12 +195,20 @@ a bottom player bar (leaving the tab stops playback)
   parity) switches the directory sort, asc/desc for all of them:
   generation order, flat by name, or the cross-member posts feed
   (`/api/blog?site=&limit=&order=`). Site switcher pills; the directory URL
-  carries the site (`#/blog/sakurazaka46`) so each site's blogs are
-  linkable. Member view is a thumbnail post list (pink title, two-line
-  lead, stamp) with a `search <member>'s blog posts` bar that opens the
-  member-scoped search. Post view renders the archived HTML; tapping an image opens
-  the same shared lightbox as message media (counter, download, Esc/backdrop
-  close) with the post title as the caption.
+  carries the site and its view state — sort, feed page, and the ⚙ filter
+  settings (`gen=<n>` per hidden generation, `grad=hidden`) — so a filtered
+  feed is a shareable URL, not a per-device preference. Member view is a
+  thumbnail post list (pink title, two-line lead, stamp) with a
+  `search <member>'s blog posts` bar that opens the member-scoped search.
+  Post URLs embed the listing they were opened from (sort/page/filters plus
+  `from=`), so a post opened from the oldest-first feed walks that feed
+  **across members** in reading order (prev/next hit the site-scope API),
+  back returns to the exact feed page — even after a hard refresh of the
+  post URL — and browser Back skips sort/filter flips (they replace the
+  history entry; pages and posts push). Post view renders the archived
+  HTML; tapping an image opens the same shared lightbox as message media
+  (counter, download, Esc/backdrop close) with the post title as the
+  caption.
 
 News / Official remain decorative placeholders — that content isn't archived.
 
@@ -307,7 +324,7 @@ index from disk):
 | `GET /api/search` | two-section search (`?q=&limit=&type=message\|blog`, optional `member=<blog member key>` to filter posts to one author) — FTS5 exact + semantic `related` (stage 5/6); `SEMANTIC_LOG=1` logs score distributions |
 | `GET /api/blog` | newest-posts feed — served from the search DB when present (O(1); thumbs + lead included), file-scan fallback otherwise. Entries carry `thumbnail` (the archived original at `/media/...`) plus `thumb` (the square `/thumbs/blog/...` crop list views should fetch) |
 | `GET /api/blog/<key>` | one member's posts, newest first, `content` stripped to a `lead`; paginated — `?limit=` (default 25, max 200) + `?offset=`, response includes `total`; entries carry `thumbnail` + `thumb` as above |
-| `GET /api/blog/<key>/<id>` | one full post (HTML content, images prefixed with `/media/<site>/blogs/...`) + `prev`/`next` neighbor stubs (id + title) — the post footer chains from these since the list route is paginated |
+| `GET /api/blog/<key>/<id>` | one full post (HTML content, images prefixed with `/media/<site>/blogs/...`) + `prev`/`next` neighbor stubs (id + title) — the post footer chains from these since the list route is paginated. `?scope=site` (+ `?order=asc&exclude=<key,…>`) computes the neighbors across the WHOLE site's feed in reading order instead of one author — the post opened from a cross-member feed walks that feed; `rank` reports the post's 0-based position in the requested ordering |
 | `POST /api/secrets/session` | syncer uploads rotated session cookies here (guarded by `UPLOAD_TOKEN`) |
 | `GET /api/secrets/status` | token/cookie freshness for monitoring |
 
