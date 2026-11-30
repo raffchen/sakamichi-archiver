@@ -22,6 +22,16 @@
 - **Recommended direction:** keep the Japanese index and add a **routed/hybrid**
   layer — English topical queries → translated EN index; Japanese queries and
   member-name queries → JA index. Do not wholesale-replace the JA index.
+- **Implemented (schema v7):** `post_trans` + `post_chunks_en` + `vec_posts_en`
+  (384 d, bge-small-en-v1.5) and script-based routing in `server.mjs` (CJK →
+  JA, latin → EN; messages always JA; graceful fallback when the EN index is
+  empty). **Server wiring is pending** — the production DB has no EN tables
+  filled until the translations file is copied over and the index build runs
+  with `TRANSLATIONS_EN` set.
+- **E16 (Gemma backfill done):** the full corpus is translated with Gemma 4
+  (36,112 posts, zero errors). The routed table on production-quality
+  translations: **overall MRR 0.2371 → 0.3224 (+36 %)**, shortEn 0.075 →
+  0.1615, member 0.72 → 0.89 — 91 % of the query-both oracle. See §5.7.
 - **Corrected methodology:** earlier headline numbers (E1–E3) were measured on
   a 238-post candidate pool; on the full 36k-post corpus the same v1 queries
   score 0.21, not 0.68. Treat those earlier A/Bs as directional only.
@@ -30,11 +40,11 @@
 - **Translation model:** FuguMT (61 M) translates the full corpus in ~49 min on
   the 3090 but mangles names. For quality, **Gemma 4 26B A4B** (UD-Q4_K_M GGUF
   on llama.cpp) is the best measured — correct names, no whole-post loops.
-  Batched (16 slots) it does 258 src chars/s ⇒ a **~29 h one-off** full
-  backfill; Qwen3.8-27B is equal on content but slips on names and is ~3.3×
-  slower (~97 h). See §3.1 and §8.
+  **The Gemma backfill is complete** (one-off, ~430 src chars/s with 8 slots
+  over whole-post segments — ~2× E15's sentence-level estimate; see §8).
+  New posts fill with server-side FuguMT (§7.1).
 
-## 1. Current stack (schema v6)
+## 1. Current stack (schema v7)
 
 - `viewer/scripts/db.mjs`: `posts` + `messages` mirrored from `media/`, FTS5
   **trigram** index, kuromoji `reading` columns, embeddings in sqlite-vec.
@@ -44,7 +54,14 @@
 - `viewer/scripts/embed.mjs`: local ONNX via transformers.js; model chosen by
   `EMBED_MODEL` (`granite` default, `e5`, `bge`). Pooling/prefixes are part of
   the contract (granite/bge = CLS, e5 = mean + `query:`/`passage:`).
+- **v7 adds the routed EN index**: `post_trans` (one ja→en translation per
+  post, `src` marks gemma4/fugumt, md5-gated), `post_chunks_en` +
+  `vec_posts_en` (384 d, `Xenova/bge-small-en-v1.5`, English sentence
+  chunking). The JA tables are untouched by the migration — nothing re-embeds.
+  `TRANSLATIONS_EN` (JSONL) feeds `build-index.mjs`.
 - Search API: `exact` (FTS5 bm25) + `related` (cosine groups), deduped.
+  The related section routes by query script (§5.7): latin queries hit the EN
+  index with EN cutoffs, CJK queries and all message search stay on JA.
 
 ## 2. Measured storage (server, 2026-11)
 
@@ -293,18 +310,28 @@ runs (route_eval.py, preserved in the research dir) — no re-embedding needed:
 (EN index = FuguMT + granite-small-english-r2 chunk; with bge-small the routed
 overall is 0.2883 — same story.)
 
-**Reading:** pure script routing, using the *existing* FuguMT translations,
-takes overall MRR **0.2371 → 0.2938 (+24 %)**, with no group left behind:
-member +21 % (script split picks the right index per query), shortEn +49 %,
-shortJa unchanged, v1 +32 %. It captures most of the query-both oracle
-(0.324). A hard route (not a score merge) is also the *right* mechanism here:
-scores from different embedding models don't share a scale, so merged ranking
-would need per-model calibration. The remaining oracle gap lives in queries
-where the non-routed index happened to win — a reranker over both indexes'
-top-k could capture some of it later.
+**E16 rerun with the Gemma translations** (EN index = Gemma 4 + bge-small-en,
+chunk, 373 k texts): the routed table reaches its final form —
 
-Expected to improve further once the Gemma 4 backfill replaces FuguMT
-translations (E16 will re-run this table).
+| group (n) | JA-only | EN-only | **ROUTED** | oracle (best-of) |
+|---|---|---|---|---|
+| **overall (277)** | 0.2371 | 0.2052 | **0.3224** | 0.3525 |
+| member (50) | 0.7234 | 0.5310 | **0.8900** | 0.9000 |
+| shortEn (164) | 0.0750 | 0.1494 | **0.1615** | 0.1968 |
+| shortJa (30) | 0.3415 | 0.0003 | 0.3415 | 0.3415 |
+| v1 long (33) | 0.2106 | 0.1753 | **0.2442** | 0.3069 |
+
+**Reading (E16, the deploy number):** Gemma's corrected names lift the EN
+index itself (overall 0.174 → 0.205; EN-language queries 0.213 → 0.251;
+shortEn 0.100 → 0.149; EN-index member 0.49 → 0.53) and routing compounds it:
+**overall MRR 0.2371 → 0.3224 (+36 % over today's JA-only stack)**, shortEn
+**+115 %**, member +23 %, shortJa and JA queries untouched. The routed result
+captures **91 %** of the query-both oracle (0.3525). A hard route (not a
+score merge) is the *right* mechanism here: scores from different embedding
+models don't share a scale, so merged ranking would need per-model
+calibration. The remaining oracle gap lives in queries where the non-routed
+index happened to win — a reranker over both indexes' top-k could capture
+some of it later.
 
 ## 6. Experiments log
 
@@ -325,6 +352,7 @@ translations (E16 will re-run this table).
 | E13 | full-corpus translation | 3090, FuguMT, batch 256, greedy | 36,108 posts / 26.8M chars in **49 min** at ~9,000 cps (26.8M chars, resumable) |
 | E14 | EN index vs JA index | same 277 queries, full corpus | EN index: EN queries **0.1415→0.208–0.213** (+50%), shortEn **0.075→0.097–0.114** (+29–53%), but member **0.72→0.46–0.49** and JA queries ~0.00; overall MRR *down* (0.237→0.169–0.174) |
 | E15 | GGUF batching throughput | llama-server `-np 16 -c 32768 -fa on`, 400 sentences, concurrency 1/4/8/16 | Gemma4-26B-A4B: 124→200→230→**258** cps ⇒ full corpus **~29 h**; Qwen3.8-27B: 43→66→70→**77** cps ⇒ ~97 h. Sublinear past ~8 slots (memory-bandwidth-bound) |
+| E16 | **Gemma backfill + final routed table** | 36,112 posts / 32.2 M chars translated with Gemma 4 (UD-Q4_K_M, 8 slots, whole-post segments) — **zero errors**, ~430 cps (~2× E15: whole-post requests amortize prompt processing) ⇒ ~20 h of compute across two resumable sessions; EN index rebuilt with bge-small-en (373 k texts); v3 eval + routing re-run | EN index (Gemma) overall **0.2052** vs FuguMT 0.1736 (+18 %); EN-lang 0.213→**0.2514**; shortEn 0.100→**0.1494**; member 0.49→**0.5310**. **ROUTED overall 0.2371→0.3224 (+36 % vs JA-only)**, member 0.890, shortEn 0.1615, oracle 0.3525 (routed captures 91 %) — table in §5.7 |
 
 ## 7. Open items / next steps
 
@@ -346,24 +374,36 @@ translations (E16 will re-run this table).
 - [x] Architecture direction: **routed/hybrid** index, not a wholesale switch
       — EN index for English topical queries, JA index for JA + name queries
       (§0, §5.5).
+- [x] **Gemma 4 backfill complete** (36,112 posts, zero errors, ~430 cps with
+      whole-post segments) and **E16 confirms the routing design end-to-end**:
+      routed overall MRR **0.3224** (+36 % over JA-only), 91 % of oracle (§5.7,
+      E16).
+- [x] Routing implemented in the app (schema v7): `post_trans` /
+      `post_chunks_en` / `vec_posts_en`, script-based hard route in
+      `server.mjs`, smoke-tested; production wiring pending (next item).
 
 ### Next
 
-1. [ ] **Gemma 4 backfill → rebuild EN index → re-run v3 eval.** This is the
-   one experiment that would justify the routing design: does the corrected
-   name handling close the member-query regression (0.72 → 0.49)? Batch 16
-   slots, resumable, expect ~29 h. Compare EN index (Gemma) vs EN index
-   (FuguMT) vs JA baseline on `shortEn` and `member`.
-2. [ ] **Decide the routing rule.** Options: query-script detection (kana/kanji
-   → JA), a lightweight language ID, or always query both indexes and merge.
-   Needs a precision/cost look before wiring into `server.mjs`.
-3. [ ] **Cross-encoder reranker over top-k** — still untested and cheap; often
-   the biggest real-world gain, independent of the translate-or-not decision.
-4. [ ] **Query-side translation** — translate the query to JA at search time
-   (one Gemma call, ~ms) instead of translating the corpus; sidesteps the
-   name-mangling regression entirely and needs no EN index. Cheap to prototype
-   and a good fallback if (1) shows the Gemma EN index still misses names.
-5. [ ] **Whole-post variants for 97m/311m-r2** — started, aborted on GPU
+1. [ ] **Wire the server**: copy `gemma_translated.jsonl` to the server, set
+   `TRANSLATIONS_EN`, run the index build there (schema v7 migration adds the
+   EN tables; embedding ~373 k EN chunks with bge-small on server CPU is the
+   long pole — pre-embedding on the 3090 and syncing is the alternative),
+   then `./deploy.sh` and verify the routed search live.
+2. [x] **Routing rule decided and implemented**: query-script detection
+   (CJK → JA, latin → EN), hard route per §5.7 — validated offline (E16) and
+   shipped behind a graceful fallback (EN index empty ⇒ JA behavior).
+3. [ ] **Calibrate the EN cutoffs.** `EN_MIN_COS` / `EN_GAP` in `server.mjs`
+   are unmeasured placeholders (0.4 / 0.1); set them from E16's score
+   distributions with `SEMANTIC_LOG=1` once the EN index is live.
+4. [ ] **FuguMT filler for new posts** (§7.1): server-side translation of the
+   ~300 posts/month, `src=fugumt`, opportunistic Gemma upgrades on the 3090.
+5. [ ] **Cross-encoder reranker over top-k** — still untested and cheap; often
+   the biggest real-world gain, and it is the only mechanism that can close
+   the remaining 9 % oracle gap (routing alone captures 91 %).
+6. [ ] **Query-side translation** — superseded as a *primary* path by the
+   routed EN index; keep as a fallback idea if live behavior diverges from
+   E16.
+7. [ ] **Whole-post variants for 97m/311m-r2** — started, aborted on GPU
    memory (long posts pad huge); the GPU harness's `--maxchars` cap addresses
    it. Re-run if the multilingual line is revisited.
 
@@ -377,9 +417,16 @@ a big model is the only multi-hour step.
 
 - Absolute MRR on the full corpus is low (~0.24 overall for the current
   model); the eval is deliberately pessimistic (only listed targets count).
-- Short EN queries remain hard even for the EN index (best shortEn ~0.11).
-- Any EN index stores ~2.9× more chunks than JA (English expansion), so plan
-  ~0.5 GB of extra vectors at 384 d or ~0.9 GB at 768 d (§2).
+- Short EN queries remain hard even for the EN index (best shortEn ~0.15 with
+  Gemma translations).
+- **Pooling mismatch between eval and production for bge-small**: the GPU eval
+  harness embeds with sentence-transformers defaults (mean pooling), while the
+  shipped `embed.mjs` uses CLS for bge. E16's *relative* comparisons hold
+  (both sides measured the same way), but expect the live index to differ
+  somewhat from these absolutes — re-verify with a small live eval after the
+  server wiring.
+- Any EN index stores ~1.9× more chunk vectors than JA (English expansion,
+  373 k vs 196 k texts), so plan ~0.5 GB of extra vectors at 384 d.
 
 ### 7.1 Incremental operation (new posts after a one-off backfill)
 
@@ -402,6 +449,9 @@ with FuguMT server-side, and upgrade opportunistically. Mixed-source quality
 is acceptable because names — FuguMT's weak spot — are handled by routing
 (§5.6): romaji name queries hit the EN index, kanji name queries hit the JA
 index.
+
+**Status:** the one-off backfill is done (2026-11-30, 36,112 posts, zero
+errors). Remaining: the server filler path (item 4 in §7).
 
 
 ## 8. Translation quality — models measured on the 3090
@@ -451,10 +501,13 @@ is memory-bandwidth-bound, so extra slots buy little. Gemma stays ~3.3× faster
 than Qwen thanks to its 4 B active params.
 
 **Throughput reality check:** even Gemma's batched 258 cps is ~35× slower than
-FuguMT (9,016 cps on the full corpus). So a full backfill is a **one-off
-~29 h** job for Gemma (vs ~1 h for FuguMT), and incremental updates (new posts
-only) are cheap because they translate a few hundred sentences. The big models
-are for **quality** — or for targeted use (query-time translation,
+FuguMT (9,016 cps on the full corpus). So a full backfill is a **one-off ~29 h**
+job for Gemma (vs ~1 h for FuguMT), and incremental updates (new posts only)
+are cheap because they translate a few hundred sentences. **E16 actual:**
+whole-post segments at 8 slots ran ~430 src chars/s (prompt processing
+amortizes across a post instead of per sentence), so the real one-off was
+**~20 h of compute** — done, 36,112 posts, zero errors. The big models are
+for **quality** — or for targeted use (query-time translation,
 re-translating only name-heavy posts) — not for frequent re-indexing.
 
 **Cost/benefit:** FuguMT's errors are proper nouns and occasional loops —

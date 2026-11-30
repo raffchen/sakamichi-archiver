@@ -84,11 +84,14 @@ new posts instead of the whole archive, which was ~10 min of ffmpeg per boot).
 
 ## 4. Architecture quick facts
 
-- **Search index** (`viewer/scripts/db.mjs`, schema v6): `posts` + `messages`
+- **Search index** (`viewer/scripts/db.mjs`, schema v7): `posts` + `messages`
   mirrored from media files, FTS5 trigram index, kuromoji `reading` columns,
   embeddings in sqlite-vec (`vec_posts`: a cleaned-title vector `idx=-1` +
   ~280-char body chunks per post, `vec_messages` whole-message). Model is
   granite-embedding-278m (768d) by default — see `viewer/scripts/embed.mjs`.
+  v7 adds the routed EN index (`post_trans` + `post_chunks_en` +
+  `vec_posts_en`, 384d bge-small-en) — empty until `TRANSLATIONS_EN` is wired;
+  see `docs/search-db.md` §1/§5.7.
   Everything derivable; delete the DB and it rebuilds.
 - **Search API** `/api/search?q=&limit=&type=message|blog`: `exact` (FTS5,
   bm25, `<mark>` snippets) + `related` (cosine groups — blog cap 12 / message
@@ -149,9 +152,10 @@ new posts instead of the whole archive, which was ~10 min of ffmpeg per boot).
     *container DB volume* isn't — see §2. When a "fix didn't work", first
     check which bundle the page actually loaded (§5.1), then whether the
     container was rebuilt.
-11. **Commit style**: `type(scope): subject — detail` — see AGENTS.md for the
-    full convention (types, scopes, the em-dash detail clause). Deploy runs
-    `git push` — never leave the tree dirty when deploying.
+11. **Commit style**: `type(scope): subject` with detail in the body — see
+    AGENTS.md for the full convention (types, scopes, subjects under 100
+    chars, no em-dash detail clause). Deploy runs `git push` — never leave the
+    tree dirty when deploying.
 12. **`docs/search-db.md` is committed** (tracked since 2026-11) — it's the
     search stack's design/tracker doc with §7 checkboxes. Keep machine-specific
     values (paths, cache state) out of it.
