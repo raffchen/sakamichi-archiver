@@ -143,6 +143,25 @@ describe('navigation state', () => {
   })
 })
 
+describe('blog hash replace mark', () => {
+  it('starts unmarked and consumes exactly once', () => {
+    expect(store.consumeBlogHashReplace()).toBe(false)
+    store.markBlogHashReplace()
+    expect(store.consumeBlogHashReplace()).toBe(true)
+    expect(store.consumeBlogHashReplace()).toBe(false)
+  })
+
+  it('filter toggles mark the next hash write as a replace — both directions', () => {
+    store.setGradHiddenFor('nogizaka46', true)
+    expect(store.consumeBlogHashReplace()).toBe(true)
+    store.toggleGenHidden(store.genSettingKey('nogizaka46', 4))
+    expect(store.consumeBlogHashReplace()).toBe(true)
+    store.toggleGenHidden(store.genSettingKey('nogizaka46', 4)) // toggling OFF marks too
+    expect(store.consumeBlogHashReplace()).toBe(true)
+    expect(store.consumeBlogHashReplace()).toBe(false)
+  })
+})
+
 describe('back()', () => {
   it('goes gallery → thread', () => {
     store.openMember('m1')

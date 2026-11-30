@@ -10,7 +10,7 @@
      URL as #/blog/<key>?p=<n> (bare = page 1) so links to a specific page
      are shareable. */
   import type { Archive, BlogEntry } from '../lib/types'
-  import { BLOG_PER_PAGE, back, toggleTheme, ui, type MemberSort } from '../lib/store.svelte'
+  import { BLOG_PER_PAGE, back, markBlogHashReplace, toggleTheme, ui, type MemberSort } from '../lib/store.svelte'
   import { blogHash } from '../lib/blog-hash'
   import Scrollbar from './Scrollbar.svelte'
   import BlogPager from './BlogPager.svelte'
@@ -35,6 +35,7 @@
     if (id !== ui.blogMemberSort) {
       ui.blogMemberSort = id
       ui.blogPage = 1 // the page numbers name a different ordering now
+      markBlogHashReplace() // a sort flip is a view adjustment — Back skips it
     }
     menuOpen = false
   }

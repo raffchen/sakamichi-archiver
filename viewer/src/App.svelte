@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import {
     closeLightbox,
+    consumeBlogHashReplace,
     genSettingKey,
     getArchive,
     getMember,
@@ -346,14 +347,18 @@
   $effect(() => {
     if (!routed) return
     const want = ui.view === 'blog' ? blogHash(ui) : ui.view === 'search' ? searchHash() : hashFor(ui.view, ui.slug, ui.focusId)
+    /* consume the one-shot replace mark (set by sort/filter toggles) up
+       front — whatever branch runs, it must not leak into a later push */
+    const replaceNext = consumeBlogHashReplace()
     if (location.hash === want) return
-    /* every state change is a new screen or a new page/view of one — it
-       pushes, so browser back retraces the user's actual steps, sort
-       toggles included. (Sort toggles used to replaceState on the theory
-       that they were "the same screen, different view"; with pagination the
-       toggle also resets the page, and replacing clobbered the entry for
-       the page you were on — back jumped a page. Uniform push is the
-       consistent rule.) */
+    /* push vs replace: navigation (open post, change page, switch
+       member/site — the pager's bind:page included) PUSHES, so browser Back
+       retraces the user's actual steps. A view adjustment (sort flip,
+       filter toggle) REPLACES, so Back skips the adjustment and lands on
+       the previous SCREEN instead of replaying it. (Uniform push was the
+       pre-URL-state rule; uniform replace was rejected long before that —
+       the same toggle resets the page, and Back then jumped past pages the
+       user had actually visited. The split is the lightbox's discipline.) */
     /* on the media route: stepping (next/prev) edits the same history
        entry; closing POPS the entry the app pushed on open (Back returns
        to exactly where you were — one press, nothing left behind), and a
@@ -371,10 +376,11 @@
       history.replaceState(null, '', want)
       return
     }
-    /* a legacy-form blog URL parsed into state: rewrite it to the query form
-       IN PLACE — a redirect, not a navigation (pushing would leave the old
-       link in history, and Back would land on it forever) */
-    if (blogLegacy) {
+    /* in-place rewrites: a legacy-form blog URL parsed into state (a
+       redirect — pushing would leave the old link in history, and Back
+       would land on it forever), or a sort/filter view adjustment (Back
+       must skip it) */
+    if (replaceNext || blogLegacy) {
       blogLegacy = false
       history.replaceState(null, '', want)
       return

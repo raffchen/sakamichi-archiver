@@ -108,6 +108,22 @@ export const ui = $state({
   theme: loadTheme(),
 })
 
+/* one-shot: the next blog hash write REPLACES the current history entry
+   instead of pushing — set by the view-adjustment actions (the ⇅ sort
+   toggles, the ⚙ filter toggles) so browser Back skips the adjustment and
+   lands on the previous SCREEN, not the previous sort/filter. Navigation
+   (open post, change page, switch member/site) keeps pushing: a page is
+   content. Consumed (reset) by App.svelte's hash-writing effect. */
+let blogHashReplaceNext = false
+export function markBlogHashReplace() {
+  blogHashReplaceNext = true
+}
+export function consumeBlogHashReplace(): boolean {
+  const v = blogHashReplaceNext
+  blogHashReplaceNext = false
+  return v
+}
+
 export function gradHiddenFor(site: string): boolean {
   return ui.blogGradHiddenSites.includes(site)
 }
@@ -116,6 +132,7 @@ export function setGradHiddenFor(site: string, v: boolean) {
   const i = ui.blogGradHiddenSites.indexOf(site)
   if (v && i < 0) ui.blogGradHiddenSites.push(site)
   else if (!v && i >= 0) ui.blogGradHiddenSites.splice(i, 1)
+  markBlogHashReplace() // a filter toggle is a view adjustment — Back skips it
   /* no persistence here — App's hash effect mirrors the toggle into the
      directory's URL (grad=hidden), which is the whole of the memory now */
 }
@@ -131,6 +148,7 @@ export function toggleGenHidden(key: string) {
   const i = ui.blogHiddenGens.indexOf(key)
   if (i >= 0) ui.blogHiddenGens.splice(i, 1)
   else ui.blogHiddenGens.push(key)
+  markBlogHashReplace() // a filter toggle is a view adjustment — Back skips it
   /* no persistence — the hash effect mirrors the toggle into the URL
      (gen=<n> per hidden generation), which is the whole of the memory */
 }

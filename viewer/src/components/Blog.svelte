@@ -9,6 +9,7 @@
     BLOG_PER_PAGE,
     genSettingKey,
     gradHiddenFor,
+    markBlogHashReplace,
     setGradHiddenFor,
     toggleGenHidden,
     toggleTheme,
@@ -205,6 +206,7 @@
     if (id !== ui.blogSort) {
       ui.blogSort = id
       ui.blogFeedPage = 1 // the page numbers name a different list now
+      markBlogHashReplace() // a sort flip is a view adjustment — Back skips it
     }
     menuOpen = false
   }
