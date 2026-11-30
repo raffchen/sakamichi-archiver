@@ -37,6 +37,7 @@ fi
 echo "==> building + restarting on server"
 ssh "$SSH_TARGET" "cd '$APP_DIR' &&
     cp docker-compose.yml 'Sakamichi Archive.yml' &&  # keep OMV's copy in sync (OMV regenerates it from its DB)
+    cp docker-compose.yml compose.yml &&              # docker compose prefers compose.yml over docker-compose.yml — leaving it stale silently reverts compose changes
     docker compose build &&
     docker compose up -d"
 

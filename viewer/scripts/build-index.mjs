@@ -31,7 +31,13 @@ import { fileURLToPath } from 'node:url'
 const TRANSLATIONS_EN = process.env.TRANSLATIONS_EN ?? ''
 
 function loadTranslations(file) {
-  if (!file || !fs.existsSync(file)) return null
+  let st = null
+  try {
+    st = fs.statSync(file)
+  } catch {
+    return null // not wired or not there — JA-only search
+  }
+  if (!st.isFile()) return null // compose auto-creates a missing bind mount as a dir
   const map = new Map()
   for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
     if (!line.trim()) continue
@@ -644,11 +650,25 @@ if (!contentChanged) {
 // match on index.json alone is not enough, because a killed sync leaves
 // partial progress (per-member commits) that must heal on the next build.
 const dbSig = dbSignature()
+// routed EN index: the translations file gets its own sync gate (trans_sig,
+// size+mtime) — without it a new/updated file would wait for unrelated media
+// churn, because the DB block otherwise skips entirely on unchanged content.
+// Sig is stat-based (free); the per-post body_en comparison inside
+// syncTranslations is what actually decides re-work.
+const transSig = (() => {
+  try {
+    const st = fs.statSync(TRANSLATIONS_EN)
+    return st.isFile() ? `${st.size}:${Math.floor(st.mtimeMs / 1000)}` : null
+  } catch {
+    return null
+  }
+})()
 if (
   !contentChanged &&
   fs.existsSync(DB_PATH) &&
   readDbMeta(DB_PATH, 'content_hash') === hash &&
-  readDbMeta(DB_PATH, 'build_sig') === dbSig
+  readDbMeta(DB_PATH, 'build_sig') === dbSig &&
+  (!transSig || readDbMeta(DB_PATH, 'trans_sig') === transSig)
 ) {
   say(`search DB already in sync — skipped`)
 } else {
@@ -675,6 +695,10 @@ if (
             `db: EN translations +${ts.added}/~${ts.updated} (${ts.unchanged} unchanged, ${ts.orphans} unmatched), ` +
               `${es.embedded} EN chunks embedded (${es.failed} failed) — routed index ready`,
           )
+          // pin the gate only once every EN chunk embedded — a failed/partial
+          // embed must retry on the next build (the en_md5 gate keeps the
+          // resume cheap)
+          if (transSig && es.failed === 0) db.setMeta('trans_sig', transSig)
         } else {
           say(`db: EN translations mirrored (+${ts.added}/~${ts.updated}) but the EN embedder is unavailable — routed index stays empty`)
         }

@@ -53,3 +53,6 @@ tools/record-api.py
 logs/api-capture-*.jsonl
 logs/chrome-blog-profile/
 *.jpg
+
+# routed EN index translations (off-box Gemma backfill — docs/search-db.md)
+translations/
