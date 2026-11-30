@@ -19,6 +19,7 @@ const base: BlogUrlState = {
   blogPage: 1,
   blogGradHiddenSites: [],
   blogHiddenGens: [],
+  blogPostFrom: null,
 }
 
 describe('parseBlogHash — directory', () => {
@@ -125,8 +126,9 @@ describe('parseBlogHash — ⚙ filter params (directory only)', () => {
     })
   })
 
-  it('filter params on the member/post routes are not a thing', () => {
-    /* gen/grad only ride the directory — the member list has no ⚙ menu */
+  it('filter params on the member route are not a thing', () => {
+    /* gen/grad only ride the directory and the feed-context post URL —
+       the member list has no ⚙ menu */
     expect(parseBlogHash('#/blog/m1?gen=4&grad=hidden', isSite)).toEqual({
       kind: 'member',
       member: 'm1',
@@ -178,18 +180,77 @@ describe('parseBlogHash — member list and post', () => {
     })
   })
 
-  it('post ids stay path-form (until the feed-context commit)', () => {
-    expect(parseBlogHash('#/blog/煤_藤原_42/123', isSite)).toEqual({
+  it('post URLs are query-form (?post=) with their listing context', () => {
+    /* member form: the list's sort and page, defaults omitted */
+    expect(parseBlogHash('#/blog/m1?post=123', isSite)).toEqual({
       kind: 'post',
-      member: '煤_藤原_42',
+      member: 'm1',
       post: 123,
       sort: 'latest',
+      page: 1,
+      from: null,
+      gradHidden: false,
+      hiddenGens: [],
+      legacy: false,
     })
-    expect(parseBlogHash('#/blog/煤_藤原_42/oldest/123', isSite)).toEqual({
+    expect(parseBlogHash('#/blog/m1?sort=oldest&p=3&post=123', isSite)).toMatchObject({
       kind: 'post',
-      member: '煤_藤原_42',
+      sort: 'oldest',
+      page: 3,
+      from: null,
+    })
+    /* feed form: the feed's sort, ⚙ filters and page, plus from=feed */
+    expect(
+      parseBlogHash('#/blog/m1?sort=oldest&gen=4&gen=other&grad=hidden&p=2&post=123&from=feed', isSite),
+    ).toEqual({
+      kind: 'post',
+      member: 'm1',
       post: 123,
       sort: 'oldest',
+      page: 2,
+      from: 'feed',
+      gradHidden: true,
+      hiddenGens: [4, null],
+      legacy: false,
+    })
+    /* search form: search state isn't addressable — nothing but from= */
+    expect(parseBlogHash('#/blog/m1?post=123&from=search', isSite)).toMatchObject({
+      kind: 'post',
+      sort: 'latest',
+      page: 1,
+      from: 'search',
+      gradHidden: false,
+      hiddenGens: [],
+    })
+  })
+
+  it('junk from= is ignored; junk post= falls back to the member list', () => {
+    expect(parseBlogHash('#/blog/m1?post=123&from=junk', isSite)).toMatchObject({ from: null })
+    expect(parseBlogHash('#/blog/m1?post=abc', isSite)).toEqual({
+      kind: 'member',
+      member: 'm1',
+      sort: 'latest',
+      page: 1,
+      legacy: false,
+    })
+  })
+
+  it('legacy path-form posts parse with legacy: true (redirect to the query form)', () => {
+    expect(parseBlogHash('#/blog/m1/oldest/123', isSite)).toEqual({
+      kind: 'post',
+      member: 'm1',
+      post: 123,
+      sort: 'oldest',
+      page: 1,
+      from: null,
+      gradHidden: false,
+      hiddenGens: [],
+      legacy: true,
+    })
+    expect(parseBlogHash('#/blog/m1/123', isSite)).toMatchObject({
+      kind: 'post',
+      sort: 'latest',
+      legacy: true,
     })
   })
 
@@ -256,11 +317,41 @@ describe('blogHash — serialization', () => {
     )
   })
 
-  it('post URLs keep the path sort segment', () => {
-    expect(blogHash({ ...base, blogMember: 'm1', blogPost: 123 })).toBe('#/blog/m1/123')
-    expect(blogHash({ ...base, blogMember: 'm1', blogPost: 123, blogMemberSort: 'oldest' })).toBe(
-      '#/blog/m1/oldest/123',
-    )
+  it('post URLs embed their listing context', () => {
+    /* member form (and unknown origin): the list's sort/page, defaults omitted */
+    expect(blogHash({ ...base, blogMember: 'm1', blogPost: 123 })).toBe('#/blog/m1?post=123')
+    expect(
+      blogHash({
+        ...base,
+        blogMember: 'm1',
+        blogPost: 123,
+        blogMemberSort: 'oldest',
+        blogPage: 2,
+        blogPostFrom: { kind: 'member' },
+      }),
+    ).toBe('#/blog/m1?sort=oldest&p=2&post=123')
+    /* search form: just from=search */
+    expect(
+      blogHash({
+        ...base,
+        blogMember: 'm1',
+        blogPost: 123,
+        blogPostFrom: { kind: 'search', scope: 'blog' },
+      }),
+    ).toBe('#/blog/m1?post=123&from=search')
+    /* feed form: the feed's sort is ALWAYS explicit, with its ⚙ filters and page */
+    expect(
+      blogHash({
+        ...base,
+        blogMember: 'm1',
+        blogPost: 123,
+        blogSort: 'oldest',
+        blogFeedPage: 2,
+        blogGradHiddenSites: ['nogizaka46'],
+        blogHiddenGens: ['nogizaka46:4'],
+        blogPostFrom: { kind: 'feed' },
+      }),
+    ).toBe('#/blog/m1?sort=oldest&gen=4&grad=hidden&p=2&post=123&from=feed')
   })
 })
 
@@ -272,7 +363,7 @@ describe('round-trips', () => {
     { ...base, blogSort: 'name-desc', blogFeedPage: 2 },
     { ...base, blogMember: '煤_藤原_42' },
     { ...base, blogMember: '煤_藤原_42', blogMemberSort: 'oldest', blogPage: 3 },
-    { ...base, blogMember: 'm1', blogPost: 42, blogMemberSort: 'oldest' },
+    { ...base, blogMember: 'm1', blogPost: 42, blogMemberSort: 'oldest', blogPostFrom: { kind: 'member' } },
   ]
 
   for (const s of states) {
@@ -293,7 +384,17 @@ describe('round-trips', () => {
           legacy: false,
         })
       } else if (s.blogPost != null) {
-        expect(r).toEqual({ kind: 'post', member: s.blogMember, post: s.blogPost, sort: s.blogMemberSort })
+        expect(r).toEqual({
+          kind: 'post',
+          member: s.blogMember,
+          post: s.blogPost,
+          sort: s.blogMemberSort,
+          page: 1,
+          from: null,
+          gradHidden: false,
+          hiddenGens: [],
+          legacy: false,
+        })
       } else {
         expect(r).toEqual({
           kind: 'member',
@@ -329,6 +430,67 @@ describe('round-trips', () => {
         ),
         legacy: false,
       })
+    }
+  })
+
+  it('post URLs round-trip all three context forms', () => {
+    const cases: [BlogUrlState, string][] = [
+      [
+        { ...base, blogMember: 'm1', blogPost: 5, blogPostFrom: { kind: 'member' } },
+        '#/blog/m1?post=5',
+      ],
+      [
+        {
+          ...base,
+          blogMember: 'm1',
+          blogPost: 5,
+          blogMemberSort: 'oldest',
+          blogPage: 3,
+          blogPostFrom: { kind: 'member' },
+        },
+        '#/blog/m1?sort=oldest&p=3&post=5',
+      ],
+      [
+        {
+          ...base,
+          blogMember: 'm1',
+          blogPost: 5,
+          blogPostFrom: { kind: 'search', scope: 'blog' },
+        },
+        '#/blog/m1?post=5&from=search',
+      ],
+      [
+        {
+          ...base,
+          blogMember: 'm1',
+          blogPost: 5,
+          blogSort: 'oldest',
+          blogFeedPage: 2,
+          blogGradHiddenSites: ['nogizaka46'],
+          blogHiddenGens: ['nogizaka46:4', 'nogizaka46:other'],
+          blogPostFrom: { kind: 'feed' },
+        },
+        '#/blog/m1?sort=oldest&gen=4&gen=other&grad=hidden&p=2&post=5&from=feed',
+      ],
+    ]
+    for (const [s, hash] of cases) {
+      expect(blogHash(s)).toBe(hash)
+      /* the hash the app would hold after the click parses back to the
+         exact same address — no history churn in the hash effect */
+      expect(blogHash(s)).toBe(hash)
+      const r = parseBlogHash(hash, isSite)
+      const from = s.blogPostFrom! // all three cases carry one
+      expect(r).toMatchObject({
+        kind: 'post',
+        member: 'm1',
+        post: 5,
+        sort: from.kind === 'feed' ? s.blogSort : s.blogMemberSort,
+        page: from.kind === 'feed' ? s.blogFeedPage : s.blogPage,
+        from: from.kind === 'member' ? null : from.kind,
+        gradHidden: s.blogGradHiddenSites.includes(s.site),
+        legacy: false,
+      })
+      expect(blogHash({ ...s, blogPost: (r as { post: number }).post })).toBe(hash)
     }
   })
 })

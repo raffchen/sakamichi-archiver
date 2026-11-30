@@ -41,6 +41,21 @@ function loadTheme(): Theme {
    the BlogMember component. */
 export const BLOG_PER_PAGE = 25
 
+/* where the on-screen post was opened FROM — the in-app back button returns
+   there (feed, the member's list, or the search that surfaced the post).
+   It's also the post URL's own form: parseHash reads it from the URL's
+   from= param (absent = the member list, the fallback), so a shared post
+   link carries its origin with it and back works after a refresh too.
+   search's scope isn't in the URL (search state isn't addressable) — it
+   comes from the session snapshot, defaulting to the directory-wide search
+   on a cold load. Kept across prev/next within the post view (the chained
+   links carry from= again). Null = unknown (programmatic open) — the URL
+   serializes as the member form. */
+export type BlogPostFrom =
+  | { kind: 'feed' }
+  | { kind: 'member' }
+  | { kind: 'search'; scope: 'blog' | 'blog-member' }
+
 export const ui = $state({
   view: 'home' as View,
   slug: null as string | null,
@@ -55,32 +70,24 @@ export const ui = $state({
   blogMember: null as string | null, // directory key under media/blogs/
   blogPost: null as number | null,
   blogPage: 1 as number, // member-list page (1-based); baked into the URL as #/blog/<key>?p=<n> (bare = 1)
-  /* 0-based newest-first rank of the post on screen, from the detail fetch.
-     A navigation hint (never in the hash): back() turns it into the list
-     page holding that post, so back works after refresh/deep links and
-     under any page size. Null until the detail fetch lands. */
+  /* 0-based rank of the post on screen in the ordering being read (from
+     the detail fetch — the member list order, or the feed order in
+     site-scope responses). A navigation hint (never in the hash): back()
+     turns a member-origin rank into the list page holding that post, so
+     back works after refresh/deep links and under any page size (feed
+     origins return to the URL's own feed page instead). Null until the
+     detail fetch lands. */
   blogPostRank: null as number | null,
-  /* where the on-screen post was opened FROM — the in-app back button
-     returns there (feed, the member's list, or the search that surfaced
-     the post). Set by parseHash when a post deep link lands from another
-     view; kept across prev/next within the post view. Null = unknown
-     (programmatic open / direct load) — back() then falls back to the
-     member's list, the pre-feed behavior. */
-  blogPostFrom: null as
-    | null
-    | { kind: 'feed' }
-    | { kind: 'member' }
-    | { kind: 'search'; scope: 'blog' | 'blog-member' },
+  blogPostFrom: null as BlogPostFrom | null,
   /* directory sort (the official ⇅ menu) */
   blogSort: 'gen-asc' as BlogSort,
   blogFeedPage: 1 as number, // cross-member feed page (1-based); #/blog/<site>?sort=<id>&p=<n>
   /* member list order (the ⇅ menu on the member's list). 'latest' is the
-     default and stays bare in the URL; 'oldest' shows as ?sort=oldest (the
-     post detail's sort still rides the legacy path segment
-     #/blog/<key>/oldest/<id> until the post URL gains its query context).
-     parseHash sets it explicitly from the URL on every member navigation,
-     and it rides along through prev/next via the post links so back()
-     computes the page in the same ordering. */
+     default and stays bare in the URL; 'oldest' shows as ?sort=oldest.
+     parseHash sets it explicitly from the URL on every member navigation
+     (and post URLs carry it in their listing context), and it rides along
+     through prev/next via the post links so back() computes the page in
+     the same ordering. */
   blogMemberSort: 'latest' as MemberSort,
   /* directory setting: sites hiding graduated members (the ⚙ menu, per
      site). URL content state, not a device pref: the directory's address

@@ -13,6 +13,7 @@
     type View,
   } from './lib/store.svelte'
   import { blogHash, parseBlogHash } from './lib/blog-hash'
+  import type { BlogPostFrom } from './lib/store.svelte'
   import Gallery from './components/Gallery.svelte'
   import Blog from './components/Blog.svelte'
   import Home from './components/Home.svelte'
@@ -36,10 +37,10 @@
 
   let routed = $state(false)
   /* the CURRENT history entry is a legacy-form blog URL (#/blog/<site>/oldest/p/2,
-     … — see lib/blog-hash.ts): parseHash parsed it into state and the hash
-     effect rewrites it to the query form in place (replaceState — no redirect
-     entry left in history, so Back walks past it). Set by parseHash, consumed
-     by the effect. */
+     #/blog/<key>/oldest/<post>, … — see lib/blog-hash.ts): parseHash parsed it
+     into state and the hash effect rewrites it to the query form in place
+     (replaceState — no redirect entry left in history, so Back walks past it).
+     Set by parseHash, consumed by the effect. */
   let blogLegacy = $state(false)
 
   /* the login gate covers every talk view; blog views (both blog searches,
@@ -118,15 +119,33 @@
      set it true. */
   let mediaWasPushed = false
 
+  /* reconcile one site's ⚙ filter entries (URL content state) with the
+     params a parsed route carried — the directory carries them directly,
+     feed-context post URLs via their member's site. Other sites keep their
+     in-session values — the hash effect writes addresses from this state,
+     so a site switch must not leak one site's filters onto another site's
+     URL. Skipped when nothing changed: a fresh array on every parseHash
+     would retrigger the feed fetch even when the filter didn't move. */
+  function reconcileFilters(site: string, gradHidden: boolean, hiddenGens: (number | null)[]) {
+    const gradSites = gradHidden
+      ? [...new Set([...ui.blogGradHiddenSites, site])]
+      : ui.blogGradHiddenSites.filter((s) => s !== site)
+    const genKeys = [
+      ...ui.blogHiddenGens.filter((k) => !k.startsWith(site + ':')),
+      ...hiddenGens.map((g) => genSettingKey(site, g)),
+    ]
+    if (gradSites.join() !== ui.blogGradHiddenSites.join()) ui.blogGradHiddenSites = gradSites
+    if (genKeys.join() !== ui.blogHiddenGens.join()) ui.blogHiddenGens = genKeys
+  }
+
   function parseHash() {
     mediaWasPushed = false
     blogLegacy = false
-    /* origin snapshot for blogPostFrom (the in-app back button's return
-       target): read BEFORE anything below mutates the store — the blog
-       branch overwrites view/scope/member on its way in */
+    /* the only origin state the URL can't carry: which search view a
+       from=search post link should return to (search isn't addressable).
+       Read BEFORE anything below mutates the store — the blog branch
+       overwrites view/scope on its way in. */
     const wasView = ui.view
-    const wasBlogMember = ui.blogMember
-    const wasBlogSort = ui.blogSort
     const wasSearchScope = ui.searchScope
     const parts = location.hash.replace(/^#\/?/, '').split('/')
     /* 'site' is the pre-2026-02 name of the talk-directory route — kept as a
@@ -181,14 +200,14 @@
          the same way the programmatic open did */
       ui.searchScope = 'message'
       /* #/blog/<site>?sort=&p= = site directory (sorts + cross-member feed),
-         #/blog/<key>?sort=&p= = member list, #/blog/<key>[/<sort>]/<id> =
+         #/blog/<key>?sort=&p= = member list, #/blog/<key>?…&post=<id> =
          single post — see lib/blog-hash.ts for the shapes and the legacy
          path forms. Bare URLs are the defaults; the sort/page are set
          EXPLICITLY either way, so a bare URL arriving via hashchange
          (edited URL / same-document link) resets a non-default sort and
          page — and the state change is what drives the hash effect. */
       const route_ = parseBlogHash(location.hash, (k) => !!archive.sites[k])
-      blogLegacy = route_.kind !== 'post' && route_.legacy
+      blogLegacy = route_.legacy
       if (route_.kind === 'directory') {
         ui.site = route_.site
         ui.blogMember = null
@@ -196,66 +215,75 @@
         ui.blogPage = 1
         ui.blogSort = route_.sort
         ui.blogFeedPage = route_.page
-        /* the ⚙ filters are URL content state (grad=hidden, one gen=<n> per
-           hidden generation): reconcile the CURRENT site's entries with the
-           parsed params. Other sites keep their in-session values — the hash
-           effect writes addresses from this state, so a site switch must not
-           leak one site's filters onto another site's URL. Skipped when
-           nothing changed: a fresh array on every parseHash would retrigger
-           the feed fetch even when the filter didn't move. */
-        const gradSites = route_.gradHidden
-          ? [...new Set([...ui.blogGradHiddenSites, route_.site])]
-          : ui.blogGradHiddenSites.filter((s) => s !== route_.site)
-        const genKeys = [
-          ...ui.blogHiddenGens.filter((k) => !k.startsWith(route_.site + ':')),
-          ...route_.hiddenGens.map((g) => genSettingKey(route_.site, g)),
-        ]
-        if (gradSites.join() !== ui.blogGradHiddenSites.join()) ui.blogGradHiddenSites = gradSites
-        if (genKeys.join() !== ui.blogHiddenGens.join()) ui.blogHiddenGens = genKeys
+        reconcileFilters(route_.site, route_.gradHidden, route_.hiddenGens)
       } else {
-        /* where is this post link landing FROM? Read before mutating state:
-           a feed view (no member, feed sort) vs the search that surfaced the
-           hit vs anything else (= member's list / directory / fresh load).
-           Prev/next chaining within the post view (wasOnPost) keeps the
-           origin — back from the 3rd post in a row still returns to the
-           feed/search you started from. */
+        /* member list (#/blog/<key>?sort=&p=) or post detail
+           (#/blog/<key>?…&post=<id>) — the post URL embeds the listing it
+           was opened FROM (from=feed | from=search | absent = the member's
+           list), so its prev/next and the in-app back target derive from
+           the address alone. */
+        /* chaining within the post view keeps the origin the chain started
+           with — back from the 3rd post in a row still returns to the
+           feed/search you started from */
         const wasOnPost = wasView === 'blog' && ui.blogPost != null
-        const cameFromSearch =
-          wasView === 'search' && (wasSearchScope === 'blog' || wasSearchScope === 'blog-member')
-        const cameFromFeed =
-          wasView === 'blog' &&
-          !wasBlogMember &&
-          (wasBlogSort === 'latest' || wasBlogSort === 'oldest')
-        /* member list order: ?sort=oldest (default 'latest' is bare); the
-           detail's sort still rides the legacy path segment
-           (#/blog/<key>/oldest/<id>) until the post URL gains its query
-           context. Set explicitly either way so the state always matches
-           the address. */
         ui.blogMemberSort = route_.sort
         ui.blogMember = route_.member
         if (route_.kind === 'post') {
           ui.blogPost = route_.post
-          ui.blogPage = 1
+          if (route_.from === 'feed') {
+            /* the feed's context rides the URL: its direction and page —
+               blogSort must be the feed's sort for Back to reopen it as-is */
+            ui.blogSort = route_.sort
+            ui.blogFeedPage = route_.page
+            ui.blogPage = 1
+          } else {
+            /* the member list's page rides the URL the same way (bare = 1);
+               the feed page is whatever the session last had — the URL
+               doesn't name it in this form */
+            ui.blogPage = route_.page
+          }
+          /* the origin: read from the URL (from=). The search scope comes
+             from the snapshot above; prev/next chaining keeps the origin
+             the chain started with — the chained links carry from= again.
+             Assigned only on a real change: an anchor click fires BOTH
+             hashchange and popstate, and a fresh origin object on every
+             parse would retrigger BlogPost's fetch effect. */
+          const from: BlogPostFrom =
+            route_.from === 'feed'
+              ? { kind: 'feed' }
+              : route_.from === 'search'
+                ? wasOnPost && ui.blogPostFrom
+                  ? ui.blogPostFrom
+                  : {
+                      kind: 'search',
+                      scope:
+                        wasView === 'search' &&
+                        (wasSearchScope === 'blog' || wasSearchScope === 'blog-member')
+                          ? wasSearchScope
+                          : 'blog',
+                    }
+                : wasOnPost && ui.blogPostFrom
+                  ? ui.blogPostFrom
+                  : { kind: 'member' }
+          if (JSON.stringify(from) !== JSON.stringify(ui.blogPostFrom)) ui.blogPostFrom = from
+          /* a deep link names the member — adopt their site so the theme
+             and the ⚙ filter scope match. The ⚙ filters are content state
+             ONLY on the feed-context URL (gen=/grad=) — reconcile them
+             against the member's site, exactly like the directory branch.
+             The member/search forms carry no filter params and must not
+             touch the state: absent ≠ defaults there, the filters simply
+             aren't that URL's content. */
+          const bm = route_.member ? archive.blogs?.members.find((b) => b.key === route_.member) : null
+          if (bm?.site) {
+            ui.site = bm.site
+            if (route_.from === 'feed')
+              reconcileFilters(bm.site, route_.gradHidden, route_.hiddenGens)
+          }
         } else {
           /* no p param = page 1 — set it explicitly so Back from
              #/blog/<key>?p=2 to #/blog/<key> restores the first page */
           ui.blogPost = null
           ui.blogPage = route_.page
-        }
-        /* a post is on screen: record where this navigation came from so the
-           in-app back button returns there (blogPostFrom in the store). The
-           scope comes from the SNAPSHOT — the blog branch has already reset
-           ui.searchScope to 'message' by this point. */
-        if (ui.blogPost != null && !wasOnPost)
-          ui.blogPostFrom = cameFromSearch
-            ? { kind: 'search', scope: wasSearchScope as 'blog' | 'blog-member' }
-            : cameFromFeed
-              ? { kind: 'feed' }
-              : { kind: 'member' }
-        /* a deep link names the member — adopt their site so the theme matches */
-        if (route_.member) {
-          const bm = archive.blogs?.members.find((b) => b.key === route_.member)
-          if (bm?.site) ui.site = bm.site
         }
       }
     } else if (

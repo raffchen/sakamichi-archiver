@@ -1,21 +1,28 @@
-import { BLOG_SORT_IDS, type BlogSort, type MemberSort } from './store.svelte'
+import { BLOG_SORT_IDS, type BlogPostFrom, type BlogSort, type MemberSort } from './store.svelte'
 
 /* Blog tab URL forms — hash query params (docs/blog-feed-navigation.md §2):
      directory + cross-member feed:  #/blog/<site>?sort=<id>&gen=<n>&grad=hidden&p=<n>
      member post list:               #/blog/<key>?sort=<id>&p=<n>
-     post detail (still path-form):  #/blog/<key>[/<sort>]/<post>
+     post detail:                    #/blog/<key>?…listing params…&post=<id>&from=<feed|search>
    Bare = defaults: the directory's gen-asc, the member list's latest, page 1,
    every generation and graduated member shown — a param is in the URL only
    when it isn't the default, so params compose instead of multiplying route
-   shapes. The ⚙ filters are content state on the directory route: one
-   gen=<n> param per hidden generation ('other' = the gen-less section) and
-   grad=hidden for the graduated toggle, both scoped to the site the URL
-   names. Legacy path forms (#/blog/<site>/<sort>/p/<n>, #/blog/<key>/p/<n>,
+   shapes. The ⚙ filters are content state wherever the feed context rides:
+   one gen=<n> param per hidden generation ('other' = the gen-less section)
+   and grad=hidden for the graduated toggle, scoped to the site the URL names
+   (directly, for the directory; via the post's member, for feed posts).
+   A post URL embeds the listing it was opened FROM, so prev/next and the
+   back target derive from the address alone:
+     member list → ?sort=&p=&post=<id>          (the list's sort and page)
+     feed        → ?sort=&gen=&grad=&p=&post=<id>&from=feed
+                                                 (the feed's sort is ALWAYS
+                                                 explicit — a bare #/blog/<site>
+                                                 parses as the gen-asc grid)
+     search      → ?post=<id>&from=search       (search state isn't addressable)
+   Legacy path forms (#/blog/<site>/<sort>/p/<n>, #/blog/<key>/<sort>/<post>,
    …) parse to the same state with legacy: true; App's hash effect then
    rewrites them to the query form with replaceState, so an old shared link
-   resolves without leaving a redirect entry in history. Post URLs keep
-   their path sort segment (the detail route gains full query context in a
-   later commit). */
+   resolves without leaving a redirect entry in history. */
 
 export type BlogRoute =
   | {
@@ -28,10 +35,21 @@ export type BlogRoute =
       legacy: boolean
     }
   | { kind: 'member'; member: string | null; sort: MemberSort; page: number; legacy: boolean }
-  | { kind: 'post'; member: string | null; post: number; sort: MemberSort }
+  | {
+      kind: 'post'
+      member: string | null
+      post: number
+      sort: MemberSort
+      page: number // the embedded listing page (the feed's when from=feed)
+      from: 'feed' | 'search' | null // absent = the member's list
+      gradHidden: boolean
+      hiddenGens: (number | null)[]
+      legacy: boolean
+    }
 
 /* the fields of ui that name the blog tab's screen — blogHash(ui) serializes
-   them, parseBlogHash produces them back */
+   them, parseBlogHash produces them back. blogPostFrom decides a post URL's
+   form (the origin it embeds); store.svelte.ts owns the type. */
 export type BlogUrlState = {
   site: string
   blogMember: string | null
@@ -42,6 +60,7 @@ export type BlogUrlState = {
   blogPage: number
   blogGradHiddenSites: string[] // sites whose ⚙ "hide graduated" is on
   blogHiddenGens: string[] // genSettingKey entries: "<site>:<gen>", gen null → "other"
+  blogPostFrom: BlogPostFrom | null
 }
 
 /* "3" → 3; junk, 0 and negatives → null (absent = default) */
@@ -49,6 +68,21 @@ function posPage(v: string | null): number | null {
   if (v == null) return null
   const n = Number(v)
   return Number.isFinite(n) && n >= 1 ? Math.floor(n) : null
+}
+
+/* the ⚙ filter params: one gen=<n> param per hidden generation ('other' =
+   the gen-less section), grad=hidden for the graduated toggle. Absent =
+   shown; junk values are ignored, duplicates collapse. Shared by the
+   directory route and the feed-context post URL. */
+function qGens(qs: URLSearchParams): (number | null)[] {
+  return [
+    ...new Set(
+      qs
+        .getAll('gen')
+        .map((v) => (v === 'other' ? null : /^\d+$/.test(v) ? Number(v) : undefined))
+        .filter((g): g is number | null => g !== undefined),
+    ),
+  ]
 }
 
 /* parse a #/blog hash into its route. isSite says whether a slug names a
@@ -74,39 +108,56 @@ export function parseBlogHash(hash: string, isSite: (key: string) => boolean): B
       ? (qs.get('sort') as BlogSort)
       : null
     const qPage = posPage(qs.get('p'))
-    /* the ⚙ filters: one gen=<n> param per hidden generation ('other' = the
-       gen-less section), grad=hidden for the graduated toggle. Absent =
-       shown; junk values are ignored, duplicates collapse. */
-    const hiddenGens = [
-      ...new Set(
-        qs
-          .getAll('gen')
-          .map((v) => (v === 'other' ? null : /^\d+$/.test(v) ? Number(v) : undefined))
-          .filter((g): g is number | null => g !== undefined),
-      ),
-    ]
     return {
       kind: 'directory',
       site: slug,
       sort: qSort ?? legacySort ?? 'gen-asc',
       page: qPage ?? legacyPage ?? 1,
       gradHidden: qs.get('grad') === 'hidden',
-      hiddenGens,
+      hiddenGens: qGens(qs),
       legacy: legacySort != null || pi >= 0,
     }
   }
 
   /* member list / post: #/blog/<key>?sort=&p= (list) or
-     #/blog/<key>[/<sort>]/<post> (detail — sort still a path segment).
-     An unrecognized leading segment is a post id or legacy junk: today's
-     behavior (NaN post → failed fetch note) is preserved. */
+     #/blog/<key>?…&post=<id> (detail). An unrecognized leading segment is
+     legacy junk: today's behavior (NaN post → failed fetch note) is
+     preserved for old path-form links; junk ?post= values simply fall back
+     to the member list — that form never existed to be shared. */
   const legacySort = segs[0] === 'oldest' || segs[0] === 'latest' ? (segs[0] as MemberSort) : null
   const rest = legacySort ? segs.slice(1) : segs
   const qSortRaw = qs.get('sort')
   const qSort = qSortRaw === 'oldest' || qSortRaw === 'latest' ? qSortRaw : null
   const sort = qSort ?? legacySort ?? 'latest'
   if (rest[0] && rest[0] !== 'p')
-    return { kind: 'post', member: slug, post: Number(rest[0]), sort }
+    /* legacy path-form post (#/blog/<key>[/<sort>]/<id>) — still parsed, but
+       flagged: the hash effect rewrites it to the query form in place */
+    return {
+      kind: 'post',
+      member: slug,
+      post: Number(rest[0]),
+      sort,
+      page: 1,
+      from: null,
+      gradHidden: false,
+      hiddenGens: [],
+      legacy: true,
+    }
+  const qPost = qs.get('post')
+  if (qPost && /^\d+$/.test(qPost)) {
+    const f = qs.get('from')
+    return {
+      kind: 'post',
+      member: slug,
+      post: Number(qPost),
+      sort,
+      page: posPage(qs.get('p')) ?? 1,
+      from: f === 'feed' || f === 'search' ? f : null,
+      gradHidden: qs.get('grad') === 'hidden',
+      hiddenGens: qGens(qs),
+      legacy: legacySort != null,
+    }
+  }
   return {
     kind: 'member',
     member: slug,
@@ -134,33 +185,53 @@ function genOfKey(site: string, key: string): number | null | undefined {
   return /^\d+$/.test(v) ? Number(v) : undefined
 }
 
-/* serialize the blog tab's screen — the exact inverse of parseBlogHash
-   (post URLs excepted: they carry no page, and their sort is path-form
-   until the feed-context commit moves them into the query too) */
+/* the ⚙ filter params for a site (gen=<n> per hidden generation, then
+   grad=hidden) — shared by the directory URL and the feed-context post URL.
+   Hidden gens emit in a canonical order (numeric ascending, その他 last,
+   deduped) so a shared URL doesn't depend on toggle order. */
+function filterParams(s: BlogUrlState): string[] {
+  const ps: string[] = []
+  const seen = new Set<string>()
+  for (const g of s.blogHiddenGens
+    .map((k) => genOfKey(s.site, k))
+    .filter((g): g is number | null => g !== undefined)
+    .sort((a, b) => (a === null ? 1 : b === null ? -1 : a - b))) {
+    const v = g === null ? 'other' : String(g)
+    if (!seen.has(v)) {
+      seen.add(v)
+      ps.push(`gen=${v}`)
+    }
+  }
+  if (s.blogGradHiddenSites.includes(s.site)) ps.push('grad=hidden')
+  return ps
+}
+
+/* serialize the blog tab's screen — the exact inverse of parseBlogHash.
+   A post's form comes from blogPostFrom, the origin the URL itself named:
+   feed → the directory's sort (ALWAYS explicit — a bare #/blog/<site> parses
+   as the gen-asc grid, not the feed), its ⚙ filters and page; search → just
+   from=search (search state isn't addressable); member (default, including
+   unknown origin) → the member list's sort and page, defaults omitted. */
 export function blogHash(s: BlogUrlState): string {
   if (!s.blogMember) {
-    /* param order matches the design doc's example: sort, gen…, grad, p.
-       Hidden gens emit in a canonical order (numeric ascending, その他
-       last) so a shared URL doesn't depend on toggle order. */
+    /* param order matches the design doc's example: sort, gen…, grad, p */
     const ps: string[] = []
     if (s.blogSort !== 'gen-asc') ps.push(`sort=${encodeURIComponent(s.blogSort)}`)
-    const seen = new Set<string>()
-    for (const g of s.blogHiddenGens
-      .map((k) => genOfKey(s.site, k))
-      .filter((g): g is number | null => g !== undefined)
-      .sort((a, b) => (a === null ? 1 : b === null ? -1 : a - b))) {
-      const v = g === null ? 'other' : String(g)
-      if (!seen.has(v)) {
-        seen.add(v)
-        ps.push(`gen=${v}`)
-      }
-    }
-    if (s.blogGradHiddenSites.includes(s.site)) ps.push('grad=hidden')
+    ps.push(...filterParams(s))
     if (s.blogFeedPage > 1) ps.push(`p=${s.blogFeedPage}`)
     return `#/blog/${encodeURIComponent(s.site)}${ps.length ? '?' + ps.join('&') : ''}`
   }
   const m = encodeURIComponent(s.blogMember)
-  if (s.blogPost != null)
-    return `#/blog/${m}${s.blogMemberSort === 'oldest' ? '/oldest' : ''}/${s.blogPost}`
+  if (s.blogPost != null) {
+    if (s.blogPostFrom?.kind === 'search') return `#/blog/${m}?post=${s.blogPost}&from=search`
+    if (s.blogPostFrom?.kind === 'feed') {
+      const ps = [`sort=${encodeURIComponent(s.blogSort)}`, ...filterParams(s)]
+      if (s.blogFeedPage > 1) ps.push(`p=${s.blogFeedPage}`)
+      ps.push(`post=${s.blogPost}`, 'from=feed')
+      return `#/blog/${m}?${ps.join('&')}`
+    }
+    const q = listQuery(s.blogMemberSort, 'latest', s.blogPage)
+    return `#/blog/${m}${q ? q + '&' : '?'}post=${s.blogPost}`
+  }
   return `#/blog/${m}${listQuery(s.blogMemberSort, 'latest', s.blogPage)}`
 }

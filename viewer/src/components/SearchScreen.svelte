@@ -3,6 +3,7 @@
   import type { Archive, Member, Msg } from '../lib/types'
   import { openBlog, ui } from '../lib/store.svelte'
   import { requireLogin } from '../lib/auth.svelte'
+  import { blogHash } from '../lib/blog-hash'
   import { fmtFull } from '../lib/format'
   import { disp } from '../lib/display'
   import Scrollbar from './Scrollbar.svelte'
@@ -123,11 +124,21 @@
   /* hits are real <a href> anchors — middle-/ctrl-click opens the hit in a
      new tab, plain clicks navigate through the hash router. The deep links
      carry everything openHit used to set by hand: parseHash's thread/blog
-     branches adopt the site from the member/blog lookup, and the blog
-     branch drops a stale search scope. */
+     branches adopt the site from the member/blog lookup, the blog branch
+     drops a stale search scope, and a blog hit's post URL names the search
+     it was opened from (from=search — the scope comes from the session
+     snapshot, search state itself isn't addressable). */
   const hitHref = (h: Hit) =>
     h.type === 'blog' && h.key
-      ? `#/blog/${encodeURIComponent(h.key)}/${h.id}`
+      ? blogHash({
+          ...ui,
+          blogMember: h.key,
+          blogPost: Number(h.id),
+          blogPostFrom: {
+            kind: 'search',
+            scope: ui.searchScope === 'blog-member' ? 'blog-member' : 'blog',
+          },
+        })
       : h.slug
         ? `#/thread/${encodeURIComponent(h.slug)}/${h.id}`
         : undefined

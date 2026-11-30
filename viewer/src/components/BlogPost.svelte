@@ -3,7 +3,8 @@
      post HTML with locally archived images. Tapping an image opens the shared
      global lightbox (same viewer as message media). */
   import type { Archive, BlogEntry } from '../lib/types'
-  import { back, showBlogLightbox, toggleTheme, ui } from '../lib/store.svelte'
+  import { back, genSettingKey, showBlogLightbox, toggleTheme, ui } from '../lib/store.svelte'
+  import { blogHash } from '../lib/blog-hash'
   import { fmtFull } from '../lib/format'
   import { normalizeBlogContent } from '../lib/blog-html'
   import { icon } from '../lib/icons'
@@ -25,26 +26,53 @@
      ui.blogPost is a number — openBlog accepts both) */
   let nav = $state<{ prev: { id: string; title: string | null } | null; next: { id: string; title: string | null } | null } | null>(null)
 
+  /* the footer's prev/next carry the SAME context the post itself was
+     opened with — blogHash re-serializes the state with the target post
+     id, so a chained link keeps its listing (from= and everything it
+     implies) and the chain's back target stays put */
+  const navHref = (id: string) => blogHash({ ...ui, blogPost: Number(id) })
+
   $effect(() => {
     entry = null
     nav = null
     ui.blogPostRank = null // stale until this post's detail lands
     error = ''
     screen?.scrollTo(0, 0) // a chained post opens at the top, like a fresh tap
-    /* rank must be computed in the ordering the member list is being read in
-       (blogMemberSort) — back() derives the return page from it */
-    const order = ui.blogMemberSort
-    fetch(
-      `/api/blog/${encodeURIComponent(key)}/${postId}` +
-        (order === 'oldest' ? '?order=asc' : ''),
-    )
+    /* the URL's from= (via ui.blogPostFrom) picks the chain context: a
+       feed-origin post asks the site-scope route — prev/next walk the
+       whole site's feed in its READING order (asc: next = newer), with
+       the ⚙ filters riding as exclude= (the same mapping the feed list
+       fetch uses). Member/search origins keep the author-scoped chain in
+       the member list's order. */
+    const inFeed = ui.blogPostFrom?.kind === 'feed'
+    const site = archive.blogs?.members.find((b) => b.key === key)?.site
+    const gradHidden = inFeed && site ? ui.blogGradHiddenSites.includes(site) : false
+    const exclude =
+      inFeed && site
+        ? (archive.blogs?.members ?? [])
+            .filter(
+              (b) =>
+                b.site === site &&
+                b.key &&
+                ((gradHidden && b.graduated) ||
+                  ui.blogHiddenGens.includes(genSettingKey(site, b.gen_num))),
+            )
+            .map((b) => b.key as string)
+        : []
+    const qp = new URLSearchParams()
+    if ((inFeed ? ui.blogSort : ui.blogMemberSort) === 'oldest') qp.set('order', 'asc')
+    if (inFeed && site) qp.set('scope', 'site')
+    if (exclude.length) qp.set('exclude', exclude.join(','))
+    const qs = qp.toString()
+    fetch(`/api/blog/${encodeURIComponent(key)}/${postId}${qs ? '?' + qs : ''}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then((d: { entry: BlogEntry; rank: number; prev: { id: string; title: string | null } | null; next: { id: string; title: string | null } | null }) => {
         entry = d.entry
         nav = d
-        /* position in the member's list under the current sort — back()
-           derives the list page holding this post from it, so back works
-           after a refresh or a shared post link (no page in the post URL) */
+        /* position in the ordering being read (member list order, or the
+           feed order in site-scope responses) — back() derives the
+           member-list page from it for member-origin posts; feed origins
+           return to the URL's own feed page instead */
         ui.blogPostRank = d.rank
       })
       .catch((e) => (error = String(e)))
@@ -103,7 +131,7 @@
     {#if nav && (nav.prev || nav.next)}
       <nav class="bp-nav" aria-label="post navigation">
         {#if nav.prev}
-          <a class="bp-nav-btn" href={`#/blog/${encodeURIComponent(key)}${ui.blogMemberSort === 'oldest' ? '/oldest' : ''}/${nav.prev.id}`}>
+          <a class="bp-nav-btn" href={navHref(nav.prev.id)}>
             <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
             <span class="txt">
               <span class="lbl">前の投稿</span>
@@ -114,7 +142,7 @@
           <span></span>
         {/if}
         {#if nav.next}
-          <a class="bp-nav-btn right" href={`#/blog/${encodeURIComponent(key)}${ui.blogMemberSort === 'oldest' ? '/oldest' : ''}/${nav.next.id}`}>
+          <a class="bp-nav-btn right" href={navHref(nav.next.id)}>
             <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
             <span class="txt">
               <span class="lbl">次の投稿</span>

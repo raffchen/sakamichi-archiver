@@ -16,6 +16,7 @@
     type BlogSort,
   } from '../lib/store.svelte'
   import { fmtBlogStamp } from '../lib/format'
+  import { blogHash } from '../lib/blog-hash'
   import { icon } from '../lib/icons'
   import Scrollbar from './Scrollbar.svelte'
   import BlogMember from './BlogMember.svelte'
@@ -371,7 +372,18 @@
       {:else}
         <div class="blog-latest">
           {#each latestShown as p (p.key + '/' + p.id)}
-            <a class="blog-post-row" href={`#/blog/${encodeURIComponent(p.key)}/${p.id}`}>
+            <!-- the feed card's post URL embeds THE FEED's context (its sort,
+                 ⚙ filters and page, plus from=feed) so prev/next walk the
+                 feed in order and back lands on the same feed page -->
+            <a
+              class="blog-post-row"
+              href={blogHash({
+                ...ui,
+                blogMember: p.key,
+                blogPost: Number(p.id),
+                blogPostFrom: { kind: 'feed' },
+              })}
+            >
               {#if p.thumbnail}
                 <img src={p.thumb ?? p.thumbnail} loading="lazy" alt="" />
               {:else}

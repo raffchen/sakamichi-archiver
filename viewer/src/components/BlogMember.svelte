@@ -11,6 +11,7 @@
      are shareable. */
   import type { Archive, BlogEntry } from '../lib/types'
   import { BLOG_PER_PAGE, back, toggleTheme, ui, type MemberSort } from '../lib/store.svelte'
+  import { blogHash } from '../lib/blog-hash'
   import Scrollbar from './Scrollbar.svelte'
   import BlogPager from './BlogPager.svelte'
   import { fmtBlogStamp } from '../lib/format'
@@ -37,9 +38,10 @@
     }
     menuOpen = false
   }
-  /* the row/post links carry the sort so the detail's rank — and therefore
-     back()'s return page — is computed in the ordering being read */
-  const sortSeg = $derived(ui.blogMemberSort === 'oldest' ? '/oldest' : '')
+  /* the row links carry THIS list's context (sort + page) in the post URL,
+     so the post's prev/next chain and back target derive from the address */
+  const postHref = (id: string | number) =>
+    blogHash({ ...ui, blogPost: Number(id), blogPostFrom: { kind: 'member' } })
 
   let entries = $state<BlogEntry[] | null>(null)
   let total = $state(0)
@@ -75,8 +77,7 @@
   })
 
   /* post rows are real <a href> anchors — middle-/ctrl-click opens the post
-     in a new tab; a plain click is just the hash navigation */
-</script>
+     in a new tab; a plain click is just the hash navigation */</script>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && (menuOpen = false)} />
 
@@ -146,7 +147,7 @@
     <div class="muted-note">読み込み中…</div>
   {:else}
     {#each entries as e (e.id)}
-      <a class="blog-post-row" href={`#/blog/${encodeURIComponent(key)}${sortSeg}/${e.id}`}>
+      <a class="blog-post-row" href={postHref(e.id)}>
         {#if e.thumbnail}
           <!-- thumb = server-generated square crop; the full file is the
                fallback (e.g. --no-thumbs builds) and stays the lightbox src -->
