@@ -7,7 +7,8 @@
      430px floor, 5 up to tablet-wide, 7 beyond — and below ~560px the row
      also compacts (smaller circles, tighter gaps) so it fits without
      spilling under the scrollbar's grab band. The page is baked into the
-     URL as #/blog/<key>/p/<n> so links to a specific page are shareable. */
+     URL as #/blog/<key>?p=<n> (bare = page 1) so links to a specific page
+     are shareable. */
   import type { Archive, BlogEntry } from '../lib/types'
   import { BLOG_PER_PAGE, back, toggleTheme, ui, type MemberSort } from '../lib/store.svelte'
   import Scrollbar from './Scrollbar.svelte'
@@ -86,7 +87,7 @@
   <!-- the name links the list's first page (jump home from a deep page);
        real anchor, so middle-/ctrl-click opens the list in a new tab too -->
   <h1>
-    <a class="head-name" href={`#/blog/${encodeURIComponent(key)}/p/1`}>{memberName}</a>
+    <a class="head-name" href={`#/blog/${encodeURIComponent(key)}`}>{memberName}</a>
   </h1>
   <button class="ic" aria-label="sort" onclick={() => (menuOpen = !menuOpen)}>
     {@html icon('sort')}

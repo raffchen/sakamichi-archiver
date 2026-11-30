@@ -349,7 +349,7 @@
         class="blog-card"
         class:empty={!b.count}
         class:grad={b.graduated}
-        href={b.count ? `#/blog/${encodeURIComponent(b.key)}/p/1` : undefined}
+        href={b.count ? `#/blog/${encodeURIComponent(b.key)}` : undefined}
         disabled={b.count ? undefined : true}
         title={b.count ? '' : 'not archived yet'}
       >

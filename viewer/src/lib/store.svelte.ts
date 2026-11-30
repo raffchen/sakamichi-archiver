@@ -83,7 +83,7 @@ export const ui = $state({
   /* blog tab: directory -> member post list -> post detail */
   blogMember: null as string | null, // directory key under media/blogs/
   blogPost: null as number | null,
-  blogPage: 1 as number, // member-list page (1-based); baked into the URL as #/blog/<key>/p/<n>
+  blogPage: 1 as number, // member-list page (1-based); baked into the URL as #/blog/<key>?p=<n> (bare = 1)
   /* 0-based newest-first rank of the post on screen, from the detail fetch.
      A navigation hint (never in the hash): back() turns it into the list
      page holding that post, so back works after refresh/deep links and
@@ -102,12 +102,14 @@ export const ui = $state({
     | { kind: 'search'; scope: 'blog' | 'blog-member' },
   /* directory sort (the official ⇅ menu) */
   blogSort: 'gen-asc' as BlogSort,
-  blogFeedPage: 1 as number, // cross-member feed page (1-based); #/blog/<site>/<sort>/p/<n>
+  blogFeedPage: 1 as number, // cross-member feed page (1-based); #/blog/<site>?sort=<id>&p=<n>
   /* member list order (the ⇅ menu on the member's list). 'latest' is the
-     default and stays bare in the URL; 'oldest' shows as
-     #/blog/<key>/oldest/p/<n>. parseHash sets it explicitly from the URL on
-     every member navigation, and it rides along through prev/next via the
-     post links so back() computes the page in the same ordering. */
+     default and stays bare in the URL; 'oldest' shows as ?sort=oldest (the
+     post detail's sort still rides the legacy path segment
+     #/blog/<key>/oldest/<id> until the post URL gains its query context).
+     parseHash sets it explicitly from the URL on every member navigation,
+     and it rides along through prev/next via the post links so back()
+     computes the page in the same ordering. */
   blogMemberSort: 'latest' as MemberSort,
   /* directory setting: sites hiding graduated members' cards (the ⚙ menu,
      per site). A device preference, so it persists like volume does. */

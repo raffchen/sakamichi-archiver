@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import {
-    BLOG_SORT_IDS,
     closeLightbox,
     getArchive,
     getMember,
@@ -10,9 +9,9 @@
     searchBarContext,
     showLightbox,
     ui,
-    type BlogSort,
     type View,
   } from './lib/store.svelte'
+  import { blogHash, parseBlogHash } from './lib/blog-hash'
   import Gallery from './components/Gallery.svelte'
   import Blog from './components/Blog.svelte'
   import Home from './components/Home.svelte'
@@ -35,6 +34,12 @@
   const current = $derived(getMember(archive, ui.slug))
 
   let routed = $state(false)
+  /* the CURRENT history entry is a legacy-form blog URL (#/blog/<site>/oldest/p/2,
+     … — see lib/blog-hash.ts): parseHash parsed it into state and the hash
+     effect rewrites it to the query form in place (replaceState — no redirect
+     entry left in history, so Back walks past it). Set by parseHash, consumed
+     by the effect. */
+  let blogLegacy = $state(false)
 
   /* the login gate covers every talk view; blog views (both blog searches,
      directory-wide and per-member) are public. A message lightbox is gated. */
@@ -114,6 +119,7 @@
 
   function parseHash() {
     mediaWasPushed = false
+    blogLegacy = false
     /* origin snapshot for blogPostFrom (the in-app back button's return
        target): read BEFORE anything below mutates the store — the blog
        branch overwrites view/scope/member on its way in */
@@ -173,34 +179,22 @@
          routes are real <a href> links now) must drop a stale search scope
          the same way the programmatic open did */
       ui.searchScope = 'message'
-      /* #/blog/<site> names a site directory, #/blog alone falls back to the
-         current site (the hash effect rewrites it to the explicit form);
-         site keys are ASCII, member keys are 日本語 — they can't collide.
-         #/blog/<key> = member list page 1;
-         #/blog/<key>/p/<n> = member list on page n;
-         #/blog/<key>/<postId> = single post */
-      if (slug && archive.sites[slug]) {
-        ui.site = slug
+      /* #/blog/<site>?sort=&p= = site directory (sorts + cross-member feed),
+         #/blog/<key>?sort=&p= = member list, #/blog/<key>[/<sort>]/<id> =
+         single post — see lib/blog-hash.ts for the shapes and the legacy
+         path forms. Bare URLs are the defaults; the sort/page are set
+         EXPLICITLY either way, so a bare URL arriving via hashchange
+         (edited URL / same-document link) resets a non-default sort and
+         page — and the state change is what drives the hash effect. */
+      const route_ = parseBlogHash(location.hash, (k) => !!archive.sites[k])
+      blogLegacy = route_.kind !== 'post' && route_.legacy
+      if (route_.kind === 'directory') {
+        ui.site = route_.site
         ui.blogMember = null
         ui.blogPost = null
         ui.blogPage = 1
-        const segs = parts.slice(2)
-        /* #/blog/<site>/<sort> carries the ⇅ menu choice (default gen-asc is
-           bare — see blogHash). The sort is set EXPLICITLY either way: bare
-           means the default, so a bare #/blog/<site> arriving via hashchange
-           (edited URL / same-document link) resets a non-default sort — and
-           the state change is what makes the hash effect normalize the URL.
-           An unrecognized segment (junk/old link) lands on the default too. */
-        ui.blogSort =
-          segs[0] && (BLOG_SORT_IDS as readonly string[]).includes(segs[0])
-            ? (segs[0] as BlogSort)
-            : 'gen-asc'
-        /* feed page as p/<n> — like the member list's #/blog/<key>/p/<n>.
-           Position depends on whether the sort segment is present:
-           #/blog/<site>/p/<n> (gen-asc) or #/blog/<site>/<sort>/p/<n>. Set
-           explicitly (page 1 when absent) so Back restores the page. */
-        const pi = segs[0] === 'p' ? 0 : segs[1] === 'p' ? 1 : -1
-        ui.blogFeedPage = pi >= 0 ? Math.max(1, Number(segs[pi + 1]) || 1) : 1
+        ui.blogSort = route_.sort
+        ui.blogFeedPage = route_.page
       } else {
         /* where is this post link landing FROM? Read before mutating state:
            a feed view (no member, feed sort) vs the search that surfaced the
@@ -215,25 +209,21 @@
           wasView === 'blog' &&
           !wasBlogMember &&
           (wasBlogSort === 'latest' || wasBlogSort === 'oldest')
-        /* member list order: #/blog/<key>/oldest/… — 'latest' is the default
-           and stays bare. A leading sort id is recognized; anything else in
-           that slot is a post id (numeric) or legacy junk. Post ids are
-           numeric, 'p' is the page marker, sort ids alphabetic — no
-           collisions. Set explicitly either way so the state always matches
+        /* member list order: ?sort=oldest (default 'latest' is bare); the
+           detail's sort still rides the legacy path segment
+           (#/blog/<key>/oldest/<id>) until the post URL gains its query
+           context. Set explicitly either way so the state always matches
            the address. */
-        const segs0 = parts[2] ?? null
-        const memberSort = segs0 === 'oldest' || segs0 === 'latest' ? segs0 : null
-        const rest = memberSort ? parts.slice(3) : parts.slice(2)
-        ui.blogMemberSort = memberSort === 'oldest' ? 'oldest' : 'latest'
-        ui.blogMember = slug
-        if (rest[0] === 'p') {
-          ui.blogPost = null
-          ui.blogPage = Math.max(1, Number(rest[1]) || 1)
-        } else {
-          /* no p/<n> segment = page 1 — set it explicitly so Back from
-             #/blog/<key>/p/2 to #/blog/<key> restores the first page */
-          ui.blogPost = rest[0] ? Number(rest[0]) : null
+        ui.blogMemberSort = route_.sort
+        ui.blogMember = route_.member
+        if (route_.kind === 'post') {
+          ui.blogPost = route_.post
           ui.blogPage = 1
+        } else {
+          /* no p param = page 1 — set it explicitly so Back from
+             #/blog/<key>?p=2 to #/blog/<key> restores the first page */
+          ui.blogPost = null
+          ui.blogPage = route_.page
         }
         /* a post is on screen: record where this navigation came from so the
            in-app back button returns there (blogPostFrom in the store). The
@@ -246,8 +236,8 @@
               ? { kind: 'feed' }
               : { kind: 'member' }
         /* a deep link names the member — adopt their site so the theme matches */
-        if (slug) {
-          const bm = archive.blogs?.members.find((b) => b.key === slug)
+        if (route_.member) {
+          const bm = archive.blogs?.members.find((b) => b.key === route_.member)
           if (bm?.site) ui.site = bm.site
         }
       }
@@ -310,7 +300,7 @@
 
   $effect(() => {
     if (!routed) return
-    const want = ui.view === 'blog' ? blogHash() : ui.view === 'search' ? searchHash() : hashFor(ui.view, ui.slug, ui.focusId)
+    const want = ui.view === 'blog' ? blogHash(ui) : ui.view === 'search' ? searchHash() : hashFor(ui.view, ui.slug, ui.focusId)
     if (location.hash === want) return
     /* every state change is a new screen or a new page/view of one — it
        pushes, so browser back retraces the user's actual steps, sort
@@ -336,6 +326,14 @@
       history.replaceState(null, '', want)
       return
     }
+    /* a legacy-form blog URL parsed into state: rewrite it to the query form
+       IN PLACE — a redirect, not a navigation (pushing would leave the old
+       link in history, and Back would land on it forever) */
+    if (blogLegacy) {
+      blogLegacy = false
+      history.replaceState(null, '', want)
+      return
+    }
     if (!lightbox.open && !location.hash.startsWith('#/blog/') && /\/\d+$/.test(location.hash))
       history.replaceState(null, '', want)
     else {
@@ -344,30 +342,9 @@
     }
   })
 
-  function blogHash() {
-    /* directory URLs carry the site explicitly (like #/talk/<site> on the
-       Talk tab) so a Sakurazaka blogs link can be shared; member/post URLs
-       imply the site.  Member list URLs ALWAYS carry /p/<n> — clicking a
-       member lands on /p/1, and any page is linkable. Bare #/blog/<key>
-       still parses (page 1) so older links keep working; post IDs are bare
-       numbers and outrank the page suffix. The directory also carries the
-       sort when it isn't the default (e.g. #/blog/<site>/latest) so feed
-       views are shareable and survive a reload, and the feed's page beyond
-       the first as /p/<n> — page 1 stays bare, like the member list. */
-    if (!ui.blogMember) {
-      const sort = ui.blogSort === 'gen-asc' ? '' : `/${ui.blogSort}`
-      const page = ui.blogFeedPage > 1 ? `/p/${ui.blogFeedPage}` : ''
-      return `#/blog/${encodeURIComponent(ui.site)}${sort}${page}`
-    }
-    /* member URLs ALWAYS carry /p/<n>, and the member's ⇅ order when it
-       isn't the default (oldest) — so back()/refresh land on the same
-       ordering, and an oldest-context post link (#/blog/<key>/oldest/<id>)
-       shares correctly */
-    const m = encodeURIComponent(ui.blogMember)
-    const mSort = ui.blogMemberSort === 'oldest' ? '/oldest' : ''
-    if (ui.blogPost != null) return `#/blog/${m}${mSort}/${ui.blogPost}`
-    return `#/blog/${m}${mSort}/p/${ui.blogPage}`
-  }
+  /* blogHash lives in lib/blog-hash.ts — it serializes exactly the fields
+     of ui that name the blog screen (site/member/post/sort/page), so it's
+     unit-testable against parseBlogHash; ui passes structurally. */
 </script>
 
 <div
