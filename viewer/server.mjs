@@ -1009,10 +1009,10 @@ const app = http.createServer(async (req, res) => {
                     .all(jqbuf)
                 : []
               // vec_messages maps via messages.vec_rowid; vec_messages_en is
-              // keyed directly by the message rowid (one vector per message)
+              // allocated implicitly and mapped through message_trans.vec_rowid
               const resolveMsg = db.prepare(
                 msgEn
-                  ? `SELECT slug, msg_id AS id, at, type, text FROM messages WHERE rowid = ?`
+                  ? `SELECT m.slug, m.msg_id AS id, m.at, m.type, m.text FROM message_trans t JOIN messages m ON m.rowid = t.message_rowid WHERE t.vec_rowid = ?`
                   : `SELECT slug, msg_id AS id, at, type, text FROM messages WHERE vec_rowid = ?`,
               )
               const candMsg = []
