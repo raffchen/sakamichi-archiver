@@ -452,7 +452,13 @@ some of it later.
    staleness, en_md5 re-embed, orphan sweep, plus a `msg_en_done` meta gate
    so unchanged-content boots don't skip pending filler. Single-character
    messages (「ん」,「♡」) are excluded — FuguMT returns empty for them and
-   they carry no retrieval value. Live checks: EN `takoyaki` → the takoyaki
+   they carry no retrieval value. **File tier (2026-12-01):** the same two-tier
+   structure as posts — export-messages.mjs writes the corpus as
+   {k: slug/msg_id, text} JSONL for the off-box Gemma pass (~2 min on the
+   3090); the result lands at ./translations/messages.jsonl (TRANSLATIONS_MSG)
+   and wins over the filler, with a msg_file_sig gate like trans_sig. Motive:
+   FuguMT drops content nouns on casual texts (a「とうもろこし」message
+   translated without any corn-like word, unfindable by EN `corn`). Live checks: EN `takoyaki` → the takoyaki
    message at rank 1 (cos 0.777); EN `thank you for always supporting me`
    → 7 genuinely-thankful messages; JA path + EN blog path unregressed.
 7. [ ] **Whole-post variants for 97m/311m-r2** — started, aborted on GPU
