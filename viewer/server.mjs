@@ -183,12 +183,19 @@ const CJK_RE = /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/
    the best hit. Both tunable per env. */
 const SEMANTIC_MIN_COS = Number(process.env.SEMANTIC_MIN_COS) || 0.45
 const SEMANTIC_GAP = Number(process.env.SEMANTIC_GAP) || 0.06
-/* EN cutoffs are the bge-small-en equivalents of the above (not yet measured
-   on this corpus — the JA medians don't transfer across models; tune with
-   SEMANTIC_LOG=1 once real traffic shows up). bge-small-relevant pairs sit
-   ~0.55–0.8 cos; the floor is deliberately lower than the JA one. */
-const EN_MIN_COS = Number(process.env.EN_MIN_COS) || 0.4
-const EN_GAP = Number(process.env.EN_GAP) || 0.1
+/* EN cutoffs, measured on the live EN index over the 213 EN-routed v3 eval
+   queries (search-db.md E18): the top-150 KNN pool floor never falls below
+   0.610 and the worst labeled-target cosine is 0.620, so bge-small's score
+   band is compressed — no floor inside 0.61–0.62 can separate targets from
+   junk, and MRR is flat across the whole cutoff grid. 0.60 is therefore
+   inert on the Gemma-only index (current behavior unchanged) but becomes a
+   real junk floor the moment scores drift down — e.g. once the FuguMT filler
+   (§7.1) starts mixing lower-quality translations into the index. Re-check
+   the floor after that lands. GAP 0.06 matches the JA side: pre-cap lists
+   average ~19 candidates (cap still binds), junk −15 % for −0.15 hits/query
+   vs the old 0.1 placeholder. */
+const EN_MIN_COS = Number(process.env.EN_MIN_COS) || 0.6
+const EN_GAP = Number(process.env.EN_GAP) || 0.06
 /* unscoped (mixed-corpus) related budgets per group; a scoped search gives the
    active group the full 20 */
 const BLOG_CAP = 12
