@@ -17,8 +17,9 @@
 #   SYNC_BLOG      1 (default) = also grab blogs on their own schedule:
 #                  grab-blog.py --all --site <site>, whose generation-map
 #                  filter reduces that to current members (graduated members'
-#                  blogs are erased upstream and unranked accounts like
-#                  運営スタッフ/期生リレー are out of scope)
+#                  blogs are erased upstream; unranked accounts like
+#                  運営スタッフ and the finished 期生リレー relays are out of
+#                  scope — relays are one-off backfilled with --relays)
 #   SYNC_BLOG_INTERVAL  how often the blog phase runs (default "1h"; blogs
 #                  are far less frequent than messages) — independent of
 #                  SYNC_INTERVAL; the phase piggybacks on whichever round is

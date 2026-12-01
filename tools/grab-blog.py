@@ -24,14 +24,16 @@ viewer/archive.config.json, matched by `roman` name. Nogizaka display names
 come from the official site's public JSONP (romaji -> kanji).
 
 Relay blogs (期生リレー — one shared diary per generation, authors rotate via
-the entry creator field) are skipped like other unranked accounts unless the
-generation map (viewer/public/blog-generations.json) opts the account in with
-"relay": true — currently the nogizaka 5th/6th-gen relays; older ones are
-upstream-stale.
+the entry creator field) run only during a generation's first year upstream:
+they are archived once with `--relays` (e.g. the backfill after opting them in
+via "relay": true in viewer/public/blog-generations.json) and then excluded
+from the recurring sync like the other unranked accounts — currently the
+nogizaka 5th/6th-gen relays, both finished.
 
 Usage:
     python3 tools/grab-blog.py                 # configured members only
     python3 tools/grab-blog.py --all           # every blog member, both sites
+    python3 tools/grab-blog.py --all --relays  # also the (finished) relay diaries
     python3 tools/grab-blog.py --all --site sakurazaka46
     python3 tools/grab-blog.py --member 山川_宇衣
     python3 tools/grab-blog.py --full          # refetch everything (no skip)
@@ -74,14 +76,21 @@ def load_generations():
         return {}
 
 
-def skip_reason(site_key: str, uuid: str, name: str, gens: dict) -> str | None:
+def skip_reason(site_key: str, uuid: str, name: str, gens: dict,
+                include_relays: bool = False) -> str | None:
     """Sync policy: current generation members only. Graduated members' blogs
     are erased from the official site (their images 404 — the sync would just
     hammer dead URLs) and stay in the archive for a future re-source; unranked
     accounts (運営スタッフ, 研究生, generation placeholders) are out of scope
-    entirely, except the relays the generation map opts in (relay: true —
-    currently the nogizaka 5th/6th-gen 期生リレー diaries)."""
+    entirely. Relay diaries (relay: true in the map — nogizaka 5th/6th-gen) run
+    only during a gen's first year upstream: archive them once with --relays,
+    after which the recurring sync leaves the finished archive alone."""
     g = gens.get(site_key, {}).get(str(uuid))
+    if g is not None and g.get("relay"):
+        # finished relays keep their archived posts; only an explicit
+        # --relays run touches them again (checked before the gen gate —
+        # relay entries carry a gen label for the viewer's directory)
+        return None if include_relays else "relay (finished upstream)"
     if g is None or not g.get("gen"):
         return "no generation (staff/relay/other)"
     if g.get("graduated"):
@@ -367,6 +376,7 @@ def main() -> None:
         only = sys.argv[sys.argv.index("--member") + 1]
     full = "--full" in sys.argv
     grab_all = "--all" in sys.argv
+    relays = "--relays" in sys.argv   # one-off: include relay diaries (backfill-only)
     site_filter = None
     if "--site" in sys.argv:
         site_filter = sys.argv[sys.argv.index("--site") + 1]
@@ -386,7 +396,7 @@ def main() -> None:
             print(f"=== {site_key}: {len(members)} blog member(s) ===")
             for info in members.values():
                 key = info["display"].replace(" ", "_")
-                why = skip_reason(site_key, info["uuid"], key, gens)
+                why = skip_reason(site_key, info["uuid"], key, gens, include_relays=relays)
                 if why:
                     print(f"  {key}: skipped ({why})")
                     continue
@@ -419,7 +429,7 @@ def main() -> None:
                 if info is None:
                     print(f"  {name}: no blog member match — skipped")
                     continue
-                why = skip_reason(site_key, info["uuid"], name, gens)
+                why = skip_reason(site_key, info["uuid"], name, gens, include_relays=relays)
                 if why:
                     print(f"  {name}: skipped ({why})")
                     continue

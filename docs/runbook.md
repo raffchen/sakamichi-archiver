@@ -113,9 +113,11 @@ new posts instead of the whole archive, which was ~10 min of ffmpeg per boot).
   due round and covers all sites in that pass, running
   `grab-blog.py --all --site <site>`. The blog grab's generation-map filter
   reduces the roster to **current members** — graduated members are skipped
-  (their blogs are erased upstream; images 404) and unranked accounts
-  (運営スタッフ, 期生リレー, 研究生) too. `SYNC_BLOG=0` disables the blog
-  phase; its failure is loud but doesn't flip the Kuma heartbeat (media is
+  (their blogs are erased upstream; images 404), unranked accounts
+  (運営スタッフ, 研究生) too, and the 期生リレー relays only ever see a
+  one-off `--relays` backfill (they run just a gen's first year upstream and
+  then stop; the finished archive is left alone). `SYNC_BLOG=0` disables the
+  blog phase; its failure is loud but doesn't flip the Kuma heartbeat (media is
   the paging signal). Up-to-date members cost one API page each (~1–2 min
   per site).
 - One-off manual grabs: `docker compose run --rm syncer python grab-blog.py …`
