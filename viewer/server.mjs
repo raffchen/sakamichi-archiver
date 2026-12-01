@@ -506,6 +506,11 @@ function sendJson(res, status, body, cache = 'no-store') {
   res.end(JSON.stringify(body))
 }
 
+function sendHtml(res, status, html) {
+  res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
+  res.end(html)
+}
+
 // ---------------------------------------------------------------- handler
 const app = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost')
@@ -516,6 +521,94 @@ const app = http.createServer(async (req, res) => {
     // the first index build is still running
     return sendJson(res, 200, { ok: true, lastError })
   }
+
+  /* ---- translation coverage (search-db.md §5.7/§7 item 8): aggregate counts
+     only — no message or post content, so it stays public like health. The
+     HTML page at /status renders it for humans; the JSON endpoint is the
+     same data for scripts. ---- */
+  if (p === '/api/translation-status' || p === '/status') {
+    let data = null
+    let err = null
+    try {
+      if (!fs.existsSync(DB_PATH)) throw new Error('search DB not built yet')
+      const sdb = new DatabaseSync(DB_PATH, { readOnly: true })
+      try {
+        const group = (t) =>
+          Object.fromEntries(sdb.prepare(`SELECT src, COUNT(*) c FROM ${t} GROUP BY src`).all().map((r) => [r.src, r.c]))
+        const messages = {
+          eligible: sdb
+            .prepare("SELECT COUNT(*) c FROM messages WHERE text IS NOT NULL AND length(trim(text)) >= 2")
+            .get().c,
+          bySrc: group('message_trans'),
+          stale: sdb
+            .prepare('SELECT COUNT(*) c FROM message_trans t JOIN messages m ON m.rowid = t.message_rowid WHERE t.body_md5 IS NOT m.body_md5')
+            .get().c,
+          uncovered: sdb
+            .prepare("SELECT COUNT(*) c FROM messages m WHERE m.text IS NOT NULL AND length(trim(m.text)) >= 2 AND NOT EXISTS(SELECT 1 FROM message_trans t WHERE t.message_rowid = m.rowid)")
+            .get().c,
+        }
+        const posts = {
+          eligible: sdb.prepare('SELECT COUNT(*) c FROM posts').get().c,
+          bySrc: group('post_trans'),
+          stale: sdb
+            .prepare('SELECT COUNT(*) c FROM post_trans t JOIN posts p ON p.rowid = t.post_rowid WHERE t.body_md5 IS NOT p.body_md5')
+            .get().c,
+          uncovered: sdb
+            .prepare('SELECT COUNT(*) c FROM posts p WHERE NOT EXISTS(SELECT 1 FROM post_trans t WHERE t.post_rowid = p.rowid)')
+            .get().c,
+        }
+        const gates = {}
+        for (const r of
+          sdb.prepare("SELECT key, value FROM meta WHERE key IN ('trans_sig', 'msg_file_sig', 'msg_en_done')").all())
+          gates[r.key] = r.value
+        data = { messages, posts, gates }
+      } finally {
+        sdb.close()
+      }
+    } catch (e) {
+      err = e.message
+    }
+    if (p === '/api/translation-status') {
+      if (err) return sendJson(res, 503, { error: err })
+      return sendJson(res, 200, { ...data, generated_at: new Date().toISOString() })
+    }
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": '&#39;' })[c])
+    const row = (label, c) => `<tr><td>${esc(label)}</td><td>${esc(c)}</td></tr>`
+    const section = (title, d, unit) => {
+      const srcs = Object.entries(d.bySrc || {}).sort((a, b) => b[1] - a[1])
+      const covered = srcs.reduce((a, [, n]) => a + n, 0)
+      return (
+        `<h2>${esc(title)}</h2><table>` +
+        row(unit, d.eligible) +
+        srcs.map(([src, n]) => row(`↳ covered by ${src}`, n)).join('') +
+        row('covered (total)', covered) +
+        row('stale (edited after translating)', d.stale) +
+        row('uncovered', d.uncovered) +
+        '</table>'
+      )
+    }
+    const gateList = data
+      ? Object.entries(data.gates)
+          .map(([k, v]) => `<li><code>${esc(k)}</code>: ${v ? 'pinned' : 'unset'}</li>`)
+          .join('')
+      : ''
+    const body = data
+      ? section('Messages (text-bearing)', data.messages, 'eligible') +
+        section('Posts', data.posts, 'total') +
+        `<h2>Build gates</h2><ul>${gateList}</ul>`
+      : `<p>unavailable: ${esc(err)}</p>`
+    return sendHtml(
+      res,
+      200,
+      `<!doctype html><html><head><meta charset="utf-8"><title>Translation coverage</title><style>` +
+        `body{font-family:system-ui,sans-serif;max-width:640px;margin:2rem auto;padding:0 1rem;color:#e8e6e3;background:#141414}` +
+        `table{border-collapse:collapse;margin:.5rem 0 1.5rem}td{border:1px solid #444;padding:.3rem .8rem}` +
+        `td:last-child{text-align:right;font-variant-numeric:tabular-nums}` +
+        `h1{font-size:1.3rem}h2{font-size:1.05rem;margin-top:1.5rem}small{color:#888}ul{color:#aaa}</style></head><body>` +
+        `<h1>Translation coverage</h1><small>generated ${esc(new Date().toISOString())} — search-db.md §5.7/§7 item 8</small>${body}</body></html>`,
+    )
+  }
+
 
   /* ---- login gate: status + login + logout, then the path gate. Everything
      below that carries talk data answers 401 {error:'auth required'} to
