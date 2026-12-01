@@ -780,16 +780,17 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
        * Messages needing filler translation (search-db.md §7 item 8): no
        * message_trans row, or a row whose recorded body_md5 no longer matches
        * the message (edited after translating). Media-only messages (no text)
-       * are never targets. Only the filler writes this table today, so src is
-       * always 'fugumt' — the stale check stays src-scoped for symmetry with
-       * enFillerTargets.
+       * are never targets; single-character texts (「ん」,「♡」) are skipped —
+       * FuguMT returns empty for them and they carry no retrieval value.
+       * Only the filler writes this table today, so src is always 'fugumt' —
+       * the stale check stays src-scoped for symmetry with enFillerTargets.
        */
       msgFillerTargets() {
         return db
           .prepare(
             `SELECT m.rowid, m.slug, m.msg_id, m.text, m.body_md5
              FROM messages m LEFT JOIN message_trans t ON t.message_rowid = m.rowid
-             WHERE m.text IS NOT NULL AND trim(m.text) != ''
+             WHERE m.text IS NOT NULL AND length(trim(m.text)) >= 2
                AND (t.message_rowid IS NULL OR (t.body_md5 IS NOT m.body_md5 AND t.src = 'fugumt'))
              ORDER BY m.rowid`,
           )
