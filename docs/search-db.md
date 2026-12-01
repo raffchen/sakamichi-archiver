@@ -355,6 +355,7 @@ some of it later.
 | E15 | GGUF batching throughput | llama-server `-np 16 -c 32768 -fa on`, 400 sentences, concurrency 1/4/8/16 | Gemma4-26B-A4B: 124→200→230→**258** cps ⇒ full corpus **~29 h**; Qwen3.8-27B: 43→66→70→**77** cps ⇒ ~97 h. Sublinear past ~8 slots (memory-bandwidth-bound) |
 | E16 | **Gemma backfill + final routed table** | 36,112 posts / 32.2 M chars translated with Gemma 4 (UD-Q4_K_M, 8 slots, whole-post segments) — **zero errors**, ~430 cps (~2× E15: whole-post requests amortize prompt processing) ⇒ ~20 h of compute across two resumable sessions; EN index rebuilt with bge-small-en (373 k texts); v3 eval + routing re-run | EN index (Gemma) overall **0.2052** vs FuguMT 0.1736 (+18 %); EN-lang 0.213→**0.2514**; shortEn 0.100→**0.1494**; member 0.49→**0.5310**. **ROUTED overall 0.2371→0.3224 (+36 % vs JA-only)**, member 0.890, shortEn 0.1615, oracle 0.3525 (routed captures 91 %) — table in §5.7 |
 | E17 | **Production wiring + live check** | the Gemma JSONL (36,112 posts) mounted into the viewer container, `TRANSLATIONS_EN` set; boot build mirrors `post_trans` and embeds `vec_posts_en` (a `trans_sig` gate in build-index.mjs triggers the EN sync even when index content is unchanged, and re-triggers when the file changes) | server CPU sustains ~40 vectors/s (bge-small q8; 65/s idle bench) ⇒ **374,640 EN chunks in ~2.6 h one-off** — no 3090 pre-embed needed; DB 1.32 → **2.03 GB** (+0.71 GB for the EN half; the §2 est. of 0.25–0.45 GB undershot — vec0/chunk-row overhead ≈ +25 %). All 36,112 translations matched (0 orphans), 0 failed. Live checks: `crutches` → EN route (top cos 0.725), long EN query 0.765, romaji member 0.857 (all target-member posts); kanji member + `松葉杖` stay on the JA index (0.868 / 0.840); message search stays JA. `SEMANTIC_LOG=1` distributions flowing |
+| E18 | **EN cutoff calibration** | the 213 EN-routed v3 queries replayed against the live EN index inside the container (exact production embedder + server.mjs candidate path: KNN 150, per-post max-cos dedupe; harness in the research dir, not committed) | the bge-small score band is compressed: top-150 pool floor never below **0.610** (p5 0.637), worst labeled-target cosine **0.620** — no floor inside 0.61–0.62 can separate targets from junk, and served MRR is flat across the whole F×G grid. Junk persists at every cutoff (v1/shortEn served lists are ~90 % non-target — the reranker, not cutoffs, is the lever there). Set **EN_MIN_COS 0.60 / EN_GAP 0.06**: floor inert today (behavior bit-identical) but positioned to bite when the FuguMT filler drags scores down (re-check then); gap matches the JA side (junk −15 %, hits −0.15/query, MRR −0.004). Live check: `crutches` 14 → 4 related, member query keeps 6/7 target posts |
 
 ## 7. Open items / next steps
 
@@ -395,12 +396,12 @@ some of it later.
 2. [x] **Routing rule decided and implemented**: query-script detection
    (CJK → JA, latin → EN), hard route per §5.7 — validated offline (E16) and
    shipped behind a graceful fallback (EN index empty ⇒ JA behavior).
-3. [ ] **Calibrate the EN cutoffs.** `EN_MIN_COS` / `EN_GAP` in `server.mjs`
-   are unmeasured placeholders (0.4 / 0.1); set them from E16's score
-   distributions with `SEMANTIC_LOG=1`. First live observation (E17):
-   EN-route top scores sit ~0.59–0.86, so 0.4 is very loose — the gap rule
-   does most of the cutting (e.g. `crutches` kept 14 of 150 candidates under
-   GAP 0.1). Needs a session of real-query distributions.
+3. [x] **Calibrate the EN cutoffs.** Done from measured distributions (E18):
+   `EN_MIN_COS` 0.4 → **0.60** (inert on the Gemma-only index — pool floor
+   0.610, worst target 0.620 — but guards the score drop the FuguMT filler
+   will bring; re-check after item 4 lands), `EN_GAP` 0.1 → **0.06** (JA
+   parity). Residual junk in EN served lists (~90 % non-target for topical
+   queries) is not cutoff-fixable — that's item 5 (reranker) territory.
 4. [ ] **FuguMT filler for new posts** (§7.1): server-side translation of the
    ~300 posts/month, `src=fugumt`, opportunistic Gemma upgrades on the 3090.
 5. [ ] **Cross-encoder reranker over top-k** — still untested and cheap; often
