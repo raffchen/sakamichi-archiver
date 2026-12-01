@@ -896,17 +896,19 @@ img {
 }
 /* deep-link target: a shared #/thread/<slug>/<id> link lands on this message.
    Same accent treatment as the "New" divider — it glows in once, then stays
-   tinted for as long as the thread is open */
+   tinted for as long as the thread is open. The tint mixes into --page (not
+   transparent) so the band is opaque: the thread's background must not show
+   through it, and --page follows the theme so dark mode keeps working. */
 .msg.linked {
   padding: 6px 12px;
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--page));
   border-radius: 12px;
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 45%, var(--page));
   animation: linked-in 1.6s ease-out;
 }
 @keyframes linked-in {
   from {
-    background: color-mix(in srgb, var(--accent) 30%, transparent);
+    background: color-mix(in srgb, var(--accent) 30%, var(--page));
     box-shadow: inset 0 0 0 2px var(--accent);
   }
 }
