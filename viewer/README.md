@@ -65,7 +65,9 @@ Hash routes, so Back / reload / pasting a link all work:
 #/blog                             → rewritten to #/blog/<current-site>
 #/blog/<site-key>                  Blog directory for a site (e.g. #/blog/sakurazaka46);
                                    ?sort=<id>&p=<n> for the feed sorts, ?hide=<gens> (comma
-                                   list) + grad=hidden for the ⚙ filters (shareable)
+                                   list) + grad=hidden for the ⚙ filters (shareable). A URL
+                                   that names no filters means YOUR saved defaults for that
+                                   site, and gets rewritten in place to spell them out
 #/blog/<member-key>                one member's blog post list (?sort=&p=)
 #/blog/<member-key>?…&post=<id>    one blog post (deep-linkable) — the URL embeds the
                                    listing it was opened from (sort/page/filters, plus
@@ -119,6 +121,10 @@ src/lib/auth.svelte.ts      login-gate state — asks /api/auth once at startup;
                             dev (no API routes) ⇒ gate off
 src/lib/mediaPersist.ts     playback volume → localStorage (persists), per-clip
                             position → in-memory Map (session-scoped)
+src/lib/blogFiltersPersist.ts  the ⚙ blog filters' saved per-site DEFAULTS →
+                            localStorage (what a bare #/blog/<site> means); written
+                            only by the toggles/Reset — a URL naming its filters wins
+                            and never rewrites them
 src/lib/format.ts           UTC archive stamps → local display
 src/components/Login.svelte the login screen (production gate only)
 scripts/build-index.mjs     media/ → public/index.json + public/thumbs/ (chat grid +
@@ -197,7 +203,14 @@ a bottom player bar (leaving the tab stops playback)
   (`/api/blog?site=&limit=&order=`). Site switcher pills; the directory URL
   carries the site and its view state — sort, feed page, and the ⚙ filter
   settings (`hide=<gens>` comma list, `grad=hidden`) — so a filtered
-  feed is a shareable URL, not a per-device preference. Member view is a
+  feed is a shareable URL. The ⚙ menu (hide graduated members, per-generation
+  checkboxes) also SAVES those choices per site in localStorage: they are the
+  defaults a BARE `#/blog/<site>` starts from, and the address is rewritten in
+  place to carry them — the URL on screen always names everything, and a URL
+  that spells its filters out both wins and leaves your saved defaults alone.
+  The gear button badges the number of filters on for the site; its Reset row
+  clears that site's filters *and* its saved defaults (other sites keep theirs).
+  Member view is a
   thumbnail post list (pink title, two-line lead, stamp) with a
   `search <member>'s blog posts` bar that opens the member-scoped search.
   Post URLs embed the listing they were opened from (sort/page/filters plus

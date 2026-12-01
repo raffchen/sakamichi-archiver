@@ -543,9 +543,10 @@ describe('theme (dark mode preference)', () => {
 })
 
 describe('per-site graduated filter', () => {
-  /* the filter itself is URL content state now (grad=hidden on the
-     directory's address, parseHash-reconciled) — the URL side is covered in
-     blog-hash.test.ts; these pin the in-store toggle semantics */
+  /* the filter on screen is URL content state (grad=hidden on the directory's
+     address, parseHash-reconciled) — the URL side is covered in
+     blog-hash.test.ts; these pin the in-store toggle semantics. Storage of
+     the SAVED DEFAULTS is covered in 'saved ⚙ defaults' below. */
   it('starts with every site showing graduated members', () => {
     expect(store.ui.blogGradHiddenSites).toEqual([])
     expect(store.gradHiddenFor('nogizaka46')).toBe(false)
@@ -565,8 +566,9 @@ describe('per-site graduated filter', () => {
 })
 
 describe('blog generation visibility', () => {
-  /* URL content state now (gen=<n> params, parseHash-reconciled) — URL side
-     covered in blog-hash.test.ts; these pin the in-store toggle semantics */
+  /* URL content state on screen (hide=<gens> params, parseHash-reconciled) —
+     URL side covered in blog-hash.test.ts; these pin the in-store toggle
+     semantics */
   it('starts with every generation shown', () => {
     expect(store.ui.blogHiddenGens).toEqual([])
   })
@@ -582,5 +584,84 @@ describe('blog generation visibility', () => {
   it('genSettingKey maps null gen to "other" (the その他 row)', () => {
     expect(store.genSettingKey('nogizaka46', null)).toBe('nogizaka46:other')
     expect(store.genSettingKey('nogizaka46', 1)).toBe('nogizaka46:1')
+  })
+})
+
+/* The saved ⚙ defaults: what a bare #/blog/<site> means for this user. The
+   store seeds from them once at module load (like theme/volume), so seeding
+   means re-importing with something already on disk. What does NOT happen is
+   the other direction — a URL's params never rewrite the defaults (App's
+   reconcileFilters writes ui directly, and only the toggles/Reset persist). */
+describe('saved ⚙ defaults', () => {
+  async function reimport() {
+    vi.resetModules()
+    store = await import('./store.svelte')
+  }
+
+  it('a fresh load seeds from the saved defaults', async () => {
+    vi.resetModules()
+    const persist = await import('./blogFiltersPersist')
+    persist.saveFilterPrefs(['hinatazaka46'], ['hinatazaka46:4', 'nogizaka46:other'])
+    store = await import('./store.svelte')
+    expect(store.gradHiddenFor('hinatazaka46')).toBe(true)
+    expect(store.ui.blogHiddenGens).toEqual(['hinatazaka46:4', 'nogizaka46:other'])
+  })
+
+  it('⚙ toggles become the defaults the next load starts from', async () => {
+    store.setGradHiddenFor('nogizaka46', true)
+    store.toggleGenHidden(store.genSettingKey('nogizaka46', 3))
+    await reimport() // a reload of a bare directory URL lands filtered again
+    expect(store.gradHiddenFor('nogizaka46')).toBe(true)
+    expect(store.ui.blogHiddenGens).toEqual(['nogizaka46:3'])
+  })
+
+  it('state written from a URL (reconcile-style) does NOT touch the defaults', () => {
+    // App.svelte's reconcileFilters assigns arrays straight onto ui; a shared
+    // ?hide=3 link must not rewrite what this user saved.
+    store.ui.blogGradHiddenSites = ['sakurazaka46']
+    store.ui.blogHiddenGens = ['sakurazaka46:2']
+    expect(localStorage.getItem('sakamichi-viewer:blog-filters')).toBeNull()
+  })
+
+  describe('resetFiltersFor', () => {
+    it('clears the site AND its saved defaults, so a reload stays clean', () => {
+      store.setGradHiddenFor('nogizaka46', true)
+      store.toggleGenHidden(store.genSettingKey('nogizaka46', 4))
+      store.resetFiltersFor('nogizaka46')
+      expect(store.ui.blogGradHiddenSites).toEqual([])
+      expect(store.ui.blogHiddenGens).toEqual([])
+      expect(localStorage.getItem('sakamichi-viewer:blog-filters')).toBeNull()
+    })
+
+    it('leaves other sites and their defaults alone', () => {
+      store.setGradHiddenFor('nogizaka46', true)
+      store.setGradHiddenFor('sakurazaka46', true)
+      store.toggleGenHidden(store.genSettingKey('sakurazaka46', 1))
+      store.resetFiltersFor('nogizaka46')
+      expect(store.gradHiddenFor('nogizaka46')).toBe(false)
+      expect(store.gradHiddenFor('sakurazaka46')).toBe(true)
+      expect(store.ui.blogHiddenGens).toEqual(['sakurazaka46:1'])
+      expect(localStorage.getItem('sakamichi-viewer:blog-filters')).toBe(
+        JSON.stringify({ grad: ['sakurazaka46'], gens: ['sakurazaka46:1'] }),
+      )
+    })
+
+    it('marks the hash write as a replace (Back skips it) and no-ops when nothing is on', () => {
+      store.resetFiltersFor('nogizaka46') // nothing hidden: no mark, no key
+      expect(store.consumeBlogHashReplace()).toBe(false)
+      store.setGradHiddenFor('nogizaka46', true)
+      store.consumeBlogHashReplace() // drop the toggle's own mark
+      store.resetFiltersFor('nogizaka46')
+      expect(store.consumeBlogHashReplace()).toBe(true)
+    })
+  })
+
+  it('activeFiltersFor counts filters for that site only (the gear badge)', () => {
+    expect(store.activeFiltersFor('nogizaka46')).toBe(0)
+    store.setGradHiddenFor('nogizaka46', true)
+    store.toggleGenHidden(store.genSettingKey('nogizaka46', 4))
+    store.toggleGenHidden(store.genSettingKey('hinatazaka46', 1)) // another site's
+    expect(store.activeFiltersFor('nogizaka46')).toBe(2)
+    expect(store.activeFiltersFor('hinatazaka46')).toBe(1)
   })
 })

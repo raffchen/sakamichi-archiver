@@ -1,5 +1,6 @@
 import type { Archive, Member, Msg } from './types'
 import { requireLogin } from './auth.svelte'
+import { loadFilterPrefs, saveFilterPrefs } from './blogFiltersPersist'
 
 /* Shared app state (Svelte 5 runes in a .svelte.ts module). */
 
@@ -23,8 +24,9 @@ export type MemberSort = 'latest' | 'oldest'
 
 /* dark mode: a binary device preference, persisted like volume. The
    index.html inline script reads the same key before first paint so a
-   reload in dark doesn't flash light. (The blog ⚙ filters are NOT device
-   prefs anymore — they're URL content state, see blogGradHiddenSites.) */
+   reload in dark doesn't flash light. (The blog ⚙ filters are only
+   half-persisted: their SAVED DEFAULTS live in lib/blogFiltersPersist.ts,
+   but the state on screen is URL content — see blogGradHiddenSites.) */
 export type Theme = 'light' | 'dark'
 const THEME_KEY = 'sakamichi-viewer:theme'
 
@@ -54,6 +56,11 @@ export const BLOG_PER_PAGE = 25
    as the member form. */
 export type BlogPostFrom = 'feed' | 'blog-search' | 'blog-member-search'
 
+/* the ⚙ filters this user saved as their per-site defaults (empty arrays =
+   nothing stored = every site starts unfiltered). Read once at load, like
+   theme/volume; from here on the URL owns the screen. */
+const filterPrefs = loadFilterPrefs()
+
 export const ui = $state({
   view: 'home' as View,
   slug: null as string | null,
@@ -80,19 +87,25 @@ export const ui = $state({
      the same ordering. */
   blogMemberSort: 'latest' as MemberSort,
   /* directory setting: sites hiding graduated members (the ⚙ menu, per
-     site). URL content state, not a device pref: the directory's address
-     carries grad=hidden, and parseHash reconciles the current site's entry
-     from it, so a shared or reloaded URL reproduces the filter. Sites other
-     than the current one keep only their in-session value (the hash effect
-     writes addresses from this state, so a site switch must not leak one
-     site's filters onto another's URL). No localStorage: a reload of a
-     bare URL starts unfiltered — the cost of shareable state. */
-  blogGradHiddenSites: [] as string[],
+     site). URL content state: the directory's address carries grad=hidden,
+     and parseHash reconciles the current site's entry from it, so a shared
+     or reloaded URL reproduces the filter. Sites other than the current one
+     keep only their in-session value (the hash effect writes addresses from
+     this state, so a site switch must not leak one site's filters onto
+     another's URL).
+     Seeded on load from lib/blogFiltersPersist.ts: a stored default decides
+     what a BARE #/blog/<site> means for THIS user, and App's hash effect
+     rewrites that address to carry the seeded params (replaceState) — so
+     the URL on screen still names everything, and a URL that names filters
+     always beats storage (parseHash reconciles, and only the ⚙ toggles +
+     Reset write storage). Reset clears both, which is what makes "cleared
+     this session" and "no stored default" impossible to tell apart. */
+  blogGradHiddenSites: filterPrefs.grad,
   /* directory setting: hidden generations (the ⚙ menu, per site) —
      genSettingKey entries ("<site>:<gen>", null gen → "other"), mirrored
      to the URL as one hide=<gens> comma list. Same
      URL-backed lifecycle as blogGradHiddenSites above. */
-  blogHiddenGens: [] as string[],
+  blogHiddenGens: filterPrefs.gens,
   /* light/dark surfaces (index.html applies it pre-paint; App keeps it in
      sync). The per-site header colors are theme-independent for now. */
   theme: loadTheme(),
@@ -103,19 +116,51 @@ export const ui = $state({
    toggles, the ⚙ filter toggles) so browser Back skips the adjustment and
    lands on the previous SCREEN, not the previous sort/filter. Navigation
    (open post, change page, switch member/site) keeps pushing: a page is
-   content. Consumed (reset) by App.svelte's hash-writing effect. */
-let blogHashReplaceNext = false
+   content. Consumed (reset) by App.svelte's hash-writing effect.
+   It's $state because parseHash also sets it when the ADDRESS is behind the
+   state — a bare #/blog/<site> seeded from the saved defaults may change no
+   ui field at all, and the effect only re-runs on state it reads. Reading it
+   in consumeBlogHashReplace() is what registers that dependency. */
+let blogHashReplaceNext = $state(false)
 export function markBlogHashReplace() {
   blogHashReplaceNext = true
 }
 export function consumeBlogHashReplace(): boolean {
   const v = blogHashReplaceNext
-  blogHashReplaceNext = false
+  if (v) blogHashReplaceNext = false // writing only when set: a write re-triggers the reader
   return v
+}
+
+/* the store's own two arrays ARE the saved defaults' shape (per-site keys),
+   so any user-intent change writes them straight through */
+function persistFilterPrefs() {
+  saveFilterPrefs(ui.blogGradHiddenSites, ui.blogHiddenGens)
 }
 
 export function gradHiddenFor(site: string): boolean {
   return ui.blogGradHiddenSites.includes(site)
+}
+
+/* how many ⚙ filters this site has on (graduated toggle + hidden gens) —
+   the gear button's badge and Reset's disabled state. Persisted defaults
+   are invisible six months later, which is exactly when the count matters. */
+export function activeFiltersFor(site: string): number {
+  const gens = ui.blogHiddenGens.filter((k) => k.startsWith(site + ':')).length
+  return (gradHiddenFor(site) ? 1 : 0) + gens
+}
+
+/* Reset: stop filtering this site for this user — clears the in-session
+   state AND its saved default, so the bare URL means "everything shown"
+   again and nothing re-seeds it later. Other sites' filters and defaults
+   are left alone (same per-site scoping as App.svelte's reconcileFilters).
+   replaceState: the address drops back to bare in place, so Back still
+   walks screens, not filter edits. */
+export function resetFiltersFor(site: string) {
+  if (!activeFiltersFor(site)) return
+  ui.blogGradHiddenSites = ui.blogGradHiddenSites.filter((s) => s !== site)
+  ui.blogHiddenGens = ui.blogHiddenGens.filter((k) => !k.startsWith(site + ':'))
+  persistFilterPrefs()
+  markBlogHashReplace()
 }
 
 export function setGradHiddenFor(site: string, v: boolean) {
@@ -123,8 +168,11 @@ export function setGradHiddenFor(site: string, v: boolean) {
   if (v && i < 0) ui.blogGradHiddenSites.push(site)
   else if (!v && i >= 0) ui.blogGradHiddenSites.splice(i, 1)
   markBlogHashReplace() // a filter toggle is a view adjustment — Back skips it
-  /* no persistence here — App's hash effect mirrors the toggle into the
-     directory's URL (grad=hidden), which is the whole of the memory now */
+  /* App's hash effect mirrors the toggle into the directory's URL
+     (grad=hidden) — that's the memory for the screen. Saving it here is the
+     DEFAULT for this site's next bare URL; a URL naming its own filters
+     still wins (parseHash reconciles without writing back). */
+  persistFilterPrefs()
 }
 
 /* the key for one generation of one site; "other" covers members with no
@@ -139,8 +187,7 @@ export function toggleGenHidden(key: string) {
   if (i >= 0) ui.blogHiddenGens.splice(i, 1)
   else ui.blogHiddenGens.push(key)
   markBlogHashReplace() // a filter toggle is a view adjustment — Back skips it
-  /* no persistence — the hash effect mirrors the toggle into the URL
-     (gen=<n> per hidden generation), which is the whole of the memory */
+  persistFilterPrefs() // the new default for this site (URL side: hide=<gens>)
 }
 
 export function setTheme(t: Theme) {

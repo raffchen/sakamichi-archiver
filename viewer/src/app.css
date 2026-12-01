@@ -1510,6 +1510,14 @@ body:has(.sheet.login) .sheet {
 .blog-sort-menu button.setting-row span {
   flex: 1;
 }
+/* Reset is an action, not another checkbox: a hairline above it separates
+   the per-filter rows from the one that clears them all, and it has no
+   leading check to line up with. */
+.blog-sort-menu button.setting-row.reset-row {
+  border-top: 1px solid var(--line);
+  margin-top: 6px;
+  padding-top: 10px;
+}
 .blog-sort-menu button svg {
   width: 15px;
   height: 15px;

@@ -134,11 +134,21 @@ new posts instead of the whole archive, which was ~10 min of ffmpeg per boot).
 2. **Never kill all Chrome processes** — only the specific PIDs your script
    spawned. The user runs a real browser.
 3. **CDP screenshots**: spawn `/mnt/c/Program Files/Google/Chrome/Application/chrome.exe`
-   with `--headless=new --remote-debugging-port=<unique> --user-data-dir=/tmp/<unique>`
-   (unique per run — persistent profiles serve cached bundles), disable cache
-   (`Network.setCacheDisabled`) for good measure, and wait for
+   with `--headless=new --remote-debugging-port=<unique> --user-data-dir=<unique>`
+   (unique per run — persistent profiles serve cached bundles). The profile path
+   must be one Windows Chrome can actually open: a WSL path (`/tmp/cdp-x`) is
+   invisible to it, and a backslashed `C:\…` arrives mangled through WSL spawn —
+   either way Chrome quietly falls back to ONE shared profile, and the "fresh"
+   run starts from the previous run's `localStorage` plus a cached bundle. Use a
+   forward-slash Windows path: `C:/Users/<you>/AppData/Local/Temp/cdp-x-<ts>`.
+   Then confirm the build you're testing: read `location.hash`-adjacent resource
+   names from the page (`performance.getEntriesByType('resource')`) and compare
+   the `index-*.js` with `curl -s http://127.0.0.1:8080/ | grep -o 'index-[A-Za-z0-9_-]*\.js'`.
+   Disable cache (`Network.setCacheDisabled`) for good measure, and wait for
    `http://127.0.0.1:<port>/json/list`. Raw WebSocket CDP (no npm deps) —
-   see `viewer/scripts/shot.mjs` and /tmp test scripts for the pattern.
+   see `viewer/scripts/shot.mjs` and /tmp test scripts for the pattern. To clear
+   `localStorage`, evaluate `localStorage.clear()` while ON the app's origin
+   (about:blank has its own), then do a full reload.
 4. **Programmatic focus in CDP needs a synthetic `FocusEvent` dispatch** —
    real `.focus()` doesn't land in headless runs.
 5. **`/tmp` writes occasionally don't persist** (WSL/9p weirdness) — after

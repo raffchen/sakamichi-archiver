@@ -31,6 +31,7 @@ describe('parseBlogHash — directory', () => {
       page: 1,
       gradHidden: false,
       hiddenGens: [],
+      filtersNamed: false,
       legacy: false,
     })
   })
@@ -69,6 +70,7 @@ describe('parseBlogHash — directory', () => {
       page: 2,
       gradHidden: false,
       hiddenGens: [],
+      filtersNamed: false,
       legacy: true,
     })
     expect(parseBlogHash('#/blog/nogizaka46/p/2', isSite)).toMatchObject({
@@ -155,6 +157,52 @@ describe('parseBlogHash — ⚙ filter params (directory only)', () => {
   })
 })
 
+/* the rule App.svelte's seed/reconcile switch is built on: a route that
+   NAMES its ⚙ filters is the whole truth (reconcile as-is); one that says
+   nothing inherits the user's saved default for that site. So the EMPTY
+   list has two spellings and they mean opposite things. */
+describe('parseBlogHash — filtersNamed (saved defaults vs an explicit URL)', () => {
+  it('a directory route with no ⚙ params names nothing — even with sort/page', () => {
+    for (const h of ['#/blog/nogizaka46', '#/blog/nogizaka46?sort=oldest&p=3', '#/blog/nogizaka46/oldest/p/2'])
+      expect(parseBlogHash(h, isSite)).toMatchObject({ kind: 'directory', filtersNamed: false })
+  })
+
+  it('an empty hide= IS named — "nothing hidden" stated on purpose, not inherited', () => {
+    expect(parseBlogHash('#/blog/nogizaka46?hide=', isSite)).toMatchObject({
+      gradHidden: false,
+      hiddenGens: [],
+      filtersNamed: true,
+    })
+    /* grad=shown is junk today (only `hidden` is a value), but the param was
+       named, so the route still speaks for itself */
+    expect(parseBlogHash('#/blog/nogizaka46?grad=shown', isSite)).toMatchObject({
+      gradHidden: false,
+      filtersNamed: true,
+    })
+    for (const h of ['?hide=3', '?grad=hidden', '?gen=4' /* legacy form */])
+      expect(parseBlogHash('#/blog/nogizaka46' + h, isSite)).toMatchObject({ filtersNamed: true })
+  })
+
+  it('feed-context posts carry the flag with the filters; member-form ones never do', () => {
+    expect(
+      parseBlogHash('#/blog/m1?sort=latest&post=9&from=feed', isSite),
+    ).toMatchObject({ kind: 'post', from: 'feed', filtersNamed: false })
+    expect(
+      parseBlogHash('#/blog/m1?sort=latest&hide=3&post=9&from=feed', isSite),
+    ).toMatchObject({ kind: 'post', from: 'feed', filtersNamed: true })
+    expect(parseBlogHash('#/blog/m1?sort=oldest&p=2&post=9', isSite)).toMatchObject({
+      kind: 'post',
+      filtersNamed: false,
+    })
+  })
+
+  it('the member-list route stays silent about filters whatever the query says', () => {
+    /* no field to carry it: #/blog/<key> has no ⚙ menu, so its ?hide=/grad=
+       are junk rather than a filter statement (App never reconciles here) */
+    expect(parseBlogHash('#/blog/m1?hide=4&grad=hidden', isSite)).not.toHaveProperty('filtersNamed')
+  })
+})
+
 describe('parseBlogHash — member list and post', () => {
   it('bare key = latest, page 1', () => {
     expect(parseBlogHash('#/blog/煤_藤原_42', isSite)).toEqual({
@@ -207,6 +255,7 @@ describe('parseBlogHash — member list and post', () => {
       from: null,
       gradHidden: false,
       hiddenGens: [],
+      filtersNamed: false,
       legacy: false,
     })
     expect(parseBlogHash('#/blog/m1?sort=oldest&p=3&post=123', isSite)).toMatchObject({
@@ -227,6 +276,7 @@ describe('parseBlogHash — member list and post', () => {
       from: 'feed',
       gradHidden: true,
       hiddenGens: [4, null],
+      filtersNamed: true,
       legacy: false,
     })
     /* search form: search state isn't addressable — nothing but from= */
@@ -262,6 +312,7 @@ describe('parseBlogHash — member list and post', () => {
       from: null,
       gradHidden: false,
       hiddenGens: [],
+      filtersNamed: false,
       legacy: true,
     })
     expect(parseBlogHash('#/blog/m1/123', isSite)).toMatchObject({
@@ -372,6 +423,13 @@ describe('blogHash — serialization', () => {
   })
 })
 
+/* would this state's serialization carry ⚙ params? That's exactly what
+   filtersNamed comes back true for — the pair pins the absent-vs-empty rule
+   App.svelte's seed/reconcile switch rests on. */
+const named = (s: BlogUrlState) =>
+  s.blogGradHiddenSites.includes(s.site) ||
+  s.blogHiddenGens.some((k) => k.startsWith(s.site + ':'))
+
 describe('round-trips', () => {
   const states: BlogUrlState[] = [
     base,
@@ -398,6 +456,7 @@ describe('round-trips', () => {
           hiddenGens: s.blogHiddenGens
             .map((k) => (k.endsWith(':other') ? null : Number(k.split(':')[1])))
             .filter((g) => !Number.isNaN(g)),
+          filtersNamed: named(s),
           legacy: false,
         })
       } else if (s.blogPost != null) {
@@ -410,6 +469,7 @@ describe('round-trips', () => {
           from: null,
           gradHidden: false,
           hiddenGens: [],
+          filtersNamed: false, // the member-list form never carries filters
           legacy: false,
         })
       } else {
@@ -445,6 +505,7 @@ describe('round-trips', () => {
         hiddenGens: s.blogHiddenGens.map((k) =>
           k.endsWith(':other') ? null : Number(k.split(':')[1]),
         ),
+        filtersNamed: named(s),
         legacy: false,
       })
     }

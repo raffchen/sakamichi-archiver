@@ -22,6 +22,16 @@ import { BLOG_SORT_IDS, type BlogPostFrom, type BlogSort, type MemberSort } from
      search      → ?post=<id>&from=blog-search|blog-member-search
                                                  (the search screens' route hashes
                                                  are addressable; only the query isn't)
+   The ⚙ params carry a distinction the parser has to keep apart: a route that
+   NAMES them (#/blog/<site>?hide=3&grad=hidden) vs one that says NOTHING
+   (#/blog/<site>) — see `filtersNamed` below. App.svelte uses it as the
+   switch: a route that names filters is the whole truth and is reconciled
+   into the store as-is; a route that doesn't is seeded from the user's SAVED
+   DEFAULT for that site (lib/blogFiltersPersist.ts), and the hash effect
+   rewrites the address in place to carry the seeded params — so a bare URL
+   only stays bare when there's nothing to hide. Bare thus means "my
+   defaults", not "nothing hidden"; an unfiltered view of a site you filter
+   by default comes from the ⚙ menu's Reset, which clears the default as well.
    Legacy path forms (#/blog/<site>/<sort>/p/<n>, #/blog/<key>/<sort>/<post>,
    …) parse to the same state with legacy: true; App's hash effect then
    rewrites them to the query form with replaceState, so an old shared link
@@ -35,6 +45,10 @@ export type BlogRoute =
       page: number
       gradHidden: boolean
       hiddenGens: (number | null)[] // null = the gen-less その他 section
+      /* the URL spelled its filters out (hide=/grad=/legacy gen= present) — as
+         opposed to saying nothing at all, which is the user's saved default
+         rather than a statement that nothing is hidden */
+      filtersNamed: boolean
       legacy: boolean
     }
   | { kind: 'member'; member: string | null; sort: MemberSort; page: number; legacy: boolean }
@@ -47,6 +61,7 @@ export type BlogRoute =
       from: BlogPostFrom | null // absent = the member's list
       gradHidden: boolean
       hiddenGens: (number | null)[]
+      filtersNamed: boolean
       legacy: boolean
     }
 
@@ -86,6 +101,13 @@ function qGens(qs: URLSearchParams): (number | null)[] {
   return [...new Set(raw.map(parse).filter((g): g is number | null => g !== undefined))]
 }
 
+/* did this URL name its ⚙ filters at all? hide=/grad= (or the pre-rename
+   gen= form) count; sort/p/post/from/member params don't — and the
+   member-list route is never a filter context, so it carries none. */
+function filtersNamed(qs: URLSearchParams): boolean {
+  return qs.has('hide') || qs.has('grad') || qs.has('gen')
+}
+
 /* parse a #/blog hash into its route. isSite says whether a slug names a
    site directory (archive knowledge — member keys are 日本語, site keys are
    ASCII, so they can't collide). */
@@ -116,6 +138,7 @@ export function parseBlogHash(hash: string, isSite: (key: string) => boolean): B
       page: qPage ?? legacyPage ?? 1,
       gradHidden: qs.get('grad') === 'hidden',
       hiddenGens: qGens(qs),
+      filtersNamed: filtersNamed(qs),
       legacy: legacySort != null || pi >= 0,
     }
   }
@@ -142,6 +165,7 @@ export function parseBlogHash(hash: string, isSite: (key: string) => boolean): B
       from: null,
       gradHidden: false,
       hiddenGens: [],
+      filtersNamed: filtersNamed(qs),
       legacy: true,
     }
   const qPost = qs.get('post')
@@ -156,6 +180,7 @@ export function parseBlogHash(hash: string, isSite: (key: string) => boolean): B
       from: f === 'feed' || f === 'blog-search' || f === 'blog-member-search' ? f : null,
       gradHidden: qs.get('grad') === 'hidden',
       hiddenGens: qGens(qs),
+      filtersNamed: filtersNamed(qs),
       legacy: legacySort != null,
     }
   }
@@ -210,6 +235,10 @@ function filterParams(s: BlogUrlState): string[] {
 }
 
 /* serialize the blog tab's screen — the exact inverse of parseBlogHash.
+   Omitting the ⚙ params when nothing is hidden is what keeps the bare form,
+   and a bare form is read back as this user's saved defaults — which App
+   immediately serializes back into the address (replaceState), so the URL
+   never lags the screen.
    A post's form comes from blogPostFrom, the origin the URL itself named:
    feed → the directory's sort (ALWAYS explicit — a bare #/blog/<site> parses
    as the gen-asc grid, not the feed), its ⚙ filters and page; the search

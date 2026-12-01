@@ -7,9 +7,11 @@
   import type { Archive, BlogMemberInfo } from '../lib/types'
   import {
     BLOG_PER_PAGE,
+    activeFiltersFor,
     genSettingKey,
     gradHiddenFor,
     markBlogHashReplace,
+    resetFiltersFor,
     setGradHiddenFor,
     toggleGenHidden,
     toggleTheme,
@@ -213,6 +215,15 @@
   function toggleGrad() {
     setGradHiddenFor(ui.site, !gradHiddenFor(ui.site))
   }
+  /* how many ⚙ filters the active site has on — the gear's badge, the
+     Reset row's disabled state, and the Reset's own count. Saved defaults
+     are invisible once a reload brought them back, which is exactly when a
+     count on the icon earns its keep. */
+  const hiddenCount = $derived(activeFiltersFor(ui.site))
+  function resetFilters() {
+    resetFiltersFor(ui.site)
+    settingsOpen = false
+  }
 </script>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && ((menuOpen = false), (settingsOpen = false))} />
@@ -229,10 +240,15 @@
     </button>
     <button
       class="ic"
-      aria-label="settings"
+      aria-label={hiddenCount
+        ? `settings (${hiddenCount} filter${hiddenCount > 1 ? 's' : ''} on)`
+        : 'settings'}
       onclick={() => ((settingsOpen = !settingsOpen), (menuOpen = false))}
     >
       {@html icon('gear')}
+      {#if hiddenCount}
+        <span class="count-badge">{hiddenCount}</span>
+      {/if}
     </button>
     <!-- dark-mode toggle, rightmost like on the Talk header -->
     <button
@@ -288,6 +304,18 @@
             {@html icon('check')}
           </button>
         {/each}
+        <!-- clears this site's filters AND its saved default (Reset means
+             "stop filtering this site for me", so a reload stays clean) —
+             other sites keep theirs. Disabled when nothing is hidden. -->
+        <button
+          class="setting-row reset-row"
+          role="menuitem"
+          disabled={!hiddenCount}
+          title={hiddenCount ? '' : 'no filters on for this site'}
+          onclick={resetFilters}
+        >
+          <span>Reset filters{hiddenCount ? ` (${hiddenCount})` : ''}</span>
+        </button>
       </div>
     {/if}
   </header>

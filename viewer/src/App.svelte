@@ -8,6 +8,7 @@
     getMember,
     info,
     lightbox,
+    markBlogHashReplace,
     searchBarContext,
     showLightbox,
     ui,
@@ -121,11 +122,16 @@
 
   /* reconcile one site's ⚙ filter entries (URL content state) with the
      params a parsed route carried — the directory carries them directly,
-     feed-context post URLs via their member's site. Other sites keep their
-     in-session values — the hash effect writes addresses from this state,
-     so a site switch must not leak one site's filters onto another site's
-     URL. Skipped when nothing changed: a fresh array on every parseHash
-     would retrigger the feed fetch even when the filter didn't move. */
+     feed-context post URLs via their member's site. Only ever called for a
+     route that NAMED its filters (route.filtersNamed): a route that named
+     none seeds from the saved default instead and must not clear state.
+     Other sites keep their in-session values — the hash effect writes
+     addresses from this state, so a site switch must not leak one site's
+     filters onto another site's URL. Never writes storage: the URL side is
+     a mirror, and opening someone's ?hide=3 link must not rewrite this
+     user's saved defaults (only the ⚙ toggles/Reset do that). Skipped when
+     nothing changed: a fresh array on every parseHash would retrigger the
+     feed fetch even when the filter didn't move. */
   function reconcileFilters(site: string, gradHidden: boolean, hiddenGens: (number | null)[]) {
     const gradSites = gradHidden
       ? [...new Set([...ui.blogGradHiddenSites, site])]
@@ -209,7 +215,15 @@
         ui.blogPage = 1
         ui.blogSort = route_.sort
         ui.blogFeedPage = route_.page
-        reconcileFilters(route_.site, route_.gradHidden, route_.hiddenGens)
+        if (route_.filtersNamed) reconcileFilters(route_.site, route_.gradHidden, route_.hiddenGens)
+        /* the URL named no filters: that's this user's SAVED DEFAULT for the
+           site, already loaded into the store by store.svelte.ts — so leave
+           the state alone rather than clearing it, and let the address catch
+           up with the state instead. The replace-mark makes the hash effect
+           rewrite #/blog/<site> into #/blog/<site>?hide=…&grad=… in place: no
+           bare entry left in history to re-seed and re-push on every Back,
+           and whatever is on screen is spelled out in the URL. */
+        else markBlogHashReplace()
       } else {
         /* member list (#/blog/<key>?sort=&p=) or post detail
            (#/blog/<key>?…&post=<id>) — the post URL embeds the listing it
@@ -248,8 +262,14 @@
           const bm = route_.member ? archive.blogs?.members.find((b) => b.key === route_.member) : null
           if (bm?.site) {
             ui.site = bm.site
-            if (route_.from === 'feed')
-              reconcileFilters(bm.site, route_.gradHidden, route_.hiddenGens)
+            if (route_.from === 'feed') {
+              /* same rule as the directory: name it and it's the truth,
+                 silent and it inherits the site's saved/in-session defaults
+                 (replace-marked so the post's address gains the params
+                 without pushing a second entry for the same screen) */
+              if (route_.filtersNamed) reconcileFilters(bm.site, route_.gradHidden, route_.hiddenGens)
+              else markBlogHashReplace()
+            }
           }
         } else {
           /* no p param = page 1 — set it explicitly so Back from
