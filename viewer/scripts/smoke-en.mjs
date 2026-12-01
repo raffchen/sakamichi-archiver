@@ -133,6 +133,16 @@ const rows3 = new DatabaseSync(DB, { readOnly: true })
 console.log('message_trans left (expect 0: msg 1 swept, msg 2 never had a row):', rows3.prepare('SELECT count(*) c FROM message_trans').get())
 rows3.close()
 
+// file-tier semantics (§7 item 8): a gemma4 message row is never re-taken by
+// the filler, even when the message was edited afterwards — the next file
+// refresh re-confirms it, same as posts
+db.syncMessageTranslations(new Map([['五百城_茉央/2', { en: 'I like corgis.', src: 'gemma4' }]]))
+msgTodo = db.msgFillerTargets()
+console.log('after msg gemma row (expect 0 targets):', msgTodo.length)
+ext.prepare('UPDATE messages SET body_md5 = ? WHERE msg_id = 2').run('edited-2')
+msgTodo = db.msgFillerTargets()
+console.log('after gemma-row msg edit (expect 0 targets, gemma stays):', msgTodo.length, 'src:', new DatabaseSync(DB, { readOnly: true }).prepare('SELECT src FROM message_trans t JOIN messages m ON m.rowid = t.message_rowid WHERE m.msg_id = 2').get().src)
+
 console.log('segJa:', JSON.stringify(segJa('今日は散歩。空が青かった！本当に良い天気でしたか？それでね、' + 'とても長い文章が続いています'.repeat(10))))
 
 console.log('enChunkText sample:', JSON.stringify(enChunkText('First sentence. Second one! Third? And a fourth.')))

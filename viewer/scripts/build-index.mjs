@@ -30,6 +30,10 @@ import { fileURLToPath } from 'node:url'
    writes it off-box; TRANSLATIONS_EN points at it (empty ⇒ no EN index rows,
    which the server handles by serving the JA index to every query). */
 const TRANSLATIONS_EN = process.env.TRANSLATIONS_EN ?? ''
+/* same tier for messages (search-db.md §7 item 8): JSONL of
+   {k: "<slug>/<msg_id>", en, src?} — the off-box Gemma pass writes it;
+   missing ⇒ the FuguMT filler covers messages on its own (file rows win). */
+const TRANSLATIONS_MSG = process.env.TRANSLATIONS_MSG ?? ''
 /* FuguMT filler (search-db.md §7.1): translate posts the file doesn't cover
    (new posts, edited fugumt rows) right here in the build — the DB's single
    writer. Off with EN_FILLER=0. FILLER_MAX caps one build's translation work
@@ -675,12 +679,22 @@ const transSig = (() => {
     return null
   }
 })()
+// same gate for the message translations file (msg_file_sig)
+const msgFileSig = (() => {
+  try {
+    const st = fs.statSync(TRANSLATIONS_MSG)
+    return st.isFile() ? `${st.size}:${Math.floor(st.mtimeMs / 1000)}` : null
+  } catch {
+    return null
+  }
+})()
 if (
   !contentChanged &&
   fs.existsSync(DB_PATH) &&
   readDbMeta(DB_PATH, 'content_hash') === hash &&
   readDbMeta(DB_PATH, 'build_sig') === dbSig &&
   (!transSig || readDbMeta(DB_PATH, 'trans_sig') === transSig) &&
+  (!msgFileSig || readDbMeta(DB_PATH, 'msg_file_sig') === msgFileSig) &&
   readDbMeta(DB_PATH, 'msg_en_done') === '1'
 ) {
   say(`search DB already in sync — skipped`)
@@ -699,12 +713,23 @@ if (
       // order, so fresh filler rows embed in this same build. Runs after both
       // syncs so rowids are current.
       const translations = loadTranslations(TRANSLATIONS_EN)
+      // message translations file (§7 item 8): same tier — file rows win over
+      // the filler; a stale gemma4 row waits for the next file refresh
+      const msgTranslations = loadTranslations(TRANSLATIONS_MSG)
+      let msgFileTranslated = 0
       let fillerPending = 0
       let msgFillerPending = 0
       if (translations?.size) {
         const ts = db.syncTranslations(translations)
         say(
           `db: EN translations mirrored (+${ts.added}/~${ts.updated}, ${ts.unchanged} unchanged, ${ts.orphans} unmatched)`,
+        )
+      }
+      if (msgTranslations?.size) {
+        const mts = db.syncMessageTranslations(msgTranslations)
+        msgFileTranslated = mts.added + mts.updated
+        say(
+          `db: msg EN translations mirrored (+${mts.added}/~${mts.updated}, ${mts.unchanged} unchanged, ${mts.orphans} unmatched)`,
         )
       }
       // FuguMT filler (§7.1) for posts, and (§7 item 8) for messages: one
@@ -766,7 +791,7 @@ if (
       // file, the post filler, the message filler, or removed posts/messages
       // (whose EN rows need sweeping). The en_md5 gates keep reruns cheap.
       const needPostEmbed = Boolean(translations?.size || fillerTranslated)
-      const needMsgEmbed = Boolean(msgFillerTranslated || ms.removed > 0)
+      const needMsgEmbed = Boolean(msgTranslations?.size || msgFileTranslated || msgFillerTranslated || ms.removed > 0)
       let es = null
       let esm = null
       if (needPostEmbed || needMsgEmbed) {
@@ -791,7 +816,10 @@ if (
           // the message gate: pinned once no message filler work is pending and
           // the vectors are clean — without it a deploy on unchanged content
           // would skip the whole DB block and never start the message filler
-          if ((!esm || esm.failed === 0) && msgFillerPending === 0) db.setMeta('msg_en_done', '1')
+          if ((!esm || esm.failed === 0) && msgFillerPending === 0) {
+            db.setMeta('msg_en_done', '1')
+            if (msgFileSig) db.setMeta('msg_file_sig', msgFileSig)
+          }
         } else {
           say(`db: EN rows updated but the EN embedder is unavailable — vectors wait for the next build`)
         }

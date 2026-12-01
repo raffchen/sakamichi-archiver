@@ -47,6 +47,7 @@ services:
       UPLOAD_TOKEN: ${UPLOAD_TOKEN:-}   # unset = endpoint disabled
       VIEWER_PASSWORD: ${VIEWER_PASSWORD:-}  # unset = no login gate (blog + talk both public)
       TRANSLATIONS_EN: /data/translations/en.jsonl   # routed EN index source (§5.7)
+      TRANSLATIONS_MSG: /data/translations/messages.jsonl   # message translation file, same tier (§7 item 8); absent = FuguMT filler only
       EN_FILLER: ${EN_FILLER:-1}   # =0 disables the server-side FuguMT filler for uncovered posts (§7.1)
       EN_RERANK: ${EN_RERANK:-}   # =0 disables the EN cross-encoder reranker (§7 item 5)
       SEMANTIC_LOG: ${SEMANTIC_LOG:-}   # =1 logs per-query score distributions (tuning aid)
