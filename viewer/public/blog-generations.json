@@ -1,6 +1,6 @@
 {
  "_provenance": {
-  "nogizaka46": "official site JSONP https://www.nogizaka46.com/s/n46/api/list/member?callback=res (code == message/blog member_uuid; cate == generation)",
+  "nogizaka46": "official site JSONP https://www.nogizaka46.com/s/n46/api/list/member?callback=res (code == message/blog member_uuid; cate == generation); 期生リレー shared accounts (5th/6th gen) added manually with relay flag — archived on request, the other relays stay upstream-stale",
   "sakurazaka46": "ja.wikipedia 櫻坂46 §現メンバー (artist id == blog member_uuid verified 29/30) + 増本綺良 二期生 added manually (omitted from the wiki table; original 2期 batch)",
   "hinatazaka46": "ja.wikipedia 日向坂46 §現メンバー (id == official JSONP api/list/member id; the official profile tables carry no generation — 4期生 batch cross-checked against artist/25 meta description, 5期生 against blog self-introductions)"
  },
@@ -780,6 +780,18 @@
    "kana": "いちのせ みく",
    "gen_num": 5,
    "roman": "Miku Ichinose"
+  },
+  "40007": {
+   "name": "5期生リレー",
+   "gen": "5期生リレー",
+   "gen_num": 5,
+   "relay": true
+  },
+  "40008": {
+   "name": "6期生リレー",
+   "gen": "6期生リレー",
+   "gen_num": 6,
+   "relay": true
   }
  },
  "sakurazaka46": {

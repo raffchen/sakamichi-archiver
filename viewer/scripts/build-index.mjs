@@ -535,9 +535,11 @@ for (const site of Object.keys(sites)) {
     seen.add(uuid)
     const g = gens[site]?.[uuid] ?? {}
     const arch = archivedBlogs.get(`${site}/${uuid}`)
-    /* staff/relay/research accounts (運営スタッフ, 期生リレー, 研究生 …) have no
-       generation in the wiki-sourced map and never get archived — emitting
-       them just fills the その他 section with empty cards */
+    /* staff/research accounts (運営スタッフ, 研究生 …) have no generation in
+       the wiki-sourced map and never get archived — emitting them just fills
+       the その他 section with empty cards. Opted-in relay diaries (relay:
+       true, e.g. the nogizaka 5th/6th-gen 期生リレー) do get archived and keep
+       their gen-grouped card. */
     if (!arch && !g.gen) continue
     blogMembers.push({
       key: arch?.key ?? null,
@@ -545,7 +547,7 @@ for (const site of Object.keys(sites)) {
       uuid,
       /* the roster name is the official app's own display (spaced) — the
          wiki-sourced generation map is only a fallback */
-      name: m.name ?? g.name ?? uuid,
+      name: g.relay ? (g.name ?? m.name ?? uuid) : (m.name ?? g.name ?? uuid),
       kana: g.kana ?? null,
       roman: g.roman ?? null,
       gen: g.gen ?? null,

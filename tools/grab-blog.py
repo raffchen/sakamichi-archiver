@@ -23,6 +23,12 @@ Default (no flags) archives the members configured in
 viewer/archive.config.json, matched by `roman` name. Nogizaka display names
 come from the official site's public JSONP (romaji -> kanji).
 
+Relay blogs (期生リレー — one shared diary per generation, authors rotate via
+the entry creator field) are skipped like other unranked accounts unless the
+generation map (viewer/public/blog-generations.json) opts the account in with
+"relay": true — currently the nogizaka 5th/6th-gen relays; older ones are
+upstream-stale.
+
 Usage:
     python3 tools/grab-blog.py                 # configured members only
     python3 tools/grab-blog.py --all           # every blog member, both sites
@@ -72,8 +78,9 @@ def skip_reason(site_key: str, uuid: str, name: str, gens: dict) -> str | None:
     """Sync policy: current generation members only. Graduated members' blogs
     are erased from the official site (their images 404 — the sync would just
     hammer dead URLs) and stay in the archive for a future re-source; unranked
-    accounts (運営スタッフ, 期生リレー relays, 研究生, generation placeholders)
-    are out of scope entirely."""
+    accounts (運営スタッフ, 研究生, generation placeholders) are out of scope
+    entirely, except the relays the generation map opts in (relay: true —
+    currently the nogizaka 5th/6th-gen 期生リレー diaries)."""
     g = gens.get(site_key, {}).get(str(uuid))
     if g is None or not g.get("gen"):
         return "no generation (staff/relay/other)"
@@ -167,7 +174,7 @@ def nogi_official_names() -> dict[str, str]:
         return {}
 
 
-def load_members(site_key: str, site: dict) -> dict[str, dict]:
+def load_members(site_key: str, site: dict, gens: dict) -> dict[str, dict]:
     """name key (romaji or japanese, normalized) -> {member_uuid, group_id};
     cached so later runs work without a token"""
     cache = site["members_cache"]
@@ -188,10 +195,15 @@ def load_members(site_key: str, site: dict) -> dict[str, dict]:
     jp_names = nogi_official_names() if site_key == "nogizaka46" else {}
     out = {}
     for m in members:
-        if (m.get("name") or "").endswith("リレー"):
-            continue  # relay accounts, not real members
         uuid = str(m.get("member_uuid") or m["id"])
-        display = jp_names.get(uuid) or m.get("name") or uuid
+        # relay accounts (期生リレー: rotating authors, one shared diary) are
+        # not real members and default to out of scope — unless the generation
+        # map opts the account in (relay: true); older relays stay stale
+        relay_name = (gens.get(site_key, {}).get(uuid) or {}).get("relay") \
+            and (gens.get(site_key, {}).get(uuid) or {}).get("name")
+        if (m.get("name") or "").endswith("リレー") and not relay_name:
+            continue  # relay accounts, not real members
+        display = relay_name or jp_names.get(uuid) or m.get("name") or uuid
         if site_key == "hinatazaka46" and uuid == "00":
             # group account (日向坂46) = the mascot's blog, ポカ 公式ブログ —
             # archived like a member; its diary API id is "000", not "00"
@@ -367,7 +379,7 @@ def main() -> None:
             if site_filter and site_key != site_filter:
                 continue
             try:
-                members = load_members(site_key, site)
+                members = load_members(site_key, site, gens)
             except SystemExit as e:
                 print(e)
                 continue
@@ -398,7 +410,7 @@ def main() -> None:
             site = SITES[site_key]
             print(f"=== {site_key}: {len(names)} member(s) ===")
             try:
-                members = load_members(site_key, site)
+                members = load_members(site_key, site, gens)
             except SystemExit as e:
                 print(e)
                 continue
