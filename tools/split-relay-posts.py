@@ -100,6 +100,9 @@ for uuid, name in grad:
     fresh = [e for e in move if str(e["id"]) not in entries]
     dups = len(move) - len(fresh)
     copied = 0
+    for e in fresh:
+        entries[str(e["id"])] = e  # register BEFORE any write so a later
+        # member's failure can't lose this one on a rerun
     if not dry:
         files_dst.mkdir(parents=True, exist_ok=True)
         for e in fresh:
