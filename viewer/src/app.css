@@ -555,6 +555,10 @@ img {
 .msg .col {
   flex: 1;
   min-width: 0;
+  /* opt out of the generic .col phone-page background above — this column is
+     the message's text side, not a page (it would otherwise paint --page over
+     anything its row is tinted with, e.g. the .linked deep-link band) */
+  background: none;
 }
 .msg .who-row {
   display: flex;
