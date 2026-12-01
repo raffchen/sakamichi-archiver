@@ -427,10 +427,12 @@ some of it later.
    translate → **EN** and use the existing EN pipeline (nllb-600M beats its
    own JA output for every source language; MT'd-EN queries score at parity
    with original EN queries). Two stages measured, not yet shipped:
-   (a) route hangul/Cyrillic/Thai/Arabic scripts to the JA index as-is —
-   free 5–10× over today's EN-index junk (E21); (b) nllb-200-distilled-600M
-   q8 query translation (~4.4 s/query on server CPU) + language detection
-   for latin-script queries (es/id are indistinguishable from EN by script).
+   (a) **shipped** — route hangul/Cyrillic/Thai/Arabic/Indic/Greek/Hebrew/
+   Georgian/Khmer scripts to the JA index as-is (`NON_EN_SCRIPT_RE` in
+   server.mjs; live check: Korean queries put their E21 targets at rank 1);
+   (b) not yet built — nllb-200-distilled-600M q8 query translation
+   (~4.4 s/query on server CPU) + language detection for latin-script queries
+   (es/id are indistinguishable from EN by script).
 7. [ ] **Whole-post variants for 97m/311m-r2** — started, aborted on GPU
    memory (long posts pad huge); the GPU harness's `--maxchars` cap addresses
    it. Re-run if the multilingual line is revisited.
