@@ -458,7 +458,13 @@ some of it later.
    3090); the result lands at ./translations/messages.jsonl (TRANSLATIONS_MSG)
    and wins over the filler, with a msg_file_sig gate like trans_sig. Motive:
    FuguMT drops content nouns on casual texts (a「とうもろこし」message
-   translated without any corn-like word, unfindable by EN `corn`). Live checks: EN `takoyaki` → the takoyaki
+   translated without any corn-like word, unfindable by EN `corn`).
+   **Live (2026-12-01):** 1,077/1,077 exported messages translated with Gemma
+   4 off-box (llama-server, --reasoning-budget 0 — the thinking phase
+   otherwise eats the token budget on casual texts; 8 slots, ~47 s for the
+   corpus) and mirrored in: 1,077 gemma4 + 11 fugumt rows (post-export
+   arrivals), all embedded. EN `corn` now surfaces the target message at
+   rank 2 (cos 0.680). Live checks: EN `takoyaki` → the takoyaki
    message at rank 1 (cos 0.777); EN `thank you for always supporting me`
    → 7 genuinely-thankful messages; JA path + EN blog path unregressed.
 7. [ ] **Whole-post variants for 97m/311m-r2** — started, aborted on GPU
