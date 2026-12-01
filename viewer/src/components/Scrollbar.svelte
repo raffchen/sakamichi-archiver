@@ -22,10 +22,15 @@
   let hideTimer: ReturnType<typeof setTimeout> | undefined
   let ro: ResizeObserver | undefined
   let hovering = false
-  /* touch devices keep the rail up permanently: a 1.1s fade hides it before
-     the user can aim at the thumb, and their grab then lands on the content
-     as a pan — the rail flashes on but the thumb never follows the finger */
+  /* The rail fades on every device now, but touch gets a longer idle: 1.1s
+     hid the thumb before a finger could even aim at it, so the grab landed on
+     the content as a pan. 3.2s is a beat of reading before it steps out of
+     the way. Faded means not grabbable on every device too (see the
+     .sb:not(.on) .sb-thumb rule) — on touch the thumb is therefore only a
+     target while it is drawn, i.e. during and just after a flick, which is
+     what the longer idle buys. */
   const coarse = matchMedia('(hover: none), (pointer: coarse)').matches
+  const IDLE = coarse ? 3200 : 1100
 
   function measure() {
     if (!screen) return
@@ -41,11 +46,10 @@
 
   function flash() {
     visible = true
-    if (coarse) return // touch: no auto-hide, the rail stays grabbable
     if (hideTimer) clearTimeout(hideTimer)
     hideTimer = setTimeout(() => {
       if (!dragging && !hovering) visible = false
-    }, 1100)
+    }, IDLE)
   }
 
   /* .phone applies CSS zoom; pointer deltas are viewport px while the
@@ -254,7 +258,8 @@
     pointer-events: auto;
     touch-action: none;
   }
-  /* an invisible thumb must not intercept flicks at its last position */
+  /* a faded thumb is not a target on any device: a flick at its last position
+     should scroll the page, not drag a rail the user can no longer see */
   .sb:not(.on) .sb-thumb {
     pointer-events: none;
   }
