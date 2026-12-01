@@ -190,6 +190,11 @@ async function getReranker() {
 }
 /* CJK = kana, CJK ideographs, fullwidth forms — the JA index's script */
 const CJK_RE = /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/
+/* other non-latin scripts (E21): hangul, Cyrillic, Greek, Arabic, Hebrew,
+   Indic, Thai/Lao, Tibetan/Myanmar, Georgian, Khmer. bge-small-en scores
+   these queries at 0.000 — noise — while granite (multilingual) retrieves
+   them cross-lingually on the JA index for free, so they route there. */
+const NON_EN_SCRIPT_RE = /[\u0370-\u04ff\u0590-\u05ff\u0600-\u06ff\u0900-\u0dff\u0e00-\u0eff\u0f00-\u109f\u10a0-\u10ff\u1100-\u11ff\u1780-\u17ff\u3130-\u318f\uac00-\ud7af]/
 
 /* semantic cutoffs: absolute cosines are model-specific (median body-chunk cos
    ≈0.83 e5-small / 0.59 granite / 0.39 bge-m3), so the default tracks the
@@ -864,10 +869,12 @@ const app = http.createServer(async (req, res) => {
       const embedder = await getEmbedder()
       if (embedder) {
         /* routed/hybrid (search-db.md §5.7): a latin-script blog query goes to
-           the EN index when it has content; CJK queries (and any EN failure or
-           empty index) keep the JA path. Messages always use the JA vectors. */
+           the EN index when it has content; CJK and other non-latin-script
+           queries (and any EN failure or empty index) keep the JA path —
+           granite is multilingual, bge-small-en is not (E21). Messages always
+           use the JA vectors. */
         let en = null
-        if (!CJK_RE.test(raw)) {
+        if (!CJK_RE.test(raw) && !NON_EN_SCRIPT_RE.test(raw)) {
           const st = await getEnState()
           if (st) {
             try {
