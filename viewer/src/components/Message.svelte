@@ -11,11 +11,14 @@
     member,
     who,
     onOpenMedia,
+    linked = false,
   }: {
     m: Msg
     member: Member
     who: string
     onOpenMedia: (m: Msg) => void
+    /* true when this row is the target of a shared #/thread/<slug>/<id> link */
+    linked?: boolean
   } = $props()
 
   const style = $derived(m.ratio ? `aspect-ratio:${m.ratio};` : '')
@@ -40,7 +43,7 @@
   }
 </script>
 
-<div class="msg {m.type}" id="m-{m.id}">
+<div class="msg {m.type}{linked ? ' linked' : ''}" id="m-{m.id}">
   <img class="ava" src={member.avatar ?? member.home ?? ''} alt="" loading="lazy" />
   <div class="col">
     <div class="who-row">

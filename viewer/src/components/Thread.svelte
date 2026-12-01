@@ -19,6 +19,10 @@
   let shown = $state(PAGE)
   let el = $state<HTMLElement | undefined>()
   let boundary = $state('') // "new" divider position, snapshotted before we mark read
+  /* deep-link target: the message a shared #/thread/<slug>/<id> link points at.
+     ui.focusId is consumed on mount (and stripped from the URL), so snapshot it
+     here — the highlight stays for as long as this thread is open */
+  let linked = $state<number | null>(null)
 
   /* stage 4: the slim index dropped old texts — fetch the full member once */
   $effect(() => ensureFullTexts(member))
@@ -79,7 +83,10 @@
     const focus = ui.focusId
     if (focus != null) {
       const idx = member.messages.findIndex((m) => m.id === focus)
-      if (idx >= 0) shown = Math.max(shown, member.messages.length - idx + 5)
+      if (idx >= 0) {
+        shown = Math.max(shown, member.messages.length - idx + 5)
+        linked = focus // set before the tick so the scroll lands on the styled row
+      }
       await tick()
       document.getElementById(`m-${focus}`)?.scrollIntoView({ block: 'center' })
       ui.focusId = null
@@ -152,7 +159,7 @@
         {:else if b.kind === 'new'}
           <div class="newsep">New</div>
         {:else}
-          <Message m={b.m} {member} {who} onOpenMedia={openMedia} />
+          <Message m={b.m} {member} {who} onOpenMedia={openMedia} linked={linked === b.m.id} />
         {/if}
       {/each}
     </div>
