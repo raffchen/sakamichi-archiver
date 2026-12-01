@@ -92,6 +92,47 @@ console.log('after gemma upgrade (expect 0 targets, row fresh):', t.todo.length,
 ext.prepare("UPDATE posts SET body_md5 = 'edited-again' WHERE member_key = 'cowboyish_rintaro' AND post_id = '201'").run()
 t = db.enFillerTargets()
 console.log('after gemma-row edit (expect 0 targets, staleGemma 1):', t.todo.length, t.staleGemma)
+// ---- message EN index (search-db.md §7 item 8, schema v9) -----------------
+// whole-message EN vectors at vec rowid = message rowid; same gate shapes as
+// the posts flow (body_md5 staleness, en_md5 embed gate, orphan sweep)
+await db.syncMessages(new Map([
+  ['五百城_茉央', [
+    { id: 1, at: '2026/11/20 10:00:00', type: 'text', text: '今日は水族館でペンギンを見ました。とても可愛かったです。' },
+    { id: 2, at: '2026/11/21 10:00:00', type: 'text', text: 'コーギーが好きです' },
+  ]],
+]))
+console.log('messages synced')
+let msgTodo = db.msgFillerTargets()
+console.log('msg filler targets (expect 2):', msgTodo.map((m) => `${m.slug}/${m.msg_id}`).join(','))
+console.log('msg translations:', JSON.stringify(db.syncMessageTranslations(new Map([
+  ['五百城_茉央/1', { en: 'Today I watched the penguins at the aquarium. They were so cute.', src: 'fugumt' }],
+  ['ghost_slug/99', { en: 'orphan translation', src: 'fugumt' }],
+]))))
+const mev = await db.syncMsgEnVectors(en, log)
+console.log('msg en vectors:', JSON.stringify(mev))
+console.log('msg en re-run (should be all zeros):', JSON.stringify(await db.syncMsgEnVectors(en, log)))
+// EN-side KNN: vec_messages_en is keyed by the message rowid directly
+const msgVecDb = new DatabaseSync(DB, { allowExtension: true })
+load(msgVecDb)
+const msgQ = Buffer.from(vec('Today I watched the penguins at the aquarium. They were so cute.'.length * 2, 384).buffer)
+const msgKnn = msgVecDb.prepare('SELECT rowid, distance FROM vec_messages_en WHERE embedding MATCH ? ORDER BY distance LIMIT 2').all(msgQ)
+const msgJoin = msgVecDb.prepare('SELECT slug, msg_id FROM messages WHERE rowid = ?')
+console.log('msg en knn:', msgKnn.map((k) => ({ ...msgJoin.get(k.rowid), cos: +(1 - k.distance).toFixed(3) })))
+msgVecDb.close()
+// edit staleness: the filler re-takes an edited message
+ext.prepare('UPDATE messages SET body_md5 = ? WHERE msg_id = 1').run('edited')
+msgTodo = db.msgFillerTargets()
+console.log('after msg edit (expect 2: msg 1 edited + msg 2 never translated):', msgTodo.map((m) => `${m.slug}/${m.msg_id}`).join(','))
+db.syncMessageTranslations(new Map([['五百城_茉央/1', { en: 'Today I watched penguins at the aquarium — so cute!', src: 'fugumt' }]]))
+console.log('after re-translation:', JSON.stringify(await db.syncMsgEnVectors(en, log)))
+// deletion sweep: a deleted message drops its translation + vector
+ext.exec('DELETE FROM messages WHERE msg_id = 1')
+const mev2 = await db.syncMsgEnVectors(en, log)
+console.log('after msg delete (expect orphans=1):', JSON.stringify(mev2))
+const rows3 = new DatabaseSync(DB, { readOnly: true })
+console.log('message_trans left (expect 0: msg 1 swept, msg 2 never had a row):', rows3.prepare('SELECT count(*) c FROM message_trans').get())
+rows3.close()
+
 console.log('segJa:', JSON.stringify(segJa('今日は散歩。空が青かった！本当に良い天気でしたか？それでね、' + 'とても長い文章が続いています'.repeat(10))))
 
 console.log('enChunkText sample:', JSON.stringify(enChunkText('First sentence. Second one! Third? And a fourth.')))

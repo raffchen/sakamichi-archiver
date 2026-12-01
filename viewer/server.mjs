@@ -975,20 +975,45 @@ const app = http.createServer(async (req, res) => {
             // Skip the query entirely when the scope excludes messages —
             // otherwise sparse blog results would leave room for messages.
             if (msgCap > 0) {
-              /* messages are never translated, so even an EN-routed query
-                 searches them on the JA index with a JA query vector */
-              const jqv = en ? await embedder.query(raw).catch(() => null) : qv
+              /* routed like posts (§7 item 8): an EN-routed query searches the
+                 FuguMT message translations (vec_messages_en, bge on both
+                 sides, EN cutoffs); CJK/other scripts and any missing EN
+                 tables keep the JA vectors + granite cutoffs. */
+              let msgEn = null
+              if (en) {
+                try {
+                  if (
+                    db.prepare('SELECT 1 FROM message_trans LIMIT 1').get() &&
+                    db.prepare('SELECT 1 FROM vec_messages_en LIMIT 1').get()
+                  )
+                    msgEn = en
+                } catch {
+                  /* no EN message tables yet — JA fallback */
+                }
+              }
+              const jqv = msgEn
+                ? await msgEn.embedder.query(raw).catch(() => null)
+                : en
+                  ? await embedder.query(raw).catch(() => null)
+                  : qv
               const jqbuf = jqv ? Buffer.from(jqv.buffer, jqv.byteOffset, jqv.byteLength) : null
+              const msgTable = msgEn && jqbuf ? 'vec_messages_en' : 'vec_messages'
+              const minCos = msgEn ? EN_MIN_COS : SEMANTIC_MIN_COS
+              const gap = msgEn ? EN_GAP : SEMANTIC_GAP
               // like posts: a member scope needs a wider net to find that
               // member's nearest messages among everyone else's
               const knnLimitMsg = memberKey ? 400 : 60
               const knnMsgs = jqbuf
                 ? db
-                    .prepare(`SELECT rowid, distance FROM vec_messages WHERE embedding MATCH ? ORDER BY distance LIMIT ${knnLimitMsg}`)
+                    .prepare(`SELECT rowid, distance FROM ${msgTable} WHERE embedding MATCH ? ORDER BY distance LIMIT ${knnLimitMsg}`)
                     .all(jqbuf)
                 : []
+              // vec_messages maps via messages.vec_rowid; vec_messages_en is
+              // keyed directly by the message rowid (one vector per message)
               const resolveMsg = db.prepare(
-                `SELECT slug, msg_id AS id, at, type, text FROM messages WHERE vec_rowid = ?`,
+                msgEn
+                  ? `SELECT slug, msg_id AS id, at, type, text FROM messages WHERE rowid = ?`
+                  : `SELECT slug, msg_id AS id, at, type, text FROM messages WHERE vec_rowid = ?`,
               )
               const candMsg = []
               for (const k of knnMsgs) {
@@ -996,7 +1021,7 @@ const app = http.createServer(async (req, res) => {
                 const m = resolveMsg.get(k.rowid)
                 if (!m || (memberKey && m.slug !== memberKey)) continue
                 const cos = 1 - k.distance
-                if (exactMsg.has(`${m.slug}/${m.id}`) || cos < SEMANTIC_MIN_COS) continue
+                if (exactMsg.has(`${m.slug}/${m.id}`) || cos < minCos) continue
                 const mem = members.get(m.slug)
                 candMsg.push({
                   type: 'message',
@@ -1015,7 +1040,7 @@ const app = http.createServer(async (req, res) => {
               const bestMsg = candMsg[0]?.score ?? 0
               let msgAdded = 0
               for (const c of candMsg) {
-                if (c.score < bestMsg - SEMANTIC_GAP) break
+                if (c.score < bestMsg - gap) break
                 if (msgAdded >= msgCap) break
                 related.push(c)
                 msgAdded++

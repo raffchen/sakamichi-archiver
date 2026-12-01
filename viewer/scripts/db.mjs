@@ -13,7 +13,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { EMBED_DIM, EMBED_MODEL, EN_DIM, EN_MODEL_ID } from './embed.mjs'
 
-export const SCHEMA_VERSION = 8
+export const SCHEMA_VERSION = 9
 
 /* identifies the *derived* search-DB shape: a change here (schema step, model,
    dim) means every vector must be rebuilt even when the media is unchanged —
@@ -113,6 +113,17 @@ CREATE TABLE IF NOT EXISTS post_trans (
                                     -- a mismatch means the body was edited after
                                     -- translating (the filler's staleness signal)
   body_en    TEXT NOT NULL
+);
+-- messages (§7 item 8): same shape, one row per message. Messages are short
+-- (avg ~40 chars), so no chunk table — one EN vector per message, allocated
+-- implicitly (message_trans.vec_rowid), mirroring messages.vec_rowid.
+CREATE TABLE IF NOT EXISTS message_trans (
+  message_rowid INTEGER PRIMARY KEY, -- messages.rowid
+  src           TEXT NOT NULL,       -- 'fugumt'
+  en_md5        TEXT,                -- gate: md5(body_en + en embed sig)
+  vec_rowid     INTEGER,             -- rowid in vec_messages_en
+  body_md5      TEXT,                -- messages.body_md5 at translation time
+  body_en       TEXT NOT NULL
 );`
 /* the vec half needs sqlite-vec loaded, so it applies only alongside SCHEMA_VEC */
 const SCHEMA_EN_VEC = `
@@ -124,7 +135,8 @@ CREATE TABLE IF NOT EXISTS post_chunks_en (
   md5        TEXT NOT NULL,
   UNIQUE (post_rowid, idx)
 );
-CREATE VIRTUAL TABLE IF NOT EXISTS vec_posts_en USING vec0(embedding float[${EN_DIM}] distance_metric=cosine);`
+CREATE VIRTUAL TABLE IF NOT EXISTS vec_posts_en USING vec0(embedding float[${EN_DIM}] distance_metric=cosine);
+CREATE VIRTUAL TABLE IF NOT EXISTS vec_messages_en USING vec0(embedding float[${EN_DIM}] distance_metric=cosine);`
 
 /* sentence-boundary chunking for the embedding model's context. ~280 chars is
    ~160 tokens for XLM-R on Japanese — comfortably inside the 512-token window,
@@ -287,6 +299,14 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
         log('search schema v7 → v8: post_trans.body_md5 added (translation staleness gate)')
       }
     }
+    if (ver > 0 && ver < 9) {
+      // v9: message EN index (search-db.md §7 item 8) — FuguMT-translated
+      // messages get their own whole-message vector table. Fresh tables only;
+      // nothing re-embeds (the JA message vectors are untouched).
+      db.exec(SCHEMA_EN_PLAIN)
+      if (embed) db.exec(SCHEMA_EN_VEC)
+      log('search schema v8 → v9: message_trans + vec_messages_en added')
+    }
     // Robust model/dim switch: the vec tables bake in float[EMBED_DIM], so a
     // different EMBED_MODEL must recreate them even when SCHEMA_VERSION didn't
     // move (the v6 step only covers the first e5→granite transition). Derived
@@ -309,8 +329,9 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
       const enSig = `${EN_MODEL_ID}:${EN_DIM}`
       const prevEnSig = db.prepare('SELECT value FROM meta WHERE key = ?').get('en_embed_sig')?.value ?? null
       if (prevEnSig && prevEnSig !== enSig) {
-        db.exec('DROP TABLE IF EXISTS post_chunks_en; DROP TABLE IF EXISTS vec_posts_en')
+        db.exec('DROP TABLE IF EXISTS post_chunks_en; DROP TABLE IF EXISTS vec_posts_en; DROP TABLE IF EXISTS vec_messages_en')
         db.exec('UPDATE post_trans SET en_md5 = NULL')
+        db.exec('UPDATE message_trans SET en_md5 = NULL')
         log(`EN embedding model changed (${prevEnSig} → ${enSig}) — EN vectors reset, will re-embed`)
       }
       db.exec(SCHEMA_EN_VEC)
@@ -752,6 +773,108 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
           done++
           if (done % 200 === 0)
             log(`en chunks: ${done}/${stale.length} posts, ${stat.embedded} vectors — ${Date.now() - t0}ms`)
+        }
+        return stat
+      },
+      /**
+       * Messages needing filler translation (search-db.md §7 item 8): no
+       * message_trans row, or a row whose recorded body_md5 no longer matches
+       * the message (edited after translating). Media-only messages (no text)
+       * are never targets. Only the filler writes this table today, so src is
+       * always 'fugumt' — the stale check stays src-scoped for symmetry with
+       * enFillerTargets.
+       */
+      msgFillerTargets() {
+        return db
+          .prepare(
+            `SELECT m.rowid, m.slug, m.msg_id, m.text, m.body_md5
+             FROM messages m LEFT JOIN message_trans t ON t.message_rowid = m.rowid
+             WHERE m.text IS NOT NULL AND trim(m.text) != ''
+               AND (t.message_rowid IS NULL OR (t.body_md5 IS NOT m.body_md5 AND t.src = 'fugumt'))
+             ORDER BY m.rowid`,
+          )
+          .all()
+      },
+      /**
+       * Mirror filler message translations. rowsByKey: Map<'${slug}/${msg_id}',
+       * { en, src }>. Same upsert semantics as syncTranslations; rows for
+       * vanished messages are swept by syncMsgEnVectors, not here.
+       */
+      syncMessageTranslations(rowsByKey) {
+        const stat = { added: 0, updated: 0, unchanged: 0, orphans: 0 }
+        db.exec('BEGIN')
+        try {
+          const sel = db.prepare('SELECT rowid, body_md5 FROM messages WHERE slug = ? AND msg_id = ?')
+          const selTrans = db.prepare('SELECT src, body_en FROM message_trans WHERE message_rowid = ?')
+          const ins = db.prepare('INSERT INTO message_trans (message_rowid, src, body_en, body_md5) VALUES (?, ?, ?, ?)')
+          const upd = db.prepare('UPDATE message_trans SET src = ?, body_en = ?, body_md5 = ? WHERE message_rowid = ?')
+          for (const [key, t] of rowsByKey) {
+            const i = key.lastIndexOf('/')
+            const row = sel.get(key.slice(0, i), Number(key.slice(i + 1)))
+            if (!row) {
+              stat.orphans++
+              continue
+            }
+            const en = String(t.en ?? '')
+            const prev = selTrans.get(row.rowid)
+            if (prev && prev.body_en === en && prev.src === t.src) stat.unchanged++
+            else if (prev) {
+              upd.run(t.src, en, row.body_md5, row.rowid)
+              stat.updated++
+            } else {
+              ins.run(row.rowid, t.src, en, row.body_md5)
+              stat.added++
+            }
+          }
+          db.exec('COMMIT')
+        } catch (e) {
+          db.exec('ROLLBACK')
+          throw e
+        }
+        return stat
+      },
+      /**
+       * Embed the EN message translations (whole message, one vector each;
+       * the vec rowid is allocated implicitly and stored in
+       * message_trans.vec_rowid). Gated by message_trans.en_md5
+       * = md5(body_en + EN embed sig); also sweeps translations whose message
+       * no longer exists. Returns stats.
+       */
+      async syncMsgEnVectors(enEmbedder, log = () => {}) {
+        const stat = { embedded: 0, failed: 0, orphans: 0 }
+        if (!enEmbedder) return stat
+        const enSig = `${EN_MODEL_ID}:${EN_DIM}`
+        const vecDel = db.prepare('DELETE FROM vec_messages_en WHERE rowid = ?')
+        const vecIns = db.prepare('INSERT INTO vec_messages_en (embedding) VALUES (?)')
+        const setGate = db.prepare('UPDATE message_trans SET en_md5 = ?, vec_rowid = ? WHERE message_rowid = ?')
+        const msgExists = db.prepare('SELECT 1 FROM messages WHERE rowid = ?')
+        const dropTrans = db.prepare('DELETE FROM message_trans WHERE message_rowid = ?')
+        const all = db.prepare('SELECT message_rowid, body_en, en_md5, vec_rowid FROM message_trans').all()
+        const stale = []
+        for (const r of all) {
+          const want = md5(`${r.body_en}\u0000${enSig}`)
+          if (r.en_md5 !== want) stale.push({ ...r, want })
+        }
+        if (stale.length) log(`msg en vectors: ${stale.length}/${all.length} translations to embed`)
+        // sweep translations whose message vanished — over ALL rows, stale or not
+        for (const r of all) {
+          if (!msgExists.get(r.message_rowid)) {
+            if (r.vec_rowid != null) vecDel.run(r.vec_rowid)
+            dropTrans.run(r.message_rowid)
+            stat.orphans++
+          }
+        }
+        for (const r of stale) {
+          if (!msgExists.get(r.message_rowid)) continue // swept above
+          if (r.vec_rowid != null) vecDel.run(r.vec_rowid)
+          const v = await enEmbedder.passage(r.body_en).catch(() => null)
+          if (!v) {
+            stat.failed++
+            continue
+          }
+          const { lastInsertRowid } = vecIns.run(Buffer.from(v.buffer, v.byteOffset, v.byteLength))
+          setGate.run(r.want, lastInsertRowid, r.message_rowid)
+          stat.embedded++
         }
         return stat
       },

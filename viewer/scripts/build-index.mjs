@@ -38,6 +38,9 @@ const TRANSLATIONS_EN = process.env.TRANSLATIONS_EN ?? ''
    missing file into a gradual bootstrap instead. */
 const EN_FILLER = process.env.EN_FILLER !== '0'
 const FILLER_MAX = 200
+// messages are short (avg ~40 chars); the full corpus is ~8 min of FuguMT,
+// so this cap only bounds a single boot build, spread over a few boots
+const MSG_FILLER_MAX = 400
 
 function loadTranslations(file) {
   let st = null
@@ -677,7 +680,8 @@ if (
   fs.existsSync(DB_PATH) &&
   readDbMeta(DB_PATH, 'content_hash') === hash &&
   readDbMeta(DB_PATH, 'build_sig') === dbSig &&
-  (!transSig || readDbMeta(DB_PATH, 'trans_sig') === transSig)
+  (!transSig || readDbMeta(DB_PATH, 'trans_sig') === transSig) &&
+  readDbMeta(DB_PATH, 'msg_en_done') === '1'
 ) {
   say(`search DB already in sync — skipped`)
 } else {
@@ -696,26 +700,31 @@ if (
       // syncs so rowids are current.
       const translations = loadTranslations(TRANSLATIONS_EN)
       let fillerPending = 0
+      let msgFillerPending = 0
       if (translations?.size) {
         const ts = db.syncTranslations(translations)
         say(
           `db: EN translations mirrored (+${ts.added}/~${ts.updated}, ${ts.unchanged} unchanged, ${ts.orphans} unmatched)`,
         )
       }
-      // FuguMT filler (§7.1): server-side translation for posts the file
-      // doesn't cover — new posts, and fugumt rows edited after translating.
-      // File rows win (the sync above already ran); stale gemma4 rows are
+      // FuguMT filler (§7.1) for posts, and (§7 item 8) for messages: one
+      // model load serves both. File rows win for posts; stale gemma4 rows are
       // left to the next file refresh — the filler must not downgrade them.
+      // Messages are short casual texts (avg ~40 chars) — the whole corpus is
+      // minutes of translation, so MSG_FILLER_MAX just bounds a boot.
       let fillerTranslated = 0
+      let msgFillerTranslated = 0
       if (EN_FILLER) {
         const { todo, staleGemma } = db.enFillerTargets()
+        const msgTodo = db.msgFillerTargets()
         if (staleGemma) say(`en filler: ${staleGemma} stale gemma4 rows left to the next file refresh`)
         // targets first — the model (~140 MB, seconds to load) is only worth
         // loading when there is actually something to translate
-        if (todo.length) {
+        if (todo.length || msgTodo.length) {
           const filler = await buildFuguMT(say)
           if (!filler) {
             fillerPending = todo.length // translator unavailable — retry next build
+            msgFillerPending = msgTodo.length
           } else {
             const work = todo.slice(0, FILLER_MAX)
             if (todo.length > work.length) say(`en filler: capping at ${work.length}/${todo.length} posts this build`)
@@ -734,22 +743,55 @@ if (
             // anything not translated this build (failures + cap leftover)
             // must retry — keep the file gate unpinned so the next build reruns
             fillerPending = todo.length - work.length + failed
+            // messages: no title, no cap pressure at this corpus size
+            const msgWork = msgTodo.slice(0, MSG_FILLER_MAX)
+            if (msgTodo.length > msgWork.length) say(`msg filler: capping at ${msgWork.length}/${msgTodo.length} messages this build`)
+            const mmap = new Map()
+            let msgFailed = 0
+            for (const m of msgWork) {
+              const en = await filler('', m.text).catch(() => null)
+              if (en) mmap.set(`${m.slug}/${m.msg_id}`, { en, src: 'fugumt' })
+              else msgFailed++
+            }
+            if (mmap.size) {
+              const mst = db.syncMessageTranslations(mmap)
+              msgFillerTranslated = mst.added + mst.updated
+              say(`msg filler: ${msgFillerTranslated} messages translated (${msgFailed} failed)`)
+            }
+            msgFillerPending = msgTodo.length - msgWork.length + msgFailed
           }
         }
       }
-      // the EN embed pass is needed when EN rows can have changed — via the
-      // file or the filler. The en_md5 gate keeps reruns cheap.
-      if (translations?.size || fillerTranslated) {
+      // the EN embed passes are needed when EN rows can have changed — via the
+      // file, the post filler, the message filler, or removed posts/messages
+      // (whose EN rows need sweeping). The en_md5 gates keep reruns cheap.
+      const needPostEmbed = Boolean(translations?.size || fillerTranslated)
+      const needMsgEmbed = Boolean(msgFillerTranslated || ms.removed > 0)
+      let es = null
+      let esm = null
+      if (needPostEmbed || needMsgEmbed) {
         const enEmbedder = await buildEmbedder(say, EN_MODEL_ID)
         if (enEmbedder) {
-          const es = await db.syncEnChunks(enEmbedder, say)
-          say(
-            `db: EN chunks embedded (${es.embedded} new, ${es.failed} failed, ${es.orphans} orphans dropped) — routed index ${es.embedded || es.orphans ? 'updated' : 'unchanged'}`,
-          )
+          if (needPostEmbed) {
+            es = await db.syncEnChunks(enEmbedder, say)
+            say(
+              `db: EN chunks embedded (${es.embedded} new, ${es.failed} failed, ${es.orphans} orphans dropped) — routed index ${es.embedded || es.orphans ? 'updated' : 'unchanged'}`,
+            )
+          }
+          if (needMsgEmbed) {
+            esm = await db.syncMsgEnVectors(enEmbedder, say)
+            say(
+              `db: msg EN vectors embedded (${esm.embedded} new, ${esm.failed} failed, ${esm.orphans} orphans dropped) — message EN index ${esm.embedded || esm.orphans ? 'updated' : 'unchanged'}`,
+            )
+          }
           // pin the file gate only once every EN chunk embedded and no filler
           // work is left pending — a partial embed or a capped/failed filler
           // must retry on the next build (the gates keep the resume cheap)
-          if (transSig && es.failed === 0 && fillerPending === 0) db.setMeta('trans_sig', transSig)
+          if (transSig && es?.failed === 0 && esm?.failed === 0 && fillerPending === 0 && msgFillerPending === 0) db.setMeta('trans_sig', transSig)
+          // the message gate: pinned once no message filler work is pending and
+          // the vectors are clean — without it a deploy on unchanged content
+          // would skip the whole DB block and never start the message filler
+          if (esm?.failed === 0 && msgFillerPending === 0) db.setMeta('msg_en_done', '1')
         } else {
           say(`db: EN rows updated but the EN embedder is unavailable — vectors wait for the next build`)
         }

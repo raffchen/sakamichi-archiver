@@ -44,12 +44,14 @@ ssh "$SSH_TARGET" "cd '$APP_DIR' &&
 echo "==> waiting for viewer"
 # health-check on the server itself via the docker bridge gateway — the
 # viewer port is intentionally not reachable from outside (VIEWER_BIND_IP)
-for _ in $(seq 1 24); do
+# 72×5s = 6 min: a boot build with pending filler work (posts §7.1 / messages
+# §7 item 8) legitimately takes minutes; normal boots answer in seconds
+for _ in $(seq 1 72); do
     if ssh "$SSH_TARGET" "curl -fsS http://172.17.0.1:${VIEWER_PORT:-8484}/api/health" >/dev/null 2>&1; then
         echo "==> deployed: viewer healthy (public URL: $HEALTH_URL)"
         exit 0
     fi
     sleep 5
 done
-echo "ERROR: viewer not healthy after 2 min — check: ssh '$SSH_TARGET' docker compose -f '$APP_DIR/compose.yml' logs" >&2
+echo "ERROR: viewer not healthy after 6 min — check: ssh '$SSH_TARGET' docker compose -f '$APP_DIR/compose.yml' logs" >&2
 exit 1
