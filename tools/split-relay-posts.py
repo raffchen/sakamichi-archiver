@@ -10,14 +10,17 @@ layout rule: posts before the generation's individual-blog start date
 belong to the relay blog list, everything after stays in the member's
 individual list.
 
-    python3 tools/split-relay-posts.py [--dry-run]
+    python3 tools/split-relay-posts.py [--dry-run] [--member 松尾_美佑 ...]
 
 For every graduated member of the relay's generation (from
-viewer/public/blog-generations.json) entries dated before --cutoff (JST)
-are moved into <MEDIA>/<site>/blogs/<relay>/blog/_blogs.json. Entry ids are
-the official diary detail ids, so an entry already fetched from the relay
-API is skipped — reruns are safe. Referenced images are copied into the
-relay's files/ dir (sakamichi.co backfills use unique ULID basenames, so
+viewer/public/blog-generations.json) — or exactly the members named by
+repeatable --member flags (dir keys like 松尾_美佑; needed when the relay
+writers are still active or when a gen-wide sweep would overreach) —
+entries dated before --cutoff (JST) are moved into
+<MEDIA>/<site>/blogs/<relay>/blog/_blogs.json. Entry ids are the official
+diary detail ids, so an entry already fetched from the relay API is
+skipped — reruns are safe. Referenced images are copied into the relay's
+files/ dir (sakamichi.co backfills use unique ULID basenames, so
 collisions can't happen); the member's copies stay in place (harmless
 orphans, and the member's tree keeps working if a move is ever reverted).
 
@@ -49,7 +52,8 @@ SITE = arg_of("--site", "nogizaka46")
 RELAY = arg_of("--relay", "4期生リレー")
 RELAY_UUID = arg_of("--uuid", "40005")
 GEN = arg_of("--gen", "4期生")
-CUTOFF = arg_of("--cutoff", "2020/04/27")  # JST; first day of individual blogs
+# JST; first day of individual blogs
+CUTOFF = arg_of("--cutoff", "2020/04/27")
 
 
 def load_json(path: Path):
@@ -68,12 +72,30 @@ def atomic_write(path: Path, data: str) -> None:
 
 gens = load_json(PUB / "blog-generations.json") or {}
 members = gens.get(SITE, {})
-grad = sorted(
-    (k, v["name"]) for k, v in members.items()
-    if v.get("gen") == GEN and v.get("graduated")
-)
+
+# repeatable --member DIRKEY: process only these archive keys (resolved to
+# (uuid, display name) through the generations map) instead of the whole
+# graduated generation
+dirkey_to_uuid = {
+    v["name"].replace(" ", "_"): k
+    for k, v in members.items()
+    if v.get("name") and not v.get("relay")
+}
+member_keys = [args[i + 1] for i, a in enumerate(args) if a == "--member"]
+if member_keys:
+    grad = []
+    for dk in member_keys:
+        uuid = dirkey_to_uuid.get(dk)
+        if not uuid:
+            sys.exit(f"--member {dk}: not a known {SITE} member in {PUB}/blog-generations.json")
+        grad.append((uuid, members[uuid]["name"]))
+else:
+    grad = sorted(
+        (k, v["name"]) for k, v in members.items()
+        if v.get("gen") == GEN and v.get("graduated")
+    )
 if not grad:
-    sys.exit(f"no graduated {GEN} members in {PUB}/blog-generations.json")
+    sys.exit(f"no members selected — pass --member or check GEN={GEN!r} in {PUB}/blog-generations.json")
 
 relay_blog = MEDIA / SITE / "blogs" / RELAY / "blog"
 relay_state = load_json(relay_blog / "_blogs.json")
