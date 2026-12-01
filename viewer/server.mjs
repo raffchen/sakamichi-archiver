@@ -173,6 +173,21 @@ async function getEnState() {
     .catch(() => null)
   return enStatePromise
 }
+/* cross-encoder reranker for the EN-routed related section (search-db.md
+   E19): reranks the top-K posts by relevance logits over the whole
+   translated body. Measured +35 % served MRR over the cosine order at
+   ~0.7 s/query (top-20, ms-marco-MiniLM q8). EN_RERANK=0 disables; any
+   load/score failure falls back to the cosine order. */
+const EN_RERANK = process.env.EN_RERANK !== '0'
+const EN_RERANK_K = Number(process.env.EN_RERANK_K) || 20
+let rerankerPromise = null
+async function getReranker() {
+  if (!EN_RERANK) return null
+  rerankerPromise ??= import(path.join(VIEWER, 'scripts', 'rerank.mjs'))
+    .then((m) => m.buildReranker(say))
+    .catch(() => null)
+  return rerankerPromise
+}
 /* CJK = kana, CJK ideographs, fullwidth forms — the JA index's script */
 const CJK_RE = /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/
 
@@ -879,9 +894,10 @@ const app = http.createServer(async (req, res) => {
               .prepare(`SELECT rowid, distance FROM ${en ? 'vec_posts_en' : 'vec_posts'} WHERE embedding MATCH ? ORDER BY distance LIMIT ${knnLimit}`)
               .all(qbuf)
             const resolve = db.prepare(
-              `SELECT p.member_key AS "key", p.site, p.post_id AS id, p.title, p.member_name AS member, p.at, p.body
+              `SELECT p.rowid AS pr, p.member_key AS "key", p.site, p.post_id AS id, p.title, p.member_name AS member, p.at, p.body
                FROM ${en ? 'post_chunks_en' : 'post_chunks'} c JOIN posts p ON p.rowid = c.post_rowid WHERE c.vec_rowid = ?`,
             )
+            const bodyEn = db.prepare('SELECT body_en FROM post_trans WHERE post_rowid = ?')
             const byPost = new Map()
             for (const k of knnPosts) {
               dists.push(k.distance)
@@ -902,13 +918,35 @@ const app = http.createServer(async (req, res) => {
             const msgCap = scope === 'message' ? 20 : scope === 'blog' ? 0 : MSG_CAP
             const minCos = en ? EN_MIN_COS : SEMANTIC_MIN_COS
             const gap = en ? EN_GAP : SEMANTIC_GAP
-            const cand = [...byPost.values()]
+            let cand = [...byPost.values()]
               .filter((c) => !exactBlog.has(`${c.key}/${c.id}`) && c.score >= minCos)
               .sort((a, b) => b.score - a.score)
+            /* cross-encoder rerank (EN-routed only, search-db.md E19): relevance
+               logits over the whole translated body reorder the top-K. Serve
+               plain top-cap by rerank score — the measured optimum (a floor or
+               gap on logits only cost MRR); scores surface to the client as
+               sigmoid(logit) so the % badge stays meaningful. Any failure ⇒
+               cosine order as before. */
+            let reranked = false
+            if (en && cand.length) {
+              const reranker = await getReranker()
+              if (reranker) {
+                const tR = Date.now()
+                const top = cand.slice(0, EN_RERANK_K)
+                const scores = await reranker(raw, top.map((c) => bodyEn.get(c.pr)?.body_en ?? '')).catch(() => null)
+                if (scores) {
+                  cand = top
+                    .map((c, i) => ({ ...c, score: 1 / (1 + Math.exp(-scores[i])) }))
+                    .sort((a, b) => b.score - a.score)
+                  reranked = true
+                  if (SEMANTIC_LOG) say(`rerank: top ${top.length} of ${byPost.size} reranked in ${Date.now() - tR}ms`)
+                }
+              }
+            }
             const best = cand[0]?.score ?? 0
             let blogAdded = 0
             for (const c of cand) {
-              if (c.score < best - gap) break
+              if (!reranked && c.score < best - gap) break
               if (blogAdded >= blogCap) break
               related.push({
                 type: 'blog',
@@ -918,7 +956,9 @@ const app = http.createServer(async (req, res) => {
                 title: c.title,
                 member: c.member,
                 at: c.at,
-                score: c.score,
+                // reranked scores are relevance logits — no honest % form, so
+                // they're omitted and the client hides the similarity badge
+                score: reranked ? undefined : c.score,
                 snippet: (c.body ?? '').slice(0, 120) + ((c.body ?? '').length > 120 ? '…' : ''),
               })
               blogAdded++

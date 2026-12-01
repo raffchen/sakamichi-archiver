@@ -38,7 +38,7 @@
     site?: string | null
     avatar?: string | null
     snippet: string
-    score: number
+    score?: number   // omitted on reranked EN results — logits have no honest % form
   }
   type SearchReply = { available: boolean; exact: Hit[]; related: Hit[]; took_ms: number }
 
@@ -276,7 +276,7 @@
       <span class="t"><!-- safe: server-controlled snippet over stripped plain text -->
         {@html h.snippet}
       </span>
-      {#if related}
+      {#if related && h.score != null}
         <span class="sim">{Math.round(Math.max(0, Math.min(1, h.score)) * 100)}%</span>
       {/if}
     </span>
