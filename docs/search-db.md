@@ -33,6 +33,10 @@
   (36,112 posts, zero errors). The routed table on production-quality
   translations: **overall MRR 0.2371 → 0.3224 (+36 %)**, shortEn 0.075 →
   0.1615, member 0.72 → 0.89 — 91 % of the query-both oracle. See §5.7.
+- **E19 (reranker live):** a whole-post cross-encoder rerank of the EN-routed
+  top-20 (ms-marco-MiniLM-L-6 q8) adds **+35 % served MRR** (0.249 → 0.337 on
+  the live indexes) at ~0.7 s/query; chunk-level and JA-side variants were
+  measured and rejected (§6 E19).
 - **Corrected methodology:** earlier headline numbers (E1–E3) were measured on
   a 238-post candidate pool; on the full 36k-post corpus the same v1 queries
   score 0.21, not 0.68. Treat those earlier A/Bs as directional only.
@@ -356,6 +360,7 @@ some of it later.
 | E16 | **Gemma backfill + final routed table** | 36,112 posts / 32.2 M chars translated with Gemma 4 (UD-Q4_K_M, 8 slots, whole-post segments) — **zero errors**, ~430 cps (~2× E15: whole-post requests amortize prompt processing) ⇒ ~20 h of compute across two resumable sessions; EN index rebuilt with bge-small-en (373 k texts); v3 eval + routing re-run | EN index (Gemma) overall **0.2052** vs FuguMT 0.1736 (+18 %); EN-lang 0.213→**0.2514**; shortEn 0.100→**0.1494**; member 0.49→**0.5310**. **ROUTED overall 0.2371→0.3224 (+36 % vs JA-only)**, member 0.890, shortEn 0.1615, oracle 0.3525 (routed captures 91 %) — table in §5.7 |
 | E17 | **Production wiring + live check** | the Gemma JSONL (36,112 posts) mounted into the viewer container, `TRANSLATIONS_EN` set; boot build mirrors `post_trans` and embeds `vec_posts_en` (a `trans_sig` gate in build-index.mjs triggers the EN sync even when index content is unchanged, and re-triggers when the file changes) | server CPU sustains ~40 vectors/s (bge-small q8; 65/s idle bench) ⇒ **374,640 EN chunks in ~2.6 h one-off** — no 3090 pre-embed needed; DB 1.32 → **2.03 GB** (+0.71 GB for the EN half; the §2 est. of 0.25–0.45 GB undershot — vec0/chunk-row overhead ≈ +25 %). All 36,112 translations matched (0 orphans), 0 failed. Live checks: `crutches` → EN route (top cos 0.725), long EN query 0.765, romaji member 0.857 (all target-member posts); kanji member + `松葉杖` stay on the JA index (0.868 / 0.840); message search stays JA. `SEMANTIC_LOG=1` distributions flowing |
 | E18 | **EN cutoff calibration** | the 213 EN-routed v3 queries replayed against the live EN index inside the container (exact production embedder + server.mjs candidate path: KNN 150, per-post max-cos dedupe; harness in the research dir, not committed) | the bge-small score band is compressed: top-150 pool floor never below **0.610** (p5 0.637), worst labeled-target cosine **0.620** — no floor inside 0.61–0.62 can separate targets from junk, and served MRR is flat across the whole F×G grid. Junk persists at every cutoff (v1/shortEn served lists are ~90 % non-target — the reranker, not cutoffs, is the lever there). Set **EN_MIN_COS 0.60 / EN_GAP 0.06**: floor inert today (behavior bit-identical) but positioned to bite when the FuguMT filler drags scores down (re-check then); gap matches the JA side (junk −15 %, hits −0.15/query, MRR −0.004). Live check: `crutches` 14 → 4 related, member query keeps 6/7 target posts |
+| E19 | **Cross-encoder reranker** | all 213 EN-routed + 64 JA-routed v3 queries replayed against the live indexes in-container, production candidate path; three rerankers (ms-marco-MiniLM-L-6/L-12, bge-reranker-base) × two contexts (matched 280-char chunk vs whole translated body), serving rules swept | **chunk-level: dead end** — served MRR flat (0.304 → 0.309 best), R@1 *down* for v1 (0.31 → 0.15): the 280-char chunk starves the cross-encoder of the narrative the query describes. **whole-body: real gain** — ms-marco-L-6 over the translated body: served MRR **0.249 → 0.337 (+35 %)**, v1 0.218 → 0.363, shortEn 0.148 → 0.245, member 0.940 → 0.900 with target hits 7 → 11. K=20 loses nothing vs 50; best serving rule is plain top-12 by rerank score (floor/gap on logits only cost MRR). bge-reranker-base: worse quality at 8× cost (7.5 pairs/s in situ) and it *hurt* JA (shortJa R@1 0.30 → 0.13) — JA queries keep the cosine path. Shipped: EN-routed top-20 reranked with ms-marco-L-6 q8 (~0.7 s/query), fallback to cosine order on any failure |
 
 ## 7. Open items / next steps
 
@@ -409,9 +414,13 @@ some of it later.
    the existing translations-file flow (gemma4 wins at sync; re-embed via
    the `en_md5` gate). First production run: 34 posts, 0 failed, 303
    chunks embedded.
-5. [ ] **Cross-encoder reranker over top-k** — still untested and cheap; often
-   the biggest real-world gain, and it is the only mechanism that can close
-   the remaining 9 % oracle gap (routing alone captures 91 %).
+5. [x] **Cross-encoder reranker over top-k** — tested end-to-end (E19).
+   Chunk-level reranking was a measured dead end; whole-body context gains
+   +35 % served MRR and is live on the EN-routed path (ms-marco-MiniLM-L-6
+   q8, top-20, ~0.7 s). It did not close the oracle gap the doc hoped for —
+   that gap is index-selection (routing), not within-pool ranking — and the
+   JA path is measurably better served by leaving it alone. Realized gain:
+   the top of the EN related list is now genuinely relevance-ordered.
 6. [ ] **Query-side translation** — superseded as a *primary* path by the
    routed EN index; keep as a fallback idea if live behavior diverges from
    E16.
