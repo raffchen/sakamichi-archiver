@@ -205,8 +205,9 @@ const SEMANTIC_GAP = Number(process.env.SEMANTIC_GAP) || 0.06
    junk, and MRR is flat across the whole cutoff grid. 0.60 is therefore
    inert on the Gemma-only index (current behavior unchanged) but becomes a
    real junk floor the moment scores drift down — e.g. once the FuguMT filler
-   (§7.1) starts mixing lower-quality translations into the index. Re-check
-   the floor after that lands. GAP 0.06 matches the JA side: pre-cap lists
+   (§7.1) starts mixing lower-quality translations into the index. Checked at
+   34 filler posts (E20): fugumt chunks sit inside the gemma band, no drift —
+   re-run the live-eval check as filler volume grows. GAP 0.06 matches the JA side: pre-cap lists
    average ~19 candidates (cap still binds), junk −15 % for −0.15 hits/query
    vs the old 0.1 placeholder. */
 const EN_MIN_COS = Number(process.env.EN_MIN_COS) || 0.6

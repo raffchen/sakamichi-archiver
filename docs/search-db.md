@@ -361,6 +361,7 @@ some of it later.
 | E17 | **Production wiring + live check** | the Gemma JSONL (36,112 posts) mounted into the viewer container, `TRANSLATIONS_EN` set; boot build mirrors `post_trans` and embeds `vec_posts_en` (a `trans_sig` gate in build-index.mjs triggers the EN sync even when index content is unchanged, and re-triggers when the file changes) | server CPU sustains ~40 vectors/s (bge-small q8; 65/s idle bench) ⇒ **374,640 EN chunks in ~2.6 h one-off** — no 3090 pre-embed needed; DB 1.32 → **2.03 GB** (+0.71 GB for the EN half; the §2 est. of 0.25–0.45 GB undershot — vec0/chunk-row overhead ≈ +25 %). All 36,112 translations matched (0 orphans), 0 failed. Live checks: `crutches` → EN route (top cos 0.725), long EN query 0.765, romaji member 0.857 (all target-member posts); kanji member + `松葉杖` stay on the JA index (0.868 / 0.840); message search stays JA. `SEMANTIC_LOG=1` distributions flowing |
 | E18 | **EN cutoff calibration** | the 213 EN-routed v3 queries replayed against the live EN index inside the container (exact production embedder + server.mjs candidate path: KNN 150, per-post max-cos dedupe; harness in the research dir, not committed) | the bge-small score band is compressed: top-150 pool floor never below **0.610** (p5 0.637), worst labeled-target cosine **0.620** — no floor inside 0.61–0.62 can separate targets from junk, and served MRR is flat across the whole F×G grid. Junk persists at every cutoff (v1/shortEn served lists are ~90 % non-target — the reranker, not cutoffs, is the lever there). Set **EN_MIN_COS 0.60 / EN_GAP 0.06**: floor inert today (behavior bit-identical) but positioned to bite when the FuguMT filler drags scores down (re-check then); gap matches the JA side (junk −15 %, hits −0.15/query, MRR −0.004). Live check: `crutches` 14 → 4 related, member query keeps 6/7 target posts |
 | E19 | **Cross-encoder reranker** | all 213 EN-routed + 64 JA-routed v3 queries replayed against the live indexes in-container, production candidate path; three rerankers (ms-marco-MiniLM-L-6/L-12, bge-reranker-base) × two contexts (matched 280-char chunk vs whole translated body), serving rules swept | **chunk-level: dead end** — served MRR flat (0.304 → 0.309 best), R@1 *down* for v1 (0.31 → 0.15): the 280-char chunk starves the cross-encoder of the narrative the query describes. **whole-body: real gain** — ms-marco-L-6 over the translated body: served MRR **0.249 → 0.337 (+35 %)**, v1 0.218 → 0.363, shortEn 0.148 → 0.245, member 0.940 → 0.900 with target hits 7 → 11. K=20 loses nothing vs 50; best serving rule is plain top-12 by rerank score (floor/gap on logits only cost MRR). bge-reranker-base: worse quality at 8× cost (7.5 pairs/s in situ) and it *hurt* JA (shortJa R@1 0.30 → 0.13) — JA queries keep the cosine path. Shipped: EN-routed top-20 reranked with ms-marco-L-6 q8 (~0.7 s/query), fallback to cosine order on any failure |
+| E20 | **Live-index eval + FuguMT band check** | all 277 v3 queries replayed against the production stack in-container (q8 CLS embedders, live vec tables, script routing, KNN 4000 ≈ full-corpus rank); retrieved candidates marked by `post_trans.src` | **production parity with the offline eval confirmed** — routed chunk-MRR 0.328 vs E16's offline 0.3224 (v1 0.245/0.2442, shortEn 0.165/0.1615, member 0.884/0.8900, shortJa 0.385/0.3415): the mean-vs-CLS pooling mismatch and q8 quantization cost nothing. Post-level serving ranks match chunk-level. **FuguMT: no score-band drift** — 506 fugumt chunks retrieved across 164 query pools at cos 0.588–0.778, inside the gemma band; `EN_MIN_COS 0.60` unchanged (re-run this check as filler volume grows — ~900 posts by 3 months)
 
 ## 7. Open items / next steps
 
@@ -440,12 +441,11 @@ a big model is the only multi-hour step.
   model); the eval is deliberately pessimistic (only listed targets count).
 - Short EN queries remain hard even for the EN index (best shortEn ~0.15 with
   Gemma translations).
-- **Pooling mismatch between eval and production for bge-small**: the GPU eval
-  harness embeds with sentence-transformers defaults (mean pooling), while the
-  shipped `embed.mjs` uses CLS for bge. E16's *relative* comparisons hold
-  (both sides measured the same way), but expect the live index to differ
-  somewhat from these absolutes — re-verify with a small live eval after the
-  server wiring.
+- **Pooling mismatch between eval and production for bge-small**: resolved
+  by E20 — the live production stack (q8, CLS pooling, script routing)
+  replays the v3 set at parity with E16's offline numbers (routed 0.328 vs
+  0.3224; every group within ±0.02). The absolute live numbers to beat in
+  future regressions: routed chunk-MRR 0.328, EN side 0.262, JA side 0.550.
 - Any EN index stores ~1.9× more chunk vectors than JA (English expansion,
   373 k vs 196 k texts), so plan ~0.5 GB of extra vectors at 384 d.
 
