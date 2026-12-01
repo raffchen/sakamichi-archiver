@@ -215,7 +215,7 @@
   function toggleGrad() {
     setGradHiddenFor(ui.site, !gradHiddenFor(ui.site))
   }
-  /* how many ⚙ filters the active site has on — the gear's badge, the
+  /* how many filters the active site has on — the filter button's badge, the
      Reset row's disabled state, and the Reset's own count. Saved defaults
      are invisible once a reload brought them back, which is exactly when a
      count on the icon earns its keep. */
@@ -241,11 +241,11 @@
     <button
       class="ic"
       aria-label={hiddenCount
-        ? `settings (${hiddenCount} filter${hiddenCount > 1 ? 's' : ''} on)`
-        : 'settings'}
+        ? `filters (${hiddenCount} on)`
+        : 'filters'}
       onclick={() => ((settingsOpen = !settingsOpen), (menuOpen = false))}
     >
-      {@html icon('gear')}
+      {@html icon('filter')}
       {#if hiddenCount}
         <span class="count-badge">{hiddenCount}</span>
       {/if}

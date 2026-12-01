@@ -141,8 +141,8 @@ export function gradHiddenFor(site: string): boolean {
   return ui.blogGradHiddenSites.includes(site)
 }
 
-/* how many ⚙ filters this site has on (graduated toggle + hidden gens) —
-   the gear button's badge and Reset's disabled state. Persisted defaults
+/* how many filters this site has on (graduated toggle + hidden gens) —
+   the filter button's badge and Reset's disabled state. Persisted defaults
    are invisible six months later, which is exactly when the count matters. */
 export function activeFiltersFor(site: string): number {
   const gens = ui.blogHiddenGens.filter((k) => k.startsWith(site + ':')).length

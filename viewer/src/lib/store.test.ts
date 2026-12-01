@@ -656,7 +656,7 @@ describe('saved ⚙ defaults', () => {
     })
   })
 
-  it('activeFiltersFor counts filters for that site only (the gear badge)', () => {
+  it('activeFiltersFor counts filters for that site only (the filter-button badge)', () => {
     expect(store.activeFiltersFor('nogizaka46')).toBe(0)
     store.setGradHiddenFor('nogizaka46', true)
     store.toggleGenHidden(store.genSettingKey('nogizaka46', 4))

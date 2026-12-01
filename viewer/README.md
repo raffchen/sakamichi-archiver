@@ -201,14 +201,14 @@ a bottom player bar (leaving the tab stops playback)
   parity) switches the directory sort, asc/desc for all of them:
   generation order, flat by name, or the cross-member posts feed
   (`/api/blog?site=&limit=&order=`). Site switcher pills; the directory URL
-  carries the site and its view state — sort, feed page, and the ⚙ filter
+  carries the site and its view state — sort, feed page, and the filter
   settings (`hide=<gens>` comma list, `grad=hidden`) — so a filtered
-  feed is a shareable URL. The ⚙ menu (hide graduated members, per-generation
-  checkboxes) also SAVES those choices per site in localStorage: they are the
+  feed is a shareable URL. The filter menu (hide graduated members,
+  per-generation checkboxes) also SAVES those choices per site in localStorage: they are the
   defaults a BARE `#/blog/<site>` starts from, and the address is rewritten in
   place to carry them — the URL on screen always names everything, and a URL
   that spells its filters out both wins and leaves your saved defaults alone.
-  The gear button badges the number of filters on for the site; its Reset row
+  The filter button badges the number of filters on for the site; its Reset row
   clears that site's filters *and* its saved defaults (other sites keep theirs).
   Member view is a
   thumbnail post list (pink title, two-line lead, stamp) with a
