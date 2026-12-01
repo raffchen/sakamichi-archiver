@@ -394,7 +394,9 @@ img {
      the column's right edge, not the window's */
   right: max(14px, calc((100% - var(--phone-w)) / 2 + 14px));
   bottom: 78px;
-  z-index: 6;
+  /* over the custom scrollbar's hit band (.sb-hit reaches ~40px inboard of
+     the thumb, which overlaps this chip's right edge) — see .msg .menu-anchor */
+  z-index: 24;
   width: 48px;
   height: 48px;
   border-radius: 50%;
@@ -576,6 +578,14 @@ img {
 }
 .msg .menu-anchor {
   position: relative;
+  /* above the custom scrollbar (Scrollbar.svelte, z-index 20). The rail's
+     invisible hit band (.sb-hit) reaches ~40px inboard of the thumb, which
+     covers the kebab box completely (col padding is 12px): left at the flow
+     z-index the band eats the pointerdown and the menu never opens. The band
+     stays grabbable everywhere else, and a thumb drag already captures the
+     pointer, so sliding past a row mid-drag still works. Same layer as the
+     popover it holds, so the open menu rides above the rail too. */
+  z-index: 30;
   margin-left: auto;
   display: flex;
 }
