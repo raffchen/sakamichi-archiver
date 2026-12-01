@@ -787,11 +787,11 @@ if (
           // pin the file gate only once every EN chunk embedded and no filler
           // work is left pending — a partial embed or a capped/failed filler
           // must retry on the next build (the gates keep the resume cheap)
-          if (transSig && es?.failed === 0 && esm?.failed === 0 && fillerPending === 0 && msgFillerPending === 0) db.setMeta('trans_sig', transSig)
+          if (transSig && es?.failed === 0 && (!esm || esm.failed === 0) && fillerPending === 0 && msgFillerPending === 0) db.setMeta('trans_sig', transSig)
           // the message gate: pinned once no message filler work is pending and
           // the vectors are clean — without it a deploy on unchanged content
           // would skip the whole DB block and never start the message filler
-          if (esm?.failed === 0 && msgFillerPending === 0) db.setMeta('msg_en_done', '1')
+          if ((!esm || esm.failed === 0) && msgFillerPending === 0) db.setMeta('msg_en_done', '1')
         } else {
           say(`db: EN rows updated but the EN embedder is unavailable — vectors wait for the next build`)
         }
