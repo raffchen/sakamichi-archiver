@@ -22,6 +22,7 @@ import path from 'node:path'
 import { dbSignature, openSearchDb, readDbMeta } from './db.mjs'
 import { buildTokenizer } from './tokenize.mjs'
 import { buildEmbedder, EN_MODEL_ID } from './embed.mjs'
+import { buildFuguMT } from './translate-fugumt.mjs'
 import { fileURLToPath } from 'node:url'
 
 /* translations source for the routed EN index (search-db.md §5.7/§7.1): a
@@ -29,6 +30,14 @@ import { fileURLToPath } from 'node:url'
    writes it off-box; TRANSLATIONS_EN points at it (empty ⇒ no EN index rows,
    which the server handles by serving the JA index to every query). */
 const TRANSLATIONS_EN = process.env.TRANSLATIONS_EN ?? ''
+/* FuguMT filler (search-db.md §7.1): translate posts the file doesn't cover
+   (new posts, edited fugumt rows) right here in the build — the DB's single
+   writer. Off with EN_FILLER=0. FILLER_MAX caps one build's translation work
+   (~200 posts ≈ 40 min): with no file present the corpus is 36k posts and an
+   uncapped filler would hang the boot build for days — the cap turns a
+   missing file into a gradual bootstrap instead. */
+const EN_FILLER = process.env.EN_FILLER !== '0'
+const FILLER_MAX = 200
 
 function loadTranslations(file) {
   let st = null
@@ -681,26 +690,68 @@ if (
       const msgRows = new Map(members.map((m) => [m.slug, m.messages.map((msg) => ({ id: msg.id, at: msg.at, type: msg.type, text: msg.text ?? null }))]))
       const ps = await db.syncBlogPosts(blogRows)
       const ms = await db.syncMessages(msgRows)
-      // routed EN index (search-db.md §5.7): mirror translations + embed their
-      // chunks. Runs after both syncs so rowids are current; an empty/missing
-      // translations file just means the EN tables stay empty.
-      let ts = null
+      // routed EN index (search-db.md §5.7): mirror the translations file,
+      // run the FuguMT filler for posts it doesn't cover, then embed — that
+      // order, so fresh filler rows embed in this same build. Runs after both
+      // syncs so rowids are current.
       const translations = loadTranslations(TRANSLATIONS_EN)
+      let fillerPending = 0
       if (translations?.size) {
-        ts = db.syncTranslations(translations)
+        const ts = db.syncTranslations(translations)
+        say(
+          `db: EN translations mirrored (+${ts.added}/~${ts.updated}, ${ts.unchanged} unchanged, ${ts.orphans} unmatched)`,
+        )
+      }
+      // FuguMT filler (§7.1): server-side translation for posts the file
+      // doesn't cover — new posts, and fugumt rows edited after translating.
+      // File rows win (the sync above already ran); stale gemma4 rows are
+      // left to the next file refresh — the filler must not downgrade them.
+      let fillerTranslated = 0
+      if (EN_FILLER) {
+        const { todo, staleGemma } = db.enFillerTargets()
+        if (staleGemma) say(`en filler: ${staleGemma} stale gemma4 rows left to the next file refresh`)
+        // targets first — the model (~140 MB, seconds to load) is only worth
+        // loading when there is actually something to translate
+        if (todo.length) {
+          const filler = await buildFuguMT(say)
+          if (!filler) {
+            fillerPending = todo.length // translator unavailable — retry next build
+          } else {
+            const work = todo.slice(0, FILLER_MAX)
+            if (todo.length > work.length) say(`en filler: capping at ${work.length}/${todo.length} posts this build`)
+            const map = new Map()
+            let failed = 0
+            for (const p of work) {
+              const en = await filler(p.title, p.body).catch(() => null)
+              if (en) map.set(`${p.member_key}/${p.post_id}`, { en, src: 'fugumt' })
+              else failed++
+            }
+            if (map.size) {
+              const fst = db.syncTranslations(map)
+              fillerTranslated = fst.added + fst.updated
+              say(`en filler: ${fillerTranslated} posts translated (${failed} failed)`)
+            }
+            // anything not translated this build (failures + cap leftover)
+            // must retry — keep the file gate unpinned so the next build reruns
+            fillerPending = todo.length - work.length + failed
+          }
+        }
+      }
+      // the EN embed pass is needed when EN rows can have changed — via the
+      // file or the filler. The en_md5 gate keeps reruns cheap.
+      if (translations?.size || fillerTranslated) {
         const enEmbedder = await buildEmbedder(say, EN_MODEL_ID)
         if (enEmbedder) {
           const es = await db.syncEnChunks(enEmbedder, say)
           say(
-            `db: EN translations +${ts.added}/~${ts.updated} (${ts.unchanged} unchanged, ${ts.orphans} unmatched), ` +
-              `${es.embedded} EN chunks embedded (${es.failed} failed) — routed index ready`,
+            `db: EN chunks embedded (${es.embedded} new, ${es.failed} failed, ${es.orphans} orphans dropped) — routed index ${es.embedded || es.orphans ? 'updated' : 'unchanged'}`,
           )
-          // pin the gate only once every EN chunk embedded — a failed/partial
-          // embed must retry on the next build (the en_md5 gate keeps the
-          // resume cheap)
-          if (transSig && es.failed === 0) db.setMeta('trans_sig', transSig)
+          // pin the file gate only once every EN chunk embedded and no filler
+          // work is left pending — a partial embed or a capped/failed filler
+          // must retry on the next build (the gates keep the resume cheap)
+          if (transSig && es.failed === 0 && fillerPending === 0) db.setMeta('trans_sig', transSig)
         } else {
-          say(`db: EN translations mirrored (+${ts.added}/~${ts.updated}) but the EN embedder is unavailable — routed index stays empty`)
+          say(`db: EN rows updated but the EN embedder is unavailable — vectors wait for the next build`)
         }
       }
       // mark only after both syncs completed — a kill must leave the DB

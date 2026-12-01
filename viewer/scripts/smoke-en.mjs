@@ -2,6 +2,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import fs from 'node:fs'
 import { openSearchDb, enChunkText, enVectors, SCHEMA_VERSION } from './db.mjs'
+import { segJa } from './translate-fugumt.mjs'
 
 const DB = './tmp-smoke.sqlite'
 for (const f of [DB, `${DB}-wal`, `${DB}-shm`]) fs.rmSync(f, { force: true })
@@ -68,9 +69,35 @@ const rows2 = new DatabaseSync(DB, { readOnly: true })
 console.log('post_trans rows left (expect 0):', rows2.prepare('SELECT count(*) c FROM post_trans').get())
 rows2.close()
 
+// ---- FuguMT filler targets (search-db.md §7.1, schema v8) ----------------
+// filler targets = posts with no translation + stale fugumt rows;
+// stale gemma4 rows are counted but never handed to the filler.
+// (external writes go through one persistent handle — transient handles can
+// be GC-finalized before their write settles, which silently lost an UPDATE)
+const ext = new DatabaseSync(DB)
+let t = db.enFillerTargets()
+console.log('filler targets (expect 1: rintaro/201 has no row):', t.todo.map((p) => `${p.member_key}/${p.post_id}`).join(','), '| staleGemma:', t.staleGemma)
+db.syncTranslations(new Map([['cowboyish_rintaro/201', { en: 'A filler translation.', src: 'fugumt' }]]))
+t = db.enFillerTargets()
+console.log('after filler row (expect 0 targets):', t.todo.length)
+// simulate an edit on the fugumt-translated post → stale, filler re-takes it
+ext.prepare('UPDATE posts SET body_md5 = ? WHERE member_key = ? AND post_id = ?').run('edited-md5', 'cowboyish_rintaro', '201')
+t = db.enFillerTargets()
+console.log('after edit (expect 1 fugumt target):', t.todo.map((p) => `${p.member_key}/${p.post_id}`).join(','))
+// a gemma4 row whose body changes is stale-gemma: counted, NOT a target
+// (the gemma row also un-stales the fugumt one by overwriting it — file wins)
+db.syncTranslations(new Map([['cowboyish_rintaro/201', { en: 'A gemma upgrade.', src: 'gemma4' }]]))
+t = db.enFillerTargets()
+console.log('after gemma upgrade (expect 0 targets, row fresh):', t.todo.length, t.staleGemma)
+ext.prepare("UPDATE posts SET body_md5 = 'edited-again' WHERE member_key = 'cowboyish_rintaro' AND post_id = '201'").run()
+t = db.enFillerTargets()
+console.log('after gemma-row edit (expect 0 targets, staleGemma 1):', t.todo.length, t.staleGemma)
+console.log('segJa:', JSON.stringify(segJa('今日は散歩。空が青かった！本当に良い天気でしたか？それでね、' + 'とても長い文章が続いています'.repeat(10))))
+
 console.log('enChunkText sample:', JSON.stringify(enChunkText('First sentence. Second one! Third? And a fourth.')))
 console.log('enVectors digest stable:', enVectors('abc').digest === enVectors('abc').digest)
 db.close()
+ext.close()
 for (const f of [DB, `${DB}-wal`, `${DB}-shm`]) {
   try {
     fs.rmSync(f, { force: true })

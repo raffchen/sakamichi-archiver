@@ -1,0 +1,57 @@
+/* FuguMT filler translator (search-db.md §7.1): server-side ja→en for posts
+   the Gemma backfill file doesn't cover — new posts and edited fugumt rows.
+   Runs inside the boot build (which is the DB's single writer), a few posts a
+   day at ~55 src chars/s (measured in-container; E4 measured 103 cps on this
+   CPU batched). Names come out mangled (`五百城茉央` → "ishiro yu") — that is
+   the accepted filler trade: script-routed name queries hit the JA index
+   (§5.6), and opportunistic Gemma upgrades arrive through the translations
+   file and win at sync time (rows marked src='fugumt').
+
+   Segmentation mirrors the GPU backfill harness (translate_all.py): title
+   prepended with 。, split after 。！？!?, hard-split long sentences at the
+   last 、 or space, greedy decode. The transformers import is lazy so test
+   runs that only need segJa never touch onnxruntime. */
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const VIEWER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+
+export function segJa(text, maxlen = 160) {
+  const clean = String(text ?? '').replace(/\s+/g, ' ').trim()
+  if (!clean) return []
+  const out = []
+  for (const raw of clean.split(/(?<=[。！？!?])/)) {
+    let p = raw.trim()
+    while (p.length > maxlen) {
+      const cut = Math.max(p.lastIndexOf('、', maxlen), p.lastIndexOf(' ', maxlen))
+      const at = cut >= maxlen / 2 ? cut : maxlen // python: cut < maxlen//2 ⇒ hard cut
+      out.push(p.slice(0, at + 1).trim())
+      p = p.slice(at + 1).trim()
+    }
+    if (p.length >= 2) out.push(p)
+  }
+  return out
+}
+
+export async function buildFuguMT(log = () => {}) {
+  try {
+    const { pipeline, env } = await import('@huggingface/transformers')
+    env.cacheDir = process.env.MODEL_DIR || path.join(VIEWER, 'model-cache')
+    const t0 = Date.now()
+    const tr = await pipeline('translation', 'Kadonox/fugumt-ja-en-onnx', { dtype: 'q8' })
+    log(`fugumt: translator ready — ${Date.now() - t0}ms`)
+    return async (title, body) => {
+      const sents = segJa(`${title ? `${title}。` : ''}${body ?? ''}`)
+      const parts = []
+      for (const s of sents) {
+        const out = await tr(s, { max_new_tokens: 220 })
+        const t = String(out?.[0]?.translation_text ?? '').trim()
+        if (t) parts.push(t)
+      }
+      return parts.join(' ')
+    }
+  } catch (e) {
+    log(`! fugumt translator unavailable (${e.message}) — uncovered posts stay untranslated until the next build`)
+    return null
+  }
+}

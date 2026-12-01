@@ -13,7 +13,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { EMBED_DIM, EMBED_MODEL, EN_DIM, EN_MODEL_ID } from './embed.mjs'
 
-export const SCHEMA_VERSION = 7
+export const SCHEMA_VERSION = 8
 
 /* identifies the *derived* search-DB shape: a change here (schema step, model,
    dim) means every vector must be rebuilt even when the media is unchanged —
@@ -109,6 +109,9 @@ CREATE TABLE IF NOT EXISTS post_trans (
   post_rowid INTEGER PRIMARY KEY,   -- posts.rowid
   src        TEXT NOT NULL,         -- 'gemma4' | 'fugumt' | ...
   en_md5     TEXT,                  -- gate: md5(chunks digest + en embed sig)
+  body_md5   TEXT,                  -- posts.body_md5 as known at translation time —
+                                    -- a mismatch means the body was edited after
+                                    -- translating (the filler's staleness signal)
   body_en    TEXT NOT NULL
 );`
 /* the vec half needs sqlite-vec loaded, so it applies only alongside SCHEMA_VEC */
@@ -271,6 +274,18 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
       // post_trans is plain sqlite and was created above unconditionally.
       if (embed) db.exec(SCHEMA_EN_VEC)
       log('search schema v6 → v7: EN translations + routed index tables added')
+    }
+    if (ver > 0 && ver < 8) {
+      // v8: post_trans.body_md5 — records which body version a translation was
+      // made from, so the FuguMT filler (search-db.md §7.1) can re-translate
+      // after an edit. Existing rows are backfilled from the current post body
+      // (the best known truth; those translations predate this column).
+      const cols = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map((r) => r.name)
+      if (!cols('post_trans').includes('body_md5')) {
+        db.exec('ALTER TABLE post_trans ADD COLUMN body_md5 TEXT')
+        db.exec('UPDATE post_trans SET body_md5 = (SELECT body_md5 FROM posts WHERE posts.rowid = post_trans.post_rowid)')
+        log('search schema v7 → v8: post_trans.body_md5 added (translation staleness gate)')
+      }
     }
     // Robust model/dim switch: the vec tables bake in float[EMBED_DIM], so a
     // different EMBED_MODEL must recreate them even when SCHEMA_VERSION didn't
@@ -622,10 +637,10 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
         const stat = { added: 0, updated: 0, unchanged: 0, orphans: 0 }
         db.exec('BEGIN')
         try {
-          const sel = db.prepare('SELECT rowid FROM posts WHERE member_key = ? AND post_id = ?')
+          const sel = db.prepare('SELECT rowid, body_md5 FROM posts WHERE member_key = ? AND post_id = ?')
           const selTrans = db.prepare('SELECT src, body_en FROM post_trans WHERE post_rowid = ?')
-          const ins = db.prepare('INSERT INTO post_trans (post_rowid, src, body_en) VALUES (?, ?, ?)')
-          const upd = db.prepare('UPDATE post_trans SET src = ?, body_en = ? WHERE post_rowid = ?')
+          const ins = db.prepare('INSERT INTO post_trans (post_rowid, src, body_en, body_md5) VALUES (?, ?, ?, ?)')
+          const upd = db.prepare('UPDATE post_trans SET src = ?, body_en = ?, body_md5 = ? WHERE post_rowid = ?')
           for (const [key, t] of rowsByPostKey) {
             const i = key.lastIndexOf('/')
             const row = sel.get(key.slice(0, i), key.slice(i + 1))
@@ -637,10 +652,10 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
             const prev = selTrans.get(row.rowid)
             if (prev && prev.body_en === en && prev.src === t.src) stat.unchanged++
             else if (prev) {
-              upd.run(t.src, en, row.rowid)
+              upd.run(t.src, en, row.body_md5, row.rowid)
               stat.updated++
             } else {
-              ins.run(row.rowid, t.src, en)
+              ins.run(row.rowid, t.src, en, row.body_md5)
               stat.added++
             }
           }
@@ -650,6 +665,30 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
           throw e
         }
         return stat
+      },
+      /**
+       * Posts needing filler translation (search-db.md §7.1): no post_trans
+       * row, or a fugumt row whose recorded body_md5 no longer matches the
+       * post (edited after translating). Stale gemma4 rows are counted but
+       * NOT returned — the filler must not downgrade them; the next Gemma
+       * file refresh re-confirms them via syncTranslations.
+       */
+      enFillerTargets() {
+        const todo = db
+          .prepare(
+            `SELECT p.rowid, p.member_key, p.post_id, p.title, p.body
+             FROM posts p LEFT JOIN post_trans t ON t.post_rowid = p.rowid
+             WHERE t.post_rowid IS NULL OR (t.body_md5 IS NOT p.body_md5 AND t.src = 'fugumt')
+             ORDER BY p.rowid`,
+          )
+          .all()
+        const staleGemma = db
+          .prepare(
+            `SELECT COUNT(*) c FROM post_trans t JOIN posts p ON p.rowid = t.post_rowid
+             WHERE t.body_md5 IS NOT p.body_md5 AND t.src != 'fugumt'`,
+          )
+          .get().c
+        return { todo, staleGemma }
       },
       /**
        * Embed the EN translation chunks (routed index, stage: post-sync pass).
