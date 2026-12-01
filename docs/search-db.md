@@ -25,9 +25,10 @@
 - **Implemented (schema v7):** `post_trans` + `post_chunks_en` + `vec_posts_en`
   (384 d, bge-small-en-v1.5) and script-based routing in `server.mjs` (CJK →
   JA, latin → EN; messages always JA; graceful fallback when the EN index is
-  empty). **Server wiring is pending** — the production DB has no EN tables
-  filled until the translations file is copied over and the index build runs
-  with `TRANSLATIONS_EN` set.
+  empty). **Wired in production (2026-11-30):** the Gemma backfill file feeds
+  the viewer container via `TRANSLATIONS_EN`, the boot build embedded all
+  374,640 EN chunks in ~2.6 h on the server CPU, and the routed search is
+  verified live (E17).
 - **E16 (Gemma backfill done):** the full corpus is translated with Gemma 4
   (36,112 posts, zero errors). The routed table on production-quality
   translations: **overall MRR 0.2371 → 0.3224 (+36 %)**, shortEn 0.075 →
@@ -353,6 +354,7 @@ some of it later.
 | E14 | EN index vs JA index | same 277 queries, full corpus | EN index: EN queries **0.1415→0.208–0.213** (+50%), shortEn **0.075→0.097–0.114** (+29–53%), but member **0.72→0.46–0.49** and JA queries ~0.00; overall MRR *down* (0.237→0.169–0.174) |
 | E15 | GGUF batching throughput | llama-server `-np 16 -c 32768 -fa on`, 400 sentences, concurrency 1/4/8/16 | Gemma4-26B-A4B: 124→200→230→**258** cps ⇒ full corpus **~29 h**; Qwen3.8-27B: 43→66→70→**77** cps ⇒ ~97 h. Sublinear past ~8 slots (memory-bandwidth-bound) |
 | E16 | **Gemma backfill + final routed table** | 36,112 posts / 32.2 M chars translated with Gemma 4 (UD-Q4_K_M, 8 slots, whole-post segments) — **zero errors**, ~430 cps (~2× E15: whole-post requests amortize prompt processing) ⇒ ~20 h of compute across two resumable sessions; EN index rebuilt with bge-small-en (373 k texts); v3 eval + routing re-run | EN index (Gemma) overall **0.2052** vs FuguMT 0.1736 (+18 %); EN-lang 0.213→**0.2514**; shortEn 0.100→**0.1494**; member 0.49→**0.5310**. **ROUTED overall 0.2371→0.3224 (+36 % vs JA-only)**, member 0.890, shortEn 0.1615, oracle 0.3525 (routed captures 91 %) — table in §5.7 |
+| E17 | **Production wiring + live check** | the Gemma JSONL (36,112 posts) mounted into the viewer container, `TRANSLATIONS_EN` set; boot build mirrors `post_trans` and embeds `vec_posts_en` (a `trans_sig` gate in build-index.mjs triggers the EN sync even when index content is unchanged, and re-triggers when the file changes) | server CPU sustains ~40 vectors/s (bge-small q8; 65/s idle bench) ⇒ **374,640 EN chunks in ~2.6 h one-off** — no 3090 pre-embed needed; DB 1.32 → **2.03 GB** (+0.71 GB for the EN half; the §2 est. of 0.25–0.45 GB undershot — vec0/chunk-row overhead ≈ +25 %). All 36,112 translations matched (0 orphans), 0 failed. Live checks: `crutches` → EN route (top cos 0.725), long EN query 0.765, romaji member 0.857 (all target-member posts); kanji member + `松葉杖` stay on the JA index (0.868 / 0.840); message search stays JA. `SEMANTIC_LOG=1` distributions flowing |
 
 ## 7. Open items / next steps
 
@@ -380,21 +382,25 @@ some of it later.
       E16).
 - [x] Routing implemented in the app (schema v7): `post_trans` /
       `post_chunks_en` / `vec_posts_en`, script-based hard route in
-      `server.mjs`, smoke-tested; production wiring pending (next item).
+      `server.mjs`, smoke-tested; wired in production (E17).
 
 ### Next
 
-1. [ ] **Wire the server**: copy `gemma_translated.jsonl` to the server, set
-   `TRANSLATIONS_EN`, run the index build there (schema v7 migration adds the
-   EN tables; embedding ~373 k EN chunks with bge-small on server CPU is the
-   long pole — pre-embedding on the 3090 and syncing is the alternative),
-   then `./deploy.sh` and verify the routed search live.
+1. [x] **Wire the server**: `gemma_translated.jsonl` copied into the
+   container via a compose bind mount with `TRANSLATIONS_EN` set, boot build
+   embedded all 374,640 EN chunks (~2.6 h server CPU — E17; no 3090
+   pre-embed needed), deployed, routed search verified live with
+   `SEMANTIC_LOG=1`. Follow-up: new posts have no translation yet until
+   item 4 (the FuguMT filler) lands.
 2. [x] **Routing rule decided and implemented**: query-script detection
    (CJK → JA, latin → EN), hard route per §5.7 — validated offline (E16) and
    shipped behind a graceful fallback (EN index empty ⇒ JA behavior).
 3. [ ] **Calibrate the EN cutoffs.** `EN_MIN_COS` / `EN_GAP` in `server.mjs`
    are unmeasured placeholders (0.4 / 0.1); set them from E16's score
-   distributions with `SEMANTIC_LOG=1` once the EN index is live.
+   distributions with `SEMANTIC_LOG=1`. First live observation (E17):
+   EN-route top scores sit ~0.59–0.86, so 0.4 is very loose — the gap rule
+   does most of the cutting (e.g. `crutches` kept 14 of 150 candidates under
+   GAP 0.1). Needs a session of real-query distributions.
 4. [ ] **FuguMT filler for new posts** (§7.1): server-side translation of the
    ~300 posts/month, `src=fugumt`, opportunistic Gemma upgrades on the 3090.
 5. [ ] **Cross-encoder reranker over top-k** — still untested and cheap; often

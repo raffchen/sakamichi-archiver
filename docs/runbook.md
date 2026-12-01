@@ -90,8 +90,11 @@ new posts instead of the whole archive, which was ~10 min of ffmpeg per boot).
   ~280-char body chunks per post, `vec_messages` whole-message). Model is
   granite-embedding-278m (768d) by default — see `viewer/scripts/embed.mjs`.
   v7 adds the routed EN index (`post_trans` + `post_chunks_en` +
-  `vec_posts_en`, 384d bge-small-en) — empty until `TRANSLATIONS_EN` is wired;
-  see `docs/search-db.md` §1/§5.7.
+  `vec_posts_en`, 384d bge-small-en) fed by `./translations/en.jsonl`
+  (gitignored; the off-box Gemma backfill) mounted at `/data/translations` —
+  a missing/empty file leaves the EN tables empty and search stays JA-only;
+  a new or changed file triggers the EN sync on the next build (`trans_sig`
+  gate). See `docs/search-db.md` §1/§5.7/§7.
   Everything derivable; delete the DB and it rebuilds.
 - **Search API** `/api/search?q=&limit=&type=message|blog`: `exact` (FTS5,
   bm25, `<mark>` snippets) + `related` (cosine groups — blog cap 12 / message
