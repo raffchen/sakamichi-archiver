@@ -94,7 +94,9 @@ new posts instead of the whole archive, which was ~10 min of ffmpeg per boot).
   (gitignored; the off-box Gemma backfill) mounted at `/data/translations` —
   a missing/empty file leaves the EN tables empty and search stays JA-only;
   a new or changed file triggers the EN sync on the next build (`trans_sig`
-  gate). See `docs/search-db.md` §1/§5.7/§7.
+  gate). Posts the file doesn't cover (new posts, edited fugumt rows) are
+  translated in-build by the FuguMT filler (`EN_FILLER=0` disables; capped
+  at 200 posts/build). See `docs/search-db.md` §1/§5.7/§7.
   Everything derivable; delete the DB and it rebuilds.
 - **Search API** `/api/search?q=&limit=&type=message|blog`: `exact` (FTS5,
   bm25, `<mark>` snippets) + `related` (cosine groups — blog cap 12 / message

@@ -402,8 +402,13 @@ some of it later.
    will bring; re-check after item 4 lands), `EN_GAP` 0.1 → **0.06** (JA
    parity). Residual junk in EN served lists (~90 % non-target for topical
    queries) is not cutoff-fixable — that's item 5 (reranker) territory.
-4. [ ] **FuguMT filler for new posts** (§7.1): server-side translation of the
-   ~300 posts/month, `src=fugumt`, opportunistic Gemma upgrades on the 3090.
+4. [x] **FuguMT filler for new posts** (§7.1): live — the boot build
+   translates posts with no `post_trans` row (and edited fugumt rows) with
+   FuguMT q8 via transformers.js, marks them `src='fugumt'`, and the same
+   build's EN embed pass picks them up. Opportunistic Gemma upgrades ride
+   the existing translations-file flow (gemma4 wins at sync; re-embed via
+   the `en_md5` gate). First production run: 34 posts, 0 failed, 303
+   chunks embedded.
 5. [ ] **Cross-encoder reranker over top-k** — still untested and cheap; often
    the biggest real-world gain, and it is the only mechanism that can close
    the remaining 9 % oracle gap (routing alone captures 91 %).
@@ -457,8 +462,18 @@ is acceptable because names — FuguMT's weak spot — are handled by routing
 (§5.6): romaji name queries hit the EN index, kanji name queries hit the JA
 index.
 
-**Status:** the one-off backfill is done (2026-11-30, 36,112 posts, zero
-errors). Remaining: the server filler path (item 4 in §7).
+**Status:** live (2026-11-30). The filler runs inside the boot build —
+FuguMT q8 via transformers.js (`Kadonox/fugumt-ja-en-onnx`, ~55 src chars/s
+sequential), segmentation mirroring the backfill harness (title prepended,
+sentence split, 160-char cap). Rows are marked `src='fugumt'`; gemma4 file
+rows always win at sync time, so an opportunistic 3090 upgrade is just a
+refreshed translations file — the `en_md5` gate re-embeds the upgraded
+posts automatically. `post_trans.body_md5` (schema v8) gates staleness:
+edited fugumt posts re-translate on the next build; edited gemma4 posts
+wait for the next file refresh. `FILLER_MAX` (200 posts/build) caps the
+work so a missing file degrades to a gradual bootstrap instead of hanging
+the boot build. First production build: 34 posts translated, 0 failed,
+303 chunks embedded.
 
 
 ## 8. Translation quality — models measured on the 3090
