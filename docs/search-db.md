@@ -24,7 +24,8 @@
   member-name queries → JA index. Do not wholesale-replace the JA index.
 - **Implemented (schema v7):** `post_trans` + `post_chunks_en` + `vec_posts_en`
   (384 d, bge-small-en-v1.5) and script-based routing in `server.mjs` (CJK →
-  JA, latin → EN; messages always JA; graceful fallback when the EN index is
+  JA, latin → EN; messages routed too since schema v9 — §7 item 8; graceful
+  fallback when the EN index is
   empty). **Wired in production (2026-11-30):** the Gemma backfill file feeds
   the viewer container via `TRANSLATIONS_EN`, the boot build embedded all
   374,640 EN chunks in ~2.6 h on the server CPU, and the routed search is
@@ -55,7 +56,10 @@
   **trigram** index, kuromoji `reading` columns, embeddings in sqlite-vec.
 - `vec_posts`: cleaned-title vector (`idx=-1`) + ~280-char sentence-boundary
   body chunks (`chunkText(size=280, overlap=60)`), one vector per chunk.
-- `vec_messages`: whole-message vectors.
+- `vec_messages`: whole-message vectors. Schema v9 adds the routed EN half:
+  `message_trans` (FuguMT translations, one row per message, same gate shapes
+  as `post_trans`) and `vec_messages_en` (one whole-message vector each,
+  vec rowid mapped via `message_trans.vec_rowid`).
 - `viewer/scripts/embed.mjs`: local ONNX via transformers.js; model chosen by
   `EMBED_MODEL` (`granite` default, `e5`, `bge`). Pooling/prefixes are part of
   the contract (granite/bge = CLS, e5 = mean + `query:`/`passage:`).
@@ -362,6 +366,7 @@ some of it later.
 | E18 | **EN cutoff calibration** | the 213 EN-routed v3 queries replayed against the live EN index inside the container (exact production embedder + server.mjs candidate path: KNN 150, per-post max-cos dedupe; harness in the research dir, not committed) | the bge-small score band is compressed: top-150 pool floor never below **0.610** (p5 0.637), worst labeled-target cosine **0.620** — no floor inside 0.61–0.62 can separate targets from junk, and served MRR is flat across the whole F×G grid. Junk persists at every cutoff (v1/shortEn served lists are ~90 % non-target — the reranker, not cutoffs, is the lever there). Set **EN_MIN_COS 0.60 / EN_GAP 0.06**: floor inert today (behavior bit-identical) but positioned to bite when the FuguMT filler drags scores down (re-check then); gap matches the JA side (junk −15 %, hits −0.15/query, MRR −0.004). Live check: `crutches` 14 → 4 related, member query keeps 6/7 target posts |
 | E19 | **Cross-encoder reranker** | all 213 EN-routed + 64 JA-routed v3 queries replayed against the live indexes in-container, production candidate path; three rerankers (ms-marco-MiniLM-L-6/L-12, bge-reranker-base) × two contexts (matched 280-char chunk vs whole translated body), serving rules swept | **chunk-level: dead end** — served MRR flat (0.304 → 0.309 best), R@1 *down* for v1 (0.31 → 0.15): the 280-char chunk starves the cross-encoder of the narrative the query describes. **whole-body: real gain** — ms-marco-L-6 over the translated body: served MRR **0.249 → 0.337 (+35 %)**, v1 0.218 → 0.363, shortEn 0.148 → 0.245, member 0.940 → 0.900 with target hits 7 → 11. K=20 loses nothing vs 50; best serving rule is plain top-12 by rerank score (floor/gap on logits only cost MRR). bge-reranker-base: worse quality at 8× cost (7.5 pairs/s in situ) and it *hurt* JA (shortJa R@1 0.30 → 0.13) — JA queries keep the cosine path. Shipped: EN-routed top-20 reranked with ms-marco-L-6 q8 (~0.7 s/query), fallback to cosine order on any failure |
 | E20 | **Live-index eval + FuguMT band check** | all 277 v3 queries replayed against the production stack in-container (q8 CLS embedders, live vec tables, script routing, KNN 4000 ≈ full-corpus rank); retrieved candidates marked by `post_trans.src` | **production parity with the offline eval confirmed** — routed chunk-MRR 0.328 vs E16's offline 0.3224 (v1 0.245/0.2442, shortEn 0.165/0.1615, member 0.884/0.8900, shortJa 0.385/0.3415): the mean-vs-CLS pooling mismatch and q8 quantization cost nothing. Post-level serving ranks match chunk-level. **FuguMT: no score-band drift** — 506 fugumt chunks retrieved across 164 query pools at cos 0.588–0.778, inside the gemma band; `EN_MIN_COS 0.60` unchanged (re-run this check as filler volume grows — ~900 posts by 3 months) |
+| E23 | **Message EN index** | the full message corpus through the posts’ filler machinery (schema v9): FuguMT q8 in-container, whole-message bge-small vectors, routed message search; verified with live API checks | 1,080/1,080 text-bearing messages translated (6 boot-failures were all single-character texts —「ん」「♡」「む」— now excluded from targets; 3 capped boots × ~3.5 min boot build). EN  → target message rank 1 (cos 0.777), EN thank-you query → 7 relevant hits, JA/blog paths unregressed. Messages are 401-gated (private), so verification ran with an authenticated cookie |
 | E21 | **Cross-lingual query probe** | 16 EN-anchored v3 queries (baseline ≥ 0.15) hand-translated into ko/zh/th/ru/es/id, every variant run against BOTH live indexes (KNN 4000, chunk-MRR); harness + query set in the research dir, not committed | today's routing is broken for foreign scripts: ko/th/ru/id queries land on the EN index and score **0.000–0.019** — pure noise. As-is on the JA index (granite is multilingual) they reach 0.146–0.261 for free. Hand-translation ceilings: EN-target 0.578 vs JA-target 0.722 — but the hand JA translations are domain-aware, an oracle |
 | E22 | **Real-MT query translation** | the same 96 foreign queries run through nllb-200-distilled-600M (q8, in-container, ~4.4 s/translation on server CPU) into both targets, then scored like E21 | **translate → EN wins decisively**: nllb→EN beats nllb→JA for every language (ko 0.407/0.284, zh 0.301/0.262, th 0.356/0.236, ru 0.555/0.307, es 0.667/0.407, id 0.603/0.470) — nllb's Japanese is weak (バルコン, 靴子) while its EN output lands in the register bge likes, sometimes *above* the original EN queries (0.555–0.667 vs baseline 0.578). And the EN target flows through the existing reranker/cutoff pipeline. Decision: query-side translation routes to EN; granite cross-lingual on the JA index is the zero-cost fallback when translation is unavailable |
 ## 7. Open items / next steps
@@ -432,7 +437,24 @@ some of it later.
    server.mjs; live check: Korean queries put their E21 targets at rank 1);
    (b) not yet built — nllb-200-distilled-600M q8 query translation
    (~4.4 s/query on server CPU) + language detection for latin-script queries
-   (es/id are indistinguishable from EN by script).
+   (es/id are indistinguishable from EN by script). **On hold:** tinyld and
+   fasttext-style langid both fire on 20 % of genuine EN queries (member-name
+   queries are indistinguishable from foreign latin text), so the safe gate
+   is embedding-based (EN-pool max-cos retry) — parked until the E21 free
+   lunch (stage a) proves insufficient.
+8. [x] **Message EN index (FuguMT)** — live (schema v9). The 1,080
+   text-bearing messages (avg ~40 chars, ~48 KB total) are translated by the
+   same FuguMT filler machinery as posts (one model load serves both; full
+   corpus ≈ 8 min spread over three capped boots at MSG_FILLER_MAX=400),
+   embedded as whole-message EN vectors, and routed: EN-routed queries
+   search `vec_messages_en` with bge + EN cutoffs, CJK/other scripts keep
+   the JA vectors + granite cutoffs. Gates mirror posts: body_md5
+   staleness, en_md5 re-embed, orphan sweep, plus a `msg_en_done` meta gate
+   so unchanged-content boots don't skip pending filler. Single-character
+   messages (「ん」,「♡」) are excluded — FuguMT returns empty for them and
+   they carry no retrieval value. Live checks: EN `takoyaki` → the takoyaki
+   message at rank 1 (cos 0.777); EN `thank you for always supporting me`
+   → 7 genuinely-thankful messages; JA path + EN blog path unregressed.
 7. [ ] **Whole-post variants for 97m/311m-r2** — started, aborted on GPU
    memory (long posts pad huge); the GPU harness's `--maxchars` cap addresses
    it. Re-run if the multilingual line is revisited.
