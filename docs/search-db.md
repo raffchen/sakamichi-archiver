@@ -529,7 +529,9 @@ same posts every build and blessed nothing (a forever-stale treadmill,
 hit live 2026-12-02 when the thumbnail repair moved 161 relay digests).
 `FILLER_MAX` (200 posts/build) caps the
 work so a missing file degrades to a gradual bootstrap instead of hanging
-the boot build. First production build: 34 posts translated, 0 failed,
+the boot build. Work commits in chunks (25 posts / 5 min, 100 messages /
+2 min) so an interrupted build keeps finished translations. First
+production build: 34 posts translated, 0 failed,
 303 chunks embedded. (The 2026-12-02 incremental fill used the committed
 off-box client, `tools/gemma-translate.py`, for 550 relay-tree posts +
 5 messages — ~1 h at ~390 src chars/s on the 3090.)

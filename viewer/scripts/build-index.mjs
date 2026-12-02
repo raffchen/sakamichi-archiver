@@ -42,6 +42,12 @@ const TRANSLATIONS_MSG = process.env.TRANSLATIONS_MSG ?? ''
    missing file into a gradual bootstrap instead. */
 const EN_FILLER = process.env.EN_FILLER !== '0'
 const FILLER_MAX = 200
+/* commit filler work in chunks (by count and elapsed time) so a killed build
+   keeps its finished translations instead of redoing the whole batch — a full
+   200-post cap of long relay posts is ~2 h of FuguMT at ~55 chars/s, all of
+   which the old commit-at-end loop threw away on any restart */
+const FILLER_CHUNK = 25
+const FILLER_CHUNK_MS = 5 * 60_000
 // messages are short (avg ~40 chars); the full corpus is ~8 min of FuguMT,
 // so this cap only bounds a single boot build, spread over a few boots
 const MSG_FILLER_MAX = 400
@@ -769,14 +775,25 @@ if (
             if (todo.length > work.length) say(`en filler: capping at ${work.length}/${todo.length} posts this build`)
             const map = new Map()
             let failed = 0
+            let tChunk = Date.now()
+            const flushChunk = () => {
+              if (!map.size) return
+              const fst = db.syncTranslations(map)
+              fillerTranslated += fst.added + fst.updated + fst.reconfirmed
+              map.clear()
+            }
             for (const p of work) {
               const en = await filler(p.title, p.body).catch(() => null)
-              if (en) map.set(`${p.member_key}/${p.post_id}`, { en, src: 'fugumt' })
-              else failed++
+              if (en) {
+                map.set(`${p.member_key}/${p.post_id}`, { en, src: 'fugumt' })
+                if (map.size >= FILLER_CHUNK || Date.now() - tChunk >= FILLER_CHUNK_MS) {
+                  flushChunk()
+                  tChunk = Date.now()
+                }
+              } else failed++
             }
-            if (map.size) {
-              const fst = db.syncTranslations(map)
-              fillerTranslated = fst.added + fst.updated
+            flushChunk()
+            if (fillerTranslated || failed) {
               say(`en filler: ${fillerTranslated} posts translated (${failed} failed)`)
             }
             // anything not translated this build (failures + cap leftover)
@@ -787,14 +804,25 @@ if (
             if (msgTodo.length > msgWork.length) say(`msg filler: capping at ${msgWork.length}/${msgTodo.length} messages this build`)
             const mmap = new Map()
             let msgFailed = 0
+            let tMsgChunk = Date.now()
+            const flushMsgChunk = () => {
+              if (!mmap.size) return
+              const mst = db.syncMessageTranslations(mmap)
+              msgFillerTranslated += mst.added + mst.updated + mst.reconfirmed
+              mmap.clear()
+            }
             for (const m of msgWork) {
               const en = await filler('', m.text).catch(() => null)
-              if (en) mmap.set(`${m.slug}/${m.msg_id}`, { en, src: 'fugumt' })
-              else msgFailed++
+              if (en) {
+                mmap.set(`${m.slug}/${m.msg_id}`, { en, src: 'fugumt' })
+                if (mmap.size >= 100 || Date.now() - tMsgChunk >= 2 * 60_000) {
+                  flushMsgChunk()
+                  tMsgChunk = Date.now()
+                }
+              } else msgFailed++
             }
-            if (mmap.size) {
-              const mst = db.syncMessageTranslations(mmap)
-              msgFillerTranslated = mst.added + mst.updated
+            flushMsgChunk()
+            if (msgFillerTranslated || msgFailed) {
               say(`msg filler: ${msgFillerTranslated} messages translated (${msgFailed} failed)`)
             }
             msgFillerPending = msgTodo.length - msgWork.length + msgFailed
