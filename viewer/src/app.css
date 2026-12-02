@@ -1553,10 +1553,13 @@ a.head-name {
 }
 /* the feed row is a flat grid of anchors (Svelte 5 forbids nesting <a> in
    <a>): thumb + text open the post, .nm opens the member's blog list — all
-   get the same stripped link look */
+   get the same stripped link look. .nm sits inside the row DIV (not an
+   a.blog-post-row), so its selector must not require an anchor ancestor —
+   otherwise the UA sheet's a:-webkit-any-link underline leaks through and
+   the name is underlined all the time instead of on hover */
 a.row-thumb,
 a.row-text,
-a.blog-post-row .nm {
+.blog-post-row .nm {
   color: inherit;
   text-decoration: none;
 }
@@ -1818,8 +1821,8 @@ a.blog-post-row .nm {
   font-weight: 600;
   font-size: 12.5px;
 }
-/* the name anchor sits in the same row as the post's text link but points
-   at the member's blog list — underline on hover to show it's separate */
+/* hover affordance — only the author name reacts (underline): it points at
+   the member's blog list, unlike the rest of the row which opens the post */
 .blog-post-row .by .nm:hover {
   text-decoration: underline;
 }
