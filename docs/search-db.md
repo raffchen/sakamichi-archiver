@@ -521,10 +521,18 @@ rows always win at sync time, so an opportunistic 3090 upgrade is just a
 refreshed translations file — the `en_md5` gate re-embeds the upgraded
 posts automatically. `post_trans.body_md5` (schema v8) gates staleness:
 edited fugumt posts re-translate on the next build; edited gemma4 posts
-wait for the next file refresh. `FILLER_MAX` (200 posts/build) caps the
+wait for the next file refresh. Both syncs re-confirm a row whose
+recorded EN is byte-identical to the incoming translation but whose
+digest moved (title/thumbnail-only edits): the digest is re-stamped
+instead of re-translating — without that, the filler re-translated the
+same posts every build and blessed nothing (a forever-stale treadmill,
+hit live 2026-12-02 when the thumbnail repair moved 161 relay digests).
+`FILLER_MAX` (200 posts/build) caps the
 work so a missing file degrades to a gradual bootstrap instead of hanging
 the boot build. First production build: 34 posts translated, 0 failed,
-303 chunks embedded.
+303 chunks embedded. (The 2026-12-02 incremental fill used the committed
+off-box client, `tools/gemma-translate.py`, for 550 relay-tree posts +
+5 messages — ~1 h at ~390 src chars/s on the 3090.)
 
 
 ## 8. Translation quality — models measured on the 3090
