@@ -585,13 +585,18 @@ const siteOrder = Object.keys(sites)
    of their generation: pin them to the FRONT of their gen group (before the
    person cards) so sibling relays — e.g. nogizaka 4期生 + 新4期生 — always sit
    next to each other instead of drifting to opposite ends of the section by
-   name collation. */
+   name collation. Sibling relays order by the relay's first post (the official
+   site's list ids are assigned out of order — 新4期生 = 40001 predates
+   4期生 = 40005 numerically — so id order would mislead). */
 const blogSortKey = (b) => b.kana ?? b.name ?? ''
 blogMembers.sort(
   (a, b) =>
     siteOrder.indexOf(a.site) - siteOrder.indexOf(b.site) ||
     (b.gen_num ?? 0) - (a.gen_num ?? 0) ||
     (b.relay ? 1 : 0) - (a.relay ? 1 : 0) ||
+    (a.relay && b.relay
+      ? String(a.first ?? '9999').localeCompare(String(b.first ?? '9999'))
+      : 0) ||
     collator.compare(blogSortKey(a), blogSortKey(b)),
 )
 
