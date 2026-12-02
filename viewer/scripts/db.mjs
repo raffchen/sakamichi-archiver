@@ -655,11 +655,11 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
        * are dropped. Returns { added, updated, unchanged, orphans }.
        */
       syncTranslations(rowsByPostKey) {
-        const stat = { added: 0, updated: 0, unchanged: 0, orphans: 0 }
+        const stat = { added: 0, updated: 0, unchanged: 0, reconfirmed: 0, orphans: 0 }
         db.exec('BEGIN')
         try {
           const sel = db.prepare('SELECT rowid, body_md5 FROM posts WHERE member_key = ? AND post_id = ?')
-          const selTrans = db.prepare('SELECT src, body_en FROM post_trans WHERE post_rowid = ?')
+          const selTrans = db.prepare('SELECT src, body_en, body_md5 FROM post_trans WHERE post_rowid = ?')
           const ins = db.prepare('INSERT INTO post_trans (post_rowid, src, body_en, body_md5) VALUES (?, ?, ?, ?)')
           const upd = db.prepare('UPDATE post_trans SET src = ?, body_en = ?, body_md5 = ? WHERE post_rowid = ?')
           for (const [key, t] of rowsByPostKey) {
@@ -671,7 +671,19 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
             }
             const en = String(t.en ?? '')
             const prev = selTrans.get(row.rowid)
-            if (prev && prev.body_en === en && prev.src === t.src) stat.unchanged++
+            if (prev && prev.body_en === en && prev.src === t.src) {
+              /* byte-identical EN: the translation is still current for the
+                 current body even when the digest moved (title/thumbnail-only
+                 edits flip body_md5 without touching text — the thumbnail
+                 repair did that to 161 relay rows). Re-stamp so the row stops
+                 counting as stale; otherwise the filler re-translates the
+                 same posts every build and the sync blesses nothing — a
+                 forever-stale treadmill (hit live 2026-12-02). */
+              if (prev.body_md5 !== row.body_md5) {
+                upd.run(t.src, en, row.body_md5, row.rowid)
+                stat.reconfirmed++
+              } else stat.unchanged++
+            }
             else if (prev) {
               upd.run(t.src, en, row.body_md5, row.rowid)
               stat.updated++
@@ -802,11 +814,11 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
        * vanished messages are swept by syncMsgEnVectors, not here.
        */
       syncMessageTranslations(rowsByKey) {
-        const stat = { added: 0, updated: 0, unchanged: 0, orphans: 0 }
+        const stat = { added: 0, updated: 0, unchanged: 0, reconfirmed: 0, orphans: 0 }
         db.exec('BEGIN')
         try {
           const sel = db.prepare('SELECT rowid, body_md5 FROM messages WHERE slug = ? AND msg_id = ?')
-          const selTrans = db.prepare('SELECT src, body_en FROM message_trans WHERE message_rowid = ?')
+          const selTrans = db.prepare('SELECT src, body_en, body_md5 FROM message_trans WHERE message_rowid = ?')
           const ins = db.prepare('INSERT INTO message_trans (message_rowid, src, body_en, body_md5) VALUES (?, ?, ?, ?)')
           const upd = db.prepare('UPDATE message_trans SET src = ?, body_en = ?, body_md5 = ? WHERE message_rowid = ?')
           for (const [key, t] of rowsByKey) {
@@ -818,7 +830,14 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
             }
             const en = String(t.en ?? '')
             const prev = selTrans.get(row.rowid)
-            if (prev && prev.body_en === en && prev.src === t.src) stat.unchanged++
+            /* re-stamp on digest-only drift, same rationale as
+               syncTranslations above */
+            if (prev && prev.body_en === en && prev.src === t.src) {
+              if (prev.body_md5 !== row.body_md5) {
+                upd.run(t.src, en, row.body_md5, row.rowid)
+                stat.reconfirmed++
+              } else stat.unchanged++
+            }
             else if (prev) {
               upd.run(t.src, en, row.body_md5, row.rowid)
               stat.updated++

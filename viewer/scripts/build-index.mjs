@@ -736,14 +736,14 @@ if (
       if (translations?.size) {
         const ts = db.syncTranslations(translations)
         say(
-          `db: EN translations mirrored (+${ts.added}/~${ts.updated}, ${ts.unchanged} unchanged, ${ts.orphans} unmatched)`,
+          `db: EN translations mirrored (+${ts.added}/~${ts.updated}, ${ts.unchanged} unchanged, ${ts.reconfirmed} reconfirmed, ${ts.orphans} unmatched)`,
         )
       }
       if (msgTranslations?.size) {
         const mts = db.syncMessageTranslations(msgTranslations)
         msgFileTranslated = mts.added + mts.updated
         say(
-          `db: msg EN translations mirrored (+${mts.added}/~${mts.updated}, ${mts.unchanged} unchanged, ${mts.orphans} unmatched)`,
+          `db: msg EN translations mirrored (+${mts.added}/~${mts.updated}, ${mts.unchanged} unchanged, ${mts.reconfirmed} reconfirmed, ${mts.orphans} unmatched)`,
         )
       }
       // FuguMT filler (§7.1) for posts, and (§7 item 8) for messages: one
