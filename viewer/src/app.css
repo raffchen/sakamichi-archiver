@@ -1551,6 +1551,15 @@ a.head-name {
   color: inherit;
   text-decoration: none;
 }
+/* the feed row is a flat grid of anchors (Svelte 5 forbids nesting <a> in
+   <a>): thumb + text open the post, .nm opens the member's blog list — all
+   get the same stripped link look */
+a.row-thumb,
+a.row-text,
+a.blog-post-row .nm {
+  color: inherit;
+  text-decoration: none;
+}
 .blog-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1641,8 +1650,14 @@ a.head-name {
   gap: 12px;
 }
 .blog-post-row {
-  display: flex;
-  gap: 12px;
+  /* flat link grid (see Blog.svelte): thumb spans both rows, the text link
+     fills row 1, and the by-line (member-name link + stamp) is row 2 — the
+     same bottom-right corner the old wrapped-anchor layout painted */
+  display: grid;
+  grid-template-columns: 106px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 4px;
   background: var(--bubble); /* gray cards on the white screen */
   border: 0;
   border-radius: 12px;
@@ -1652,6 +1667,29 @@ a.head-name {
   align-items: stretch;
   min-width: 0;
 }
+.blog-post-row .row-thumb {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+.blog-post-row .row-thumb img,
+.blog-post-row .row-thumb .ph {
+  width: 106px;
+  height: 106px;
+  object-fit: cover;
+  border-radius: 8px;
+  flex: none;
+  background: var(--line);
+}
+.blog-post-row .row-text {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+/* the member post list (BlogMember.svelte) keeps the single wrapped-anchor
+   row: img/.ph + .tx — same rules the old feed layout used */
 .blog-post-row img,
 .blog-post-row .ph {
   width: 106px;
@@ -1668,6 +1706,12 @@ a.head-name {
   flex: 1;
   min-width: 0;
 }
+/* the by-line under the text link — .nm/.dt styling below is unchanged */
+.blog-post-row .by {
+  grid-column: 2;
+  grid-row: 2;
+}
+
 .blog-post-row .ttl {
   color: var(--accent);
   font-weight: 700;
@@ -1767,12 +1811,17 @@ a.head-name {
   align-items: baseline;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: auto;
+  margin-top: 0;
 }
 .blog-post-row .by .nm {
   color: var(--accent);
   font-weight: 600;
   font-size: 12.5px;
+}
+/* the name anchor sits in the same row as the post's text link but points
+   at the member's blog list — underline on hover to show it's separate */
+.blog-post-row .by .nm:hover {
+  text-decoration: underline;
 }
 .blog-post-row .by .dt {
   margin-top: 0;

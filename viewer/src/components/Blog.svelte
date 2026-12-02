@@ -409,32 +409,57 @@
       {:else}
         <div class="blog-latest">
           {#each latestShown as p (p.key + '/' + p.id)}
-            <!-- the feed card's post URL embeds THE FEED's context (its sort,
-                 ⚙ filters and page, plus from=feed) so prev/next walk the
-                 feed in order and back lands on the same feed page -->
-            <a
-              class="blog-post-row"
-              href={blogHash({
-                ...ui,
-                blogMember: p.key,
-                blogPost: Number(p.id),
-                blogPostFrom: 'feed',
-              })}
-            >
-              {#if p.thumbnail}
-                <img src={p.thumb ?? p.thumbnail} loading="lazy" alt="" />
-              {:else}
-                <div class="ph"></div>
-              {/if}
-              <span class="tx">
+            <!-- the feed row is a flat grid of links, not one wrapping <a>:
+                 Svelte 5 forbids an <a> inside an <a> (node_invalid_placement),
+                 so the post link is split over its thumb and text and the
+                 member name is its own third link to the member's blog list
+                 (page 1, the member list's own default sort). All stay real
+                 anchors — middle-/ctrl-click works on each. -->
+            <div class="blog-post-row">
+              <!-- the post URL embeds THE FEED's context (its sort, ⚙ filters
+                   and page, plus from=feed) so prev/next walk the feed in
+                   order and back lands on the same feed page -->
+              <a
+                class="row-thumb"
+                href={blogHash({
+                  ...ui,
+                  blogMember: p.key,
+                  blogPost: Number(p.id),
+                  blogPostFrom: 'feed',
+                })}
+              >
+                {#if p.thumbnail}
+                  <img src={p.thumb ?? p.thumbnail} loading="lazy" alt="" />
+                {:else}
+                  <div class="ph"></div>
+                {/if}
+              </a>
+              <a
+                class="row-text"
+                href={blogHash({
+                  ...ui,
+                  blogMember: p.key,
+                  blogPost: Number(p.id),
+                  blogPostFrom: 'feed',
+                })}
+              >
                 <span class="ttl">{p.title || '(無題)'}</span>
                 <span class="lead">{p.lead ?? ''}</span>
-                <span class="by">
-                  <span class="nm">{p.member}</span>
-                  <span class="dt">{fmtBlogStamp(p.at)}</span>
-                </span>
+              </a>
+              <span class="by">
+                <a
+                  class="nm"
+                  href={blogHash({
+                    ...ui,
+                    blogMember: p.key,
+                    blogPost: null,
+                    blogPostFrom: null,
+                    blogPage: 1,
+                  })}
+                >{p.member}</a>
+                <span class="dt">{fmtBlogStamp(p.at)}</span>
               </span>
-            </a>
+            </div>
           {/each}
         </div>
         <BlogPager bind:page={ui.blogFeedPage} pages={feedPages} {colW} label="feed pagination" />
