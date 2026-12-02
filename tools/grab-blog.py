@@ -283,11 +283,6 @@ def download_images(member_dir: Path, eid: str, content: str,
                     return None
                 time.sleep(2 * attempt)
 
-    if thumbnail:
-        n = local_name(thumbnail)  # ensure the thumb is archived too
-        # store with the files/ prefix — blogMedia()/build-index join the
-        # thumbnail onto …/blog/ directly, same as content <img> refs
-        thumb_local = f"files/{n}" if n else None
     mapping: dict[str, str] = {}
 
     def repl(m: re.Match) -> str:
@@ -299,6 +294,19 @@ def download_images(member_dir: Path, eid: str, content: str,
         return m.group(0)
 
     content = re.sub(r'(src\s*=\s*["\'])([^"\']+)(["\'])', repl, content or "")
+
+    # Thumbnail: prefer the post's own first content image — the API's
+    # listing thumbnail is a 160x160 square that looks blurry on cards
+    # next to the full-res body images. Fall back to the listing thumb
+    # only for posts whose body carries no images at all.
+    first = re.search(r'src="(files/[^"]+)"', content)
+    if first:
+        thumb_local = first.group(1)
+    elif thumbnail:
+        n = local_name(thumbnail)  # ensure the thumb is archived too
+        # store with the files/ prefix — blogMedia()/build-index join the
+        # thumbnail onto …/blog/ directly, same as content <img> refs
+        thumb_local = f"files/{n}" if n else None
     return content, saved, thumb_local
 
 

@@ -193,13 +193,7 @@ for idx, (site, slug, uid, name, expected, posts_total, *_) in enumerate(MEMBERS
         except Exception as e:
             print(f"    [detail fail {b['uid']}] {e}", flush=True)
         html = (detail or {}).get("html") or ""
-        thumb = None
         images = b.get("images") or []
-        if images and images[0].get("thumbnail_url"):
-            try:
-                thumb = "files/" + fetch_img(images[0]["thumbnail_url"], files_dir)
-            except Exception as e:
-                print(f"    [thumb fail] {e}", flush=True)
         for src in sorted(set(re.findall(r'src="([^"]+)"', html))):
             # localize sakamichi-hosted images only; the mirror serves them
             # from two shapes: .../images/<path> (older archives) and
@@ -212,6 +206,18 @@ for idx, (site, slug, uid, name, expected, posts_total, *_) in enumerate(MEMBERS
                 html = html.replace(f'src="{src}"', f'src="files/{local}"')
             except Exception as e:
                 print(f"    [img fail {src[-40:]}] {e}", flush=True)
+        # Thumbnail: prefer the post's own first content image — the list
+        # API's thumbnail_url is a 160x160 square that looks blurry on
+        # cards. Fall back to it only for bodies with no images at all.
+        thumb = None
+        first = re.search(r'src="(files/[^"]+)"', html)
+        if first:
+            thumb = first.group(1)
+        elif images and images[0].get("thumbnail_url"):
+            try:
+                thumb = "files/" + fetch_img(images[0]["thumbnail_url"], files_dir)
+            except Exception as e:
+                print(f"    [thumb fail] {e}", flush=True)
         entries.append({
             "id": str(b["uid"]), "title": b.get("title") or "",
             "creator": (detail or {}).get("member_name") or name,
