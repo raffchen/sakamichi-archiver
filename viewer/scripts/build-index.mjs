@@ -552,6 +552,7 @@ for (const site of Object.keys(sites)) {
       roman: g.roman ?? null,
       gen: g.gen ?? null,
       gen_num: g.gen_num ?? genNum(g.gen),
+      relay: !!g.relay,
       graduated: !!g.graduated,
       count: arch?.count ?? 0,
       first: arch?.first ?? null,
@@ -567,6 +568,7 @@ for (const site of Object.keys(sites)) {
     blogMembers.push({
       key: arch.key, site, uuid: arch.uuid, name: g.name ?? arch.name, kana: g.kana ?? null,
       roman: g.roman ?? null, gen: g.gen ?? null, gen_num: g.gen_num ?? genNum(g.gen),
+      relay: !!g.relay,
       graduated: !!g.graduated, count: arch.count,
       first: arch.first, last: arch.last, thumb: arch.thumb,
     })
@@ -579,12 +581,17 @@ blogStats.busiestDay = busiest
 
 const siteOrder = Object.keys(sites)
 /* members sort by kana reading when we have it — Intl.Collator('ja') can't
-   reliably order bare-kanji names */
+   reliably order bare-kanji names. Relay 期生リレー accounts are pseudo-members
+   of their generation: pin them to the FRONT of their gen group (before the
+   person cards) so sibling relays — e.g. nogizaka 4期生 + 新4期生 — always sit
+   next to each other instead of drifting to opposite ends of the section by
+   name collation. */
 const blogSortKey = (b) => b.kana ?? b.name ?? ''
 blogMembers.sort(
   (a, b) =>
     siteOrder.indexOf(a.site) - siteOrder.indexOf(b.site) ||
     (b.gen_num ?? 0) - (a.gen_num ?? 0) ||
+    (b.relay ? 1 : 0) - (a.relay ? 1 : 0) ||
     collator.compare(blogSortKey(a), blogSortKey(b)),
 )
 

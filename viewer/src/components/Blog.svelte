@@ -122,11 +122,15 @@
   })
 
   /* Name (A→Z / Z→A): one flat grid, no generation grouping. Sorts by the
-     kana reading — kanji strings give Intl.Collator('ja') fits */
+     kana reading — kanji strings give Intl.Collator('ja') fits. Relay
+     期生リレー accounts stay pinned ahead of the members in both directions,
+     keeping sibling relays (4期生 + 新4期生) together here too. */
   const ja = new Intl.Collator('ja')
   const byName = $derived(
     [...siteMembers].sort(
-      (a, b) => ja.compare(a.kana ?? a.name, b.kana ?? b.name) * (ui.blogSort === 'name-desc' ? -1 : 1),
+      (a, b) =>
+        (b.relay ? 1 : 0) - (a.relay ? 1 : 0) ||
+        ja.compare(a.kana ?? a.name, b.kana ?? b.name) * (ui.blogSort === 'name-desc' ? -1 : 1),
     ),
   )
 

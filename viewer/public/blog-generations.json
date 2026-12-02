@@ -783,6 +783,7 @@
   },
   "40007": {
    "name": "5期生",
+   "kana": "ごきせい",
    "gen": "5期生",
    "gen_num": 5,
    "roman": "5th Generation",
@@ -790,6 +791,7 @@
   },
   "40008": {
    "name": "6期生",
+   "kana": "ろっきせい",
    "gen": "6期生",
    "gen_num": 6,
    "roman": "6th Generation",
@@ -797,6 +799,7 @@
   },
   "40005": {
    "name": "4期生",
+   "kana": "よんきせい",
    "gen": "4期生",
    "gen_num": 4,
    "roman": "4th Generation",
@@ -804,6 +807,7 @@
   },
   "40001": {
    "name": "新4期生",
+   "kana": "しんよんきせい",
    "gen": "新4期生",
    "gen_num": 4,
    "roman": "New 4th Generation",
@@ -811,6 +815,7 @@
   },
   "40004": {
    "name": "3期生",
+   "kana": "さんきせい",
    "gen": "3期生",
    "gen_num": 3,
    "roman": "3rd Generation",

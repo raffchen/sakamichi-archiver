@@ -12,6 +12,7 @@ const bm = (o: Partial<BlogMemberInfo>): BlogMemberInfo => ({
   roman: null,
   gen: null,
   gen_num: null,
+  relay: false,
   graduated: false,
   count: 0,
   first: null,

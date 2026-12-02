@@ -59,6 +59,7 @@ export interface BlogMemberInfo {
   roman: string | null // romanized name (official JSONP / en-wiki) — the .sub line
   gen: string | null
   gen_num: number | null
+  relay: boolean // 期生リレー shared account — pinned ahead of its gen's members
   graduated: boolean
   count: number
   first: string | null
