@@ -782,33 +782,38 @@
    "roman": "Miku Ichinose"
   },
   "40007": {
-   "name": "5期生リレー",
-   "gen": "5期生リレー",
+   "name": "5期生",
+   "gen": "5期生",
    "gen_num": 5,
+   "roman": "5th Generation",
    "relay": true
   },
   "40008": {
-   "name": "6期生リレー",
-   "gen": "6期生リレー",
+   "name": "6期生",
+   "gen": "6期生",
    "gen_num": 6,
+   "roman": "6th Generation",
    "relay": true
   },
   "40005": {
-   "name": "4期生リレー",
-   "gen": "4期生リレー",
+   "name": "4期生",
+   "gen": "4期生",
    "gen_num": 4,
-   "relay": true
-  },
-  "40004": {
-   "name": "3期生リレー",
-   "gen": "3期生リレー",
-   "gen_num": 3,
+   "roman": "4th Generation",
    "relay": true
   },
   "40001": {
-   "name": "新4期生リレー",
-   "gen": "新4期生リレー",
+   "name": "新4期生",
+   "gen": "新4期生",
    "gen_num": 4,
+   "roman": "New 4th Generation",
+   "relay": true
+  },
+  "40004": {
+   "name": "3期生",
+   "gen": "3期生",
+   "gen_num": 3,
+   "roman": "3rd Generation",
    "relay": true
   }
  },
@@ -864,7 +869,7 @@
   "48": {
    "name": "松田里奈",
    "gen": "二期生",
-   "graduated": true,
+   "graduated": false,
    "gen_num": 2,
    "kana": "まつだ りな",
    "roman": "Rina Matsuda"
