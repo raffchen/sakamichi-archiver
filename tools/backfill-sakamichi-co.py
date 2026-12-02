@@ -201,7 +201,12 @@ for idx, (site, slug, uid, name, expected, posts_total, *_) in enumerate(MEMBERS
             except Exception as e:
                 print(f"    [thumb fail] {e}", flush=True)
         for src in sorted(set(re.findall(r'src="([^"]+)"', html))):
-            if "/images/" not in src and "/files/" not in src: continue
+            # localize sakamichi-hosted images only; the mirror serves them
+            # from two shapes: .../images/<path> (older archives) and
+            # https://images.sakamichi.co/blogs/<ULID> (extensionless)
+            if not ("/images/" in src or "/files/" in src
+                    or "//images.sakamichi.co/" in src):
+                continue
             try:
                 local = fetch_img(src, files_dir)
                 html = html.replace(f'src="{src}"', f'src="files/{local}"')
