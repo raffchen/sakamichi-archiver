@@ -132,15 +132,24 @@
      user's saved defaults (only the ⚙ toggles/Reset do that). Skipped when
      nothing changed: a fresh array on every parseHash would retrigger the
      feed fetch even when the filter didn't move. */
-  function reconcileFilters(site: string, gradHidden: boolean, hiddenGens: (number | null)[]) {
+  function reconcileFilters(
+    site: string,
+    gradHidden: boolean,
+    relayHidden: boolean,
+    hiddenGens: (number | null)[],
+  ) {
     const gradSites = gradHidden
       ? [...new Set([...ui.blogGradHiddenSites, site])]
       : ui.blogGradHiddenSites.filter((s) => s !== site)
+    const relaySites = relayHidden
+      ? [...new Set([...ui.blogHiddenRelaySites, site])]
+      : ui.blogHiddenRelaySites.filter((s) => s !== site)
     const genKeys = [
       ...ui.blogHiddenGens.filter((k) => !k.startsWith(site + ':')),
       ...hiddenGens.map((g) => genSettingKey(site, g)),
     ]
     if (gradSites.join() !== ui.blogGradHiddenSites.join()) ui.blogGradHiddenSites = gradSites
+    if (relaySites.join() !== ui.blogHiddenRelaySites.join()) ui.blogHiddenRelaySites = relaySites
     if (genKeys.join() !== ui.blogHiddenGens.join()) ui.blogHiddenGens = genKeys
   }
 
@@ -215,7 +224,8 @@
         ui.blogPage = 1
         ui.blogSort = route_.sort
         ui.blogFeedPage = route_.page
-        if (route_.filtersNamed) reconcileFilters(route_.site, route_.gradHidden, route_.hiddenGens)
+        if (route_.filtersNamed)
+          reconcileFilters(route_.site, route_.gradHidden, route_.relayHidden, route_.hiddenGens)
         /* the URL named no filters: that's this user's SAVED DEFAULT for the
            site, already loaded into the store by store.svelte.ts — so leave
            the state alone rather than clearing it, and let the address catch
@@ -267,7 +277,8 @@
                  silent and it inherits the site's saved/in-session defaults
                  (replace-marked so the post's address gains the params
                  without pushing a second entry for the same screen) */
-              if (route_.filtersNamed) reconcileFilters(bm.site, route_.gradHidden, route_.hiddenGens)
+              if (route_.filtersNamed)
+                reconcileFilters(bm.site, route_.gradHidden, route_.relayHidden, route_.hiddenGens)
               else markBlogHashReplace()
             }
           }

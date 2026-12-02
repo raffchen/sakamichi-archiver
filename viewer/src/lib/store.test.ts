@@ -565,6 +565,34 @@ describe('per-site graduated filter', () => {
   })
 })
 
+describe('per-site relay filter (期生リレー)', () => {
+  /* mirrors the graduated filter: URL content state (relay=hidden) covered
+     in blog-hash.test.ts; these pin the in-store toggle semantics */
+  it('starts with every site showing the relay blogs', () => {
+    expect(store.ui.blogHiddenRelaySites).toEqual([])
+    expect(store.relayHiddenFor('nogizaka46')).toBe(false)
+  })
+
+  it('hides/re-shows per site without touching other sites', () => {
+    store.setRelayHiddenFor('nogizaka46', true)
+    expect(store.relayHiddenFor('nogizaka46')).toBe(true)
+    expect(store.relayHiddenFor('sakurazaka46')).toBe(false) // other site unaffected
+    store.setRelayHiddenFor('sakurazaka46', true)
+    expect(store.relayHiddenFor('nogizaka46')).toBe(true)
+    store.setRelayHiddenFor('nogizaka46', false)
+    expect(store.relayHiddenFor('nogizaka46')).toBe(false)
+    expect(store.relayHiddenFor('sakurazaka46')).toBe(true) // saku keeps its own value
+  })
+
+  it('counts toward activeFiltersFor and clears with Reset', () => {
+    store.setRelayHiddenFor('nogizaka46', true)
+    expect(store.activeFiltersFor('nogizaka46')).toBe(1)
+    store.resetFiltersFor('nogizaka46')
+    expect(store.relayHiddenFor('nogizaka46')).toBe(false)
+    expect(store.activeFiltersFor('nogizaka46')).toBe(0)
+  })
+})
+
 describe('blog generation visibility', () => {
   /* URL content state on screen (hide=<gens> params, parseHash-reconciled) —
      URL side covered in blog-hash.test.ts; these pin the in-store toggle
@@ -601,17 +629,21 @@ describe('saved ⚙ defaults', () => {
   it('a fresh load seeds from the saved defaults', async () => {
     vi.resetModules()
     const persist = await import('./blogFiltersPersist')
-    persist.saveFilterPrefs(['hinatazaka46'], ['hinatazaka46:4', 'nogizaka46:other'])
+    persist.saveFilterPrefs(['hinatazaka46'], ['hinatazaka46:4', 'nogizaka46:other'], ['nogizaka46'])
     store = await import('./store.svelte')
     expect(store.gradHiddenFor('hinatazaka46')).toBe(true)
     expect(store.ui.blogHiddenGens).toEqual(['hinatazaka46:4', 'nogizaka46:other'])
+    expect(store.relayHiddenFor('nogizaka46')).toBe(true)
+    expect(store.relayHiddenFor('hinatazaka46')).toBe(false)
   })
 
   it('⚙ toggles become the defaults the next load starts from', async () => {
     store.setGradHiddenFor('nogizaka46', true)
+    store.setRelayHiddenFor('nogizaka46', true)
     store.toggleGenHidden(store.genSettingKey('nogizaka46', 3))
     await reimport() // a reload of a bare directory URL lands filtered again
     expect(store.gradHiddenFor('nogizaka46')).toBe(true)
+    expect(store.relayHiddenFor('nogizaka46')).toBe(true)
     expect(store.ui.blogHiddenGens).toEqual(['nogizaka46:3'])
   })
 
@@ -619,6 +651,7 @@ describe('saved ⚙ defaults', () => {
     // App.svelte's reconcileFilters assigns arrays straight onto ui; a shared
     // ?hide=3 link must not rewrite what this user saved.
     store.ui.blogGradHiddenSites = ['sakurazaka46']
+    store.ui.blogHiddenRelaySites = ['sakurazaka46']
     store.ui.blogHiddenGens = ['sakurazaka46:2']
     expect(localStorage.getItem('sakamichi-viewer:blog-filters')).toBeNull()
   })
@@ -626,9 +659,11 @@ describe('saved ⚙ defaults', () => {
   describe('resetFiltersFor', () => {
     it('clears the site AND its saved defaults, so a reload stays clean', () => {
       store.setGradHiddenFor('nogizaka46', true)
+      store.setRelayHiddenFor('nogizaka46', true)
       store.toggleGenHidden(store.genSettingKey('nogizaka46', 4))
       store.resetFiltersFor('nogizaka46')
       expect(store.ui.blogGradHiddenSites).toEqual([])
+      expect(store.ui.blogHiddenRelaySites).toEqual([])
       expect(store.ui.blogHiddenGens).toEqual([])
       expect(localStorage.getItem('sakamichi-viewer:blog-filters')).toBeNull()
     })
@@ -642,7 +677,7 @@ describe('saved ⚙ defaults', () => {
       expect(store.gradHiddenFor('sakurazaka46')).toBe(true)
       expect(store.ui.blogHiddenGens).toEqual(['sakurazaka46:1'])
       expect(localStorage.getItem('sakamichi-viewer:blog-filters')).toBe(
-        JSON.stringify({ grad: ['sakurazaka46'], gens: ['sakurazaka46:1'] }),
+        JSON.stringify({ grad: ['sakurazaka46'], gens: ['sakurazaka46:1'], relay: [] }),
       )
     })
 
@@ -659,9 +694,10 @@ describe('saved ⚙ defaults', () => {
   it('activeFiltersFor counts filters for that site only (the filter-button badge)', () => {
     expect(store.activeFiltersFor('nogizaka46')).toBe(0)
     store.setGradHiddenFor('nogizaka46', true)
+    store.setRelayHiddenFor('nogizaka46', true)
     store.toggleGenHidden(store.genSettingKey('nogizaka46', 4))
     store.toggleGenHidden(store.genSettingKey('hinatazaka46', 1)) // another site's
-    expect(store.activeFiltersFor('nogizaka46')).toBe(2)
+    expect(store.activeFiltersFor('nogizaka46')).toBe(3)
     expect(store.activeFiltersFor('hinatazaka46')).toBe(1)
   })
 })

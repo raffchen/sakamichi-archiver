@@ -15,12 +15,12 @@
    ?hide=3 link must not quietly rewrite your saved defaults for that site.
 
    The shape mirrors the store's own arrays, which are already keyed per site
-   ("<site>" for the graduated toggle, "<site>:<gen>" for generations), so
-   saving one site's defaults never disturbs another's. */
+   ("<site>" for the graduated and relay toggles, "<site>:<gen>" for
+   generations), so saving one site's defaults never disturbs another's. */
 
 const KEY = 'sakamichi-viewer:blog-filters'
 
-export type BlogFilterPrefs = { grad: string[]; gens: string[] }
+export type BlogFilterPrefs = { grad: string[]; gens: string[]; relay: string[] }
 
 /* junk from a different build/version is dropped; duplicates collapse. Only
    the SHAPE is checked here — blog-hash.ts's genOfKey decides which entries
@@ -32,19 +32,19 @@ function strList(v: unknown): string[] {
 export function loadFilterPrefs(): BlogFilterPrefs {
   try {
     const j = JSON.parse(localStorage.getItem(KEY) ?? '{}')
-    return { grad: strList(j.grad), gens: strList(j.gens) }
+    return { grad: strList(j.grad), gens: strList(j.gens), relay: strList(j.relay) }
   } catch {
-    return { grad: [], gens: [] } // nothing stored, or private mode — every site unfiltered
+    return { grad: [], gens: [], relay: [] } // nothing stored, or private mode — every site unfiltered
   }
 }
 
 /* the caller passes the store's whole arrays (already per-site), so a write
    for one site carries the others' defaults along untouched. Empty everything
    = drop the key: that's the "no saved defaults" state load() reports. */
-export function saveFilterPrefs(grad: string[], gens: string[]) {
+export function saveFilterPrefs(grad: string[], gens: string[], relay: string[]) {
   try {
-    if (!grad.length && !gens.length) localStorage.removeItem(KEY)
-    else localStorage.setItem(KEY, JSON.stringify({ grad, gens }))
+    if (!grad.length && !gens.length && !relay.length) localStorage.removeItem(KEY)
+    else localStorage.setItem(KEY, JSON.stringify({ grad, gens, relay }))
   } catch {
     /* private mode / quota — the defaults just won't survive reloads */
   }

@@ -101,6 +101,12 @@ export const ui = $state({
      Reset write storage). Reset clears both, which is what makes "cleared
      this session" and "no stored default" impossible to tell apart. */
   blogGradHiddenSites: filterPrefs.grad,
+  /* directory setting: sites hiding the relay blogs (期生リレー shared
+     accounts — 3期生/4期生/新4期生/5期生/6期生 on nogizaka). Same shape and
+     URL-backed lifecycle as blogGradHiddenSites: the address carries
+     relay=hidden, parseHash reconciles it, blogFiltersPersist seeds a bare
+     URL's default. */
+  blogHiddenRelaySites: filterPrefs.relay,
   /* directory setting: hidden generations (the ⚙ menu, per site) —
      genSettingKey entries ("<site>:<gen>", null gen → "other"), mirrored
      to the URL as one hide=<gens> comma list. Same
@@ -134,19 +140,24 @@ export function consumeBlogHashReplace(): boolean {
 /* the store's own two arrays ARE the saved defaults' shape (per-site keys),
    so any user-intent change writes them straight through */
 function persistFilterPrefs() {
-  saveFilterPrefs(ui.blogGradHiddenSites, ui.blogHiddenGens)
+  saveFilterPrefs(ui.blogGradHiddenSites, ui.blogHiddenGens, ui.blogHiddenRelaySites)
 }
 
 export function gradHiddenFor(site: string): boolean {
   return ui.blogGradHiddenSites.includes(site)
 }
 
-/* how many filters this site has on (graduated toggle + hidden gens) —
-   the filter button's badge and Reset's disabled state. Persisted defaults
-   are invisible six months later, which is exactly when the count matters. */
+export function relayHiddenFor(site: string): boolean {
+  return ui.blogHiddenRelaySites.includes(site)
+}
+
+/* how many filters this site has on (graduated + relay toggles + hidden
+   gens) — the filter button's badge and Reset's disabled state. Persisted
+   defaults are invisible six months later, which is exactly when the count
+   matters. */
 export function activeFiltersFor(site: string): number {
   const gens = ui.blogHiddenGens.filter((k) => k.startsWith(site + ':')).length
-  return (gradHiddenFor(site) ? 1 : 0) + gens
+  return (gradHiddenFor(site) ? 1 : 0) + (relayHiddenFor(site) ? 1 : 0) + gens
 }
 
 /* Reset: stop filtering this site for this user — clears the in-session
@@ -158,6 +169,7 @@ export function activeFiltersFor(site: string): number {
 export function resetFiltersFor(site: string) {
   if (!activeFiltersFor(site)) return
   ui.blogGradHiddenSites = ui.blogGradHiddenSites.filter((s) => s !== site)
+  ui.blogHiddenRelaySites = ui.blogHiddenRelaySites.filter((s) => s !== site)
   ui.blogHiddenGens = ui.blogHiddenGens.filter((k) => !k.startsWith(site + ':'))
   persistFilterPrefs()
   markBlogHashReplace()
@@ -170,6 +182,18 @@ export function setGradHiddenFor(site: string, v: boolean) {
   markBlogHashReplace() // a filter toggle is a view adjustment — Back skips it
   /* App's hash effect mirrors the toggle into the directory's URL
      (grad=hidden) — that's the memory for the screen. Saving it here is the
+     DEFAULT for this site's next bare URL; a URL naming its own filters
+     still wins (parseHash reconciles without writing back). */
+  persistFilterPrefs()
+}
+
+export function setRelayHiddenFor(site: string, v: boolean) {
+  const i = ui.blogHiddenRelaySites.indexOf(site)
+  if (v && i < 0) ui.blogHiddenRelaySites.push(site)
+  else if (!v && i >= 0) ui.blogHiddenRelaySites.splice(i, 1)
+  markBlogHashReplace() // a filter toggle is a view adjustment — Back skips it
+  /* App's hash effect mirrors the toggle into the directory's URL
+     (relay=hidden) — that's the memory for the screen. Saving it here is the
      DEFAULT for this site's next bare URL; a URL naming its own filters
      still wins (parseHash reconciles without writing back). */
   persistFilterPrefs()

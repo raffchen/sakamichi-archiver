@@ -11,8 +11,10 @@
     genSettingKey,
     gradHiddenFor,
     markBlogHashReplace,
+    relayHiddenFor,
     resetFiltersFor,
     setGradHiddenFor,
+    setRelayHiddenFor,
     toggleGenHidden,
     toggleTheme,
     ui,
@@ -66,12 +68,18 @@
     (archive.blogs?.members ?? [])
       .filter((b) => b.site === ui.site)
       .filter((b) => !(gradHiddenFor(ui.site) && b.graduated))
+      .filter((b) => !(relayHiddenFor(ui.site) && b.relay))
       .filter((b) => !genHidden.has(genSettingKey(ui.site, b.gen_num))),
   )
   /* every member key that's graduated — the newest-posts feed has no flag of
      its own, only the directory key, so it filters against this set */
   const graduatedKeys = $derived(
     new Set((archive.blogs?.members ?? []).filter((b) => b.graduated).map((b) => b.key)),
+  )
+  /* the same for the relay blogs (期生リレー): the feed only names the member
+     key, so the client-side belt-and-braces filter matches against this set */
+  const relayKeys = $derived(
+    new Set((archive.blogs?.members ?? []).filter((b) => b.relay).map((b) => b.key)),
   )
   /* member keys hidden for THIS site (graduated toggle + gen checkboxes),
      sent to /api/blog as ?exclude= — the feed is capped at 60 posts, and with
@@ -84,6 +92,7 @@
       if (b.site !== ui.site || !b.key) continue
       if (
         (gradHiddenFor(ui.site) && b.graduated) ||
+        (relayHiddenFor(ui.site) && b.relay) ||
         genHidden.has(genSettingKey(ui.site, b.gen_num))
       )
         keys.add(b.key)
@@ -204,6 +213,7 @@
     latest
       ? latest.filter((p) => {
           if (gradHiddenFor(ui.site) && graduatedKeys.has(p.key)) return false
+          if (relayHiddenFor(ui.site) && relayKeys.has(p.key)) return false
           return !genHidden.has(genSettingKey(ui.site, genByKey.get(p.key) ?? null))
         })
       : latest,
@@ -221,6 +231,9 @@
   }
   function toggleGrad() {
     setGradHiddenFor(ui.site, !gradHiddenFor(ui.site))
+  }
+  function toggleRelay() {
+    setRelayHiddenFor(ui.site, !relayHiddenFor(ui.site))
   }
   /* how many filters the active site has on — the filter button's badge, the
      Reset row's disabled state, and the Reset's own count. Saved defaults
@@ -292,6 +305,19 @@
           onclick={toggleGrad}
         >
           <span>Hide graduated members</span>
+          {@html icon('check')}
+        </button>
+        <!-- the 期生リレー shared accounts (3期生/4期生/新4期生/5期生/6期生 on
+             nogizaka) — same per-site toggle semantics as the graduated row -->
+        <button
+          class="setting-row"
+          role="menuitemcheckbox"
+          aria-checked={relayHiddenFor(ui.site)}
+          class:on={relayHiddenFor(ui.site)}
+          class:off={!relayHiddenFor(ui.site)}
+          onclick={toggleRelay}
+        >
+          <span>Hide relay blogs</span>
           {@html icon('check')}
         </button>
         {#each siteGenRows as r (r.label)}

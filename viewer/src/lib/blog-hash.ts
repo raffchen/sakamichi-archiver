@@ -9,8 +9,9 @@ import { BLOG_SORT_IDS, type BlogPostFrom, type BlogSort, type MemberSort } from
    when it isn't the default, so params compose instead of multiplying route
    shapes. The ⚙ filters are content state wherever the feed context rides:
    one hide=<gens> comma list (a hidden generation per value; 'other' = the
-   gen-less section)
-   and grad=hidden for the graduated toggle, scoped to the site the URL names
+   gen-less section),
+   grad=hidden for the graduated toggle and relay=hidden for the relay
+   blogs (期生リレー), scoped to the site the URL names
    (directly, for the directory; via the post's member, for feed posts).
    A post URL embeds the listing it was opened FROM, so prev/next and the
    back target derive from the address alone:
@@ -44,10 +45,11 @@ export type BlogRoute =
       sort: BlogSort
       page: number
       gradHidden: boolean
+      relayHidden: boolean
       hiddenGens: (number | null)[] // null = the gen-less その他 section
-      /* the URL spelled its filters out (hide=/grad=/legacy gen= present) — as
-         opposed to saying nothing at all, which is the user's saved default
-         rather than a statement that nothing is hidden */
+      /* the URL spelled its filters out (hide=/grad=/relay=/legacy gen=
+         present) — as opposed to saying nothing at all, which is the user's
+         saved default rather than a statement that nothing is hidden */
       filtersNamed: boolean
       legacy: boolean
     }
@@ -60,6 +62,7 @@ export type BlogRoute =
       page: number // the embedded listing page (the feed's when from=feed)
       from: BlogPostFrom | null // absent = the member's list
       gradHidden: boolean
+      relayHidden: boolean
       hiddenGens: (number | null)[]
       filtersNamed: boolean
       legacy: boolean
@@ -78,6 +81,7 @@ export type BlogUrlState = {
   blogMemberSort: MemberSort
   blogPage: number
   blogGradHiddenSites: string[] // sites whose ⚙ "hide graduated" is on
+  blogHiddenRelaySites: string[] // sites whose ⚙ "hide relay blogs" is on
   blogHiddenGens: string[] // genSettingKey entries: "<site>:<gen>", gen null → "other"
   blogPostFrom: BlogPostFrom | null
 }
@@ -105,7 +109,7 @@ function qGens(qs: URLSearchParams): (number | null)[] {
    gen= form) count; sort/p/post/from/member params don't — and the
    member-list route is never a filter context, so it carries none. */
 function filtersNamed(qs: URLSearchParams): boolean {
-  return qs.has('hide') || qs.has('grad') || qs.has('gen')
+  return qs.has('hide') || qs.has('grad') || qs.has('relay') || qs.has('gen')
 }
 
 /* parse a #/blog hash into its route. isSite says whether a slug names a
@@ -137,6 +141,7 @@ export function parseBlogHash(hash: string, isSite: (key: string) => boolean): B
       sort: qSort ?? legacySort ?? 'gen-asc',
       page: qPage ?? legacyPage ?? 1,
       gradHidden: qs.get('grad') === 'hidden',
+      relayHidden: qs.get('relay') === 'hidden',
       hiddenGens: qGens(qs),
       filtersNamed: filtersNamed(qs),
       legacy: legacySort != null || pi >= 0,
@@ -164,6 +169,7 @@ export function parseBlogHash(hash: string, isSite: (key: string) => boolean): B
       page: 1,
       from: null,
       gradHidden: false,
+      relayHidden: false,
       hiddenGens: [],
       filtersNamed: filtersNamed(qs),
       legacy: true,
@@ -179,6 +185,7 @@ export function parseBlogHash(hash: string, isSite: (key: string) => boolean): B
       page: posPage(qs.get('p')) ?? 1,
       from: f === 'feed' || f === 'blog-search' || f === 'blog-member-search' ? f : null,
       gradHidden: qs.get('grad') === 'hidden',
+      relayHidden: qs.get('relay') === 'hidden',
       hiddenGens: qGens(qs),
       filtersNamed: filtersNamed(qs),
       legacy: legacySort != null,
@@ -231,6 +238,7 @@ function filterParams(s: BlogUrlState): string[] {
   const ps: string[] = []
   if (vals.length) ps.push(`hide=${vals.join(',')}`)
   if (s.blogGradHiddenSites.includes(s.site)) ps.push('grad=hidden')
+  if (s.blogHiddenRelaySites.includes(s.site)) ps.push('relay=hidden')
   return ps
 }
 
