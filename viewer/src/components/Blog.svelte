@@ -691,15 +691,18 @@
                 <span class="ttl">{p.title || '(無題)'}</span>
                 <span class="lead">{p.lead ?? ''}</span>
               </a>
-              <span class="by">
-                {#if !isBlogRead(p.key, Number(p.id))}
-                  {@const pr = blogProgress(p.key, Number(p.id))}
-                  {#if pr != null}
-                    <span class="rd-chip" title="{Math.round(pr)}% read">{Math.round(pr)}%</span>
-                  {:else}
-                    <span class="rd-dot" aria-label="unread"></span>
-                  {/if}
+              <!-- unread badge pinned top-right like the member list's rows
+                   (a direct row child — the .blog-post-row > .rd-* rule
+                   positions it; the meta line keeps only name + stamp) -->
+              {#if !isBlogRead(p.key, Number(p.id))}
+                {@const pr = blogProgress(p.key, Number(p.id))}
+                {#if pr != null}
+                  <span class="rd-chip" title="{Math.round(pr)}% read">{Math.round(pr)}%</span>
+                {:else}
+                  <span class="rd-dot" aria-label="unread"></span>
                 {/if}
+              {/if}
+              <span class="by">
                 <a
                   class="nm"
                   href={blogHash({

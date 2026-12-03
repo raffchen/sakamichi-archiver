@@ -2001,8 +2001,9 @@ a.row-text,
   vertical-align: middle;
 }
 
-/* member post list rows carry the dot/chip pinned to the top-right corner
-   (the thumb fills the left edge, so the badge corner reads better) */
+/* member post list rows AND the cross-member feed rows carry the dot/chip
+   pinned to the top-right corner (a direct .blog-post-row child — the thumb
+   fills the left edge, so the badge corner reads better) */
 .blog-post-row {
   position: relative;
 }
@@ -2012,9 +2013,8 @@ a.row-text,
   top: 8px;
   right: 8px;
 }
-/* feed rows and search hits show the dot/chip inline in the meta line */
-.blog-post-row .by .rd-dot,
-.blog-post-row .by .rd-chip,
+/* blog search hits show the dot/chip inline in the meta line (the hit's
+   meta is one wrapping line, no free corner) */
 .hit .m .rd-dot,
 .hit .m .rd-chip {
   margin-right: 5px;
