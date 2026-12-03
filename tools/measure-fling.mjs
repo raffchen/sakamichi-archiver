@@ -159,7 +159,18 @@ for (const c of conns) {
       const b = trace[Math.min(trace.length - 1, i + 3)]
       if (b[0] > a[0]) out.push(`${k * 10}%: ${f(Math.abs((b[1] - a[1]) / (b[0] - a[0])))}`)
     }
-    console.log('v-profile ' + out.join('  '))
+    console.log(`v-profile ` + out.join('  '))
+    // fine dump: every moving sample (capped), t:sc
+    const moving = trace.filter(([, sc]) => sc !== sc0)
+    if (moving.length) {
+      const ms = Math.max(1, Math.round(moving.length / 40))
+      let ln = '  moving: '
+      moving.forEach(([t, sc], i) => {
+        if (i % ms === 0) ln += `${Math.round(t)}:${Math.round(sc)}  `
+        if (ln.length > 90) { console.log(ln); ln = '  ' }
+      })
+      console.log(ln + `${Math.round(moving[moving.length - 1][0])}:${Math.round(moving[moving.length - 1][1])}`)
+    }
   } catch (e) {
     console.log('dump failed: ' + e.message)
   }

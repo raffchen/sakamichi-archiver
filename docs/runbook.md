@@ -445,8 +445,11 @@ Chrome's native scroll is measurable on the emulator:
   cross-browser total-distance comparisons hold, absolute release-
   velocity calibration doesn't; final feel-tuning needs a real phone.
 - What the session 2026-12 measured: Chrome's native fling fits
-  exponential decay with τ ≈ 375ms (a 0.5px/ms release flings ~190px,
-  a 3px/ms real-finger flick ~1100px) — that is `FLING_TAU`.
+  exponential decay whose time constant grows with velocity —
+  `τ(v) = 360ms + 75ms·v` (FLING_TAU0/FLING_TAU_V): a 0.5px/ms release
+  flings ~190px like Chrome, and a hard flick (v0 ≈ 2.5 as read by the
+  90ms window) carries the full first page (~3100px: 25 loaded rows +
+  header) to the bottom, stopped by the edge like native.
 - Also discovered and fixed by this measurement: the app's touchmove
   blocker during the pending phase made Chrome consume the touch, so
   native flings never fired for flicks starting on a row — the blocker

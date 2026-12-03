@@ -227,14 +227,16 @@
   let traceV0 = 0
   let flingT0 = 0
   let flingInfo = $state('')
-  /* exponential decay with Chrome's time constant (τ ≈ 375ms, measured on
-     the emulator with tools/measure-fling.mjs — a 0.5px/ms release flings
-     ~190px, matching Chrome native on the same input): fling distance is
-     v0·τ. The constant-deceleration model tried between the two made
-     gentle releases die within 30px and heavy flicks overshoot ~2.5×.
-     Combined with the windowed release velocity below this matches
-     Chrome across the range. */
-  const FLING_TAU = 375 // ms
+  /* velocity-growing time constant: a fixed τ cannot satisfy both ends —
+     Chrome's gentle releases fling ~190px while a hard flick must carry the
+     full first page (~3100px: 25 loaded rows + header). With τ(v) =
+     FLING_TAU0 + FLING_TAU_V·v the closed-form distance is
+     FLING_TAU0·v + (FLING_TAU_V/2)·v²: 190px at v0=0.5, ~3500px at v0=6 —
+     one hard flick reaches the bottom — and durations stay under ~2.8s.
+     Calibrated against Chrome native via tools/measure-fling.mjs + the
+     ?flingtrace overlay (runbook §8.5). */
+  const FLING_TAU0 = 360 // ms — τ at rest
+  const FLING_TAU_V = 75 // ms per px/ms — τ grows with velocity
   const FLING_MAX_V = 8 // px/ms — cap for the release read
   function flingStep(t: number) {
     flingRaf = 0
@@ -248,7 +250,7 @@
       if (TRACE && screen) traceFling()
       return
     }
-    flingV *= Math.exp(-dt / FLING_TAU)
+    flingV *= Math.exp(-dt / (FLING_TAU0 + FLING_TAU_V * Math.abs(flingV)))
     if (Math.abs(flingV) < 0.02) {
       flingV = 0
       if (TRACE && screen) traceFling()
