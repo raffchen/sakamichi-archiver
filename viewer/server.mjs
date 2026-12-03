@@ -318,6 +318,12 @@ const readId = (x) => (Number.isFinite(x) ? Math.trunc(x) : null)
 function foldReadOps(body) {
   let n = 0
   const pairs = (v) => (Array.isArray(v) ? v : [])
+  /* `u` doubles as the TOMBSTONE set for plain members: an unmark must
+     outlive the device that made it, so the server remembers it as an
+     explicit unread entry and clients subtract it on merge — a pure union
+     could never propagate a removal (this exact bug: device B merged the
+     read, device A unmarked, B refreshed and still showed read). Re-reading
+     clears the tombstone. */
   for (const [k, id] of pairs(body?.read)) {
     if (typeof k !== 'string' || !k) continue
     const nid = readId(id)
@@ -330,6 +336,10 @@ function foldReadOps(body) {
       }
     } else {
       m.r = [...new Set([...(m.r || []), nid])]
+      if (m.u?.length) {
+        m.u = m.u.filter((x) => x !== nid) // re-read clears the tombstone
+        if (!m.u.length) delete m.u
+      }
     }
     if (m.p) delete m.p[nid]
     n++
@@ -341,9 +351,12 @@ function foldReadOps(body) {
     const m = readMember(k)
     if (m.all) {
       m.u = [...new Set([...(m.u || []), nid])]
-    } else if (m.r) {
-      m.r = m.r.filter((x) => x !== nid)
-      if (!m.r.length) delete m.r
+    } else {
+      if (m.r) {
+        m.r = m.r.filter((x) => x !== nid)
+        if (!m.r.length) delete m.r
+      }
+      m.u = [...new Set([...(m.u || []), nid])] // tombstone for other devices
     }
     if (m.p) delete m.p[nid]
     n++
@@ -375,6 +388,10 @@ function foldReadOps(body) {
             }
           } else {
             m.r = [...new Set([...(m.r || []), nid])]
+            if (m.u?.length) {
+              m.u = m.u.filter((x) => x !== nid) // re-read clears the tombstone
+              if (!m.u.length) delete m.u
+            }
           }
           if (m.p) delete m.p[nid]
         } else {

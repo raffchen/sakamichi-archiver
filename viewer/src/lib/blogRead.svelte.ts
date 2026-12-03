@@ -328,18 +328,36 @@ export function markAllBlogRead(key: string) {
 
 /* fold a server GET response INTO the local state — union everywhere, and
    progress takes the deeper of the two depths. Direct state writes (not the
-   mark* functions) so merging never generates ops back to the server. */
+   mark* functions) so merging never generates ops back to the server.
+
+   `u` needs shape-dependent handling: for a wildcard member it lists unread
+   EXCEPTIONS (union them in), for a plain member it's TOMBSTONES — ids the
+   user unmarked on another device — which must be SUBTRACTED from the local
+   read set, because a pure union could never propagate a removal (device B
+   merged the read, device A unmarked, B's union kept it read forever). */
 export function mergeServerState(members: Record<string, unknown>) {
+  const nums = (v: unknown): number[] =>
+    Array.isArray(v) ? v.filter((x): x is number => Number.isFinite(x as number)) : []
   for (const [k, raw] of Object.entries(members ?? {})) {
     const m = raw as { all?: unknown; u?: unknown; r?: unknown; p?: Record<string, number> }
     if (!m || typeof m !== 'object') continue
+    const uIds = nums(m.u)
     if (m.all) {
       allReadSet.add(k)
-      const ex = Array.isArray(m.u) ? m.u.filter((x): x is number => Number.isFinite(x as number)) : []
-      if (ex.length) unreadExMap[k] = new Set([...(unreadExMap[k] ?? []), ...ex])
-    } else if (Array.isArray(m.r) && m.r.length) {
-      const ids = m.r.filter((x): x is number => Number.isFinite(x as number))
-      if (ids.length) readMap[k] = new Set([...(readMap[k] ?? []), ...ids])
+      if (uIds.length) unreadExMap[k] = new Set([...(unreadExMap[k] ?? []), ...uIds])
+    } else {
+      const ids = nums(m.r)
+      if (ids.length || uIds.length) {
+        if (allReadSet.has(k)) {
+          /* this device reads the whole member: server tombstones are just
+             more unread exceptions here */
+          if (uIds.length) unreadExMap[k] = new Set([...(unreadExMap[k] ?? []), ...uIds])
+        } else {
+          const merged = new Set([...(readMap[k] ?? []), ...ids])
+          for (const x of uIds) merged.delete(x) // tombs beat the union
+          readMap[k] = merged
+        }
+      }
     }
     if (m.p && typeof m.p === 'object') {
       const merged = { ...(progressMap[k] ?? {}) }

@@ -204,6 +204,39 @@ describe('mark all read (wildcard)', () => {
 })
 
 describe('server sync (phase 2)', () => {
+  it('a tombstone (another device\'s unmark) subtracts from the local read set', () => {
+    // device B merged the read earlier; the server now reports 5 unmarked
+    br.mergeServerState({ a: { r: [1, 5] } })
+    expect(br.isBlogRead('a', 5)).toBe(true)
+    br.mergeServerState({ a: { r: [1], u: [5] } })
+    expect(br.isBlogRead('a', 5)).toBe(false) // the unmark propagates
+    expect(br.isBlogRead('a', 1)).toBe(true)
+    expect(br.blogReadCount('a', 10)).toBe(1)
+  })
+
+  it('re-reading a tombstoned post marks it read again locally', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ members: {} }) })))
+    await rs.initReadSync() // sync on, so the re-read records its op
+    br.mergeServerState({ a: { r: [1], u: [5] } })
+    expect(br.isBlogRead('a', 5)).toBe(false)
+    br.markBlogRead('a', 5)
+    expect(br.isBlogRead('a', 5)).toBe(true)
+    expect(rs.pendingOpsForTests()).toEqual([{ t: 'read', k: 'a', id: 5 }]) // clears it server-side too
+  })
+
+  it('tombstones become unread exceptions when this device is wildcard for the member', () => {
+    br.markAllBlogRead('b')
+    br.mergeServerState({ b: { u: [7] } }) // server member is plain; local is wildcard
+    expect(br.isBlogRead('b', 7)).toBe(false)
+    expect(br.blogReadCount('b', 10)).toBe(9)
+  })
+
+  it('a u-only member entry (server tombstoned everything it knew) still subtracts', () => {
+    br.markBlogRead('c', 3)
+    br.mergeServerState({ c: { u: [3] } }) // no r at all
+    expect(br.isBlogRead('c', 3)).toBe(false)
+  })
+
   it('mergeServerState unions reads, wildcards + exceptions, and keeps the deepest progress', () => {
     br.mergeServerState({
       a: { r: [1, 2] },

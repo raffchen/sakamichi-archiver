@@ -232,7 +232,9 @@ a bottom player bar (leaving the tab stops playback)
   ones a % chip instead — directory cards badge their unread count, the
   member list's strip shows `N unread · read/total` with a mark-all-read
   button (a tiny wildcard, since the client never has every post id;
-  marking one post unread afterwards becomes an exact exception), and the
+  marking one post unread afterwards becomes an exact exception — and, once
+  synced, a TOMBSTONE the server keeps so other devices subtract it on
+  their next merge: a plain union could never propagate a removal), and the
   directory strip sums the whole site's progress. Member view is a
   thumbnail post list (pink title, two-line lead, stamp) with a
   `search <member>'s blog posts` bar that opens the member-scoped search.
