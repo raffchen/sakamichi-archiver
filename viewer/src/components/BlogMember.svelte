@@ -12,7 +12,15 @@
   import type { Archive, BlogEntry } from '../lib/types'
   import { BLOG_PER_PAGE, back, markBlogHashReplace, toggleTheme, ui, type MemberSort } from '../lib/store.svelte'
   import { blogHash } from '../lib/blog-hash'
-  import { blogProgress, blogReadCount, blogUnreadCount, isBlogRead, markAllBlogRead } from '../lib/blogRead.svelte'
+  import {
+    blogProgress,
+    blogReadCount,
+    blogUnreadCount,
+    isBlogRead,
+    markAllBlogRead,
+    markBlogRead,
+    markBlogUnread,
+  } from '../lib/blogRead.svelte'
   import Scrollbar from './Scrollbar.svelte'
   import BlogPager from './BlogPager.svelte'
   import { fmtBlogStamp } from '../lib/format'
@@ -59,6 +67,159 @@
     if (confirm(`Mark all ${total} of ${memberName}'s posts as read?`)) markAllBlogRead(key)
   }
 
+  /* ---- selection mode (mobile long-press ⇄ desktop checkbox) ----------
+     One selection state, two entries: LONG-PRESS a row (touch, the app
+     pattern) or click a row's hover CHECKBOX (the mail-app pattern) to
+     start selecting; taps then toggle rows, shift-check selects a RANGE in
+     the list's current order, and a bottom action bar marks the whole
+     selection read/unread in one batch (each mark is an op — readSync
+     coalesces them into a single POST). Desktop right-click offers the
+     same per-row mark without entering selection at all. Selection is
+     session-local for THIS member: it survives paging (sweep several
+     pages) but never leaves the member, and it never touches the URL.
+     Rows keep their unread dot / % chip while selected — selection and
+     read state are independent signals. */
+  let sel = $state<Set<number>>(new Set())
+  let lastSelIdx: number | null = null // shift-range anchor (per page's order)
+  const selMode = $derived(sel.size > 0)
+  function clearSel() {
+    sel = new Set()
+    lastSelIdx = null
+  }
+  function toggleSel(id: number) {
+    const next = new Set(sel)
+    if (!next.delete(id)) next.add(id)
+    sel = next
+  }
+  /* a fresh member starts with no selection — the effect tracks ONLY the
+     member key, so paging and sorting keep the selection alive */
+  $effect(() => {
+    void key
+    sel = new Set()
+    lastSelIdx = null
+  })
+
+  /* checkbox click = toggle; +shift = the whole range between the anchor
+     row and this one, set to the clicked checkbox's new state */
+  function checkClick(e: MouseEvent, id: number, idx: number) {
+    const checked = (e.currentTarget as HTMLInputElement).checked
+    if (e.shiftKey && lastSelIdx != null && entries) {
+      const lo = Math.min(lastSelIdx, idx)
+      const hi = Math.max(lastSelIdx, idx)
+      const next = new Set(sel)
+      for (let i2 = lo; i2 <= hi; i2++) {
+        const eid = Number(entries[i2].id)
+        if (checked) next.add(eid)
+        else next.delete(eid)
+      }
+      sel = next
+    } else {
+      sel = checked ? new Set([...sel, id]) : new Set([...sel].filter((x) => x !== id))
+    }
+    lastSelIdx = idx
+  }
+
+  /* row taps toggle while selecting (ctrl/cmd-click still opens a new tab) */
+  function rowClick(e: MouseEvent, id: number) {
+    if (!selMode || e.ctrlKey || e.metaKey || e.button !== 0) return
+    e.preventDefault()
+    toggleSel(id)
+  }
+
+  /* long-press: 500ms hold without moving 12px+ enters selection with the
+     pressed row added (never deselects — an accidental hold must not undo).
+     The click that follows a fired long-press is swallowed, so the anchors
+     under the finger don't navigate. pointercancel (the browser taking the
+     gesture for a scroll) and pointerup both disarm the timer. */
+  let pressTimer: ReturnType<typeof setTimeout> | null = null
+  let pressX = 0
+  let pressY = 0
+  let suppressClick = false
+  function pressStart(e: PointerEvent, id: number) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    if ((e.target as HTMLElement).closest('input, button')) return
+    pressX = e.clientX
+    pressY = e.clientY
+    if (pressTimer) clearTimeout(pressTimer)
+    pressTimer = setTimeout(() => {
+      pressTimer = null
+      suppressClick = true
+      if (!sel.has(id)) sel = new Set([...sel, id])
+    }, 500)
+  }
+  function pressMove(e: PointerEvent) {
+    if (pressTimer && Math.hypot(e.clientX - pressX, e.clientY - pressY) > 12) cancelPress()
+  }
+  function pressEnd() {
+    cancelPress()
+  }
+  function cancelPress() {
+    if (pressTimer) {
+      clearTimeout(pressTimer)
+      pressTimer = null
+    }
+  }
+  function clickCapture(e: MouseEvent) {
+    if (!suppressClick) return
+    suppressClick = false
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  /* desktop right-click: per-row mark without entering selection mode.
+     Coarse pointers are excluded — their long-press fires contextmenu too,
+     and selection already owns that gesture. */
+  let ctx = $state<{ x: number; y: number; id: number } | null>(null)
+  const coarsePointer = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+  function rowCtx(e: MouseEvent, id: number) {
+    e.preventDefault() // touch long-press: selection owns it; desktop: our menu
+    if (coarsePointer) return
+    ctx = {
+      x: Math.min(e.clientX, window.innerWidth - 190),
+      y: Math.min(e.clientY, window.innerHeight - 130),
+      id,
+    }
+  }
+  $effect(() => {
+    if (!ctx) return
+    const close = () => (ctx = null)
+    window.addEventListener('click', close)
+    window.addEventListener('resize', close)
+    window.addEventListener('scroll', close, true)
+    return () => {
+      window.removeEventListener('click', close)
+      window.removeEventListener('resize', close)
+      window.removeEventListener('scroll', close, true)
+    }
+  })
+  function ctxMark() {
+    if (!ctx) return
+    if (isBlogRead(key, ctx.id)) markBlogUnread(key, ctx.id)
+    else markBlogRead(key, ctx.id)
+    ctx = null
+  }
+  function ctxSelect() {
+    if (!ctx) return
+    sel = new Set([...sel, ctx.id])
+    ctx = null
+  }
+
+  const pageAllSelected = $derived(
+    !!entries?.length && entries.every((e) => sel.has(Number(e.id))),
+  )
+  function togglePageSel() {
+    if (!entries?.length) return
+    const ids = entries.map((e) => Number(e.id))
+    sel = pageAllSelected
+      ? new Set([...sel].filter((x) => !ids.includes(x)))
+      : new Set([...sel, ...ids])
+    lastSelIdx = null
+  }
+  function markSel(read: boolean) {
+    for (const id of sel) read ? markBlogRead(key, id) : markBlogUnread(key, id)
+    clearSel()
+  }
+
   const pages = $derived(Math.max(1, Math.ceil(total / PER_PAGE)))
   /* "Showing 1-25 of N blogs" strip under the search bar */
   const countStart = $derived((ui.blogPage - 1) * PER_PAGE + 1)
@@ -81,6 +242,7 @@
         if (k !== ui.blogMember || order !== ui.blogMemberSort) return // raced
         entries = d.entries
         total = d.total
+        lastSelIdx = null // a new page is a new range anchor
       })
       .catch((e) => {
         if (k === ui.blogMember && order === ui.blogMemberSort) error = String(e)
@@ -90,7 +252,14 @@
   /* post rows are real <a href> anchors — middle-/ctrl-click opens the post
      in a new tab; a plain click is just the hash navigation */</script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && (menuOpen = false)} />
+<svelte:window
+  onkeydown={(e) => {
+    if (e.key !== 'Escape') return
+    menuOpen = false
+    ctx = null
+    clearSel() // Esc leaves selection mode, like every mail app
+  }}
+/>
 
 <header class="head">
   <button class="ic back" aria-label="back" onclick={() => back(null)}>
@@ -156,15 +325,37 @@
 {/if}
 
 <div class="screen" bind:this={screen}>
-  <div class="col blog-member" bind:clientWidth={colW}>
+  <div class="col blog-member" class:selmode={selMode} bind:clientWidth={colW}>
     <Scrollbar />
   {#if error}
     <div class="muted-note">読み込み失敗 / {error}</div>
   {:else if !entries}
     <div class="muted-note">読み込み中…</div>
   {:else}
-    {#each entries as e (e.id)}
-      <a class="blog-post-row" href={postHref(e.id)} class:unread={!isBlogRead(key, e.id)}>
+    {#each entries as e, i (e.id)}
+      <!-- split-anchor row (same layout the feed uses) so the checkbox can
+           live OUTSIDE the links: a plain click opens the post, a checkbox
+           click selects, a row tap toggles while selecting, long-press
+           enters selection, right-click offers a per-row mark -->
+      <div
+        class="blog-post-row"
+        role="presentation"
+        class:sel={sel.has(Number(e.id))}
+        class:unread={!isBlogRead(key, e.id)}
+        onpointerdown={(ev) => pressStart(ev, Number(e.id))}
+        onpointermove={pressMove}
+        onpointerup={pressEnd}
+        onpointercancel={pressEnd}
+        onclickcapture={clickCapture}
+        oncontextmenu={(ev) => rowCtx(ev, Number(e.id))}
+      >
+        <input
+          type="checkbox"
+          class="row-check"
+          checked={sel.has(Number(e.id))}
+          aria-label="Select this post"
+          onclick={(ev) => checkClick(ev, Number(e.id), i)}
+        />
         {#if !isBlogRead(key, e.id)}
           {@const pr = blogProgress(key, e.id)}
           {#if pr != null}
@@ -173,28 +364,66 @@
             <span class="rd-dot" aria-label="unread"></span>
           {/if}
         {/if}
-        {#if e.thumbnail}
-          <!-- thumb = server-generated square crop; the full file is the
-               fallback (e.g. --no-thumbs builds) and stays the lightbox src -->
-          <img
-            src={e.thumb ??
-              (info?.site
-                ? `/media/${info.site}/blogs/${encodeURIComponent(key)}/blog/${e.thumbnail}`
-                : `/media/blogs/${encodeURIComponent(key)}/blog/${e.thumbnail}`)}
-            loading="lazy"
-            alt=""
-          />
-        {:else}
-          <div class="ph"></div>
-        {/if}
-        <span class="tx">
-          <span class="ttl">{e.title || '(無題)'}</span>
-          <span class="lead">{e.lead ?? ''}</span>
-          <span class="dt">{fmtBlogStamp(e.at)}</span>
-        </span>
-      </a>
+        <a class="row-thumb" href={postHref(e.id)} onclick={(ev) => rowClick(ev, Number(e.id))}>
+          {#if e.thumbnail}
+            <!-- thumb = server-generated square crop; the full file is the
+                 fallback (e.g. --no-thumbs builds) and stays the lightbox src -->
+            <img
+              src={e.thumb ??
+                (info?.site
+                  ? `/media/${info.site}/blogs/${encodeURIComponent(key)}/blog/${e.thumbnail}`
+                  : `/media/blogs/${encodeURIComponent(key)}/blog/${e.thumbnail}`)}
+              loading="lazy"
+              alt=""
+              draggable="false"
+            />
+          {:else}
+            <div class="ph"></div>
+          {/if}
+        </a>
+        <a class="row-text" href={postHref(e.id)} onclick={(ev) => rowClick(ev, Number(e.id))}>
+          <span class="tx">
+            <span class="ttl">{e.title || '(無題)'}</span>
+            <span class="lead">{e.lead ?? ''}</span>
+            <span class="dt">{fmtBlogStamp(e.at)}</span>
+          </span>
+        </a>
+      </div>
     {/each}
     <BlogPager bind:page={ui.blogPage} {pages} {colW} />
   {/if}
   </div>
 </div>
+
+{#if sel.size > 0}
+  <!-- the selection action bar: sits above the tab bar like the gallery's
+       voice player; Esc or ✕ leaves selection without touching anything -->
+  <div class="sel-bar" role="toolbar" aria-label="selection actions">
+    <span class="sel-count">{sel.size} selected</span>
+    <button class="sel-btn" onclick={togglePageSel}>
+      {pageAllSelected ? 'Unselect page' : 'Select page'}
+    </button>
+    <button class="sel-btn primary" onclick={() => markSel(true)}>Mark read</button>
+    <button class="sel-btn" onclick={() => markSel(false)}>Mark unread</button>
+    <button class="sel-x" aria-label="cancel selection" onclick={clearSel}>
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+  </div>
+{/if}
+
+{#if ctx}
+  <!-- desktop right-click menu: flip one post without entering selection -->
+  <div
+    class="row-ctx"
+    role="menu"
+    style:left="{ctx.x}px"
+    style:top="{ctx.y}px"
+  >
+    <button role="menuitem" onclick={ctxMark}>
+      <span>{isBlogRead(key, ctx.id) ? 'Mark unread' : 'Mark read'}</span>
+    </button>
+    <button role="menuitem" onclick={ctxSelect}>
+      <span>Select</span>
+    </button>
+  </div>
+{/if}
