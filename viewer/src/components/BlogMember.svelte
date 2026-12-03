@@ -205,10 +205,14 @@
   let dragRaf = 0
   /* manual pan (Gecko only — see the scroll branch of gestureMove): the
      prevented touchstart means the native pan never latches, so the app
-     scrolls the screen from pointermove deltas, with a fling on release */
+     scrolls the screen from pointermove deltas, with a fling on release.
+     The fling velocity is the classic windowed estimate — the span between
+     now and the sample ~90ms back — an EMA lags the finger and starts the
+     fling weaker than the flick was. */
   let panY: number | null = null
   let panT = 0
-  let panVel = 0 // px/ms, smoothed — sign matches scrollTop delta
+  let panRefY = 0
+  let panRefT = 0
   let flingV = 0
   let flingT = 0
   let flingRaf = 0
@@ -290,7 +294,6 @@
     gestureArmed = false
     pressId = -1
     panY = null
-    panVel = 0
     document.removeEventListener('pointermove', gestureMove)
     document.removeEventListener('pointerup', gestureUp)
     document.removeEventListener('pointercancel', gestureUp)
@@ -320,11 +323,25 @@
     /* pan mode first: once the gesture became a manual pan, every move
        scrolls the screen and nothing else runs */
     if (panY != null) {
-      if (screen) screen.scrollTop -= e.clientY - panY
-      const dt = Math.max(1, e.timeStamp - panT)
-      panVel = 0.75 * panVel + 0.25 * (-(e.clientY - panY) / dt)
-      panY = e.clientY
-      panT = e.timeStamp
+      if (screen) {
+        /* coalesced events: Firefox batches pointermoves under main-thread
+           load — applying only the last one loses samples and stutters */
+        const moves =
+          typeof e.getCoalescedEvents === 'function' && e.getCoalescedEvents().length
+            ? e.getCoalescedEvents()
+            : [e]
+        for (const m of moves) {
+          screen.scrollTop -= m.clientY - panY
+          panY = m.clientY
+        }
+      }
+      /* windowed velocity: age out the reference sample every ~90ms, so the
+         release reads the finger's speed right up to the lift (native
+         flings estimate over ~100ms) — and a paused finger releases at 0 */
+      if (e.timeStamp - panRefT > 90) {
+        panRefY = e.clientY
+        panRefT = e.timeStamp
+      }
       return
     }
     if (dy > 0 && (screen?.scrollTop ?? 0) <= 0) {
@@ -343,7 +360,8 @@
       }
       panY = e.clientY
       panT = e.timeStamp
-      panVel = 0
+      panRefY = e.clientY
+      panRefT = e.timeStamp
     } else {
       disarmGesture()
     }
@@ -354,12 +372,16 @@
       endDrag()
     } else {
       const wasPan = panY != null
-      const v = panVel
+      /* release velocity: the span between the ~90ms-old reference sample
+         and the lift, px per ms; a finger that paused releases at ~0 */
+      const v = wasPan
+        ? -(e.clientY - panRefY) / Math.max(1, e.timeStamp - panRefT)
+        : 0
       disarmGesture()
       /* release a pan with the finger's velocity — the fling keeps the
          manual pan feeling native */
       if (isGecko && wasPan) {
-        if (Math.abs(v) > 0.25) {
+        if (Math.abs(v) > 0.08) {
           flingV = v
           flingT = 0
           flingRaf = requestAnimationFrame(flingStep)
