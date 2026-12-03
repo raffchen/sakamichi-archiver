@@ -403,6 +403,65 @@ describe('aggregate stats', () => {
   })
 })
 
+describe('oldest-unread jump', () => {
+  /* fake the ?order=asc pages: ascending id order, `limit` per page */
+  const pages = (ids: number[], limit: number) => {
+    let calls = 0
+    const fetchPage = async (offset: number, l: number) => {
+      calls++
+      return ids.slice(offset, offset + l).map((id) => ({ id: String(id) })) // the wire carries strings
+    }
+    return { fetchPage, calls: () => calls }
+  }
+
+  it('returns the first unread with its index across the page walk', async () => {
+    const p = pages([1, 2, 3, 4, 5], 2)
+    br.markBlogRead('a', 1)
+    br.markBlogRead('a', 2)
+    await expect(br.findOldestUnreadBlogPost('a', p.fetchPage, 2)).resolves.toEqual({
+      id: '3',
+      index: 2,
+    })
+  })
+
+  it('a read prefix spanning pages only costs the pages it covers', async () => {
+    const p = pages([...Array.from({ length: 400 }, (_, i) => i + 1), 401], 200)
+    for (let i = 1; i <= 400; i++) br.markBlogRead('a', i)
+    await expect(br.findOldestUnreadBlogPost('a', p.fetchPage, 200)).resolves.toEqual({
+      id: '401',
+      index: 400,
+    })
+    expect(p.calls()).toBe(3) // two full read pages, then the hit's page
+  })
+
+  it('an in-progress post is still the target (progress is not read)', async () => {
+    const p = pages([1, 2, 3], 2)
+    br.markBlogRead('a', 1)
+    br.setBlogProgress('a', 2, 40) // mid-read — but not in the read set
+    await expect(br.findOldestUnreadBlogPost('a', p.fetchPage, 2)).resolves.toEqual({
+      id: '2',
+      index: 1,
+    })
+  })
+
+  it('wildcard members target only their unread exceptions', async () => {
+    const p = pages([1, 2, 3, 4, 5], 200)
+    br.markAllBlogRead('a')
+    br.markBlogUnread('a', 4)
+    await expect(br.findOldestUnreadBlogPost('a', p.fetchPage, 200)).resolves.toEqual({
+      id: '4',
+      index: 3,
+    })
+  })
+
+  it('everything read resolves null and never fetches past the last page', async () => {
+    const p = pages([1, 2, 3, 4], 3)
+    br.markAllBlogRead('a')
+    await expect(br.findOldestUnreadBlogPost('a', p.fetchPage, 3)).resolves.toBeNull()
+    expect(p.calls()).toBe(2) // full page + the 1-entry tail
+  })
+})
+
 describe('persistence', () => {
   it('state survives a simulated reload (fresh module import from storage)', async () => {
     br.setBlogProgress('山川_宇衣', 102301, 55) // still pending its debounced write…

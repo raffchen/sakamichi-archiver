@@ -16,6 +16,7 @@
     blogProgress,
     blogReadCount,
     blogUnreadCount,
+    findOldestUnreadBlogPost,
     isBlogRead,
     markAllBlogRead,
     markBlogRead,
@@ -67,6 +68,68 @@
   function markAll() {
     if (confirm(`Mark all ${total} of ${memberName}'s posts as read?`)) markAllBlogRead(key)
   }
+
+  /* ---- first-unread jump ----
+     "First unread" walks the member's list oldest-first until it hits a
+     post the user hasn't read — the OLDEST unread, wherever it sits: read
+     streaks, mark-all wildcards, and in-progress chips on newer posts don't
+     move the target (in-progress posts aren't in the read set, so a
+     half-read post still wins if it's the oldest one). The hit's position
+     is in ASCENDING order, so the jump flips the list's sort to
+     oldest-first — a view adjustment Back skips, like the ⇅ toggle — and
+     lands on the page holding the post; the fetch effect then loads that
+     page and the row is scrolled into view and flashed (jumpFlash below). */
+  let jumpBusy = $state(false)
+  let jumpToken = 0 // a second click or a member leave invalidates the walk
+  let jumpTarget = $state<number | null>(null) // post id to scroll to + flash
+  let jumpFlash = $state<number | null>(null)
+
+  async function jumpToOldestUnread() {
+    if (jumpBusy || !total) return
+    const token = ++jumpToken
+    jumpBusy = true
+    try {
+      const hit = await findOldestUnreadBlogPost(key, (offset, limit) =>
+        fetch(
+          `/api/blog/${encodeURIComponent(key)}?order=asc&limit=${limit}&offset=${offset}`,
+        ).then((r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`)
+          return r.json() as Promise<{ entries: BlogEntry[] }>
+        }).then((d) => d.entries),
+      )
+      if (token !== jumpToken) return // superseded while walking
+      if (!hit) return // everything read since the strip was drawn
+      if (ui.blogMemberSort !== 'oldest') markBlogHashReplace()
+      ui.blogMemberSort = 'oldest'
+      ui.blogPage = Math.floor(hit.index / PER_PAGE) + 1
+      jumpTarget = Number(hit.id)
+      /* if the target never lands on screen (post deleted server-side,
+         fetch failure on the jumped-to page), stop holding a scroll target */
+      setTimeout(() => {
+        if (jumpTarget === Number(hit.id)) jumpTarget = null
+      }, 10_000)
+    } catch (e) {
+      console.error('first-unread walk failed:', e)
+    } finally {
+      if (token === jumpToken) jumpBusy = false
+    }
+  }
+
+  /* when the target's page is on screen, scroll the row into view and flash
+     it — watching `entries` covers both the already-loaded page and the
+     fetch the sort/page change just triggered */
+  $effect(() => {
+    const t = jumpTarget
+    if (t == null || !entries || !entries.some((e) => Number(e.id) === t)) return
+    jumpTarget = null
+    requestAnimationFrame(() =>
+      screen?.querySelector(`[data-id="${t}"]`)?.scrollIntoView({ block: 'center' }),
+    )
+    jumpFlash = t
+    setTimeout(() => {
+      if (jumpFlash === t) jumpFlash = null
+    }, 2000)
+  })
 
   /* ---- selection mode (mobile long-press ⇄ desktop checkbox) ----------
      One selection state, two entries: LONG-PRESS a row (touch, the app
@@ -745,6 +808,9 @@
       {#if unreadCount > 0}{unreadCount} unread ·{/if} {readCount}/{total} read
     </span>
     {#if unreadCount > 0}
+      <button class="mark-all" disabled={jumpBusy} onclick={jumpToOldestUnread}>
+        {jumpBusy ? 'Looking…' : 'First unread'}
+      </button>
       <button class="mark-all" onclick={markAll}>Mark all read</button>
     {/if}
   </div>
@@ -774,9 +840,11 @@
         class="blog-post-row"
         role="presentation"
         data-i={i}
+        data-id={Number(e.id)}
         class:sel={sel.has(Number(e.id))}
         class:range={inPreview(i)}
         class:unread={!isBlogRead(key, e.id)}
+        class:flash={jumpFlash === Number(e.id)}
         onpointerenter={() => (hoverIdx = i)}
         onpointerleave={() => hoverIdx === i && (hoverIdx = null)}
         onpointerdown={(ev) => pressStart(ev, Number(e.id))}

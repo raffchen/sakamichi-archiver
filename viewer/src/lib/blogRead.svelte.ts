@@ -192,6 +192,30 @@ export const blogReadCount = (key: string, total: number): number =>
 export const blogUnreadCount = (key: string, total: number): number =>
   Math.max(0, total - blogReadCount(key, total))
 
+/* ---------- oldest-unread jump ----------
+
+   Walk a member's list OLDEST-first (the /api/blog/<key> file order, served
+   by ?order=asc) in pages and stop at the first post that isn't read. The
+   target is the oldest unread wherever it sits: a fully-read streak (or a
+   mark-all, or newer posts wearing in-progress chips) further up the
+   archive doesn't move it — in-progress posts aren't in the read set, so
+   they read as unread and remain valid targets. Read state is local
+   (this module's maps), so the walk is pure network reads. Returns the
+   hit's id and its 0-based position in the ascending order (the caller
+   derives the page from it), or null when everything is read. */
+export async function findOldestUnreadBlogPost(
+  key: string,
+  fetchPage: (offset: number, limit: number) => Promise<{ id: number | string }[]>,
+  limit = 200,
+): Promise<{ id: number | string; index: number } | null> {
+  for (let offset = 0; ; offset += limit) {
+    const entries = await fetchPage(offset, limit)
+    for (let i = 0; i < entries.length; i++)
+      if (!isBlogRead(key, entries[i].id)) return { id: entries[i].id, index: offset + i }
+    if (entries.length < limit) return null
+  }
+}
+
 /* aggregate progress across members (BlogMemberInfo rows) — the directory
    strip's "read / total" */
 export function blogReadStats(members: { key: string; count: number }[]): {

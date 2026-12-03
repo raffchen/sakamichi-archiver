@@ -2066,6 +2066,10 @@ a.row-text,
 .blog-count-strip .mark-all:hover {
   border-color: var(--accent);
 }
+.blog-count-strip .mark-all:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
 .blog-progress-strip {
   text-align: center;
 }
@@ -2127,6 +2131,20 @@ a.row-text,
   outline: 2px solid var(--accent);
   outline-offset: -2px;
   background: color-mix(in srgb, var(--accent) 7%, var(--bubble));
+}
+
+/* the first-unread jump: the landed row flashes the same accent ring+wash
+   the selection ring uses, fading out — the arrival is visible even when
+   the page scrolled in from a different screen position */
+.blog-post-row.flash {
+  animation: row-flash 2s ease-out;
+}
+@keyframes row-flash {
+  0%, 35% {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+    background: color-mix(in srgb, var(--accent) 7%, var(--bubble));
+  }
 }
 
 /* the selection action bar — floats OVER the list's bottom edge (mail-app
