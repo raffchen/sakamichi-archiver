@@ -102,6 +102,18 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true, // browse from a phone on the LAN
+    /* dev has no /api of its own — proxy to the docker viewer (up -d viewer)
+       so API-backed views (blog member list) work while iterating on UI.
+       changeOrigin + no keep-alive on the agent: without it Firefox saw
+       intermittent truncated responses (Content-Length > body) when the
+       proxy reused a socket the container had just closed. */
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:8080',
+        changeOrigin: true,
+        agent: new (require('http').Agent)({ keepAlive: false, maxSockets: 16 }),
+      },
+    },
     fs: { allow: ['..'] },
   },
   build: { outDir: 'dist', emptyOutDir: true },

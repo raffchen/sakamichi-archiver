@@ -25,6 +25,7 @@
   import BlogPager from './BlogPager.svelte'
   import { fmtBlogStamp } from '../lib/format'
   import { icon } from '../lib/icons'
+  import { onDestroy } from 'svelte'
 
   let { archive }: { archive: Archive } = $props()
 
@@ -202,8 +203,21 @@
   let dragX = 0
   let dragY = 0
   let dragRaf = 0
+  /* Any touch STARTING on the list (rows, gaps, header chrome) arms the
+     guard; only touches starting on a row also start the long-press timer.
+     This closes the gap-start hole: a pull-down beginning between rows used
+     to be fully native and free to fire pull-to-refresh. */
+  function areaPress(e: PointerEvent) {
+    if (gestureArmed) return // one gesture at a time — a second finger is ignored
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    if ((e.target as HTMLElement).closest('input, button')) return
+    pressX = e.clientX
+    pressY = e.clientY
+    pressId = e.pointerId
+    armGesture() // no timer: a gap press can never enter selection mode
+  }
   function pressStart(e: PointerEvent, id: number) {
-    if (dragSel) return // one brush at a time — ignore a second finger
+    if (gestureArmed) return // one gesture at a time — ignore a second finger
     if (e.pointerType === 'mouse' && e.button !== 0) return
     if ((e.target as HTMLElement).closest('input, button')) return
     pressX = e.clientX
@@ -243,6 +257,7 @@
   function disarmGesture() {
     if (!gestureArmed) return
     gestureArmed = false
+    pressId = -1
     document.removeEventListener('pointermove', gestureMove)
     document.removeEventListener('pointerup', gestureUp)
     document.removeEventListener('pointercancel', gestureUp)
@@ -258,9 +273,23 @@
       dragX = e.clientX
       dragY = e.clientY
       pickAt(dragX, dragY)
-    } else if (pressTimer && Math.hypot(e.clientX - pressX, e.clientY - pressY) > 12) {
-      /* early drag before the fire — release the gesture to the browser
-         wholesale (containment included) so it can pan normally */
+      return
+    }
+    /* pending phase: the moment the finger travels past the long-press
+       tolerance, decide who owns the rest of the gesture. Pulling DOWN
+       while the list is at the top edge has nothing to scroll — its only
+       native effect is pull-to-refresh — so the touch stays consumed until
+       the finger lifts. Anything else (dragging up to scroll, any drag
+       once scrolled) releases the gesture wholesale so normal panning
+       resumes from the next unconsumed move. */
+    if (Math.hypot(e.clientX - pressX, e.clientY - pressY) <= 12) return
+    const dy = e.clientY - pressY
+    if (dy > 0 && (screen?.scrollTop ?? 0) <= 0) {
+      if (pressTimer) {
+        clearTimeout(pressTimer)
+        pressTimer = null
+      }
+    } else {
       disarmGesture()
     }
   }
@@ -270,11 +299,51 @@
       endDrag()
     } else {
       disarmGesture()
+      /* a prevented touchstart never gets its synthesized click (that's the
+         deal GeckoView drives — see touchStartBlock) — so a tap that never
+         left the long-press tolerance clicks the anchor under the finger
+         here, exactly what the suppressed native click would have done.
+         pointercancel is the browser taking the gesture, not a tap. */
+      if (
+        isGecko &&
+        e.type === 'pointerup' &&
+        Math.hypot(e.clientX - pressX, e.clientY - pressY) <= 12
+      ) {
+        const el = document
+          .elementsFromPoint(pressX, pressY)
+          .find(
+            (n) => n instanceof HTMLElement && n.closest('a.row-thumb, a.row-text'),
+          ) as HTMLAnchorElement | null
+        el?.click()
+      }
     }
   }
   function touchBlock(ev: TouchEvent) {
     if (gestureArmed) ev.preventDefault()
   }
+  /* GeckoView (Firefox for Android) claims a held touch for its native
+     long-press right around the time the app's own 500ms timer fires: it
+     fires contextmenu, then the ENTIRE touch stream goes silent — no
+     pointermove, no touchmove, not even pointercancel — so the brush never
+     sees a move, and whatever drag remains is native: a downward pull at
+     the top edge fires pull-to-refresh and the reload wipes the selection.
+     preventDefault() on touchstart is the one lever that keeps the gesture
+     page-owned: no native long-press, no PTR, and every pointermove keeps
+     flowing (verified on Firefox 160 Android). The price is the synthesized
+     click, so gestureUp re-clicks the anchor for taps. Gated to Gecko —
+     Chrome/WebView never steal the stream this way (they send
+     pointercancel instead, which the gesture already handles), so their
+     native clicks stay untouched. */
+  const isGecko = typeof navigator !== 'undefined' && /firefox/i.test(navigator.userAgent)
+  function touchStartBlock(ev: TouchEvent) {
+    if (!isGecko) return
+    const t = ev.target as HTMLElement
+    if (!t.closest?.('.blog-post-row')) return // gaps, pager, header stay native
+    if (t.closest('input, button')) return // the checkbox keeps its own click
+    ev.preventDefault()
+  }
+  document.addEventListener('touchstart', touchStartBlock, { passive: false })
+  onDestroy(() => document.removeEventListener('touchstart', touchStartBlock))
   /* 20ms reads as a tick everywhere (10 was borderline inaudible); Firefox
      for Android has been seen to drop a timer-context vibration that Chrome
      honors, so a failed call retries once shortly after */
@@ -352,7 +421,14 @@
      Coarse pointers are excluded — their long-press fires contextmenu too,
      and selection already owns that gesture. */
   let ctx = $state<{ x: number; y: number; id: number } | null>(null)
-  const coarsePointer = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+  /* Firefox for Android matches neither (pointer: coarse) nor (pointer:
+     fine) — it reports the touch device as neither, which made rowCtx open
+     the DESKTOP menu on a touch long-press (Chrome reports coarse=true).
+     A device whose primary pointer is not fine but has touch is coarse. */
+  const coarsePointer =
+    typeof matchMedia === 'function' &&
+    (matchMedia('(pointer: coarse)').matches ||
+      (!matchMedia('(pointer: fine)').matches && navigator.maxTouchPoints > 0))
   function rowCtx(e: MouseEvent, id: number) {
     e.preventDefault() // touch long-press: selection owns it; desktop: our menu
     if (coarsePointer) return
