@@ -1976,18 +1976,6 @@ a.row-text,
   background: var(--accent);
   transition: width 0.15s linear;
 }
-/* the manual read/unread toggle in the post header: one ✓ throughout —
-   header-foreground white while unread, the site's head-accent once read.
-   Nothing else, no disc or shadow. */
-.head .rd-toggle svg {
-  color: var(--head-fg);
-  opacity: 1;
-}
-.head .rd-toggle.on svg {
-  color: var(--head-accent, #b538e0);
-  opacity: 1;
-}
-
 /* unread dot + in-progress % chip, shared by member-list rows, feed rows
    and blog search hits. Dot = not started; chip = part-read (scroll depth
    %). The dot is a painted circle, not an icon font, so it scales cleanly. */

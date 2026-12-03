@@ -11,7 +11,6 @@
     blogProgress,
     isBlogRead,
     markBlogRead,
-    markBlogUnread,
     setBlogProgress,
     READ_PCT,
   } from '../lib/blogRead.svelte'
@@ -32,8 +31,8 @@
      An unread post reads when its scroll depth reaches READ_PCT (95%) — or
      immediately when it can't scroll at all (short posts, metadata-only
      backfill entries with empty bodies). Below that, the depth is recorded
-     so reopening resumes where you left off; the manual header toggle
-     overrides either way. Read posts stop tracking entirely. */
+     so reopening resumes where you left off. Manual marking lives in the
+     member list (long-press selection bar). Read posts stop tracking. */
   const isRead = $derived(isBlogRead(key, postId))
   let barPct = $state<number | null>(null) // live progress-bar width, null = hidden
   let resumePct: number | null = null // the depth this open is resuming to
@@ -106,11 +105,6 @@
       scrollRaf = 0
     }
   })
-
-  function toggleRead() {
-    if (isBlogRead(key, postId)) markBlogUnread(key, postId)
-    else markBlogRead(key, postId)
-  }
 
   /* the post footer's prev/next come from the detail response itself —
      the member list is paginated (25/page), so a post view can't chain
@@ -197,20 +191,8 @@
   <h1>
     <a class="head-name" href={`#/blog/${encodeURIComponent(key)}`}>{entry?.creator ?? ''}</a>
   </h1>
-  <!-- read/unread toggle: one ✓ throughout — white while unread, the
-       site's head-accent once read. Auto-marking happens at 95% scroll
-       depth; this is the manual override either way. -->
-  <button
-    class="ic rd-toggle"
-    class:on={isRead}
-    aria-label={isRead ? 'mark unread / 未読にする' : 'mark read / 既読にする'}
-    title={isRead ? 'mark unread' : 'mark read'}
-    onclick={toggleRead}
-  >
-    {@html icon('check')}
-  </button>
-  <!-- dark-mode toggle in the trailing slot — keeps the title centered, and
-       the theme is reachable on every blog screen -->
+  <!-- read/unread marking lives in the member list's long-press selection
+       bar — the post header carries only the theme toggle -->
   <button
     class="ic"
     aria-label={ui.theme === 'dark' ? 'ライトモード / light mode' : 'ダークモード / dark mode'}
@@ -222,7 +204,8 @@
 
 <!-- reading progress: thin accent bar under the header. It stays after the
      post reads — read posts render it full-width in the same accent color
-     (the ✓ toggle carries the state; the bar carries the depth) -->
+     (the unread dot / % chip in the lists carries the state; the bar
+     carries the depth) -->
 <div class="bp-progress" aria-hidden="true">
   <div class="bp-progress-fill" style:width={`${isRead ? 100 : (barPct ?? 0)}%`}></div>
 </div>
