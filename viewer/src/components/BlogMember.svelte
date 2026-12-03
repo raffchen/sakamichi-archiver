@@ -216,21 +216,29 @@
   let flingV = 0
   let flingT = 0
   let flingRaf = 0
+  /* constant deceleration, Android OverScroller-style: fling distance
+     grows with the SQUARE of the release velocity — heavy flicks travel
+     many screens while light ones settle within a row — instead of the
+     exponential decay tried first, where distance was linear in velocity
+     (v0 × 200px) and even a heavy flick died within a couple of rows */
+  const FLING_DECEL = 0.004 // px/ms²
+  const FLING_MAX_V = 8 // px/ms — cap for the release read
   function flingStep(t: number) {
     flingRaf = 0
     const dt = flingT ? Math.min(64, t - flingT) : 16
     flingT = t
-    if (!screen || Math.abs(flingV) < 0.02) {
-      flingV = 0
-      return
-    }
+    if (!screen || flingV === 0) return
     const before = screen.scrollTop
-    screen.scrollTop += flingV * dt
-    if (screen.scrollTop === before) {
-      flingV = 0 // hit the top or bottom — stop dead
-      return
-    }
-    flingV *= Math.pow(0.995, dt)
+    /* distance covered while decelerating this frame: v·dt − ½·a·dt² */
+    const dv = FLING_DECEL * dt
+    const step =
+      Math.abs(flingV) <= dv
+        ? (flingV * dt) / 2
+        : (flingV - Math.sign(flingV) * (dv / 2)) * dt
+    screen.scrollTop += step
+    /* clamp at the zero crossing, don't pass it */
+    flingV = Math.abs(flingV) <= dv ? 0 : flingV - Math.sign(flingV) * dv
+    if (screen.scrollTop === before || flingV === 0) return
     flingRaf = requestAnimationFrame(flingStep)
   }
   /* Any touch STARTING on the list (rows, gaps, header chrome) arms the
@@ -382,7 +390,7 @@
          manual pan feeling native */
       if (isGecko && wasPan) {
         if (Math.abs(v) > 0.08) {
-          flingV = v
+          flingV = Math.max(-FLING_MAX_V, Math.min(FLING_MAX_V, v))
           flingT = 0
           flingRaf = requestAnimationFrame(flingStep)
         }
