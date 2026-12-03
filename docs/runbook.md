@@ -227,6 +227,34 @@ new posts instead of the whole archive, which was ~10 min of ffmpeg per boot).
   `sakamichiarchive-syncer-run-*` container — `docker logs -f` it.
 - **Viewer health**: `curl -fsS http://172.17.0.1:8484/api/health` from the
   server; `GET /api/version` for the index build stamp.
+- **Firefox for Android gestures** (touch gestures, pull-to-refresh,
+  vibration): desktop Chrome/CDP cannot reproduce GeckoView's async pan/zoom
+  behavior — desktop Firefox rides the same event pipeline but has no APZ/PTR,
+  so Android-level verdicts need the emulator. Tooling lives outside the repo
+  in `~/tools`:
+  - `~/tools/fx-gesture/` — Firefox 161 desktop tarball + geckodriver 0.35 +
+    `selenium-webdriver`. `node gesture-test.js` drives desktop Firefox with
+    `dom.w3c_touch_events.enabled=1` (real input pipeline, quick event-flow
+    checks); `chrome-test.mjs` is the Windows-Chrome CDP equivalent.
+  - `~/tools/android/` — Android SDK (cmdline-tools, platform-tools,
+    emulator, android-34 google_apis x86_64) + AVD `fxtest` + Fenix 161.0.1
+    x86_64 APK installed. `/dev/kvm` needs the user in the `kvm` group
+    (`sudo usermod -aG kvm $USER`, then restart the WSL session).
+  - Boot: `emulator -avd fxtest -no-window -no-audio -gpu swiftshader_indirect
+    -no-boot-anim -no-snapshot &` (ANDROID_HOME/SDK_ROOT at `~/tools/android/sdk`),
+    wait for `adb shell getprop sys.boot_completed` = 1. The viewer is reachable
+    from the emulator at `http://<WSL-eth0-IP>:8080` — NOT `10.0.2.2` (docker's
+    published port is on the WSL interfaces, not the emulator's host loopback).
+  - Test: `node android-test.js brush|ptr http://<ip>:8080` — geckodriver drives
+    the real Fenix app (`androidPackage: org.mozilla.firefox`), W3C touch actions
+    through Marionette reach GeckoView's real gesture pipeline. `brush` asserts
+    long-press + drag-select; `ptr` asserts a top-of-list pull-down does NOT
+    reload the page (a reload wipes `window.__ev`, which is the detector).
+  - Known platform facts (measured on Fenix 161): `navigator.vibrate` is
+    **undefined** in Firefox for Android — haptics cannot work there, no web
+    fallback exists; and style mutations (`touch-action`, `overscroll-behavior`)
+    made during `pointerdown` dispatch break GeckoView gestures entirely —
+    gesture blocking must ride touchmove `preventDefault()` only.
 
 ## 7. Open items at time of writing
 

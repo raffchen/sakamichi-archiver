@@ -197,28 +197,6 @@
   let pressId = -1
   let gestureArmed = false
   let suppressClick = false
-  /* Gesture containment, scoped to a row press's lifetime. Firefox for
-     Android drives pull-to-refresh from the ROOT scroller and ignores
-     .screen-level containment there, so while a press is pending or the
-     brush is active the root (html/body) is contained too and .screen gets
-     touch-action: none. All of it is restored the moment the gesture ends —
-     app.css deliberately keeps PTR native everywhere else (see the .screen
-     rule: global contain was found to break pinch-zoom panning). The values
-     are read when the gesture initializes (after our pointerdown handler
-     runs), so arming here is in time for both engines. */
-  function setGestureContain(on: boolean) {
-    if (on) {
-      screen?.style.setProperty('overscroll-behavior-y', 'contain')
-      screen?.style.setProperty('touch-action', 'none')
-      document.documentElement.style.setProperty('overscroll-behavior-y', 'contain')
-      document.body?.style.setProperty('overscroll-behavior-y', 'contain')
-    } else {
-      screen?.style.removeProperty('overscroll-behavior-y')
-      screen?.style.removeProperty('touch-action')
-      document.documentElement.style.removeProperty('overscroll-behavior-y')
-      document.body?.style.removeProperty('overscroll-behavior-y')
-    }
-  }
   let dragSel = false
   let lastDragIdx: number | null = null
   let dragX = 0
@@ -252,7 +230,6 @@
   function armGesture() {
     if (gestureArmed) return
     gestureArmed = true
-    setGestureContain(true)
     document.addEventListener('pointermove', gestureMove)
     document.addEventListener('pointerup', gestureUp)
     document.addEventListener('pointercancel', gestureUp)
@@ -266,7 +243,6 @@
   function disarmGesture() {
     if (!gestureArmed) return
     gestureArmed = false
-    setGestureContain(false)
     document.removeEventListener('pointermove', gestureMove)
     document.removeEventListener('pointerup', gestureUp)
     document.removeEventListener('pointercancel', gestureUp)
