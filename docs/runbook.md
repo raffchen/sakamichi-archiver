@@ -444,6 +444,11 @@ Chrome's native scroll is measurable on the emulator:
   release velocity the browser sees is far lower than the drag —
   cross-browser total-distance comparisons hold, absolute release-
   velocity calibration doesn't; final feel-tuning needs a real phone.
+- Release-velocity parity: Firefox must read the stream's PEAK windowed
+  velocity (Chrome's tracker does), not the last-90ms span — on
+  decelerating releases the tail reads ~40% low and Firefox needed a
+  visibly harder flick for the same carry. The peak read matches
+  Chrome's carry per input (2726 vs 2760px on the same hard swipe).
 - What the session 2026-12 measured: Chrome's native fling fits
   exponential decay whose time constant grows with velocity —
   `τ(v) = 360ms + 75ms·v` (FLING_TAU0/FLING_TAU_V): a 0.5px/ms release
