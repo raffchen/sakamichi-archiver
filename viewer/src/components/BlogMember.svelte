@@ -213,6 +213,8 @@
   let panT = 0
   let panRefY = 0
   let panRefT = 0
+  let panPeakV = 0
+  let panLastT = 0
   let flingV = 0
   let flingT = 0
   let flingRaf = 0
@@ -376,6 +378,16 @@
         panRefY = e.clientY
         panRefT = e.timeStamp
       }
+      /* the fling rides the PEAK windowed velocity, not the last span:
+         Chrome's tracker reads the stream's peak (~1.7x our tail read on
+         eased injections — measured via measure-fling), so tail-read
+         velocities made Firefox need a visibly harder flick for the same
+         carry. A pause > 250ms resets the peak — a stopped finger still
+         releases at zero. */
+      if (e.timeStamp - panLastT > 250) panPeakV = 0
+      const vInst = -(e.clientY - panRefY) / Math.max(1, e.timeStamp - panRefT)
+      if (Math.abs(vInst) > Math.abs(panPeakV)) panPeakV = vInst
+      panLastT = e.timeStamp
       return
     }
     if (dy > 0 && (screen?.scrollTop ?? 0) <= 0) {
@@ -396,6 +408,8 @@
       panT = e.timeStamp
       panRefY = e.clientY
       panRefT = e.timeStamp
+      panPeakV = 0
+      panLastT = e.timeStamp
       if (TRACE && screen) traceSc0 = screen.scrollTop
     } else {
       disarmGesture()
@@ -407,11 +421,9 @@
       endDrag()
     } else {
       const wasPan = panY != null
-      /* release velocity: the span between the ~90ms-old reference sample
-         and the lift, px per ms; a finger that paused releases at ~0 */
-      const v = wasPan
-        ? -(e.clientY - panRefY) / Math.max(1, e.timeStamp - panRefT)
-        : 0
+      /* release velocity: the gesture's peak windowed read (see
+         gestureMove) — a finger that paused releases at ~0 */
+      const v = wasPan ? panPeakV : 0
       disarmGesture()
       /* release a pan with the finger's velocity — the fling keeps the
          manual pan feeling native */
