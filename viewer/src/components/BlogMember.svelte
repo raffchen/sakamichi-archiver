@@ -82,6 +82,9 @@
   let sel = $state<Set<number>>(new Set())
   let lastSelIdx = $state<number | null>(null) // shift-range anchor (per page's order)
   const selMode = $derived(sel.size > 0)
+  /* a drag (or its listeners) must not outlive the component — leaving the
+     member mid-brush tears the gesture down with it */
+  $effect(() => () => endDrag())
   /* hover feedback in selection mode: the hovered row gets a faint wash, and
      while SHIFT is held every row between the anchor and the hovered one
      shows the range a shift-click would select (a pure preview — nothing is
@@ -177,12 +180,34 @@
      pressed row added (never deselects — an accidental hold must not undo).
      The click that follows a fired long-press is swallowed, so the anchors
      under the finger don't navigate. pointercancel (the browser taking the
-     gesture for a scroll) and pointerup both disarm the timer. */
+     gesture for a scroll) and pointerup both disarm the timer.
+
+     After the long-press fires, the finger becomes a selection BRUSH: every
+     row it crosses is added (fast flicks select the rows in between), page
+     scrolling is blocked for the rest of the gesture, and an rAF loop
+     auto-scrolls the list when the finger rides within ~72px of the
+     screen's top/bottom edge — rows passing under the stationary finger
+     keep getting picked up, so a whole year can be swept in one hold.
+     Touch pointers are implicitly captured to the pressed row, so the row's
+     own pointermove keeps receiving the drag; for a mouse the same handlers
+     fire per-row under the cursor. Brushing is add-only, like the row
+     shift-click. */
   let pressTimer: ReturnType<typeof setTimeout> | null = null
   let pressX = 0
   let pressY = 0
   let suppressClick = false
+  let dragSel = false
+  let lastDragIdx: number | null = null
+  let dragX = 0
+  let dragY = 0
+  let dragRaf = 0
+  /* a non-passive touchmove blocker is what actually stops the page from
+     scrolling mid-gesture (pointer capture alone doesn't do that) */
+  const blockScroll = (ev: TouchEvent) => {
+    if (dragSel) ev.preventDefault()
+  }
   function pressStart(e: PointerEvent, id: number) {
+    if (dragSel) return // one brush at a time — ignore a second finger
     if (e.pointerType === 'mouse' && e.button !== 0) return
     if ((e.target as HTMLElement).closest('input, button')) return
     pressX = e.clientX
@@ -191,19 +216,100 @@
     pressTimer = setTimeout(() => {
       pressTimer = null
       suppressClick = true
+      dragSel = true
+      lastDragIdx = null
+      dragX = pressX // the brush starts at the finger, not at (0,0)
+      dragY = pressY
       if (!sel.has(id)) sel = new Set([...sel, id])
+      navigator.vibrate?.(10) // haptic tick where the platform has one
+      /* the drag is owned at DOCUMENT level: the finger/cursor can cross
+         non-row elements (the pager, the scrollbar band) and must keep
+         brushing — and its release must always reach endDrag, or the
+         autoscroll loop would outlive the gesture */
+      document.addEventListener('pointermove', dragMove)
+      document.addEventListener('pointerup', dragEnd)
+      document.addEventListener('pointercancel', dragEnd)
+      document.addEventListener('touchmove', blockScroll, { passive: false })
+      dragRaf = requestAnimationFrame(dragStep)
     }, 500)
   }
   function pressMove(e: PointerEvent) {
+    /* pre-fire only: an active drag is tracked by the document-level
+       dragMove (the finger may be over the pager, not this row) */
+    if (dragSel) return
     if (pressTimer && Math.hypot(e.clientX - pressX, e.clientY - pressY) > 12) cancelPress()
   }
   function pressEnd() {
-    cancelPress()
+    cancelPress() // an active drag ends via the document-level dragEnd
+  }
+  function dragMove(e: PointerEvent) {
+    dragX = e.clientX
+    dragY = e.clientY
+    pickAt(dragX, dragY)
   }
   function cancelPress() {
     if (pressTimer) {
       clearTimeout(pressTimer)
       pressTimer = null
+    }
+  }
+  /* the row under the finger, then every row between it and the previous
+     pick — a fast flick must not skip rows */
+  function pickAt(x: number, y: number) {
+    /* elementsFromPoint (plural): the selection bar overlays the list's
+       bottom edge, so the finger's topmost element is often the BAR itself —
+       take the first stacked element that belongs to a row instead */
+    const el = document
+      .elementsFromPoint(x, y)
+      .find((n) => n instanceof HTMLElement && n.closest('.blog-post-row')) as HTMLElement | null
+    const row = el?.closest('.blog-post-row') as HTMLElement | null
+    if (!row || !entries) return
+    const i = Number(row.dataset.i)
+    if (!Number.isFinite(i)) return
+    const prev = lastDragIdx ?? i
+    const lo = Math.min(prev, i)
+    const hi = Math.max(prev, i)
+    const next = new Set(sel)
+    let changed = false
+    for (let k = lo; k <= hi; k++) {
+      const eid = Number(entries[k]?.id)
+      if (Number.isFinite(eid) && !next.has(eid)) {
+        next.add(eid)
+        changed = true
+      }
+    }
+    if (changed) sel = next
+    lastDragIdx = i
+  }
+  function dragStep() {
+    if (!dragSel) return
+    dragRaf = requestAnimationFrame(dragStep) // scheduled first — a throw below can't kill the loop
+    /* pick against the SETTLED layout of the previous frame: hit-testing in
+       the same task as a programmatic scroll races it (null/stale rows) */
+    pickAt(dragX, dragY)
+    const el = screen
+    if (el) {
+      const r = el.getBoundingClientRect()
+      const EDGE = 72
+      let dy = 0
+      if (dragY < r.top + EDGE) dy = -Math.min(14, Math.ceil((r.top + EDGE - dragY) / 5))
+      else if (dragY > r.bottom - EDGE) dy = Math.min(14, Math.ceil((dragY - (r.bottom - EDGE)) / 5))
+      if (dy) el.scrollTop += dy // rows slide under the finger; next frame picks them
+    }
+  }
+  function dragEnd() {
+    endDrag()
+  }
+  function endDrag() {
+    dragSel = false
+    lastDragIdx = null
+    document.removeEventListener('pointermove', dragMove)
+    document.removeEventListener('pointerup', dragEnd)
+    document.removeEventListener('pointercancel', dragEnd)
+    document.removeEventListener('touchmove', blockScroll)
+    if (dragRaf) {
+      cancelAnimationFrame(dragRaf)
+      dragRaf = 0
     }
   }
   function clickCapture(e: MouseEvent) {
@@ -388,6 +494,7 @@
       <div
         class="blog-post-row"
         role="presentation"
+        data-i={i}
         class:sel={sel.has(Number(e.id))}
         class:range={inPreview(i)}
         class:unread={!isBlogRead(key, e.id)}
