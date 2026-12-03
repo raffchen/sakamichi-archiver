@@ -113,6 +113,9 @@ function isAuthed(req) {
 function needsAuth(p, qp) {
   if (p.startsWith('/api/member/')) return true
   if (p === '/api/search') return qp.get('type') !== 'blog' // blog search stays public
+  /* the reader's blog read/unread state — personal data, so it rides the
+     login boundary even though the blog archive itself is public */
+  if (p === '/api/blog-read') return true
   if (p === '/index.json') return true
   if (/^\/(media|thumbs)\//.test(p)) {
     try {
@@ -260,6 +263,124 @@ function authorized(req) {
   const got = Buffer.from(req.headers.authorization || '')
   const want = Buffer.from('Bearer ' + UPLOAD_TOKEN)
   return got.length === want.length && crypto.timingSafeEqual(got, want)
+}
+
+/* ---- blog read/unread sync (/api/blog-read, phase 2) -------------------
+   The client tracks blog read state in localStorage (lib/blogRead.svelte.ts);
+   logged-in devices sync it through here so progress follows the reader
+   across phone/desktop. Anonymous visitors never reach these routes
+   (needsAuth above, when VIEWER_PASSWORD is set) and stay browser-local.
+
+   Store: a small JSON sidecar NEXT TO the search DB. The DB itself is
+   derived and rebuildable — user state must survive its rebuilds — while
+   the db volume persists across image rebuilds, so a sibling file is the
+   right home. Shape mirrors the client's model, expanded (no range
+   compression server-side): members[key] = {all?, u?: [ids], r?: [ids],
+   p?: {id: pct}}. The client POSTs ops (marks/unmarks/mark-all/progress)
+   and the server FOLDS them into this state — fold, not replace, so two
+   devices merging out of order can't lose each other's reads (read is
+   forever; unmark is an explicit op that works against both shapes). */
+const READ_STATE_PATH = path.join(path.dirname(DB_PATH), 'blog-read-state.json')
+let readState = null
+const getReadState = () => {
+  if (readState) return readState
+  try {
+    const j = JSON.parse(fs.readFileSync(READ_STATE_PATH, 'utf8'))
+    readState = j?.v === 1 && j.members && typeof j.members === 'object' ? j : { v: 1, members: {} }
+  } catch {
+    readState = { v: 1, members: {} } // first boot, or a corrupt file — start clean
+  }
+  return readState
+}
+const saveReadState = () => {
+  try {
+    const tmp = READ_STATE_PATH + '.tmp'
+    fs.writeFileSync(tmp, JSON.stringify(getReadState()))
+    fs.renameSync(tmp, READ_STATE_PATH) // atomic — no torn files on crash
+  } catch (e) {
+    say(`! read-state save failed: ${e.message}`)
+  }
+}
+/* member state bucket, created on demand; junk entries self-heal here */
+const readMember = (k) => {
+  const members = getReadState().members
+  if (!members[k] || typeof members[k] !== 'object') members[k] = {}
+  return members[k]
+}
+const readId = (x) => (Number.isFinite(x) ? Math.trunc(x) : null)
+
+/** apply one client ops batch; returns how many ops applied */
+function foldReadOps(body) {
+  let n = 0
+  const pairs = (v) => (Array.isArray(v) ? v : [])
+  for (const [k, id] of pairs(body?.read)) {
+    if (typeof k !== 'string' || !k) continue
+    const nid = readId(id)
+    if (nid == null) continue
+    const m = readMember(k)
+    if (m.all) {
+      if (m.u?.length) {
+        m.u = m.u.filter((x) => x !== nid)
+        if (!m.u.length) delete m.u
+      }
+    } else {
+      m.r = [...new Set([...(m.r || []), nid])]
+    }
+    if (m.p) delete m.p[nid]
+    n++
+  }
+  for (const [k, id] of pairs(body?.unread)) {
+    if (typeof k !== 'string' || !k) continue
+    const nid = readId(id)
+    if (nid == null) continue
+    const m = readMember(k)
+    if (m.all) {
+      m.u = [...new Set([...(m.u || []), nid])]
+    } else if (m.r) {
+      m.r = m.r.filter((x) => x !== nid)
+      if (!m.r.length) delete m.r
+    }
+    if (m.p) delete m.p[nid]
+    n++
+  }
+  for (const k of pairs(body?.all)) {
+    if (typeof k !== 'string' || !k) continue
+    const m = readMember(k)
+    m.all = 1
+    delete m.r
+    delete m.u
+    delete m.p
+    n++
+  }
+  const prog = body?.progress
+  if (prog && typeof prog === 'object') {
+    for (const [k, posts] of Object.entries(prog)) {
+      if (typeof k !== 'string' || !k || !posts || typeof posts !== 'object') continue
+      const m = readMember(k)
+      for (const [id, pct] of Object.entries(posts)) {
+        const nid = readId(Number(id))
+        const p = Number(pct)
+        if (nid == null || !Number.isFinite(p) || p < 1) continue
+        if (p >= 95) {
+          /* deep-enough progress IS a read — same rule as the client */
+          if (m.all) {
+            if (m.u?.length) {
+              m.u = m.u.filter((x) => x !== nid)
+              if (!m.u.length) delete m.u
+            }
+          } else {
+            m.r = [...new Set([...(m.r || []), nid])]
+          }
+          if (m.p) delete m.p[nid]
+        } else {
+          m.p = m.p || {}
+          m.p[nid] = Math.max(m.p[nid] || 0, Math.min(p, 94.5)) // deepest wins
+        }
+        n++
+      }
+    }
+  }
+  return n
 }
 
 /** read the request body with a hard size cap (a session uuid is 36 bytes);
@@ -655,6 +776,22 @@ const app = http.createServer(async (req, res) => {
 
   if (AUTH_SECRET && !isAuthed(req) && needsAuth(p, url.searchParams)) {
     return sendJson(res, 401, { error: 'auth required' })
+  }
+
+  /* ---- blog read/unread sync (see the block near authorized()) -------- */
+  if (p === '/api/blog-read' && req.method === 'GET') {
+    return sendJson(res, 200, getReadState())
+  }
+  if (p === '/api/blog-read' && req.method === 'POST') {
+    let body
+    try {
+      body = JSON.parse((await readBody(req, 512 * 1024)) || '{}')
+    } catch {
+      return sendJson(res, 400, { error: 'bad json' })
+    }
+    const n = foldReadOps(body)
+    if (n) saveReadState()
+    return sendJson(res, 200, { ok: true, applied: n })
   }
 
   if (p === '/api/version') {

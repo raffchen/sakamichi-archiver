@@ -18,6 +18,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.unstubAllGlobals()
 })
 
 const stored = () => {
@@ -196,6 +197,115 @@ describe('mark all read (wildcard)', () => {
     br.markBlogRead('山川_宇衣', 102301) // exception retracts
     expect(br.blogReadCount('山川_宇衣', 300)).toBe(300)
     expect(stored().members['山川_宇衣'].u).toBeUndefined()
+  })
+})
+
+describe('server sync (phase 2)', () => {
+  it('mergeServerState unions reads, wildcards + exceptions, and keeps the deepest progress', () => {
+    br.mergeServerState({
+      a: { r: [1, 2] },
+      b: { all: 1, u: [7] },
+      c: { p: { 9: 40 } },
+    })
+    expect(br.isBlogRead('a', 1)).toBe(true)
+    expect(br.isBlogRead('a', 3)).toBe(false)
+    expect(br.isBlogRead('b', 999)).toBe(true) // wildcard
+    expect(br.isBlogRead('b', 7)).toBe(false) // exception
+    expect(br.blogReadCount('b', 10)).toBe(9)
+    expect(br.blogProgress('c', 9)).toBe(40)
+
+    br.setBlogProgress('c', 9, 60) // local, deeper
+    br.mergeServerState({ c: { p: { 9: 30 } } }) // server, shallower
+    expect(br.blogProgress('c', 9)).toBe(60)
+    br.mergeServerState({ c: { p: { 9: 80 } } }) // server, deeper
+    expect(br.blogProgress('c', 9)).toBe(80)
+  })
+
+  it('init syncs the server state in without generating ops back', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      expect(url).toBe('/api/blog-read')
+      return { ok: true, status: 200, json: async () => ({ v: 1, members: { a: { r: [1, 2] } } }) }
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    await br.initBlogReadSync()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(br.isBlogRead('a', 1)).toBe(true)
+    expect(br.pendingOpsForTests()).toEqual([]) // a merge is not a mutation
+  })
+
+  it('mutations record ops and the debounced flush POSTs them grouped', async () => {
+    /* fake timers go up FIRST — the flush timer is scheduled at the first
+       mutation, so installing them later would leave it a real timer */
+    vi.useFakeTimers()
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ members: {} }),
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    await br.initBlogReadSync()
+    br.markBlogRead('a', 5)
+    br.setBlogProgress('a', 6, 40)
+    br.markAllBlogRead('b')
+    expect(br.pendingOpsForTests()).toEqual([
+      { t: 'read', k: 'a', id: 5 },
+      { t: 'progress', k: 'a', id: 6, pct: 40 },
+      { t: 'all', k: 'b' },
+    ])
+    await vi.advanceTimersByTimeAsync(800)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock.mock.calls[1]?.[1]?.body).toBe(
+      JSON.stringify({
+        read: [['a', 5]],
+        unread: [],
+        all: ['b'],
+        progress: { a: { 6: 40 } },
+      }),
+    )
+    expect(br.pendingOpsForTests()).toEqual([])
+  })
+
+  it('a failed flush keeps the ops (order intact) and retries', async () => {
+    let fail = true
+    vi.useFakeTimers() // before any mutation schedules its flush timer
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === 'POST' && fail) throw new Error('offline')
+        return { ok: true, status: 200, json: async () => ({ members: {} }) }
+      }),
+    )
+    await br.initBlogReadSync()
+    br.markBlogRead('a', 1)
+    br.markBlogRead('a', 2)
+    await vi.advanceTimersByTimeAsync(800) // first flush fails
+    expect(br.pendingOpsForTests()).toEqual([
+      { t: 'read', k: 'a', id: 1 },
+      { t: 'read', k: 'a', id: 2 },
+    ])
+    fail = false
+    await vi.advanceTimersByTimeAsync(5000) // the retry lands
+    expect(br.pendingOpsForTests()).toEqual([])
+  })
+
+  it('a 404 (dev server / old image) disables sync instead of looping', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404, json: async () => ({}) })))
+    await br.initBlogReadSync()
+    br.markBlogRead('a', 1)
+    expect(br.isBlogRead('a', 1)).toBe(true) // still works locally
+    expect(br.pendingOpsForTests()).toEqual([]) // and records nothing to send
+  })
+
+  it('anon on a gated deployment never syncs (no requests at all)', async () => {
+    const auth = await import('./auth.svelte')
+    auth.auth.required = true
+    auth.auth.authed = false
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    await br.initBlogReadSync()
+    br.markBlogRead('a', 1)
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(br.isBlogRead('a', 1)).toBe(true) // localStorage only
   })
 })
 

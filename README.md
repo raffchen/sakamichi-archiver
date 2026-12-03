@@ -59,8 +59,10 @@ Per-site theming (nogizaka purple / sakurazaka pink) matches the official apps.
   archive: posts auto-read at 95% scroll depth (with a resume position and
   % chip below that), a manual ✓ toggle overrides, unread badges dot the
   directory cards and post rows, and each member list (plus the directory
-  itself) shows read/total progress with a mark-all-read seed — all
-  browser-local, so visitors to a public deployment never see (or disturb)
+  itself) shows read/total progress with a mark-all-read seed. State is
+  browser-local, and logged-in devices sync it through an auth-gated API
+  (ops-folded server-side, so phone and desktop merge instead of clobbering
+  each other) — visitors to a public deployment never see (or disturb)
   your progress. A search bar under the site pills opens blog-post-only
   search; the bar above each member's post list searches only that member's
   posts. A `⇅` menu switches the directory sort

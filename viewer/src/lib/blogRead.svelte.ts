@@ -27,6 +27,8 @@
    member's entry (new Set / new object) rather than mutating in place, so
    any $derived reading them re-runs. */
 
+import { auth } from './auth.svelte'
+
 const KEY = 'sakamichi-viewer:blog-read'
 const VERSION = 1
 
@@ -242,6 +244,7 @@ function readOne(key: string, id: number | string) {
   }
   dropProgress(key, id)
   persistNow()
+  recordOp({ t: 'read', k: key, id: nid })
 }
 
 /* manual "mark unread" — works against both shapes: removes from a plain
@@ -263,6 +266,7 @@ export function markBlogUnread(key: string, id: number | string) {
   }
   dropProgress(key, id)
   persistNow()
+  recordOp({ t: 'unread', k: key, id: nid })
 }
 
 /* manual "mark read" — the toggle's other side (idempotent) */
@@ -290,6 +294,7 @@ export function setBlogProgress(key: string, id: number | string, pct: number) {
   p[String(nid)] = Math.min(pct, READ_PCT - 0.5)
   progressMap[key] = p
   persistDebounced()
+  recordOp({ t: 'progress', k: key, id: nid, pct: Math.min(pct, READ_PCT - 0.5) })
 }
 
 /* every post of the member reads — the "I just turned this on over an
@@ -308,4 +313,131 @@ export function markAllBlogRead(key: string) {
     progressMap = rest
   }
   persistNow()
+  recordOp({ t: 'all', k: key })
+}
+
+/* ---------- phase 2: server sync (authenticated sessions only) ----------
+
+   localStorage stays the working copy — everything works with the server
+   unreachable, and anonymous visitors never sync at all (the endpoint rides
+   the login boundary; a public deployment can't show or take your marks).
+   Sync is OPS-BASED, not blob-replace: each mutation records an op and a
+   debounced flush POSTs batches to /api/blog-read, where the server FOLDS
+   them into its stored state. Fold-not-replace is what makes two devices
+   safe: reads are unioned forever, and "mark unread" is an explicit op the
+   server can apply against either shape (plain set or wildcard + exception),
+   so out-of-order merges can't lose the other device's check-offs. */
+
+type ReadOp =
+  | { t: 'read'; k: string; id: number }
+  | { t: 'unread'; k: string; id: number }
+  | { t: 'all'; k: string }
+  | { t: 'progress'; k: string; id: number; pct: number }
+
+let syncOn = false // flips false again if the server proves to have no endpoint (dev)
+let ops: ReadOp[] = []
+let flushTimer: ReturnType<typeof setTimeout> | null = null
+let retryTimer: ReturnType<typeof setTimeout> | null = null
+
+/* exposed for tests only */
+export const pendingOpsForTests = (): readonly ReadOp[] => ops
+
+function recordOp(op: ReadOp) {
+  if (!syncOn) return
+  ops.push(op)
+  scheduleFlush()
+}
+
+function scheduleFlush() {
+  if (flushTimer || retryTimer) return
+  flushTimer = setTimeout(() => {
+    flushTimer = null
+    flushOps()
+  }, 800) // coalesce bursts (e.g. reading straight through a feed)
+}
+
+async function flushOps() {
+  if (!syncOn || !ops.length) return
+  const batch = ops
+  ops = []
+  const body: {
+    read: [string, number][]
+    unread: [string, number][]
+    all: string[]
+    progress: Record<string, Record<string, number>>
+  } = { read: [], unread: [], all: [], progress: {} }
+  for (const o of batch) {
+    if (o.t === 'read') body.read.push([o.k, o.id])
+    else if (o.t === 'unread') body.unread.push([o.k, o.id])
+    else if (o.t === 'all') body.all.push(o.k)
+    else (body.progress[o.k] ??= {})[String(o.id)] = o.pct
+  }
+  try {
+    const r = await fetch('/api/blog-read', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    if (r.status === 404) {
+      syncOn = false // dev server / old image: no endpoint — stay browser-local
+      return
+    }
+    if (!r.ok) throw new Error(`HTTP ${r.status}`)
+  } catch {
+    ops = [...batch, ...ops] // put the batch back, order intact, retry later
+    if (!retryTimer)
+      retryTimer = setTimeout(() => {
+        retryTimer = null
+        flushOps()
+      }, 5000)
+  }
+}
+
+/* fold a server GET response INTO the local state — union everywhere, and
+   progress takes the deeper of the two depths. Direct state writes (not the
+   mark* functions) so merging never generates ops back to the server. */
+export function mergeServerState(members: Record<string, unknown>) {
+  for (const [k, raw] of Object.entries(members ?? {})) {
+    const m = raw as { all?: unknown; u?: unknown; r?: unknown; p?: Record<string, number> }
+    if (!m || typeof m !== 'object') continue
+    if (m.all) {
+      allReadSet.add(k)
+      const ex = Array.isArray(m.u) ? m.u.filter((x): x is number => Number.isFinite(x as number)) : []
+      if (ex.length) unreadExMap[k] = new Set([...(unreadExMap[k] ?? []), ...ex])
+    } else if (Array.isArray(m.r) && m.r.length) {
+      const ids = m.r.filter((x): x is number => Number.isFinite(x as number))
+      if (ids.length) readMap[k] = new Set([...(readMap[k] ?? []), ...ids])
+    }
+    if (m.p && typeof m.p === 'object') {
+      const merged = { ...(progressMap[k] ?? {}) }
+      for (const [id, pct] of Object.entries(m.p)) {
+        const p = Number(pct)
+        if (/^\d+$/.test(id) && Number.isFinite(p) && p >= 1)
+          merged[id] = Math.max(merged[id] ?? 0, p)
+      }
+      if (Object.keys(merged).length) progressMap[k] = merged
+    }
+  }
+  persistNow()
+}
+
+/* called once App's auth check resolves: sync for sessions the server
+   considers authed (or when no gate is configured — a passwordless box is
+   private anyway); anonymous visitors on a gated deployment stay local */
+export async function initBlogReadSync() {
+  if (syncOn) return
+  if (auth.required && !auth.authed) return
+  syncOn = true
+  try {
+    const r = await fetch('/api/blog-read')
+    if (r.status === 404) {
+      syncOn = false // dev server / old image: no endpoint
+      return
+    }
+    if (r.ok) mergeServerState(((await r.json()) as { members?: Record<string, unknown> }).members ?? {})
+  } catch {
+    /* offline — local state stands; ops still flow (and retry) on mutation */
+  }
+  window.addEventListener('pagehide', () => void flushOps())
+  window.addEventListener('online', () => void flushOps())
 }
