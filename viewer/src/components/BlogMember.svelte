@@ -310,6 +310,12 @@
   function armGesture() {
     if (gestureArmed) return
     gestureArmed = true
+    /* a new gesture starts with a clean click-slate: the long-press's own
+       swallow happens after this (the fire sets suppressClick itself), but
+       on Gecko a prevented touchstart means NO click ever follows a fired
+       long-press — the flag would dangle and swallow the synthesized click
+       of the NEXT tap (the "two taps to unselect" bug) */
+    suppressClick = false
     if (flingRaf) {
       cancelAnimationFrame(flingRaf) // a new touch kills an in-flight fling
       flingRaf = 0
