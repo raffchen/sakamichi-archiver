@@ -808,10 +808,15 @@
       {#if unreadCount > 0}{unreadCount} unread ·{/if} {readCount}/{total} read
     </span>
     {#if unreadCount > 0}
-      <button class="mark-all" disabled={jumpBusy} onclick={jumpToOldestUnread}>
-        {jumpBusy ? 'Looking…' : 'First unread'}
-      </button>
-      <button class="mark-all" onclick={markAll}>Mark all read</button>
+      <!-- the two actions sit together as ONE flex child: the strip is
+           space-between, so two loose buttons would be pinned to opposite
+           ends with the whole gap between them -->
+      <span class="mark-actions">
+        <button class="mark-all" disabled={jumpBusy} onclick={jumpToOldestUnread}>
+          {jumpBusy ? 'Looking…' : 'First unread'}
+        </button>
+        <button class="mark-all" onclick={markAll}>Mark all read</button>
+      </span>
     {/if}
   </div>
 {/if}

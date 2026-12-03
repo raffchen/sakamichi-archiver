@@ -2070,6 +2070,12 @@ a.row-text,
   cursor: default;
   opacity: 0.6;
 }
+/* the two action pills grouped next to each other on the strip's end */
+.mark-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .blog-progress-strip {
   text-align: center;
 }
