@@ -18,6 +18,7 @@
 const S = 'viewBox="0 0 24 24"'
 
 export const icons: Record<string, string> = {
+
   /* padlock for the login gate (currentColor so it works on any background) */
   lock: `<svg ${S} fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="5.2" y="10.2" width="13.6" height="9.6" rx="2"/><path d="M8.3 10.2V7.5a3.7 3.7 0 0 1 7.4 0v2.7"/><circle cx="12" cy="15" r="1.4" fill="currentColor" stroke="none"/></svg>`,
   talk: `<svg ${S} fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"><path d="M6.1 4.3h11.8c1 0 1.8.8 1.8 1.8v7.8c0 1-.8 1.8-1.8 1.8h-2.9v4.9l-2.9-4.9H6.1c-1 0-1.8-.8-1.8-1.8V6.1c0-1 .8-1.8 1.8-1.8z"/></svg>`,

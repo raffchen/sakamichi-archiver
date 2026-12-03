@@ -68,7 +68,10 @@ export interface BlogMemberInfo {
 }
 
 export interface BlogEntry {
-  id: number
+  /* STRING on the wire — grab-blog writes _blogs.json ids as strings and
+     the list API passes them through (blogHash Number()s them into
+     ui.blogPost). lib/blogRead.svelte normalizes both forms. */
+  id: number | string
   title: string | null
   creator: string | null
   at: string // "YYYY/MM/DD HH:mm:ss" site-local

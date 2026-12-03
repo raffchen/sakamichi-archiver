@@ -55,7 +55,13 @@ Per-site theming (nogizaka purple / sakurazaka pink) matches the official apps.
 - **Blog tab** — directory of every blog member grouped by 期生 → member post
   list (thumbnail, pink title, lead, stamp) → post detail rendering the
   archived HTML — tapping an image opens the same shared lightbox viewer as
-  message media. A search bar under the site pills opens blog-post-only
+  message media. **Read/unread tracking** helps you work through the
+  archive: posts auto-read at 95% scroll depth (with a resume position and
+  % chip below that), a manual ✓ toggle overrides, unread badges dot the
+  directory cards and post rows, and each member list (plus the directory
+  itself) shows read/total progress with a mark-all-read seed — all
+  browser-local, so visitors to a public deployment never see (or disturb)
+  your progress. A search bar under the site pills opens blog-post-only
   search; the bar above each member's post list searches only that member's
   posts. A `⇅` menu switches the directory sort
   (generation old→new / new→old, name A→Z / Z→A, newest/oldest posts across

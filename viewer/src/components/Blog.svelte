@@ -22,6 +22,7 @@
   } from '../lib/store.svelte'
   import { fmtBlogStamp } from '../lib/format'
   import { blogHash } from '../lib/blog-hash'
+  import { blogProgress, blogReadCount, blogReadStats, blogUnreadCount, isBlogRead } from '../lib/blogRead.svelte'
   import { icon } from '../lib/icons'
   import Scrollbar from './Scrollbar.svelte'
   import BlogMember from './BlogMember.svelte'
@@ -219,6 +220,11 @@
       : latest,
   )
 
+  /* the directory's per-site read progress (the strip under the search bar;
+     computed from the index's per-member counts + lib/blogRead — no post
+     lists fetched). The feed sorts keep their own Showing strip instead. */
+  const dirStats = $derived(blogReadStats(siteMembers))
+
   let menuOpen = $state(false)
   let settingsOpen = $state(false)
   function pickSort(id: SortId) {
@@ -379,6 +385,17 @@
     />
   </div>
 
+  <!-- directory read progress: shown for the gen/name sorts (the feed sorts
+     have their own Showing strip in the same slot instead) -->
+  {#if !(ui.blogSort === 'latest' || ui.blogSort === 'oldest') && dirStats.total > 0}
+    <div class="blog-count blog-progress-strip">
+      {dirStats.read}/{dirStats.total} read
+      {#if dirStats.total - dirStats.read > 0}
+        · {dirStats.total - dirStats.read} unread
+      {/if}
+    </div>
+  {/if}
+
   <!-- feed count strip: same DOM position as the member list's (below the
      searchbar, outside the scrolling .screen) so it behaves as chrome in
      both views instead of scrolling away with the feed. Gated on `latest`
@@ -414,6 +431,16 @@
         <span class="nm">{b.name}{b.graduated ? ' (卒)' : ''}</span>
         {#if b.roman}<span class="sub">{b.roman}</span>{/if}
         <span class="dt">{b.count ? fmtBlogStamp(b.last!) : '—'}</span>
+        {#if b.count && blogUnreadCount(b.key, b.count) > 0}
+          <!-- unread badge: posts not yet read (in-progress ones included);
+               title spells out the exact split -->
+          <span
+            class="unread-badge"
+            title="{blogReadCount(b.key, b.count)}/{b.count} read"
+          >
+            {blogUnreadCount(b.key, b.count)}
+          </span>
+        {/if}
       </svelte:element>
     {/snippet}
 
@@ -473,6 +500,14 @@
                 <span class="lead">{p.lead ?? ''}</span>
               </a>
               <span class="by">
+                {#if !isBlogRead(p.key, Number(p.id))}
+                  {@const pr = blogProgress(p.key, Number(p.id))}
+                  {#if pr != null}
+                    <span class="rd-chip" title="{Math.round(pr)}% read">{Math.round(pr)}%</span>
+                  {:else}
+                    <span class="rd-dot" aria-label="unread"></span>
+                  {/if}
+                {/if}
                 <a
                   class="nm"
                   href={blogHash({

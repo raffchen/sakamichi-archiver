@@ -12,6 +12,7 @@
   import type { Archive, BlogEntry } from '../lib/types'
   import { BLOG_PER_PAGE, back, markBlogHashReplace, toggleTheme, ui, type MemberSort } from '../lib/store.svelte'
   import { blogHash } from '../lib/blog-hash'
+  import { blogProgress, blogReadCount, blogUnreadCount, isBlogRead, markAllBlogRead } from '../lib/blogRead.svelte'
   import Scrollbar from './Scrollbar.svelte'
   import BlogPager from './BlogPager.svelte'
   import { fmtBlogStamp } from '../lib/format'
@@ -48,6 +49,15 @@
   let total = $state(0)
   let error = $state('')
   let colW = $state(0) // .col width — picks the numbered-window size
+
+  /* read/unread: unread dot (or an in-progress % chip) on each row; the
+     strip below the search bar carries the member's overall progress and
+     the mark-all seed (lib/blogRead.svelte holds the state + rules) */
+  const readCount = $derived(blogReadCount(key, total))
+  const unreadCount = $derived(blogUnreadCount(key, total))
+  function markAll() {
+    if (confirm(`Mark all ${total} of ${memberName}'s posts as read?`)) markAllBlogRead(key)
+  }
 
   const pages = $derived(Math.max(1, Math.ceil(total / PER_PAGE)))
   /* "Showing 1-25 of N blogs" strip under the search bar */
@@ -134,8 +144,14 @@
 </div>
 
 {#if entries && total > 0}
-  <div class="blog-count">
-    Showing {countStart}-{countEnd} of {total} blogs
+  <div class="blog-count blog-count-strip">
+    <span>Showing {countStart}-{countEnd} of {total} blogs</span>
+    <span class="rd-progress" title="{readCount} of {total} read">
+      {#if unreadCount > 0}{unreadCount} unread ·{/if} {readCount}/{total} read
+    </span>
+    {#if unreadCount > 0}
+      <button class="mark-all" onclick={markAll}>Mark all read</button>
+    {/if}
   </div>
 {/if}
 
@@ -148,7 +164,15 @@
     <div class="muted-note">読み込み中…</div>
   {:else}
     {#each entries as e (e.id)}
-      <a class="blog-post-row" href={postHref(e.id)}>
+      <a class="blog-post-row" href={postHref(e.id)} class:unread={!isBlogRead(key, e.id)}>
+        {#if !isBlogRead(key, e.id)}
+          {@const pr = blogProgress(key, e.id)}
+          {#if pr != null}
+            <span class="rd-chip" title="{Math.round(pr)}% read">{Math.round(pr)}%</span>
+          {:else}
+            <span class="rd-dot" aria-label="unread"></span>
+          {/if}
+        {/if}
         {#if e.thumbnail}
           <!-- thumb = server-generated square crop; the full file is the
                fallback (e.g. --no-thumbs builds) and stays the lightbox src -->

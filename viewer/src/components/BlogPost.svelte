@@ -7,6 +7,14 @@
   import { blogHash } from '../lib/blog-hash'
   import { fmtFull } from '../lib/format'
   import { normalizeBlogContent } from '../lib/blog-html'
+  import {
+    blogProgress,
+    isBlogRead,
+    markBlogRead,
+    markBlogUnread,
+    setBlogProgress,
+    READ_PCT,
+  } from '../lib/blogRead.svelte'
   import { icon } from '../lib/icons'
   import Scrollbar from './Scrollbar.svelte'
 
@@ -19,6 +27,90 @@
   let error = $state('')
   let body = $state<HTMLElement | null>(null)
   let screen = $state<HTMLElement | null>(null)
+
+  /* ---- read/unread + scroll-depth tracking (lib/blogRead.svelte) ----
+     An unread post reads when its scroll depth reaches READ_PCT (95%) — or
+     immediately when it can't scroll at all (short posts, metadata-only
+     backfill entries with empty bodies). Below that, the depth is recorded
+     so reopening resumes where you left off; the manual header toggle
+     overrides either way. Read posts stop tracking entirely. */
+  const isRead = $derived(isBlogRead(key, postId))
+  let barPct = $state<number | null>(null) // live progress-bar width, null = hidden
+  let resumePct: number | null = null // the depth this open is resuming to
+  let restoring = false // a programmatic (resume) scroll is in flight
+  let userMoved = false // any real scroll since the resume landed
+  let scrollRaf = 0
+
+  const maxScroll = (el: HTMLElement) => el.scrollHeight - el.clientHeight
+
+  function onScroll() {
+    if (restoring) return // our own resume scroll isn't reading progress
+    userMoved = true
+    if (!entry || !screen || isBlogRead(key, postId)) return
+    if (scrollRaf) return // one measurement per frame
+    scrollRaf = requestAnimationFrame(() => {
+      scrollRaf = 0
+      if (!screen) return
+      const max = maxScroll(screen)
+      if (max <= 0) return
+      const pct = Math.min(100, (screen.scrollTop / max) * 100)
+      barPct = pct
+      /* >= READ_PCT marks the post read inside lib/blogRead */
+      setBlogProgress(key, postId, pct)
+    })
+  }
+
+  /* resume + the short-post case, once the fetched HTML is laid out. Images
+     load lazily and grow scrollHeight, so while the user hasn't scrolled
+     yet, each image landing re-applies the saved FRACTION — the position
+     stays put in relative terms instead of drifting up as content grows. */
+  $effect(() => {
+    if (!entry || !screen) return
+    const k = key
+    const id = postId
+    userMoved = false
+    barPct = null
+    resumePct = null
+    const frame = requestAnimationFrame(() => {
+      if (key !== k || postId !== id || !screen) return // raced
+      const max = maxScroll(screen)
+      if (max <= 4) {
+        /* nothing to scroll (short post / empty backfill body) — the whole
+           post is on screen, so it reads on open */
+        if (!isBlogRead(k, id)) markBlogRead(k, id)
+        return
+      }
+      const saved = blogProgress(k, id)
+      if (saved == null || isBlogRead(k, id)) return // fresh open: start at top
+      resumePct = saved
+      restoring = true
+      screen.scrollTop = (saved / 100) * max
+      requestAnimationFrame(() => (restoring = false))
+    })
+    /* lazy images landing under a not-yet-moved reader: keep the fraction */
+    const onImgLoad = () => {
+      if (userMoved || resumePct == null || !screen || isBlogRead(k, id)) return
+      const max = maxScroll(screen)
+      if (max <= 0) return
+      restoring = true
+      screen.scrollTop = (resumePct / 100) * max
+      requestAnimationFrame(() => (restoring = false))
+    }
+    screen.addEventListener('scroll', onScroll, { passive: true })
+    screen.addEventListener('load', onImgLoad, true) // img load doesn't bubble
+    return () => {
+      cancelAnimationFrame(frame)
+      if (scrollRaf) cancelAnimationFrame(scrollRaf)
+      screen?.removeEventListener('scroll', onScroll)
+      screen?.removeEventListener('load', onImgLoad, true)
+      scrollRaf = 0
+    }
+  })
+
+  function toggleRead() {
+    if (isBlogRead(key, postId)) markBlogUnread(key, postId)
+    else markBlogRead(key, postId)
+  }
 
   /* the post footer's prev/next come from the detail response itself —
      the member list is paginated (25/page), so a post view can't chain
@@ -105,6 +197,18 @@
   <h1>
     <a class="head-name" href={`#/blog/${encodeURIComponent(key)}`}>{entry?.creator ?? ''}</a>
   </h1>
+  <!-- read/unread toggle: one ✓ throughout — white while unread, the
+       site's head-accent once read. Auto-marking happens at 95% scroll
+       depth; this is the manual override either way. -->
+  <button
+    class="ic rd-toggle"
+    class:on={isRead}
+    aria-label={isRead ? 'mark unread / 未読にする' : 'mark read / 既読にする'}
+    title={isRead ? 'mark unread' : 'mark read'}
+    onclick={toggleRead}
+  >
+    {@html icon('check')}
+  </button>
   <!-- dark-mode toggle in the trailing slot — keeps the title centered, and
        the theme is reachable on every blog screen -->
   <button
@@ -115,6 +219,13 @@
     {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
   </button>
 </header>
+
+<!-- reading progress: thin accent bar under the header. It stays after the
+     post reads — read posts render it full-width in the same accent color
+     (the ✓ toggle carries the state; the bar carries the depth) -->
+<div class="bp-progress" aria-hidden="true">
+  <div class="bp-progress-fill" style:width={`${isRead ? 100 : (barPct ?? 0)}%`}></div>
+</div>
 
 <div class="screen" bind:this={screen}>
   <div class="col blog-post">

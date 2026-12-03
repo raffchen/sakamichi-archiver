@@ -125,6 +125,9 @@ src/lib/blogFiltersPersist.ts  the ⚙ blog filters' saved per-site DEFAULTS →
                             localStorage (what a bare #/blog/<site> means); written
                             only by the toggles/Reset — a URL naming its filters wins
                             and never rewrites them
+src/lib/blogRead.svelte.ts  blog read/unread state → localStorage (per-member
+                            read sets, range-compressed; mark-all wildcard;
+                            scroll-depth progress) — see *Blog* under Screens
 src/lib/format.ts           UTC archive stamps → local display
 src/components/Login.svelte the login screen (production gate only)
 scripts/build-index.mjs     media/ → public/index.json + public/thumbs/ (chat grid +
@@ -210,7 +213,20 @@ a bottom player bar (leaving the tab stops playback)
   that spells its filters out both wins and leaves your saved defaults alone.
   The filter button badges the number of filters on for the site; its Reset row
   clears that site's filters *and* its saved defaults (other sites keep theirs).
-  Member view is a
+  **Read/unread tracking** (`src/lib/blogRead.svelte.ts`, browser-local in
+  localStorage — never server-side, so visitors to a public deployment can't
+  see or disturb your progress): a post AUTO-READS when its scroll depth
+  reaches 95% (a thin progress bar under the post header shows the live
+  depth; short/unscrollable posts read on open), below that the depth is
+  remembered and reopening resumes it (re-applied as lazy images grow the
+  page, until you scroll), and the header ✓ toggle marks read/unread
+  manually. Unread posts carry a dot in the member list, the cross-member
+  feed and blog search hits — part-read ones a % chip instead — directory
+  cards badge their unread count, the member list's strip shows
+  `N unread · read/total` with a mark-all-read button (a tiny wildcard,
+  since the client never has every post id; marking one post unread
+  afterwards becomes an exact exception), and the directory strip sums the
+  whole site's progress. Member view is a
   thumbnail post list (pink title, two-line lead, stamp) with a
   `search <member>'s blog posts` bar that opens the member-scoped search.
   Post URLs embed the listing they were opened from (sort/page/filters plus

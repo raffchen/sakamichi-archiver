@@ -249,6 +249,11 @@ img {
 .head .ic.back .fa-solid {
   font-size: 18px;
 }
+/* a per-site accent for the header (the blog post's read ✓) — chosen bright
+   enough to stand out on each site's gradient header */
+.nogizaka-line {
+  --head-accent: #b538e0;
+}
 .nogizaka-line .head::after {
   content: '';
   position: absolute;
@@ -257,6 +262,9 @@ img {
   bottom: 0;
   height: 3px;
   background: linear-gradient(90deg, #b968d5, #7d1f9e);
+}
+.sakura-line {
+  --head-accent: #ff9ec0;
 }
 .sakura-line .head::after {
   content: '';
@@ -268,6 +276,9 @@ img {
   /* darker pink line — reads on the solid pink header the way nogi's
      deep-purple line reads on its header */
   background: linear-gradient(90deg, #c9748f, #b05575);
+}
+.hinata-line {
+  --head-accent: #7ccaff;
 }
 .hinata-line .head::after {
   content: '';
@@ -1945,4 +1956,128 @@ a.row-text,
   .mgrid {
     grid-template-columns: repeat(6, 1fr);
   }
+}
+
+/* ===== blog read/unread tracking (lib/blogRead.svelte) ===== */
+
+/* post view: thin reading-progress bar between the header and the post —
+   fill = scroll depth, same accent color whether read or not (read posts
+   render it full width); the header ✓ carries the state itself */
+.bp-progress {
+  width: min(100%, var(--phone-w));
+  margin-inline: auto;
+  height: 3px;
+  background: var(--line);
+  position: relative;
+  z-index: 1;
+}
+.bp-progress-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.15s linear;
+}
+/* the manual read/unread toggle in the post header: one ✓ throughout —
+   header-foreground white while unread, the site's head-accent once read.
+   Nothing else, no disc or shadow. */
+.head .rd-toggle svg {
+  color: var(--head-fg);
+  opacity: 1;
+}
+.head .rd-toggle.on svg {
+  color: var(--head-accent, #b538e0);
+  opacity: 1;
+}
+
+/* unread dot + in-progress % chip, shared by member-list rows, feed rows
+   and blog search hits. Dot = not started; chip = part-read (scroll depth
+   %). The dot is a painted circle, not an icon font, so it scales cleanly. */
+.rd-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+  vertical-align: middle;
+}
+.rd-chip {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--bar, #fff);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+  flex: none;
+  vertical-align: middle;
+}
+
+/* member post list rows carry the dot/chip pinned to the top-right corner
+   (the thumb fills the left edge, so the badge corner reads better) */
+.blog-post-row {
+  position: relative;
+}
+.blog-post-row > .rd-dot,
+.blog-post-row > .rd-chip {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+/* feed rows and search hits show the dot/chip inline in the meta line */
+.blog-post-row .by .rd-dot,
+.blog-post-row .by .rd-chip,
+.hit .m .rd-dot,
+.hit .m .rd-chip {
+  margin-right: 5px;
+}
+
+/* directory card unread badge: accent pill in the card's top-right corner */
+.blog-card {
+  position: relative;
+}
+.blog-card .unread-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  min-width: 20px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--bar, #fff);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.4;
+}
+
+/* the member list's strip gains the read progress + mark-all action; the
+   directory's progress strip reuses the same slot below the search bar */
+.blog-count-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+}
+.blog-count-strip .rd-progress {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.blog-count-strip .mark-all {
+  border: 1px solid var(--line);
+  background: var(--bubble);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.blog-count-strip .mark-all:hover {
+  border-color: var(--accent);
+}
+.blog-progress-strip {
+  text-align: center;
 }

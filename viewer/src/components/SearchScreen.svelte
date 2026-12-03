@@ -4,6 +4,7 @@
   import { openBlog, ui } from '../lib/store.svelte'
   import { requireLogin } from '../lib/auth.svelte'
   import { blogHash } from '../lib/blog-hash'
+  import { blogProgress, isBlogRead } from '../lib/blogRead.svelte'
   import { fmtFull } from '../lib/format'
   import { disp } from '../lib/display'
   import Scrollbar from './Scrollbar.svelte'
@@ -267,6 +268,14 @@
     <span>
       <span class="m">
         <span class="badge" class:blog={h.type === 'blog'}>{h.type === 'blog' ? 'Blog' : 'Message'}</span>
+        {#if h.type === 'blog' && h.key && !isBlogRead(h.key, Number(h.id))}
+          {@const pr = blogProgress(h.key, Number(h.id))}
+          {#if pr != null}
+            <span class="rd-chip">{Math.round(pr)}%</span>
+          {:else}
+            <span class="rd-dot" aria-label="unread"></span>
+          {/if}
+        {/if}
         {(h.type === 'blog' ? blogByKey.get(h.key ?? '')?.name : memberBySlug.get(h.slug ?? '')?.name) ?? h.member}
         · {h.type === 'blog' ? (h.at ?? '').slice(0, 10) : h.at ? fmtFull(h.at) : ''}{#if h.type === 'message'} · {h.mtype}{/if}
       </span>
