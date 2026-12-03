@@ -187,7 +187,9 @@
      row it crosses is added (fast flicks select the rows in between), page
      scrolling is blocked for the rest of the gesture, and an rAF loop
      auto-scrolls the list when the finger rides within ~72px of the
-     screen's top/bottom edge — rows passing under the stationary finger
+     screen's top/bottom edge (once the finger has dragged past the
+     long-press tolerance — a stationary finger parked at an edge must not
+     scroll on its own) — rows passing under the stationary finger
      keep getting picked up, so a whole year can be swept in one hold.
      The entire gesture is owned at document level from pointerdown on
      (one listener set covers the pending and brushing phases); brushing
@@ -202,6 +204,7 @@
   let lastDragIdx: number | null = null
   let dragX = 0
   let dragY = 0
+  let brushDist = 0 // finger travel since the long-press fired
   let dragRaf = 0
   /* manual pan (Gecko only — see the scroll branch of gestureMove): the
      prevented touchstart means the native pan never latches, so the app
@@ -298,6 +301,7 @@
       lastDragIdx = null
       dragX = pressX // the brush starts at the finger, not at (0,0)
       dragY = pressY
+      brushDist = 0 // a fired long-press does not auto-scroll — only a drag does
       if (!sel.has(id)) sel = new Set([...sel, id])
       haptic()
       dragRaf = requestAnimationFrame(dragStep)
@@ -348,6 +352,10 @@
   function gestureMove(e: PointerEvent) {
     if (!gestureArmed || e.pointerId !== pressId) return
     if (dragSel) {
+      /* finger travel since the fire: once it passes the long-press
+         tolerance this is a drag, which is what may engage auto-scroll —
+         a stationary finger parked near an edge must not scroll by itself */
+      brushDist += Math.hypot(e.clientX - dragX, e.clientY - dragY)
       dragX = e.clientX
       dragY = e.clientY
       pickAt(dragX, dragY)
@@ -548,7 +556,10 @@
        the same task as a programmatic scroll races it (null/stale rows) */
     pickAt(dragX, dragY)
     const el = screen
-    if (el) {
+    if (el && brushDist > 12) {
+      /* auto-scroll only after a real drag (> the long-press tolerance): a
+         long-press fired near the top/bottom edge used to scroll on its own
+         while the finger sat still */
       const r = el.getBoundingClientRect()
       const EDGE = 72
       let dy = 0
