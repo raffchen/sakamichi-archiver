@@ -247,7 +247,10 @@ pan/zoom layer, vibration) cannot be verified from desktop browsers:
 CDP synthetic touch on Chrome headless scrolls natively and ignores
 `preventDefault`, and desktop Firefox has no APZ and no PTR at all.
 The emulator runs the real Fenix app, so its verdicts transfer to the
-phone. All tooling lives outside the repo in `~/tools`.
+phone. Two environments cover this — the WSL harness below (§8.1–8.4,
+geckodriver scenarios) and the Windows interactive session (§8.5, raw
+sendevent + screencap), which is what the blog-gesture fixes of 2026-12
+were verified with.
 
 ### 8.1 What's installed
 
@@ -322,9 +325,13 @@ re-running the boot command after a crash is safe (`-no-snapshot`).
 
 - Style mutations (`touch-action`, `overscroll-behavior`) made during
   `pointerdown` dispatch break GeckoView gestures entirely — gesture
-  blocking must ride touchmove `preventDefault()` only (§6 blog-gesture
-  history). Chrome tolerates what Firefox does not: verify cross-engine
-  before shipping gesture code.
+  blocking rides touch events only (§6 blog-gesture history). The 2026-12
+  brush fixes went further: a non-passive **touchmove** blocker alone
+  loses the gesture to GeckoView's native long-press (the touch stream
+  dies silently after contextmenu) — the fix preventDefaults **touchstart**
+  on rows (Gecko-gated; it also takes the native pan, compensated by the
+  manual pan). Chrome tolerates what Firefox does not: verify
+  cross-engine before shipping gesture code.
 - `navigator.vibrate` is **undefined** on Firefox for Android (measured on
   Fenix 161) — haptics cannot work there, no web fallback exists. Don't
   treat its absence as a regression.
@@ -337,3 +344,76 @@ re-running the boot command after a crash is safe (`-no-snapshot`).
 - A PTR reload is detected by `window.__ev` vanishing — anything that
   navigates the SPA does NOT clear it (hash routing survives), so the
   detector is reload-specific, as PTR should be.
+
+### 8.5 Windows session (Git Bash + docker viewer + raw sendevent)
+
+The blog-gesture fixes (long-press brush, manual pan) were verified on
+this Windows box against the viewer container — no WSL emulator needed.
+The emulator plumbing survived from the repo's first commit (the
+`mitm-test` AVD, API 34 / google_apis x86_64 / Pixel 6, with Firefox
+already installed; the mitmproxy/cert half of that stack was dropped in
+34cfbab — plain HTTP needs none of it).
+
+Boot + address (Git Bash, no adb server from WSL running):
+
+```sh
+SDK="$LOCALAPPDATA/Android/Sdk"; export PATH="$PATH:$SDK/platform-tools:$SDK/emulator"
+nohup "$SDK/emulator/emulator.exe" -avd mitm-test -gpu swiftshader_indirect \
+  -no-snapshot -no-audio -no-boot-anim > logs/emulator.log 2>&1 &
+# wait for boot, then everything targets -s emulator-XXXX explicitly:
+adb -s emulator-5556 shell getprop sys.boot_completed
+```
+
+- The viewer on docker (`up -d viewer`, publishes 0.0.0.0:8080) is
+  `http://10.0.2.2:8080` from the guest. Dev mode works too: vite on
+  5173 → `http://10.0.2.2:5173` — its `/api` proxy to the container (see
+  vite.config.ts) exists for exactly this.
+- Dev-mode traps: `npm run dev` runs the `predev` index build, which can
+  spend many minutes in the FuguMT EN filler — start vite directly
+  (`node node_modules/vite/bin/vite.js`, the DB is already built) or set
+  `EN_FILLER=0` (note: MSYS env prefixes do not reliably cross the npm
+  layer). HMR restarts mid-request truncate proxied `/api` responses —
+  reload after edits; the fresh-load failures look like JSON.parse or
+  Content-Length errors in the page.
+- Stale adb entries are common after crashes: a listed device with no
+  listener on its port is a phantom — `adb kill-server` + start clears
+  it; if boot seems stuck, check `logs/emulator.log` and that only ONE
+  `qemu-system-x86_64.exe` is running.
+
+Gesture injection — the session's central lesson: **`input motionevent`
+across separate adb invocations does not continue a touch.** The DOWN
+lands, but MOVE/UP from later invocations vanish silently (no browser
+event, no error) — every "nothing happened" observation before this was
+realized. Single-process `input swipe` delivers a full stream but moves
+immediately, so it can never hold past the 500ms long-press threshold.
+For the real press-hold-then-drag, write the evdev stream directly:
+
+1. `adb root` — the shell uid cannot write `/dev/input/event*` (reverts
+   on daemon restart).
+2. Touch device: `event2` here (`dumpsys input` → `virtio_input_multi_touch_1`,
+   Sources TOUCHSCREEN). Confirm with a probe tap before scripting.
+3. Physical coordinates (`wm size`, 1080x2400) scaled to the device
+   range: `X_px * 32767/1080`, `Y_px * 32767/2400`.
+4. One adb shell invocation for the whole gesture, semicolon-chained:
+   down = `ABS_MT_SLOT(47,0) ABS_MT_TRACKING_ID(57,<id>) POSITION_X(53,x)
+   POSITION_Y(54,y) TOUCH_MAJOR(48,12) PRESSURE(58,50) BTN_TOUCH(330,1)
+   BTN_TOOL_FINGER(325,1) SYN(0,0,0)`; each move = X+Y+SYN (the hold is
+   just sleep — the touch persists until BTN_TOUCH release); release =
+   `BTN_TOOL_FINGER 0, BTN_TOUCH 0, TRACKING_ID(57,-1), SYN`.
+   Omitting PRESSURE or BTN_TOOL_FINGER gets the event misread as a
+   mouse pointer and no tap lands.
+
+Watch results with `adb exec-out screencap -p > logs/x.png` mid-gesture
+(touch stays down between adb invocations of the sendevent script) and
+after. Event-level truth needs an on-screen debug overlay (a fixed div
+collecting pointer/touch lines in the component) — the Firefox console
+is unreachable without devtools, and screenshots only show outcomes.
+
+Deploy from Git Bash fails at the `omv` push (no ssh key on the Windows
+side) — run `./deploy.sh` from WSL (`wsl -d Ubuntu-24.04 -e sh -c "cd
+/mnt/c/…/sakamichi-archiver && ./deploy.sh"`), which shares the repo
+over `/mnt/c` and holds the key. A headless emulator left running in
+WSL (the old `fxtest` AVD) shows up on Windows as a phantom adb device
+— kill it inside WSL (`kill <pid>`; the console token won't match
+Windows' `~/.emulator_console_auth_token`) or `wsl -t Ubuntu-24.04`,
+which leaves `docker-desktop` (the viewer's home) alone.
