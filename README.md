@@ -60,10 +60,11 @@ Per-site theming (nogizaka purple / sakurazaka pink) matches the official apps.
   % chip below that), a manual ✓ toggle overrides, unread badges dot the
   directory cards and post rows, and each member list (plus the directory
   itself) shows read/total progress with a mark-all-read seed. State is
-  browser-local, and logged-in devices sync it through an auth-gated API
-  (ops-folded server-side, so phone and desktop merge instead of clobbering
-  each other) — visitors to a public deployment never see (or disturb)
-  your progress. A search bar under the site pills opens blog-post-only
+  browser-local, and logged-in devices sync it — the talk side's read
+  markers too — through an auth-gated API (ops-folded server-side, so
+  phone and desktop merge instead of clobbering each other); visitors to a
+  public deployment never see (or disturb) your progress. A search bar
+  under the site pills opens blog-post-only
   search; the bar above each member's post list searches only that member's
   posts. A `⇅` menu switches the directory sort
   (generation old→new / new→old, name A→Z / Z→A, newest/oldest posts across

@@ -127,8 +127,10 @@ src/lib/blogFiltersPersist.ts  the ⚙ blog filters' saved per-site DEFAULTS →
                             and never rewrites them
 src/lib/blogRead.svelte.ts  blog read/unread state → localStorage (per-member
                             read sets, range-compressed; mark-all wildcard;
-                            scroll-depth progress) + op-based server sync for
-                            authed sessions — see *Blog* under Screens
+                            scroll-depth progress) — see *Blog* under Screens
+src/lib/readSync.svelte.ts  op-based reader-state sync for authed sessions
+                            (blog marks + talk seen markers → /api/blog-read;
+                            server folds ops, devices merge, never clobber)
 src/lib/format.ts           UTC archive stamps → local display
 src/components/Login.svelte the login screen (production gate only)
 scripts/build-index.mjs     media/ → public/index.json + public/thumbs/ (chat grid +
@@ -218,7 +220,9 @@ a bottom player bar (leaving the tab stops playback)
   localStorage — anonymous visitors never sync, so a public deployment can't
   show or disturb their view; logged-in devices additionally sync through
   `GET/POST /api/blog-read`, which rides the login boundary and stores an
-  ops-folded JSON sidecar next to the search DB — see server.mjs): a post
+  ops-folded JSON sidecar next to the search DB — see server.mjs. The talk
+  side's per-member seen markers sync through the same pipeline
+  (`src/lib/readSync.svelte.ts`), folded newest-wins): a post
   AUTO-READS when its scroll depth reaches 95% (a thin progress bar under
   the post header shows the live depth; short/unscrollable posts read on
   open), below that the depth is remembered and reopening resumes it

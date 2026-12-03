@@ -27,7 +27,7 @@
    member's entry (new Set / new object) rather than mutating in place, so
    any $derived reading them re-runs. */
 
-import { auth } from './auth.svelte'
+import { recordOp, registerMerge } from './readSync.svelte'
 
 const KEY = 'sakamichi-viewer:blog-read'
 const VERSION = 1
@@ -316,82 +316,15 @@ export function markAllBlogRead(key: string) {
   recordOp({ t: 'all', k: key })
 }
 
-/* ---------- phase 2: server sync (authenticated sessions only) ----------
+/* ---------- server sync (phase 2) ----------
 
-   localStorage stays the working copy — everything works with the server
-   unreachable, and anonymous visitors never sync at all (the endpoint rides
-   the login boundary; a public deployment can't show or take your marks).
-   Sync is OPS-BASED, not blob-replace: each mutation records an op and a
-   debounced flush POSTs batches to /api/blog-read, where the server FOLDS
-   them into its stored state. Fold-not-replace is what makes two devices
-   safe: reads are unioned forever, and "mark unread" is an explicit op the
-   server can apply against either shape (plain set or wildcard + exception),
-   so out-of-order merges can't lose the other device's check-offs. */
-
-type ReadOp =
-  | { t: 'read'; k: string; id: number }
-  | { t: 'unread'; k: string; id: number }
-  | { t: 'all'; k: string }
-  | { t: 'progress'; k: string; id: number; pct: number }
-
-let syncOn = false // flips false again if the server proves to have no endpoint (dev)
-let ops: ReadOp[] = []
-let flushTimer: ReturnType<typeof setTimeout> | null = null
-let retryTimer: ReturnType<typeof setTimeout> | null = null
-
-/* exposed for tests only */
-export const pendingOpsForTests = (): readonly ReadOp[] => ops
-
-function recordOp(op: ReadOp) {
-  if (!syncOn) return
-  ops.push(op)
-  scheduleFlush()
-}
-
-function scheduleFlush() {
-  if (flushTimer || retryTimer) return
-  flushTimer = setTimeout(() => {
-    flushTimer = null
-    flushOps()
-  }, 800) // coalesce bursts (e.g. reading straight through a feed)
-}
-
-async function flushOps() {
-  if (!syncOn || !ops.length) return
-  const batch = ops
-  ops = []
-  const body: {
-    read: [string, number][]
-    unread: [string, number][]
-    all: string[]
-    progress: Record<string, Record<string, number>>
-  } = { read: [], unread: [], all: [], progress: {} }
-  for (const o of batch) {
-    if (o.t === 'read') body.read.push([o.k, o.id])
-    else if (o.t === 'unread') body.unread.push([o.k, o.id])
-    else if (o.t === 'all') body.all.push(o.k)
-    else (body.progress[o.k] ??= {})[String(o.id)] = o.pct
-  }
-  try {
-    const r = await fetch('/api/blog-read', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
-    if (r.status === 404) {
-      syncOn = false // dev server / old image: no endpoint — stay browser-local
-      return
-    }
-    if (!r.ok) throw new Error(`HTTP ${r.status}`)
-  } catch {
-    ops = [...batch, ...ops] // put the batch back, order intact, retry later
-    if (!retryTimer)
-      retryTimer = setTimeout(() => {
-        retryTimer = null
-        flushOps()
-      }, 5000)
-  }
-}
+   The ops pipeline, flush, and init live in lib/readSync.svelte.ts (shared
+   with the talk side's seen markers); this module registers its own merge
+   handler and emits ops from its mutations. Fold-not-replace keeps two
+   devices safe: reads are unioned forever, and "mark unread" is an explicit
+   op the server can apply against either shape (plain set or wildcard +
+   exception), so out-of-order merges can't lose the other device's
+   check-offs. */
 
 /* fold a server GET response INTO the local state — union everywhere, and
    progress takes the deeper of the two depths. Direct state writes (not the
@@ -421,23 +354,4 @@ export function mergeServerState(members: Record<string, unknown>) {
   persistNow()
 }
 
-/* called once App's auth check resolves: sync for sessions the server
-   considers authed (or when no gate is configured — a passwordless box is
-   private anyway); anonymous visitors on a gated deployment stay local */
-export async function initBlogReadSync() {
-  if (syncOn) return
-  if (auth.required && !auth.authed) return
-  syncOn = true
-  try {
-    const r = await fetch('/api/blog-read')
-    if (r.status === 404) {
-      syncOn = false // dev server / old image: no endpoint
-      return
-    }
-    if (r.ok) mergeServerState(((await r.json()) as { members?: Record<string, unknown> }).members ?? {})
-  } catch {
-    /* offline — local state stands; ops still flow (and retry) on mutation */
-  }
-  window.addEventListener('pagehide', () => void flushOps())
-  window.addEventListener('online', () => void flushOps())
-}
+registerMerge((j) => mergeServerState(((j as { members?: Record<string, unknown> }) ?? {}).members ?? {}))

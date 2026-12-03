@@ -113,8 +113,9 @@ function isAuthed(req) {
 function needsAuth(p, qp) {
   if (p.startsWith('/api/member/')) return true
   if (p === '/api/search') return qp.get('type') !== 'blog' // blog search stays public
-  /* the reader's blog read/unread state — personal data, so it rides the
-     login boundary even though the blog archive itself is public */
+  /* the reader's state (blog read/unread + talk seen markers) — personal
+     data, so it rides the login boundary even though the blog archive
+     itself is public */
   if (p === '/api/blog-read') return true
   if (p === '/index.json') return true
   if (/^\/(media|thumbs)\//.test(p)) {
@@ -265,21 +266,25 @@ function authorized(req) {
   return got.length === want.length && crypto.timingSafeEqual(got, want)
 }
 
-/* ---- blog read/unread sync (/api/blog-read, phase 2) -------------------
-   The client tracks blog read state in localStorage (lib/blogRead.svelte.ts);
-   logged-in devices sync it through here so progress follows the reader
-   across phone/desktop. Anonymous visitors never reach these routes
-   (needsAuth above, when VIEWER_PASSWORD is set) and stay browser-local.
+/* ---- reader-state sync (/api/blog-read, phase 2) -----------------------
+   The client tracks reading progress in localStorage — blog read/unread
+   sets (lib/blogRead.svelte.ts) and the talk side's per-member seen
+   markers (store.svelte.ts) — and logged-in devices sync both through
+   here so progress follows the reader across phone/desktop. Anonymous
+   visitors never reach these routes (needsAuth above, when
+   VIEWER_PASSWORD is set) and stay browser-local.
 
    Store: a small JSON sidecar NEXT TO the search DB. The DB itself is
    derived and rebuildable — user state must survive its rebuilds — while
    the db volume persists across image rebuilds, so a sibling file is the
    right home. Shape mirrors the client's model, expanded (no range
    compression server-side): members[key] = {all?, u?: [ids], r?: [ids],
-   p?: {id: pct}}. The client POSTs ops (marks/unmarks/mark-all/progress)
-   and the server FOLDS them into this state — fold, not replace, so two
-   devices merging out of order can't lose each other's reads (read is
-   forever; unmark is an explicit op that works against both shapes). */
+   p?: {id: pct}} plus seen[slug] = last-read ISO stamp for talk members.
+   The client POSTs ops (marks/unmarks/mark-all/progress/seen) and the
+   server FOLDS them into this state — fold, not replace, so two devices
+   merging out of order can't lose each other's reads (read is forever;
+   seen only advances; unmark is an explicit op that works against both
+   blog shapes). */
 const READ_STATE_PATH = path.join(path.dirname(DB_PATH), 'blog-read-state.json')
 let readState = null
 const getReadState = () => {
@@ -376,6 +381,23 @@ function foldReadOps(body) {
           m.p = m.p || {}
           m.p[nid] = Math.max(m.p[nid] || 0, Math.min(p, 94.5)) // deepest wins
         }
+        n++
+      }
+    }
+  }
+  /* talk side: seen[slug] = last-read ISO stamp, folded with max — stamps
+     are UTC ISO 8601, so lexicographic order IS chronological, and a
+     marker only ever moves forward across devices (the client's markSeen
+     has the same only-advances rule) */
+  const seen = body?.seen
+  if (seen && typeof seen === 'object') {
+    const st = getReadState()
+    if (!st.seen || typeof st.seen !== 'object') st.seen = {}
+    for (const [slug, at] of Object.entries(seen)) {
+      if (typeof slug !== 'string' || !slug || typeof at !== 'string' || !at) continue
+      const cur = st.seen[slug]
+      if (typeof cur !== 'string' || cur < at) {
+        st.seen[slug] = at
         n++
       }
     }

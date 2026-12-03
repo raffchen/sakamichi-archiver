@@ -1,6 +1,7 @@
 import type { Archive, Member, Msg } from './types'
 import { requireLogin } from './auth.svelte'
 import { loadFilterPrefs, saveFilterPrefs } from './blogFiltersPersist'
+import { recordOp, registerMerge } from './readSync.svelte'
 
 /* Shared app state (Svelte 5 runes in a .svelte.ts module). */
 
@@ -464,7 +465,11 @@ export function showBlogLightbox(srcs: string[], index: number, at: string, capt
   lightbox.open = true
 }
 
-/* "last read" markers -> the unread pill on the home grid + the "New" divider. */
+/* "last read" markers -> the unread pill on the home grid + the "New" divider.
+   Browser-local (localStorage, one key per member) and — for logged-in
+   sessions — synced through lib/readSync.svelte.ts as a `seen` op per
+   advance; the server folds with max (ISO stamps compare correctly), so a
+   marker only ever moves forward across devices. */
 const KEY = 'sakamichi-viewer:seen:'
 
 function loadSeen(): Record<string, string> {
@@ -497,6 +502,27 @@ export function markSeen(slug: string, at: string | null) {
   } catch {
     /* private mode — unread tracking just won't persist */
   }
+  recordOp({ t: 'seen', k: slug, at }) // only fires when the marker advanced
 }
+
+/* fold the server's seen map into the local markers — newest wins (ISO
+   stamps are lexicographically ordered), and only forward movement, to
+   match markSeen's own rule. Direct writes, so a merge never echoes back
+   as ops. */
+registerMerge((j) => {
+  const s = (j as { seen?: Record<string, unknown> })?.seen
+  if (!s || typeof s !== 'object') return
+  for (const [slug, at] of Object.entries(s)) {
+    if (typeof at !== 'string' || !at) continue
+    if (!seen[slug] || seen[slug] < at) {
+      seen[slug] = at
+      try {
+        localStorage.setItem(KEY + slug, at)
+      } catch {
+        /* private mode — nothing to do */
+      }
+    }
+  }
+})
 
 export const seenAt = (slug: string) => seen[slug]

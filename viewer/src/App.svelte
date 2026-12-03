@@ -25,7 +25,7 @@
   import Thread from './components/Thread.svelte'
   import Login from './components/Login.svelte'
   import { auth, checkAuth } from './lib/auth.svelte'
-  import { initBlogReadSync } from './lib/blogRead.svelte'
+  import { initReadSync } from './lib/readSync.svelte'
   import { disp } from './lib/display'
 
   /* the archive lives in the store so an in-place swap (no page reload) can
@@ -331,9 +331,9 @@
   onMount(() => {
     parseHash()
     /* ask once whether the login gate (VIEWER_PASSWORD) is on, then start
-       the blog read-state sync for authed sessions (anon on a gated deploy
-       stays browser-local — lib/blogRead.svelte.ts) */
-    checkAuth().then(() => initBlogReadSync())
+       the reader-state sync (blog read/unread + talk seen markers) for
+       authed sessions — anon on a gated deploy stays browser-local */
+    checkAuth().then(() => initReadSync())
     routed = true
     // popstate = browser Back/Forward; hashchange = an edited/pasted #url
     window.addEventListener('popstate', parseHash)

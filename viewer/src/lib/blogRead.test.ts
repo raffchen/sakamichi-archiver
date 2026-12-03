@@ -8,12 +8,15 @@ import { encodeRanges, decodeRanges, READ_PCT } from './blogRead.svelte'
    re-import a SECOND time after a mutation to simulate a reload. */
 let br: typeof import('./blogRead.svelte')
 
+let rs: typeof import('./readSync.svelte')
+
 beforeEach(async () => {
   /* storage is read once at import — clear it BEFORE the fresh import, or
      the previous test's writes leak into this one's module state */
   localStorage.clear()
   vi.resetModules()
-  br = await import('./blogRead.svelte')
+  rs = await import('./readSync.svelte') // ops queue lives here
+  br = await import('./blogRead.svelte') // registers its merge on import
 })
 
 afterEach(() => {
@@ -227,10 +230,10 @@ describe('server sync (phase 2)', () => {
       return { ok: true, status: 200, json: async () => ({ v: 1, members: { a: { r: [1, 2] } } }) }
     })
     vi.stubGlobal('fetch', fetchMock)
-    await br.initBlogReadSync()
+    await rs.initReadSync()
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(br.isBlogRead('a', 1)).toBe(true)
-    expect(br.pendingOpsForTests()).toEqual([]) // a merge is not a mutation
+    expect(rs.pendingOpsForTests()).toEqual([]) // a merge is not a mutation
   })
 
   it('mutations record ops and the debounced flush POSTs them grouped', async () => {
@@ -243,11 +246,11 @@ describe('server sync (phase 2)', () => {
       json: async () => ({ members: {} }),
     }))
     vi.stubGlobal('fetch', fetchMock)
-    await br.initBlogReadSync()
+    await rs.initReadSync()
     br.markBlogRead('a', 5)
     br.setBlogProgress('a', 6, 40)
     br.markAllBlogRead('b')
-    expect(br.pendingOpsForTests()).toEqual([
+    expect(rs.pendingOpsForTests()).toEqual([
       { t: 'read', k: 'a', id: 5 },
       { t: 'progress', k: 'a', id: 6, pct: 40 },
       { t: 'all', k: 'b' },
@@ -260,9 +263,10 @@ describe('server sync (phase 2)', () => {
         unread: [],
         all: ['b'],
         progress: { a: { 6: 40 } },
+        seen: {},
       }),
     )
-    expect(br.pendingOpsForTests()).toEqual([])
+    expect(rs.pendingOpsForTests()).toEqual([])
   })
 
   it('a failed flush keeps the ops (order intact) and retries', async () => {
@@ -275,25 +279,25 @@ describe('server sync (phase 2)', () => {
         return { ok: true, status: 200, json: async () => ({ members: {} }) }
       }),
     )
-    await br.initBlogReadSync()
+    await rs.initReadSync()
     br.markBlogRead('a', 1)
     br.markBlogRead('a', 2)
     await vi.advanceTimersByTimeAsync(800) // first flush fails
-    expect(br.pendingOpsForTests()).toEqual([
+    expect(rs.pendingOpsForTests()).toEqual([
       { t: 'read', k: 'a', id: 1 },
       { t: 'read', k: 'a', id: 2 },
     ])
     fail = false
     await vi.advanceTimersByTimeAsync(5000) // the retry lands
-    expect(br.pendingOpsForTests()).toEqual([])
+    expect(rs.pendingOpsForTests()).toEqual([])
   })
 
   it('a 404 (dev server / old image) disables sync instead of looping', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404, json: async () => ({}) })))
-    await br.initBlogReadSync()
+    await rs.initReadSync()
     br.markBlogRead('a', 1)
     expect(br.isBlogRead('a', 1)).toBe(true) // still works locally
-    expect(br.pendingOpsForTests()).toEqual([]) // and records nothing to send
+    expect(rs.pendingOpsForTests()).toEqual([]) // and records nothing to send
   })
 
   it('anon on a gated deployment never syncs (no requests at all)', async () => {
@@ -302,10 +306,44 @@ describe('server sync (phase 2)', () => {
     auth.auth.authed = false
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
-    await br.initBlogReadSync()
+    await rs.initReadSync()
     br.markBlogRead('a', 1)
     expect(fetchMock).not.toHaveBeenCalled()
     expect(br.isBlogRead('a', 1)).toBe(true) // localStorage only
+  })
+
+  it('talk seen markers ride the same pipeline: op on advance, none otherwise', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ members: {} }) })))
+    const store = await import('./store.svelte')
+    await rs.initReadSync() // fires BOTH registered mergers (blog + seen)
+    store.markSeen('yamakawa', '2025-06-01T00:00:00Z')
+    store.markSeen('yamakawa', '2025-05-01T00:00:00Z') // older — no advance, no op
+    expect(rs.pendingOpsForTests()).toEqual([{ t: 'seen', k: 'yamakawa', at: '2025-06-01T00:00:00Z' }])
+    await vi.advanceTimersByTimeAsync(800)
+    expect(rs.pendingOpsForTests()).toEqual([])
+    expect(store.seenAt('yamakawa')).toBe('2025-06-01T00:00:00Z')
+  })
+
+  it('the server seen map folds in newest-wins and never echoes back as ops', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          members: { a: { r: [1] } },
+          seen: { yamakawa: '2025-06-01T00:00:00Z', ogawa: '2025-07-01T00:00:00Z' },
+        }),
+      })),
+    )
+    const store = await import('./store.svelte')
+    store.markSeen('yamakawa', '2025-05-01T00:00:00Z') // local marker, older
+    await rs.initReadSync()
+    expect(store.seenAt('yamakawa')).toBe('2025-06-01T00:00:00Z') // advanced
+    expect(store.seenAt('ogawa')).toBe('2025-07-01T00:00:00Z')
+    expect(br.isBlogRead('a', 1)).toBe(true) // blog merge still fires
+    expect(rs.pendingOpsForTests()).toEqual([]) // merges generate no ops
   })
 })
 
