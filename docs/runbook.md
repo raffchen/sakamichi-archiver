@@ -417,3 +417,37 @@ WSL (the old `fxtest` AVD) shows up on Windows as a phantom adb device
 — kill it inside WSL (`kill <pid>`; the console token won't match
 Windows' `~/.emulator_console_auth_token`) or `wsl -t Ubuntu-24.04`,
 which leaves `docker-desktop` (the viewer's home) alone.
+
+#### Measuring fling values (tools/measure-fling.mjs + ?flingtrace)
+
+Tuning the manual pan's fling (`FLING_TAU` in BlogMember.svelte) against
+Chrome's native scroll is measurable on the emulator:
+
+- **Chrome (the reference)**: Chrome on the emulator exposes CDP at
+  `localabstract:chrome_devtools_remote` while running. With Chrome
+  foreground on the dev page, run
+  `node tools/measure-fling.mjs --serial=emulator-5556 --secs=35` and
+  fire `input swipe` during its window — it installs a rAF scrollTop
+  sampler in every dev-URL tab (the foreground tab can't be told apart
+  from /json/list, and tab stacks grow every `am start`), then reports
+  v0 (max velocity over a sliding 90ms window), total distance, and a
+  decimated trace from the tab that moved.
+- **Firefox (our fling)**: load the page with `?flingtrace=1` (NOTE the
+  `&` must be `\&`-escaped through `adb shell am start`) — an overlay
+  shows the last fling's v0, distance, duration and drag+fling total.
+- **Gesture input for fling runs**: `input swipe x1 y1 x2 y2 150` — a
+  single process, actually fast. sendevent frames cost ~100ms each on
+  the emulator (process spawn per event), so a "fast" sendevent flick
+  is really a 0.2px/ms drag — useless for fling measurement (fine for
+  hold-then-drag brush tests, where the slowness doesn't matter).
+  Caveat the other way: `input swipe` eases out its stream, so the
+  release velocity the browser sees is far lower than the drag —
+  cross-browser total-distance comparisons hold, absolute release-
+  velocity calibration doesn't; final feel-tuning needs a real phone.
+- What the session 2026-12 measured: Chrome's native fling fits
+  exponential decay with τ ≈ 375ms (a 0.5px/ms release flings ~190px,
+  a 3px/ms real-finger flick ~1100px) — that is `FLING_TAU`.
+- Also discovered and fixed by this measurement: the app's touchmove
+  blocker during the pending phase made Chrome consume the touch, so
+  native flings never fired for flicks starting on a row — the blocker
+  is now Gecko-gated (see touchBlock).

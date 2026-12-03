@@ -216,12 +216,25 @@
   let flingV = 0
   let flingT = 0
   let flingRaf = 0
-  /* constant deceleration, Android OverScroller-style: fling distance
-     grows with the SQUARE of the release velocity — heavy flicks travel
-     many screens while light ones settle within a row — instead of the
-     exponential decay tried first, where distance was linear in velocity
-     (v0 × 200px) and even a heavy flick died within a couple of rows */
-  const FLING_DECEL = 0.004 // px/ms²
+  /* ?flingtrace: dev overlay for tuning — records the fling and prints v0 /
+     distance / duration / implied deceleration on screen (the Firefox console
+     is unreachable on-device) — compare against tools/measure-fling.mjs,
+     which reads Chrome's native fling the same way */
+  const TRACE =
+    typeof location !== 'undefined' && new URLSearchParams(location.search).has('flingtrace')
+  let traceSc = 0
+  let traceSc0 = 0
+  let traceV0 = 0
+  let flingT0 = 0
+  let flingInfo = $state('')
+  /* exponential decay with Chrome's time constant (τ ≈ 375ms, measured on
+     the emulator with tools/measure-fling.mjs — a 0.5px/ms release flings
+     ~190px, matching Chrome native on the same input): fling distance is
+     v0·τ. The constant-deceleration model tried between the two made
+     gentle releases die within 30px and heavy flicks overshoot ~2.5×.
+     Combined with the windowed release velocity below this matches
+     Chrome across the range. */
+  const FLING_TAU = 375 // ms
   const FLING_MAX_V = 8 // px/ms — cap for the release read
   function flingStep(t: number) {
     flingRaf = 0
@@ -229,17 +242,28 @@
     flingT = t
     if (!screen || flingV === 0) return
     const before = screen.scrollTop
-    /* distance covered while decelerating this frame: v·dt − ½·a·dt² */
-    const dv = FLING_DECEL * dt
-    const step =
-      Math.abs(flingV) <= dv
-        ? (flingV * dt) / 2
-        : (flingV - Math.sign(flingV) * (dv / 2)) * dt
-    screen.scrollTop += step
-    /* clamp at the zero crossing, don't pass it */
-    flingV = Math.abs(flingV) <= dv ? 0 : flingV - Math.sign(flingV) * dv
-    if (screen.scrollTop === before || flingV === 0) return
+    screen.scrollTop += flingV * dt
+    if (screen.scrollTop === before) {
+      flingV = 0 // hit the top or bottom — stop dead
+      if (TRACE && screen) traceFling()
+      return
+    }
+    flingV *= Math.exp(-dt / FLING_TAU)
+    if (Math.abs(flingV) < 0.02) {
+      flingV = 0
+      if (TRACE && screen) traceFling()
+      return
+    }
     flingRaf = requestAnimationFrame(flingStep)
+  }
+  function traceFling() {
+    if (!screen) return
+    const dist = Math.abs(screen.scrollTop - traceSc)
+    const dur = performance.now() - flingT0
+    flingInfo =
+      `fling v0 ${traceV0.toFixed(2)} px/ms\n` +
+      `fling ${Math.round(dist)}px  dur ${Math.round(dur)}ms\n` +
+      `total ${Math.round(Math.abs(screen.scrollTop - traceSc0))}px (drag+fling)`
   }
   /* Any touch STARTING on the list (rows, gaps, header chrome) arms the
      guard; only touches starting on a row also start the long-press timer.
@@ -370,6 +394,7 @@
       panT = e.timeStamp
       panRefY = e.clientY
       panRefT = e.timeStamp
+      if (TRACE && screen) traceSc0 = screen.scrollTop
     } else {
       disarmGesture()
     }
@@ -392,6 +417,11 @@
         if (Math.abs(v) > 0.08) {
           flingV = Math.max(-FLING_MAX_V, Math.min(FLING_MAX_V, v))
           flingT = 0
+          if (TRACE && screen) {
+            traceSc = screen.scrollTop
+            traceV0 = flingV
+            flingT0 = performance.now()
+          }
           flingRaf = requestAnimationFrame(flingStep)
         }
         return
@@ -416,7 +446,13 @@
     }
   }
   function touchBlock(ev: TouchEvent) {
-    if (gestureArmed) ev.preventDefault()
+    /* Gecko-gated: preventing touchmove marks the touch as page-consumed —
+       when Chrome's pending phase disarms and native pan latches late, a
+       consumed touch releases WITHOUT a fling (measured via CDP sampler on
+       the emulator — the drag scrolled natively, the release did nothing).
+       Gecko keeps the blocker: touchstart prevention alone stops the native
+       pan from latching, this is belt-and-braces for the PTR wobble. */
+    if (gestureArmed && isGecko) ev.preventDefault()
   }
   /* GeckoView (Firefox for Android) claims a held touch for its native
      long-press right around the time the app's own 500ms timer fires: it
@@ -684,6 +720,13 @@
 {/if}
 
 <div class="screen" bind:this={screen}>
+  {#if TRACE}
+    <div
+      style="position:fixed;top:8px;left:50%;translate:-50% 0;z-index:999;background:#000c;color:#5f5;font:12px/1.5 monospace;padding:6px 10px;white-space:pre;pointer-events:none;border-radius:4px"
+    >
+      {flingInfo || 'flingtrace on'}
+    </div>
+  {/if}
   <div class="col blog-member" class:selmode={selMode} bind:clientWidth={colW}>
     <Scrollbar />
   {#if error}
