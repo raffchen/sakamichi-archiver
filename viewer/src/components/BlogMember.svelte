@@ -84,7 +84,10 @@
   const selMode = $derived(sel.size > 0)
   /* a drag (or its listeners) must not outlive the component — leaving the
      member mid-brush tears the gesture down with it */
-  $effect(() => () => endDrag())
+  $effect(() => () => {
+    cancelPress()
+    endDrag()
+  })
   /* hover feedback in selection mode: the hovered row gets a faint wash, and
      while SHIFT is held every row between the anchor and the hovered one
      shows the range a shift-click would select (a pure preview — nothing is
@@ -196,6 +199,17 @@
   let pressX = 0
   let pressY = 0
   let suppressClick = false
+  /* Pull-to-refresh guard: a press (pending OR brushing) contains overscroll
+     on .screen so a downward drag at the list's top chains nowhere and never
+     fires the browser's pull-to-refresh. Scoped to the gesture's lifetime —
+     app.css deliberately keeps PTR native everywhere else (see the .screen
+     rule: global contain was found to break pinch-zoom panning). Chrome
+     reads the value when the scroll gesture initializes, i.e. at the first
+     touchmove AFTER our pointerdown mutation, so arming here is in time. */
+  function setOverscrollContain(on: boolean) {
+    if (on) screen?.style.setProperty('overscroll-behavior-y', 'contain')
+    else screen?.style.removeProperty('overscroll-behavior-y')
+  }
   let dragSel = false
   let lastDragIdx: number | null = null
   let dragX = 0
@@ -212,6 +226,7 @@
     if ((e.target as HTMLElement).closest('input, button')) return
     pressX = e.clientX
     pressY = e.clientY
+    setOverscrollContain(true) // arm at pointerdown — the first move latches the gesture after this
     if (pressTimer) clearTimeout(pressTimer)
     pressTimer = setTimeout(() => {
       pressTimer = null
@@ -222,6 +237,7 @@
       dragY = pressY
       if (!sel.has(id)) sel = new Set([...sel, id])
       navigator.vibrate?.(10) // haptic tick where the platform has one
+      setOverscrollContain(true)
       /* the drag is owned at DOCUMENT level: the finger/cursor can cross
          non-row elements (the pager, the scrollbar band) and must keep
          brushing — and its release must always reach endDrag, or the
@@ -248,6 +264,7 @@
     pickAt(dragX, dragY)
   }
   function cancelPress() {
+    setOverscrollContain(false)
     if (pressTimer) {
       clearTimeout(pressTimer)
       pressTimer = null
@@ -301,6 +318,7 @@
     endDrag()
   }
   function endDrag() {
+    setOverscrollContain(false)
     dragSel = false
     lastDragIdx = null
     document.removeEventListener('pointermove', dragMove)
