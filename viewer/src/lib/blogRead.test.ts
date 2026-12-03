@@ -237,6 +237,17 @@ describe('server sync (phase 2)', () => {
     expect(br.isBlogRead('c', 3)).toBe(false)
   })
 
+  it('a tombstone also voids stale local scroll progress (the 70% chip case)', () => {
+    br.setBlogProgress('a', 5, 70) // device B merged this depth earlier
+    br.mergeServerState({ a: { r: [1], u: [5] } }) // device A unmarked 5
+    expect(br.isBlogRead('a', 5)).toBe(false)
+    expect(br.blogProgress('a', 5)).toBeNull() // progress revoked, not maxed
+    expect(br.blogProgress('a', 1)).toBeNull() // untouched posts unaffected
+    br.setBlogProgress('a', 6, 40)
+    br.mergeServerState({ a: { all: 1, u: [6] } }) // wildcard shape too
+    expect(br.blogProgress('a', 6)).toBeNull()
+  })
+
   it('mergeServerState unions reads, wildcards + exceptions, and keeps the deepest progress', () => {
     br.mergeServerState({
       a: { r: [1, 2] },

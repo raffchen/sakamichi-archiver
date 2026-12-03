@@ -341,7 +341,10 @@ function foldReadOps(body) {
         if (!m.u.length) delete m.u
       }
     }
-    if (m.p) delete m.p[nid]
+    if (m.p) {
+      delete m.p[nid]
+      if (!Object.keys(m.p).length) delete m.p // don't leave empty p:{} shells
+    }
     n++
   }
   for (const [k, id] of pairs(body?.unread)) {
@@ -358,7 +361,10 @@ function foldReadOps(body) {
       }
       m.u = [...new Set([...(m.u || []), nid])] // tombstone for other devices
     }
-    if (m.p) delete m.p[nid]
+    if (m.p) {
+      delete m.p[nid]
+      if (!Object.keys(m.p).length) delete m.p // don't leave empty p:{} shells
+    }
     n++
   }
   for (const k of pairs(body?.all)) {
@@ -393,7 +399,10 @@ function foldReadOps(body) {
               if (!m.u.length) delete m.u
             }
           }
-          if (m.p) delete m.p[nid]
+          if (m.p) {
+            delete m.p[nid]
+            if (!Object.keys(m.p).length) delete m.p
+          }
         } else {
           m.p = m.p || {}
           m.p[nid] = Math.max(m.p[nid] || 0, Math.min(p, 94.5)) // deepest wins

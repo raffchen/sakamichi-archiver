@@ -338,24 +338,47 @@ export function markAllBlogRead(key: string) {
 export function mergeServerState(members: Record<string, unknown>) {
   const nums = (v: unknown): number[] =>
     Array.isArray(v) ? v.filter((x): x is number => Number.isFinite(x as number)) : []
+  /* `u` ids void scroll progress too: the server deletes a post's progress
+     when it's unmarked, so a surviving `u` entry means any progress THIS
+     device still holds for it is stale (same union-can't-revoke problem as
+     the read set — device B kept showing a 70% chip on an unread post). */
+  const voidProgress = (k: string, ids: number[]) => {
+    if (!ids.length || !progressMap[k]) return
+    const merged = { ...progressMap[k] }
+    let changed = false
+    for (const id of ids) {
+      if (String(id) in merged) {
+        delete merged[String(id)]
+        changed = true
+      }
+    }
+    if (changed) progressMap[k] = merged
+  }
   for (const [k, raw] of Object.entries(members ?? {})) {
     const m = raw as { all?: unknown; u?: unknown; r?: unknown; p?: Record<string, number> }
     if (!m || typeof m !== 'object') continue
     const uIds = nums(m.u)
     if (m.all) {
       allReadSet.add(k)
-      if (uIds.length) unreadExMap[k] = new Set([...(unreadExMap[k] ?? []), ...uIds])
+      if (uIds.length) {
+        unreadExMap[k] = new Set([...(unreadExMap[k] ?? []), ...uIds])
+        voidProgress(k, uIds)
+      }
     } else {
       const ids = nums(m.r)
       if (ids.length || uIds.length) {
         if (allReadSet.has(k)) {
           /* this device reads the whole member: server tombstones are just
              more unread exceptions here */
-          if (uIds.length) unreadExMap[k] = new Set([...(unreadExMap[k] ?? []), ...uIds])
+          if (uIds.length) {
+            unreadExMap[k] = new Set([...(unreadExMap[k] ?? []), ...uIds])
+            voidProgress(k, uIds)
+          }
         } else {
           const merged = new Set([...(readMap[k] ?? []), ...ids])
           for (const x of uIds) merged.delete(x) // tombs beat the union
           readMap[k] = merged
+          voidProgress(k, uIds)
         }
       }
     }
