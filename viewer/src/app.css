@@ -2219,3 +2219,17 @@ a.row-text,
 .row-ctx button:hover {
   background: var(--bubble);
 }
+
+/* selection-mode hover feedback: a faint wash shows what a tap would grab
+   (hover:hover gates it off for touch, where :hover sticks to taps) */
+@media (hover: hover) {
+  .blog-member.selmode .blog-post-row:hover {
+    background: color-mix(in srgb, var(--accent) 4%, var(--bubble));
+  }
+}
+/* the shift-preview: rows between the anchor and the hovered one get a
+   deeper wash but no outline — the solid ring stays the mark of rows that
+   are actually selected. Skips already-selected rows so their style wins. */
+.blog-member.selmode .blog-post-row.range:not(.sel) {
+  background: color-mix(in srgb, var(--accent) 12%, var(--bubble));
+}

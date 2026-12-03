@@ -80,8 +80,39 @@
      Rows keep their unread dot / % chip while selected — selection and
      read state are independent signals. */
   let sel = $state<Set<number>>(new Set())
-  let lastSelIdx: number | null = null // shift-range anchor (per page's order)
+  let lastSelIdx = $state<number | null>(null) // shift-range anchor (per page's order)
   const selMode = $derived(sel.size > 0)
+  /* hover feedback in selection mode: the hovered row gets a faint wash, and
+     while SHIFT is held every row between the anchor and the hovered one
+     shows the range a shift-click would select (a pure preview — nothing is
+     selected until the click; already-selected rows keep their own style). */
+  let hoverIdx = $state<number | null>(null)
+  let shiftHeld = $state(false)
+  $effect(() => {
+    const dn = (e: KeyboardEvent) => {
+      if (e.key === 'Shift') shiftHeld = true
+    }
+    const up = (e: KeyboardEvent) => {
+      if (e.key === 'Shift') shiftHeld = false
+    }
+    window.addEventListener('keydown', dn)
+    window.addEventListener('keyup', up)
+    /* a blur can eat the keyup (alt-tab mid-shift) — reset so the preview
+       can't stick on after focus returns */
+    const blur = () => (shiftHeld = false)
+    window.addEventListener('blur', blur)
+    return () => {
+      window.removeEventListener('keydown', dn)
+      window.removeEventListener('keyup', up)
+      window.removeEventListener('blur', blur)
+    }
+  })
+  const rangePreview = $derived.by(() => {
+    if (!selMode || !shiftHeld || hoverIdx == null) return null
+    return [Math.min(lastSelIdx ?? 0, hoverIdx), Math.max(lastSelIdx ?? 0, hoverIdx)]
+  })
+  const inPreview = (i: number) =>
+    rangePreview != null && i >= rangePreview[0] && i <= rangePreview[1]
   function clearSel() {
     sel = new Set()
     lastSelIdx = null
@@ -259,6 +290,7 @@
         entries = d.entries
         total = d.total
         lastSelIdx = null // a new page is a new range anchor
+        hoverIdx = null // and the old page's hovered row is gone
       })
       .catch((e) => {
         if (k === ui.blogMember && order === ui.blogMemberSort) error = String(e)
@@ -357,7 +389,10 @@
         class="blog-post-row"
         role="presentation"
         class:sel={sel.has(Number(e.id))}
+        class:range={inPreview(i)}
         class:unread={!isBlogRead(key, e.id)}
+        onpointerenter={() => (hoverIdx = i)}
+        onpointerleave={() => hoverIdx === i && (hoverIdx = null)}
         onpointerdown={(ev) => pressStart(ev, Number(e.id))}
         onpointermove={pressMove}
         onpointerup={pressEnd}
