@@ -221,7 +221,7 @@
       return
     }
     const before = screen.scrollTop
-    screen.scrollTop -= flingV * dt
+    screen.scrollTop += flingV * dt
     if (screen.scrollTop === before) {
       flingV = 0 // hit the top or bottom — stop dead
       return
