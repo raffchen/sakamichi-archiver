@@ -230,31 +230,8 @@ new posts instead of the whole archive, which was ~10 min of ffmpeg per boot).
 - **Firefox for Android gestures** (touch gestures, pull-to-refresh,
   vibration): desktop Chrome/CDP cannot reproduce GeckoView's async pan/zoom
   behavior — desktop Firefox rides the same event pipeline but has no APZ/PTR,
-  so Android-level verdicts need the emulator. Tooling lives outside the repo
-  in `~/tools`:
-  - `~/tools/fx-gesture/` — Firefox 161 desktop tarball + geckodriver 0.35 +
-    `selenium-webdriver`. `node gesture-test.js` drives desktop Firefox with
-    `dom.w3c_touch_events.enabled=1` (real input pipeline, quick event-flow
-    checks); `chrome-test.mjs` is the Windows-Chrome CDP equivalent.
-  - `~/tools/android/` — Android SDK (cmdline-tools, platform-tools,
-    emulator, android-34 google_apis x86_64) + AVD `fxtest` + Fenix 161.0.1
-    x86_64 APK installed. `/dev/kvm` needs the user in the `kvm` group
-    (`sudo usermod -aG kvm $USER`, then restart the WSL session).
-  - Boot: `emulator -avd fxtest -no-window -no-audio -gpu swiftshader_indirect
-    -no-boot-anim -no-snapshot &` (ANDROID_HOME/SDK_ROOT at `~/tools/android/sdk`),
-    wait for `adb shell getprop sys.boot_completed` = 1. The viewer is reachable
-    from the emulator at `http://<WSL-eth0-IP>:8080` — NOT `10.0.2.2` (docker's
-    published port is on the WSL interfaces, not the emulator's host loopback).
-  - Test: `node android-test.js brush|ptr http://<ip>:8080` — geckodriver drives
-    the real Fenix app (`androidPackage: org.mozilla.firefox`), W3C touch actions
-    through Marionette reach GeckoView's real gesture pipeline. `brush` asserts
-    long-press + drag-select; `ptr` asserts a top-of-list pull-down does NOT
-    reload the page (a reload wipes `window.__ev`, which is the detector).
-  - Known platform facts (measured on Fenix 161): `navigator.vibrate` is
-    **undefined** in Firefox for Android — haptics cannot work there, no web
-    fallback exists; and style mutations (`touch-action`, `overscroll-behavior`)
-    made during `pointerdown` dispatch break GeckoView gestures entirely —
-    gesture blocking must ride touchmove `preventDefault()` only.
+  so Android-level verdicts need the emulator. Full setup and usage guide:
+  **§8**.
 
 ## 7. Open items at time of writing
 
@@ -262,3 +239,101 @@ new posts instead of the whole archive, which was ~10 min of ffmpeg per boot).
   `--no-push`-style manual pushes; keep both in sync.
 - Graduated members' blog posts are absent from the archive (erased
   upstream); they stay listed in the directory pending a re-source.
+
+## 8. Guide: Firefox-for-Android emulator testing
+
+Mobile-Firefox-specific behavior (pull-to-refresh, GeckoView's async
+pan/zoom layer, vibration) cannot be verified from desktop browsers:
+CDP synthetic touch on Chrome headless scrolls natively and ignores
+`preventDefault`, and desktop Firefox has no APZ and no PTR at all.
+The emulator runs the real Fenix app, so its verdicts transfer to the
+phone. All tooling lives outside the repo in `~/tools`.
+
+### 8.1 What's installed
+
+- `~/tools/android/` — Android SDK: `cmdline-tools/`, `sdk/` (platform-tools,
+  emulator, `system-images;android-34;google_apis;x86_64`), and the AVD
+  `fxtest` (Pixel 5 profile) with **Fenix 161.0.1 x86_64** installed.
+- `~/tools/fx-gesture/` — the harnesses:
+  - `android-test.js brush|ptr http://<ip>:8080` — drives the REAL Fenix app
+    through geckodriver (`androidPackage: org.mozilla.firefox`); W3C touch
+    actions via Marionette land in GeckoView's actual gesture pipeline.
+    `brush` asserts long-press + drag-select + no pointercancel + no
+    navigation; `ptr` asserts a top-of-list pull-down does NOT reload the
+    page (a PTR reload wipes `window.__ev`, which is the detector).
+  - `gesture-test.js` — desktop Firefox 161 + geckodriver with
+    `dom.w3c_touch_events.enabled=1`: same event flow, no APZ/PTR — good for
+    quick event-level checks, never for PTR verdicts.
+  - `chrome-test.mjs` — Windows-Chrome CDP mouse equivalent (brush,
+    autoscroll, clean teardown). Run with `/mnt/c/nvm4w/nodejs/node.exe`.
+
+### 8.2 One-time setup notes (done; reference if it needs rebuilding)
+
+- KVM: `/dev/kvm` is group `kvm`; the user was added via
+  `sudo usermod -aG kvm $USER` (needs a fresh WSL session to take effect).
+- SDK: download commandlinetools zip, `sdkmanager --sdk_root=~/tools/android/sdk
+  "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64"`,
+  `chmod +x` the emulator/platform-tools binaries (sdkmanager leaves some
+  non-executable).
+- AVD: `avdmanager create avd -n fxtest -k "system-images;android-34;…"
+  --force` with `ANDROID_HOME` exported (NOT `--sdk_root` — newer
+  avdmanager rejects it in both positions). Check
+  `~/.android/avd/fxtest.avd/config.ini`: `image.sysdir.1` must be
+  `system-images/android-34/google_apis/x86_64/` — a stray `sdk/` prefix
+  there makes the emulator die with "Broken AVD system path".
+- Fenix: `adb install` the x86_64 APK from
+  `https://ftp.mozilla.org/pub/fenix/releases/<ver>/android/fenix-<ver>-android-x86_64/`.
+- Fenix first-run onboarding was walked through with
+  `adb shell uiautomator dump` + `input tap` (Continue → Cancel on the
+  default-browser prompt → Not now). Only needed once per AVD wipe.
+
+### 8.3 Daily loop
+
+```sh
+# 1. boot (headless) and wait for Android
+export ANDROID_HOME=$HOME/tools/android/sdk ANDROID_SDK_ROOT=$HOME/tools/android/sdk
+export PATH=$HOME/tools/android/sdk/platform-tools:$HOME/tools/android/sdk/emulator:$PATH
+nohup emulator -avd fxtest -no-window -no-audio -gpu swiftshader_indirect \
+  -no-boot-anim -no-snapshot > /tmp/emu.log 2>&1 &
+until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 5; done
+
+# 2. viewer address — the WSL eth0 IP, NOT 10.0.2.2 (docker publishes on
+#    the WSL interfaces; the emulator's host loopback is not WSL loopback)
+IP=$(ip -4 -o addr show eth0 | awk '{print $4}' | cut -d/ -f1)
+
+# 3. make sure the local container is serving (fresh restart needs ~15s
+#    for the index build; a too-early visit lands on the 404 fatal screen)
+curl -fsS http://127.0.0.1:8080/api/version > /dev/null
+
+# 4. run the scenarios
+cd ~/tools/fx-gesture
+node android-test.js brush "http://$IP:8080"
+node android-test.js ptr   "http://$IP:8080"
+
+# 5. teardown when done
+adb emu kill
+```
+
+Tip: keep the emulator booted across a work session — boot takes ~30–60s
+(KVM), the scenarios themselves take seconds. `adb emu kill` at the end;
+re-running the boot command after a crash is safe (`-no-snapshot`).
+
+### 8.4 Gotchas learned here
+
+- Style mutations (`touch-action`, `overscroll-behavior`) made during
+  `pointerdown` dispatch break GeckoView gestures entirely — gesture
+  blocking must ride touchmove `preventDefault()` only (§6 blog-gesture
+  history). Chrome tolerates what Firefox does not: verify cross-engine
+  before shipping gesture code.
+- `navigator.vibrate` is **undefined** on Firefox for Android (measured on
+  Fenix 161) — haptics cannot work there, no web fallback exists. Don't
+  treat its absence as a regression.
+- `driver.executeScript` needs an explicit `return` (Selenium wraps the
+  script as a function body) — CDP habits don't transfer.
+- Selenium's action sugar has no clean custom-pointer path; the harnesses
+  POST the raw W3C actions payload to geckodriver's REST endpoint instead.
+- After `docker compose up -d viewer`, wait for `/api/version` to return 200
+  before pointing the emulator at it (same rule as CDP testing, §5.1).
+- A PTR reload is detected by `window.__ev` vanishing — anything that
+  navigates the SPA does NOT clear it (hash routing survives), so the
+  detector is reload-specific, as PTR should be.
