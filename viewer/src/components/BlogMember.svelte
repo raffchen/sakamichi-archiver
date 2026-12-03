@@ -84,10 +84,7 @@
   const selMode = $derived(sel.size > 0)
   /* a drag (or its listeners) must not outlive the component — leaving the
      member mid-brush tears the gesture down with it */
-  $effect(() => () => {
-    cancelPress()
-    endDrag()
-  })
+  $effect(() => () => endDrag())
   /* hover feedback in selection mode: the hovered row gets a faint wash, and
      while SHIFT is held every row between the anchor and the hovered one
      shows the range a shift-click would select (a pure preview — nothing is
@@ -191,43 +188,51 @@
      auto-scrolls the list when the finger rides within ~72px of the
      screen's top/bottom edge — rows passing under the stationary finger
      keep getting picked up, so a whole year can be swept in one hold.
-     Touch pointers are implicitly captured to the pressed row, so the row's
-     own pointermove keeps receiving the drag; for a mouse the same handlers
-     fire per-row under the cursor. Brushing is add-only, like the row
-     shift-click. */
+     The entire gesture is owned at document level from pointerdown on
+     (one listener set covers the pending and brushing phases); brushing
+     is add-only, like the row shift-click. */
   let pressTimer: ReturnType<typeof setTimeout> | null = null
   let pressX = 0
   let pressY = 0
+  let pressId = -1
+  let gestureArmed = false
   let suppressClick = false
-  /* Pull-to-refresh guard: a press (pending OR brushing) contains overscroll
-     on .screen so a downward drag at the list's top chains nowhere and never
-     fires the browser's pull-to-refresh. Scoped to the gesture's lifetime —
+  /* Gesture containment, scoped to a row press's lifetime. Firefox for
+     Android drives pull-to-refresh from the ROOT scroller and ignores
+     .screen-level containment there, so while a press is pending or the
+     brush is active the root (html/body) is contained too and .screen gets
+     touch-action: none. All of it is restored the moment the gesture ends —
      app.css deliberately keeps PTR native everywhere else (see the .screen
-     rule: global contain was found to break pinch-zoom panning). Chrome
-     reads the value when the scroll gesture initializes, i.e. at the first
-     touchmove AFTER our pointerdown mutation, so arming here is in time. */
-  function setOverscrollContain(on: boolean) {
-    if (on) screen?.style.setProperty('overscroll-behavior-y', 'contain')
-    else screen?.style.removeProperty('overscroll-behavior-y')
+     rule: global contain was found to break pinch-zoom panning). The values
+     are read when the gesture initializes (after our pointerdown handler
+     runs), so arming here is in time for both engines. */
+  function setGestureContain(on: boolean) {
+    if (on) {
+      screen?.style.setProperty('overscroll-behavior-y', 'contain')
+      screen?.style.setProperty('touch-action', 'none')
+      document.documentElement.style.setProperty('overscroll-behavior-y', 'contain')
+      document.body?.style.setProperty('overscroll-behavior-y', 'contain')
+    } else {
+      screen?.style.removeProperty('overscroll-behavior-y')
+      screen?.style.removeProperty('touch-action')
+      document.documentElement.style.removeProperty('overscroll-behavior-y')
+      document.body?.style.removeProperty('overscroll-behavior-y')
+    }
   }
   let dragSel = false
   let lastDragIdx: number | null = null
   let dragX = 0
   let dragY = 0
   let dragRaf = 0
-  /* a non-passive touchmove blocker is what actually stops the page from
-     scrolling mid-gesture (pointer capture alone doesn't do that) */
-  const blockScroll = (ev: TouchEvent) => {
-    if (dragSel) ev.preventDefault()
-  }
   function pressStart(e: PointerEvent, id: number) {
     if (dragSel) return // one brush at a time — ignore a second finger
     if (e.pointerType === 'mouse' && e.button !== 0) return
     if ((e.target as HTMLElement).closest('input, button')) return
     pressX = e.clientX
     pressY = e.clientY
-    setOverscrollContain(true) // arm at pointerdown — the first move latches the gesture after this
+    pressId = e.pointerId
     if (pressTimer) clearTimeout(pressTimer)
+    armGesture()
     pressTimer = setTimeout(() => {
       pressTimer = null
       suppressClick = true
@@ -236,39 +241,76 @@
       dragX = pressX // the brush starts at the finger, not at (0,0)
       dragY = pressY
       if (!sel.has(id)) sel = new Set([...sel, id])
-      navigator.vibrate?.(10) // haptic tick where the platform has one
-      setOverscrollContain(true)
-      /* the drag is owned at DOCUMENT level: the finger/cursor can cross
-         non-row elements (the pager, the scrollbar band) and must keep
-         brushing — and its release must always reach endDrag, or the
-         autoscroll loop would outlive the gesture */
-      document.addEventListener('pointermove', dragMove)
-      document.addEventListener('pointerup', dragEnd)
-      document.addEventListener('pointercancel', dragEnd)
-      document.addEventListener('touchmove', blockScroll, { passive: false })
+      haptic()
       dragRaf = requestAnimationFrame(dragStep)
     }, 500)
   }
-  function pressMove(e: PointerEvent) {
-    /* pre-fire only: an active drag is tracked by the document-level
-       dragMove (the finger may be over the pager, not this row) */
-    if (dragSel) return
-    if (pressTimer && Math.hypot(e.clientX - pressX, e.clientY - pressY) > 12) cancelPress()
+  /* The whole gesture is owned at DOCUMENT level from pointerdown on: the
+     finger can cross non-row elements (the pager, the scrollbar band) and
+     must keep brushing, its release must always be seen even if it lifted
+     off the pressed row, and no native pan may latch before the fire. */
+  function armGesture() {
+    if (gestureArmed) return
+    gestureArmed = true
+    setGestureContain(true)
+    document.addEventListener('pointermove', gestureMove)
+    document.addEventListener('pointerup', gestureUp)
+    document.addEventListener('pointercancel', gestureUp)
+    /* a non-passive touchmove blocker is what actually stops the page from
+       scrolling mid-gesture (pointer capture alone doesn't do that); armed
+       for the PENDING phase too, so the wobble before the long-press fires
+       can never latch a native pan — that latch is what lets Firefox's
+       pull-to-refresh continue once selection mode is active */
+    document.addEventListener('touchmove', touchBlock, { passive: false })
   }
-  function pressEnd() {
-    cancelPress() // an active drag ends via the document-level dragEnd
-  }
-  function dragMove(e: PointerEvent) {
-    dragX = e.clientX
-    dragY = e.clientY
-    pickAt(dragX, dragY)
-  }
-  function cancelPress() {
-    setOverscrollContain(false)
+  function disarmGesture() {
+    if (!gestureArmed) return
+    gestureArmed = false
+    setGestureContain(false)
+    document.removeEventListener('pointermove', gestureMove)
+    document.removeEventListener('pointerup', gestureUp)
+    document.removeEventListener('pointercancel', gestureUp)
+    document.removeEventListener('touchmove', touchBlock)
     if (pressTimer) {
       clearTimeout(pressTimer)
       pressTimer = null
     }
+  }
+  function gestureMove(e: PointerEvent) {
+    if (!gestureArmed || e.pointerId !== pressId) return
+    if (dragSel) {
+      dragX = e.clientX
+      dragY = e.clientY
+      pickAt(dragX, dragY)
+    } else if (pressTimer && Math.hypot(e.clientX - pressX, e.clientY - pressY) > 12) {
+      /* early drag before the fire — release the gesture to the browser
+         wholesale (containment included) so it can pan normally */
+      disarmGesture()
+    }
+  }
+  function gestureUp(e: PointerEvent) {
+    if (!gestureArmed || e.pointerId !== pressId) return
+    if (dragSel) {
+      endDrag()
+    } else {
+      disarmGesture()
+    }
+  }
+  function touchBlock(ev: TouchEvent) {
+    if (gestureArmed) ev.preventDefault()
+  }
+  /* 20ms reads as a tick everywhere (10 was borderline inaudible); Firefox
+     for Android has been seen to drop a timer-context vibration that Chrome
+     honors, so a failed call retries once shortly after */
+  function haptic() {
+    try {
+      if (navigator.vibrate(20)) return
+      setTimeout(() => {
+        try {
+          navigator.vibrate(20)
+        } catch {}
+      }, 50)
+    } catch {}
   }
   /* the row under the finger, then every row between it and the previous
      pick — a fast flick must not skip rows */
@@ -314,17 +356,10 @@
       if (dy) el.scrollTop += dy // rows slide under the finger; next frame picks them
     }
   }
-  function dragEnd() {
-    endDrag()
-  }
   function endDrag() {
-    setOverscrollContain(false)
     dragSel = false
     lastDragIdx = null
-    document.removeEventListener('pointermove', dragMove)
-    document.removeEventListener('pointerup', dragEnd)
-    document.removeEventListener('pointercancel', dragEnd)
-    document.removeEventListener('touchmove', blockScroll)
+    disarmGesture()
     if (dragRaf) {
       cancelAnimationFrame(dragRaf)
       dragRaf = 0
@@ -519,9 +554,6 @@
         onpointerenter={() => (hoverIdx = i)}
         onpointerleave={() => hoverIdx === i && (hoverIdx = null)}
         onpointerdown={(ev) => pressStart(ev, Number(e.id))}
-        onpointermove={pressMove}
-        onpointerup={pressEnd}
-        onpointercancel={pressEnd}
         onclickcapture={clickCapture}
         oncontextmenu={(ev) => rowCtx(ev, Number(e.id))}
       >
