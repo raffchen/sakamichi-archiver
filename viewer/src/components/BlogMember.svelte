@@ -203,6 +203,32 @@
   let dragX = 0
   let dragY = 0
   let dragRaf = 0
+  /* manual pan (Gecko only — see the scroll branch of gestureMove): the
+     prevented touchstart means the native pan never latches, so the app
+     scrolls the screen from pointermove deltas, with a fling on release */
+  let panY: number | null = null
+  let panT = 0
+  let panVel = 0 // px/ms, smoothed — sign matches scrollTop delta
+  let flingV = 0
+  let flingT = 0
+  let flingRaf = 0
+  function flingStep(t: number) {
+    flingRaf = 0
+    const dt = flingT ? Math.min(64, t - flingT) : 16
+    flingT = t
+    if (!screen || Math.abs(flingV) < 0.02) {
+      flingV = 0
+      return
+    }
+    const before = screen.scrollTop
+    screen.scrollTop -= flingV * dt
+    if (screen.scrollTop === before) {
+      flingV = 0 // hit the top or bottom — stop dead
+      return
+    }
+    flingV *= Math.pow(0.995, dt)
+    flingRaf = requestAnimationFrame(flingStep)
+  }
   /* Any touch STARTING on the list (rows, gaps, header chrome) arms the
      guard; only touches starting on a row also start the long-press timer.
      This closes the gap-start hole: a pull-down beginning between rows used
@@ -244,6 +270,11 @@
   function armGesture() {
     if (gestureArmed) return
     gestureArmed = true
+    if (flingRaf) {
+      cancelAnimationFrame(flingRaf) // a new touch kills an in-flight fling
+      flingRaf = 0
+    }
+    flingV = 0
     document.addEventListener('pointermove', gestureMove)
     document.addEventListener('pointerup', gestureUp)
     document.addEventListener('pointercancel', gestureUp)
@@ -258,6 +289,8 @@
     if (!gestureArmed) return
     gestureArmed = false
     pressId = -1
+    panY = null
+    panVel = 0
     document.removeEventListener('pointermove', gestureMove)
     document.removeEventListener('pointerup', gestureUp)
     document.removeEventListener('pointercancel', gestureUp)
@@ -284,11 +317,33 @@
        resumes from the next unconsumed move. */
     if (Math.hypot(e.clientX - pressX, e.clientY - pressY) <= 12) return
     const dy = e.clientY - pressY
+    /* pan mode first: once the gesture became a manual pan, every move
+       scrolls the screen and nothing else runs */
+    if (panY != null) {
+      if (screen) screen.scrollTop -= e.clientY - panY
+      const dt = Math.max(1, e.timeStamp - panT)
+      panVel = 0.75 * panVel + 0.25 * (-(e.clientY - panY) / dt)
+      panY = e.clientY
+      panT = e.timeStamp
+      return
+    }
     if (dy > 0 && (screen?.scrollTop ?? 0) <= 0) {
       if (pressTimer) {
         clearTimeout(pressTimer)
         pressTimer = null
       }
+    } else if (isGecko) {
+      /* scroll intent — but on Gecko the prevented touchstart (see
+         touchStartBlock) means the native pan never latches: disarming and
+         hoping the browser takes over would leave the swipe dead. The app
+         pans the screen itself; Chrome disarms and keeps native panning. */
+      if (pressTimer) {
+        clearTimeout(pressTimer)
+        pressTimer = null
+      }
+      panY = e.clientY
+      panT = e.timeStamp
+      panVel = 0
     } else {
       disarmGesture()
     }
@@ -298,7 +353,19 @@
     if (dragSel) {
       endDrag()
     } else {
+      const wasPan = panY != null
+      const v = panVel
       disarmGesture()
+      /* release a pan with the finger's velocity — the fling keeps the
+         manual pan feeling native */
+      if (isGecko && wasPan) {
+        if (Math.abs(v) > 0.25) {
+          flingV = v
+          flingT = 0
+          flingRaf = requestAnimationFrame(flingStep)
+        }
+        return
+      }
       /* a prevented touchstart never gets its synthesized click (that's the
          deal GeckoView drives — see touchStartBlock) — so a tap that never
          left the long-press tolerance clicks the anchor under the finger
@@ -343,7 +410,10 @@
     ev.preventDefault()
   }
   document.addEventListener('touchstart', touchStartBlock, { passive: false })
-  onDestroy(() => document.removeEventListener('touchstart', touchStartBlock))
+  onDestroy(() => {
+    document.removeEventListener('touchstart', touchStartBlock)
+    if (flingRaf) cancelAnimationFrame(flingRaf)
+  })
   /* 20ms reads as a tick everywhere (10 was borderline inaudible); Firefox
      for Android has been seen to drop a timer-context vibration that Chrome
      honors, so a failed call retries once shortly after */
