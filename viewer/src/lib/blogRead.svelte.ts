@@ -192,28 +192,39 @@ export const blogReadCount = (key: string, total: number): number =>
 export const blogUnreadCount = (key: string, total: number): number =>
   Math.max(0, total - blogReadCount(key, total))
 
-/* ---------- oldest-unread jump ----------
+/* ---------- first-unread jump ----------
 
-   Walk a member's list OLDEST-first (the /api/blog/<key> file order, served
-   by ?order=asc) in pages and stop at the first post that isn't read. The
-   target is the oldest unread wherever it sits: a fully-read streak (or a
-   mark-all, or newer posts wearing in-progress chips) further up the
-   archive doesn't move it — in-progress posts aren't in the read set, so
-   they read as unread and remain valid targets. Read state is local
-   (this module's maps), so the walk is pure network reads. Returns the
-   hit's id and its 0-based position in the ascending order (the caller
-   derives the page from it), or null when everything is read. */
+   Walk a list OLDEST-FIRST (the ?order=asc page order) in pages and stop
+   at the first post that isn't read. The target is the oldest unread
+   wherever it sits: a fully-read streak (or a mark-all, or newer posts
+   wearing in-progress chips) further up the archive doesn't move it —
+   in-progress posts aren't in the read set, so they read as unread and
+   remain valid targets. Read state is local (this module's maps), so the
+   walk is pure network reads. Returns the hit's id, its optional member
+   key (feed rows carry one; member-list rows don't need it), and its
+   0-based position in the ascending order (the caller derives the page
+   from it), or null when everything is read. */
+export async function findFirstUnread(
+  isUnread: (row: { id: number | string; key?: string }) => boolean,
+  fetchPage: (offset: number, limit: number) => Promise<{ id: number | string; key?: string }[]>,
+  limit = 200,
+): Promise<{ id: number | string; key?: string; index: number } | null> {
+  for (let offset = 0; ; offset += limit) {
+    const entries = await fetchPage(offset, limit)
+    for (let i = 0; i < entries.length; i++)
+      if (isUnread(entries[i])) return { ...entries[i], index: offset + i }
+    if (entries.length < limit) return null
+  }
+}
+
+/* the member-list flavor: one member's list, read state keyed by it */
 export async function findOldestUnreadBlogPost(
   key: string,
   fetchPage: (offset: number, limit: number) => Promise<{ id: number | string }[]>,
   limit = 200,
 ): Promise<{ id: number | string; index: number } | null> {
-  for (let offset = 0; ; offset += limit) {
-    const entries = await fetchPage(offset, limit)
-    for (let i = 0; i < entries.length; i++)
-      if (!isBlogRead(key, entries[i].id)) return { id: entries[i].id, index: offset + i }
-    if (entries.length < limit) return null
-  }
+  const hit = await findFirstUnread((row) => !isBlogRead(key, row.id), fetchPage, limit)
+  return hit ? { id: hit.id, index: hit.index } : null
 }
 
 /* aggregate progress across members (BlogMemberInfo rows) — the directory
@@ -325,7 +336,12 @@ export function setBlogProgress(key: string, id: number | string, pct: number) {
    existing archive" seed. Uses the wildcard (the ids aren't known to the
    client without fetching every page) and clears the member's progress. */
 export function markAllBlogRead(key: string) {
-  allReadSet.add(key)
+  /* reassign, don't .add(): the reactive set must be replaced for the live
+     strip/dot readers to re-run (a Set-mutation on the $state proxy doesn't
+     propagate — the member list's "mark all" silently stale-updated) */
+  const next = new Set(allReadSet)
+  next.add(key)
+  allReadSet = next
   if (unreadExMap[key]?.size) {
     const rest = { ...unreadExMap }
     delete rest[key]
@@ -383,7 +399,11 @@ export function mergeServerState(members: Record<string, unknown>) {
     if (!m || typeof m !== 'object') continue
     const uIds = nums(m.u)
     if (m.all) {
-      allReadSet.add(k)
+      if (!allReadSet.has(k)) {
+        const next = new Set(allReadSet)
+        next.add(k)
+        allReadSet = next // reassign — a Set .add() doesn't propagate reactively
+      }
       if (uIds.length) {
         unreadExMap[k] = new Set([...(unreadExMap[k] ?? []), ...uIds])
         voidProgress(k, uIds)

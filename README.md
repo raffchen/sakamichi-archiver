@@ -59,7 +59,16 @@ Per-site theming (nogizaka purple / sakurazaka pink) matches the official apps.
   archive: posts auto-read at 95% scroll depth (with a resume position and
   % chip below that), a manual ✓ toggle overrides, unread badges dot the
   directory cards and post rows, and each member list (plus the directory
-  itself) shows read/total progress with a mark-all-read seed. State is
+  itself and the newest/oldest feed sorts) shows read/total progress with
+  a mark-all-read seed — the feed marks every member the current ⚙
+  filters leave visible, so filtered-out members keep their read state.
+  Both lists and the feed sorts share one selection engine: long-press a
+  row (touch) or click its hover checkbox (desktop) to start selecting,
+  shift-click/check range-selects, and the bottom bar marks the selection
+  read/unread in one batch (the feed's selection spans members); a
+  right-click flips a single post without entering selection. Each
+  member list and the oldest-first feed also offer a "First unread" jump
+  that opens the oldest unread post directly. State is
   browser-local, and logged-in devices sync it — the talk side's read
   markers too — through an auth-gated API (ops-folded server-side, so
   phone and desktop merge instead of clobbering each other); visitors to a

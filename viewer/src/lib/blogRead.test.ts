@@ -462,6 +462,42 @@ describe('oldest-unread jump', () => {
   })
 })
 
+describe('first-unread walk, generalized (feed rows carry a member key)', () => {
+  /* the feed flavor: rows span members, so the predicate keys read state
+     per row — the walk itself stays member-agnostic */
+  it('stops at the first row the predicate calls unread, carrying its key', async () => {
+    const rows = [
+      { id: '10', key: 'a' },
+      { id: '11', key: 'b' },
+      { id: '12', key: 'a' },
+    ]
+    br.markBlogRead('a', 10)
+    br.markBlogRead('b', 11)
+    const hit = await br.findFirstUnread((r) => !br.isBlogRead(r.key!, r.id), async () => rows)
+    expect(hit).toEqual({ id: '12', key: 'a', index: 2 })
+  })
+
+  it('walks pages until the hit, then reports the ascending index', async () => {
+    const pages: { id: string; key: string }[][] = [
+      Array.from({ length: 200 }, (_, i) => ({ id: String(i + 1), key: 'a' })),
+      [{ id: '201', key: 'b' }],
+    ]
+    br.markAllBlogRead('a') // wildcard: member a reads except its exceptions
+    let call = 0
+    const hit = await br.findFirstUnread(
+      (r) => !br.isBlogRead(r.key!, r.id),
+      async () => pages[call++],
+    )
+    expect(hit).toEqual({ id: '201', key: 'b', index: 200 })
+    expect(call).toBe(2)
+  })
+
+  it('a short last page with no hit resolves null', async () => {
+    const hit = await br.findFirstUnread(() => false, async () => [{ id: 1, key: 'a' }])
+    expect(hit).toBeNull()
+  })
+})
+
 describe('persistence', () => {
   it('state survives a simulated reload (fresh module import from storage)', async () => {
     br.setBlogProgress('山川_宇衣', 102301, 55) // still pending its debounced write…
