@@ -119,9 +119,25 @@
     lastSelIdx = idx
   }
 
-  /* row taps toggle while selecting (ctrl/cmd-click still opens a new tab) */
-  function rowClick(e: MouseEvent, id: number) {
-    if (!selMode || e.ctrlKey || e.metaKey || e.button !== 0) return
+  /* row taps toggle while selecting (ctrl/cmd-click still opens a new tab).
+     SHIFT-click on a row never opens the post — it range-selects like a
+     shift-check: from the anchor row (the last selection click; the top of
+     the page when there is none) through this row, ADDING to the selection
+     (no anchored removal — that's the checkbox's job), entering selection
+     mode when needed. */
+  function rowClick(e: MouseEvent, id: number, idx: number) {
+    if (e.ctrlKey || e.metaKey || e.button !== 0) return
+    if (e.shiftKey) {
+      e.preventDefault()
+      const lo = Math.min(lastSelIdx ?? 0, idx)
+      const hi = Math.max(lastSelIdx ?? 0, idx)
+      const next = new Set(sel)
+      if (entries) for (let i2 = lo; i2 <= hi; i2++) next.add(Number(entries[i2].id))
+      sel = next
+      lastSelIdx = idx
+      return
+    }
+    if (!selMode) return
     e.preventDefault()
     toggleSel(id)
   }
@@ -364,7 +380,7 @@
             <span class="rd-dot" aria-label="unread"></span>
           {/if}
         {/if}
-        <a class="row-thumb" href={postHref(e.id)} onclick={(ev) => rowClick(ev, Number(e.id))}>
+        <a class="row-thumb" href={postHref(e.id)} onclick={(ev) => rowClick(ev, Number(e.id), i)}>
           {#if e.thumbnail}
             <!-- thumb = server-generated square crop; the full file is the
                  fallback (e.g. --no-thumbs builds) and stays the lightbox src -->
@@ -381,7 +397,7 @@
             <div class="ph"></div>
           {/if}
         </a>
-        <a class="row-text" href={postHref(e.id)} onclick={(ev) => rowClick(ev, Number(e.id))}>
+        <a class="row-text" href={postHref(e.id)} onclick={(ev) => rowClick(ev, Number(e.id), i)}>
           <span class="tx">
             <span class="ttl">{e.title || '(無題)'}</span>
             <span class="lead">{e.lead ?? ''}</span>
