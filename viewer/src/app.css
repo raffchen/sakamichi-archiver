@@ -110,7 +110,7 @@ html[data-site='sakurazaka46'] {
   --accent: var(--site-sakurazaka46);
   /* text ink for the pale official accent (4.69:1+ on the light surfaces);
      the FILL token above stays the official-app color unchanged */
-  --accent-ink: #b04a68;
+  --accent-ink: #e37293;
   /* the pastel fills carry dark ink, not white (2.4:1) */
   --on-accent: #ffffff;
   --accent-2: #e9b7c9;
@@ -126,7 +126,7 @@ html[data-site='sakurazaka46'] {
 html[data-site='hinatazaka46'] {
   --accent: var(--site-hinatazaka46);
   /* see sakura: ink darkens, the official fill does not */
-  --accent-ink: #0f6ea6;
+  --accent-ink: #139ae9;
   --on-accent: #ffffff;
   --accent-2: #8ecfef;
   /* slight header gradient like nogi's, centered on the old solid blue
