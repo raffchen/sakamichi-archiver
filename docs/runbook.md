@@ -81,6 +81,11 @@ Volumes on the server (survive image rebuilds): `media` (bind),
 downloads once from HF on first boot), `viewer-thumbs` (ffmpeg thumbs — chat
 grid + blog card crops; write-once per source file, so a deploy only encodes
 new posts instead of the whole archive, which was ~10 min of ffmpeg per boot).
+That write-once behavior cuts both ways: changing the thumb recipe in
+build-index.mjs does NOT retroactively fix existing crops — purge the affected
+outputs (`find /app/public/thumbs/blog -name _single.jpg -o -name _talk.jpg | xargs
+rm -f` inside the viewer container, then restart it; the boot build re-encodes
+just those) before expecting a new look to show up.
 
 ## 4. Architecture quick facts
 
