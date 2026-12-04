@@ -365,7 +365,10 @@ img {
 }
 .sites button.on {
   background: var(--accent);
-  color: var(--on-accent);
+  /* the selected pill wears the official site colour with the official
+     white label, like the header — a deliberate brand surface exception
+     (2.44:1 on the pale sites); the INACTIVE labels keep the darker ink */
+  color: #fff;
 }
 /* unread badge on the site pills: same look as the tab badge, scaled to the
    smaller pill so it clears the rounded edge without clipping. Each pill's

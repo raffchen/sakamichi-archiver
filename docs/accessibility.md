@@ -223,14 +223,17 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   - Inactive chrome: `--tab-ink` `#6d6d73` light / `#8e8e96` dark,
     `--pill-ink` `#6b6b71` (4.7–5.0:1).
 - **Still open (deliberate, brand fidelity):** white title/icons on the
-  sakura/hinata header gradients (1.9–3.0:1) and white text on the login
-  gate's official solid (2.44:1). Dark-ink variants were mocked and rejected
-  in favour of the official app look; closing these needs dark ink or a
-  scrim. Nogizaka's header/badge already pass.
+  sakura/hinata header gradients (1.9–3.0:1), white text on the login gate's
+  official solid (2.44:1), and the selected site pill's white label (2.44:1 —
+  the selector is part of the site chrome, like the header; the inactive
+  labels keep the darker AA ink). Dark-ink variants were mocked and rejected
+  in favour of the official app look; closing the header/login/pill needs
+  dark ink or a scrim. Nogizaka's header/badge already pass.
 - **Verified:** computed colours from the built bundle for all three sites in
   both themes — accent text 4.69–6.02 on white/card/bubble surfaces; dark ink
-  on the pastel fills 6.1–7.3; inactive tabs 4.84/4.98; site pills 4.70; the
-  official fill tokens unchanged. Screenshots in both themes.
+  on the pastel fills 6.1–7.3; inactive tabs 4.84/4.98; inactive site pills
+  4.70 (the selected pill's white label is an exception, above); the official
+  fill tokens unchanged. Screenshots in both themes.
 
 ---
 
