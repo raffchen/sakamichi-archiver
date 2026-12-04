@@ -234,17 +234,26 @@
         </thead>
         <tbody>
           {#each panel.rows as r (r.site)}
-            <!-- clicking a row filters the chart above to that site; the
-                 app's site switcher is untouched -->
+            <!-- clicking anywhere on the row filters the chart to that site;
+                 the site-name button is the keyboard/AT path (the row click is
+                 a pointer convenience only) -->
             <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
             <tr
               class:cur={r.site === ui.site}
               class:sel={r.site === chartSite}
               onclick={() => toggleChart(r.site)}
-              title="show this site's posts per year"
             >
               <td>
-                <i class="dot" style="background: var(--site-{r.site})"></i>{r.label}<br />
+                <i class="dot" style="background: var(--site-{r.site})"></i>
+                <button
+                  class="row-filter"
+                  aria-pressed={r.site === chartSite}
+                  aria-label={`${r.label} — show posts per year`}
+                  title="show this site's posts per year"
+                  onclick={(e) => {
+                    e.stopPropagation()
+                    toggleChart(r.site)
+                  }}>{r.label}</button><br />
                 <span style="color:var(--muted);font-size:12px">{r.graduated} graduated</span>
               </td>
               <td class="r">{r.members}</td>
@@ -417,6 +426,23 @@
      and the year-label row below all share one scale. The left gutter holds
      the tick labels; the top margin leaves room for the count pill of the
      tallest bar. */
+  .row-filter {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    text-align: left;
+    cursor: pointer;
+  }
+  .row-filter:hover {
+    text-decoration: underline;
+  }
+  .row-filter:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
   .chart {
     position: relative;
     margin: 22px 0 0 38px;

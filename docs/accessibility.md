@@ -22,7 +22,7 @@ checks against the built bundle. No automated a11y tooling was in the repo
 |---|---|---|
 | High impact (H) | 7 | 8 |
 | Contrast (C) | 0 | 1 |
-| Medium (M) | 5 | 13 |
+| Medium (M) | 6 | 13 |
 | Low / polish (L) | 0 | 9 |
 
 Partially addressed so far: **H3** (only the arrow-key scoping landed; the
@@ -32,7 +32,7 @@ header gradient and login gate keep their official white text by choice),
 the row checkbox and the voice controls have designed focus styles; the rest
 still rely on UA defaults).
 
-**Next up:** M6 — non-keyboard interactive elements in the info sheet.
+**Next up:** M7 — sort/menu popovers use `role="menu"` without menu behaviour.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
@@ -343,15 +343,23 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   and `.xlabels` are all hidden from AT. The dot markup is shared by the
   three listings and now exposes the text instead of an ignored label.
 
-### [ ] M6 — Non-keyboard interactive elements in the info sheet
+### [x] M6 — Non-keyboard interactive elements in the info sheet
 - **Where:** `InfoSheet.svelte` — chart-filter `<tr onclick>`, and the
   filter-sheet bulk toggles (`aria-label="Hide graduated members"` vs visible
   "Hide graduates", no `aria-pressed`).
-- **Problem:** the chart site filter is click-only; the bulk toggles expose
-  no pressed state, and the accessible name doesn't contain the visible label
+- **Problem:** the chart site filter was click-only; the bulk toggles exposed
+  no pressed state, and the accessible name didn't contain the visible label
   (voice control mismatch).
-- **Fix:** make the filter rows real buttons (or add keyboard handling and
-  roles); `aria-pressed`; align accessible and visible labels.
+- **Done:** each site name in the chart table is a native `<button>`
+  (`aria-pressed`, label "<site> — show posts per year") — Enter/Space filter
+  the chart; a click anywhere else on the row remains a pointer convenience.
+  The bulk toggles dropped their competing `aria-label`s, so their name is the
+  visible "Hide graduates N" / "Hide relay N"; `aria-pressed` was already
+  added in M1.
+- **Verified:** three row-filter buttons (no tabindex needed), pressing Enter
+  selects the site and Space clears it; clicking a non-button cell still
+  toggles; the filter-sheet buttons have no aria-label, read "Hide graduates
+  1" / "Hide relay 5", and keep `aria-pressed`.
 
 ### [ ] M7 — Sort/menu popovers use `role="menu"` without menu behaviour
 - **Where:** `Blog.svelte`, `BlogMember.svelte` sort menus; `Message.svelte`
@@ -511,6 +519,9 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 - Count numerals and the selected site pill's label are deliberately white
   on the official fills (brand exception); don't "fix" them to dark without
   asking — non-count foregrounds use `--on-accent`.
+- The info-sheet chart filter is a native button in the site cell (M6); the
+  row click is only a pointer convenience. Bulk toggles use their visible
+  label as the accessible name.
 - Unread dots carry real hidden text, not `aria-label` on a span (M5); the
   info chart's data is a hidden list and the painted chart is `aria-hidden`.
 - Media buttons name the action and the item (M4): gallery tiles carry
