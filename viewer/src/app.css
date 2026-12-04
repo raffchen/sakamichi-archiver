@@ -1784,9 +1784,18 @@ body:has(.sheet.login) .sheet {
   opacity: 0.35;
   cursor: default;
 }
+/* how many members the toggle covers — a mini-pill behind the count so the
+   number reads as data, not as more label text; color-mix over currentColor
+   keeps it coherent in both states (grey-on-raise off, white-on-accent on) */
 .bfs-apply .num {
-  color: var(--filter-ink);
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-size: 11.5px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 .bfs-apply.on {
   background: var(--accent);
