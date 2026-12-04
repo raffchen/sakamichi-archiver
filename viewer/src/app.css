@@ -98,7 +98,7 @@ html[data-site='nogizaka46'] {
      passes on white, so ink and fill share it here */
   --accent-ink: #9c2fb5;
   /* foreground text/icons on the accent/badge fills (white on a deep fill) */
-  --on-accent: #fff;
+  --on-accent: #ffffff;
   --accent-2: #b25fd0;
   --head-fg: #ffffff;
   --head-bg: linear-gradient(90deg, #b968d5 0%, #8d21ae 100%);
@@ -112,7 +112,7 @@ html[data-site='sakurazaka46'] {
      the FILL token above stays the official-app color unchanged */
   --accent-ink: #b04a68;
   /* the pastel fills carry dark ink, not white (2.4:1) */
-  --on-accent: #1c1c1e;
+  --on-accent: #ffffff;
   --accent-2: #e9b7c9;
   /* slight header gradient like nogi's, centered on the old solid pink
      so the site keeps its identity (the login gate stays solid — it uses
@@ -127,7 +127,7 @@ html[data-site='hinatazaka46'] {
   --accent: var(--site-hinatazaka46);
   /* see sakura: ink darkens, the official fill does not */
   --accent-ink: #0f6ea6;
-  --on-accent: #1c1c1e;
+  --on-accent: #ffffff;
   --accent-2: #8ecfef;
   /* slight header gradient like nogi's, centered on the old solid blue
      (the login gate stays solid — it uses --section) */
