@@ -131,22 +131,14 @@
      addresses from this state, so a site switch must not leak one site's
      filters onto another site's URL. Never writes storage: the URL side is
      a mirror, and opening someone's ?hide=3 link must not rewrite this
-     user's saved defaults (only the ⚙ toggles/Reset do that). Skipped when
+     user's saved defaults (only the ⚙ sheet's apply actions/Reset do that). Skipped when
      nothing changed: a fresh array on every parseHash would retrigger the
      feed fetch even when the filter didn't move. */
   function reconcileFilters(
     site: string,
-    gradHidden: boolean,
-    relayHidden: boolean,
     hiddenGens: (number | null)[],
     hiddenMembers: string[],
   ) {
-    const gradSites = gradHidden
-      ? [...new Set([...ui.blogGradHiddenSites, site])]
-      : ui.blogGradHiddenSites.filter((s) => s !== site)
-    const relaySites = relayHidden
-      ? [...new Set([...ui.blogHiddenRelaySites, site])]
-      : ui.blogHiddenRelaySites.filter((s) => s !== site)
     const genKeys = [
       ...ui.blogHiddenGens.filter((k) => !k.startsWith(site + ':')),
       ...hiddenGens.map((g) => genSettingKey(site, g)),
@@ -155,8 +147,6 @@
       ...ui.blogHiddenMembers.filter((k) => !k.startsWith(site + ':')),
       ...hiddenMembers.map((k) => memberSettingKey(site, k)),
     ]
-    if (gradSites.join() !== ui.blogGradHiddenSites.join()) ui.blogGradHiddenSites = gradSites
-    if (relaySites.join() !== ui.blogHiddenRelaySites.join()) ui.blogHiddenRelaySites = relaySites
     if (genKeys.join() !== ui.blogHiddenGens.join()) ui.blogHiddenGens = genKeys
     if (memberKeys.join() !== ui.blogHiddenMembers.join()) ui.blogHiddenMembers = memberKeys
   }
@@ -233,18 +223,12 @@
         ui.blogSort = route_.sort
         ui.blogFeedPage = route_.page
         if (route_.filtersNamed)
-          reconcileFilters(
-            route_.site,
-            route_.gradHidden,
-            route_.relayHidden,
-            route_.hiddenGens,
-            route_.hiddenMembers,
-          )
+          reconcileFilters(route_.site, route_.hiddenGens, route_.hiddenMembers)
         /* the URL named no filters: that's this user's SAVED DEFAULT for the
            site, already loaded into the store by store.svelte.ts — so leave
            the state alone rather than clearing it, and let the address catch
            up with the state instead. The replace-mark makes the hash effect
-           rewrite #/blog/<site> into #/blog/<site>?hide=…&grad=… in place: no
+           rewrite #/blog/<site> into #/blog/<site>?hide=…&hide_m=… in place: no
            bare entry left in history to re-seed and re-push on every Back,
            and whatever is on screen is spelled out in the URL. */
         else markBlogHashReplace()
@@ -278,7 +262,7 @@
           if (ui.blogPostFrom !== route_.from) ui.blogPostFrom = route_.from
           /* a deep link names the member — adopt their site so the theme
              and the ⚙ filter scope match. The ⚙ filters are content state
-             ONLY on the feed-context URL (hide=/hide_m=/grad=) — reconcile
+             ONLY on the feed-context URL (hide=/hide_m=) — reconcile
              them against the member's site, exactly like the directory
              branch. The member/search forms carry no filter params and must
              not touch the state: absent ≠ defaults there, the filters
@@ -292,13 +276,7 @@
                  (replace-marked so the post's address gains the params
                  without pushing a second entry for the same screen) */
               if (route_.filtersNamed)
-                reconcileFilters(
-                  bm.site,
-                  route_.gradHidden,
-                  route_.relayHidden,
-                  route_.hiddenGens,
-                  route_.hiddenMembers,
-                )
+                reconcileFilters(bm.site, route_.hiddenGens, route_.hiddenMembers)
               else markBlogHashReplace()
             }
           }

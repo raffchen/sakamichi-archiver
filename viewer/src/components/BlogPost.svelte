@@ -3,7 +3,14 @@
      post HTML with locally archived images. Tapping an image opens the shared
      global lightbox (same viewer as message media). */
   import type { Archive, BlogEntry } from '../lib/types'
-  import { back, genSettingKey, showBlogLightbox, toggleTheme, ui } from '../lib/store.svelte'
+  import {
+    back,
+    genSettingKey,
+    memberSettingKey,
+    showBlogLightbox,
+    toggleTheme,
+    ui,
+  } from '../lib/store.svelte'
   import { blogHash } from '../lib/blog-hash'
   import { fmtFull } from '../lib/format'
   import { normalizeBlogContent } from '../lib/blog-html'

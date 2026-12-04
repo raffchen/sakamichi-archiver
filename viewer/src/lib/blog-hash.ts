@@ -1,7 +1,7 @@
 import { BLOG_SORT_IDS, type BlogPostFrom, type BlogSort, type MemberSort } from './store.svelte'
 
 /* Blog tab URL forms — hash query params (docs/blog-feed-navigation.md §2):
-     directory + cross-member feed:  #/blog/<site>?sort=<id>&hide=<gens>&grad=hidden&p=<n>
+     directory + cross-member feed:  #/blog/<site>?sort=<id>&hide=<gens>&hide_m=<keys>&p=<n>
      member post list:               #/blog/<key>?sort=<id>&p=<n>
      post detail:                    #/blog/<key>?…listing params…&post=<id>&from=<route>
    Bare = defaults: the directory's gen-asc, the member list's latest, page 1,
@@ -9,15 +9,16 @@ import { BLOG_SORT_IDS, type BlogPostFrom, type BlogSort, type MemberSort } from
    when it isn't the default, so params compose instead of multiplying route
    shapes. The ⚙ filters are content state wherever the feed context rides:
    one hide=<gens> comma list (a hidden generation per value; 'other' = the
-   gen-less section), one hide_m=<keys> comma list for individually hidden
-   members (each key percent-encoded — they are directory names),
-   grad=hidden for the graduated toggle and relay=hidden for the relay
-   blogs (期生リレー), scoped to the site the URL names
-   (directly, for the directory; via the post's member, for feed posts).
+   gen-less section) and one hide_m=<keys> comma list for individually
+   hidden members (each key percent-encoded — they are directory names),
+   scoped to the site the URL names (directly, for the directory; via the
+   post's member, for feed posts). The ⚙ sheet's "Hide graduated members" /
+   "Hide relay blogs" buttons have no params of their own — they bulk-write
+   hide_m keys (an old build's grad=/relay= params just parse as junk).
    A post URL embeds the listing it was opened FROM, so prev/next and the
    back target derive from the address alone:
      member list → ?sort=&p=&post=<id>          (the list's sort and page)
-     feed        → ?sort=&hide=&grad=&p=&post=<id>&from=feed
+     feed        → ?sort=&hide=&hide_m=&p=&post=<id>&from=feed
                                                  (the feed's sort is ALWAYS
                                                  explicit — a bare #/blog/<site>
                                                  parses as the gen-asc grid)
@@ -25,7 +26,7 @@ import { BLOG_SORT_IDS, type BlogPostFrom, type BlogSort, type MemberSort } from
                                                  (the search screens' route hashes
                                                  are addressable; only the query isn't)
    The ⚙ params carry a distinction the parser has to keep apart: a route that
-   NAMES them (#/blog/<site>?hide=3&grad=hidden) vs one that says NOTHING
+   NAMES them (#/blog/<site>?hide=3&hide_m=x) vs one that says NOTHING
    (#/blog/<site>) — see `filtersNamed` below. App.svelte uses it as the
    switch: a route that names filters is the whole truth and is reconciled
    into the store as-is; a route that doesn't is seeded from the user's SAVED
@@ -45,13 +46,11 @@ export type BlogRoute =
       site: string
       sort: BlogSort
       page: number
-      gradHidden: boolean
-      relayHidden: boolean
       hiddenGens: (number | null)[] // null = the gen-less その他 section
       hiddenMembers: string[] // individually hidden member keys
-      /* the URL spelled its filters out (hide=/hide_m=/grad=/relay=/legacy
-         gen= present) — as opposed to saying nothing at all, which is the
-         user's saved default rather than a statement that nothing is hidden */
+      /* the URL spelled its filters out (hide=/hide_m=/legacy gen= present) —
+         as opposed to saying nothing at all, which is the user's saved
+         default rather than a statement that nothing is hidden */
       filtersNamed: boolean
       legacy: boolean
     }
@@ -63,8 +62,6 @@ export type BlogRoute =
       sort: MemberSort
       page: number // the embedded listing page (the feed's when from=feed)
       from: BlogPostFrom | null // absent = the member's list
-      gradHidden: boolean
-      relayHidden: boolean
       hiddenGens: (number | null)[]
       hiddenMembers: string[]
       filtersNamed: boolean
@@ -83,8 +80,6 @@ export type BlogUrlState = {
   blogFeedPage: number
   blogMemberSort: MemberSort
   blogPage: number
-  blogGradHiddenSites: string[] // sites whose ⚙ "hide graduated" is on
-  blogHiddenRelaySites: string[] // sites whose ⚙ "hide relay blogs" is on
   blogHiddenGens: string[] // genSettingKey entries: "<site>:<gen>", gen null → "other"
   blogHiddenMembers: string[] // memberSettingKey entries: "<site>:<key>"
   blogPostFrom: BlogPostFrom | null
@@ -98,12 +93,11 @@ function posPage(v: string | null): number | null {
 }
 
 /* the ⚙ filter params: hide=<gens> — one comma list, a hidden generation
-   per value ('other' = the gen-less section), grad=hidden for the
-   graduated toggle, hide_m=<keys> for individually hidden members. Absent
-   = shown; junk values are ignored, duplicates collapse. The old
-   one-param-per-gen gen=<n> form still PARSES (links shared before the
-   rename) but is never emitted. Shared by the directory route and the
-   feed-context post URL. */
+   per value ('other' = the gen-less section), hide_m=<keys> for individually
+   hidden members. Absent = shown; junk values are ignored, duplicates
+   collapse. The old one-param-per-gen gen=<n> form still PARSES (links
+   shared before the rename) but is never emitted. Shared by the directory
+   route and the feed-context post URL. */
 function qGens(qs: URLSearchParams): (number | null)[] {
   const parse = (v: string) => (v === 'other' ? null : /^\d+$/.test(v) ? Number(v) : undefined)
   const raw = qs.has('hide') ? (qs.get('hide') ?? '').split(',') : qs.getAll('gen')
@@ -119,11 +113,11 @@ function qMembers(qs: URLSearchParams): string[] {
   return [...new Set((qs.get('hide_m') ?? '').split(',').filter(Boolean))]
 }
 
-/* did this URL name its ⚙ filters at all? hide=/hide_m=/grad= (or the
-   pre-rename gen= form) count; sort/p/post/from/member params don't — and
-   the member-list route is never a filter context, so it carries none. */
+/* did this URL name its ⚙ filters at all? hide=/hide_m= (or the pre-rename
+   gen= form) count; sort/p/post/from/member params don't — and the
+   member-list route is never a filter context, so it carries none. */
 function filtersNamed(qs: URLSearchParams): boolean {
-  return qs.has('hide') || qs.has('hide_m') || qs.has('grad') || qs.has('relay') || qs.has('gen')
+  return qs.has('hide') || qs.has('hide_m') || qs.has('gen')
 }
 
 /* parse a #/blog hash into its route. isSite says whether a slug names a
@@ -154,8 +148,6 @@ export function parseBlogHash(hash: string, isSite: (key: string) => boolean): B
       site: slug,
       sort: qSort ?? legacySort ?? 'gen-asc',
       page: qPage ?? legacyPage ?? 1,
-      gradHidden: qs.get('grad') === 'hidden',
-      relayHidden: qs.get('relay') === 'hidden',
       hiddenGens: qGens(qs),
       hiddenMembers: qMembers(qs),
       filtersNamed: filtersNamed(qs),
@@ -183,8 +175,6 @@ export function parseBlogHash(hash: string, isSite: (key: string) => boolean): B
       sort,
       page: 1,
       from: null,
-      gradHidden: false,
-      relayHidden: false,
       hiddenGens: [],
       hiddenMembers: [],
       filtersNamed: filtersNamed(qs),
@@ -200,8 +190,6 @@ export function parseBlogHash(hash: string, isSite: (key: string) => boolean): B
       sort,
       page: posPage(qs.get('p')) ?? 1,
       from: f === 'feed' || f === 'blog-search' || f === 'blog-member-search' ? f : null,
-      gradHidden: qs.get('grad') === 'hidden',
-      relayHidden: qs.get('relay') === 'hidden',
       hiddenGens: qGens(qs),
       hiddenMembers: qMembers(qs),
       filtersNamed: filtersNamed(qs),
@@ -235,11 +223,10 @@ function genOfKey(site: string, key: string): number | null | undefined {
   return /^\d+$/.test(v) ? Number(v) : undefined
 }
 
-/* the ⚙ filter params for a site (hide=<gens> comma list, then hide_m=<keys>,
-   then grad=hidden) — shared by the directory URL and the feed-context post
-   URL. Hidden gens emit in a canonical order (numeric ascending, その他 last,
-   deduped) and hidden members sorted, so a shared URL doesn't depend on
-   toggle order. */
+/* the ⚙ filter params for a site (hide=<gens> comma list, then hide_m=<keys>)
+   — shared by the directory URL and the feed-context post URL. Hidden gens
+   emit in a canonical order (numeric ascending, その他 last, deduped) and
+   hidden members sorted, so a shared URL doesn't depend on toggle order. */
 function filterParams(s: BlogUrlState): string[] {
   const vals: string[] = []
   const seen = new Set<string>()
@@ -265,8 +252,6 @@ function filterParams(s: BlogUrlState): string[] {
   const ps: string[] = []
   if (vals.length) ps.push(`hide=${vals.join(',')}`)
   if (mem.length) ps.push(`hide_m=${mem.map(encodeURIComponent).join(',')}`)
-  if (s.blogGradHiddenSites.includes(s.site)) ps.push('grad=hidden')
-  if (s.blogHiddenRelaySites.includes(s.site)) ps.push('relay=hidden')
   return ps
 }
 
@@ -283,7 +268,7 @@ function filterParams(s: BlogUrlState): string[] {
    the member list's sort and page, defaults omitted. */
 export function blogHash(s: BlogUrlState): string {
   if (!s.blogMember) {
-    /* param order matches the design doc's example: sort, gens, members, grad, p */
+    /* param order matches the design doc's example: sort, gens, members, p */
     const ps: string[] = []
     if (s.blogSort !== 'gen-asc') ps.push(`sort=${encodeURIComponent(s.blogSort)}`)
     ps.push(...filterParams(s))

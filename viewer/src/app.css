@@ -1772,11 +1772,6 @@ body:has(.sheet.login) .sheet {
 .bfs-chip.off .sub {
   opacity: 0.7;
 }
-/* greyed chips (grad/relay de-emphasis): same dim as .off but display-only
-   — the button is disabled, its state belongs to the apply buttons */
-.bfs-chip.grey {
-  cursor: default;
-}
 /* not archived yet: never clickable, always ghosted (directory-card parity) */
 .bfs-chip.empty {
   cursor: default;
@@ -1901,21 +1896,6 @@ a.row-text,
 .blog-card.empty .nm {
   color: var(--muted);
 }
-/* greyed by the ⚙ grad/relay apply buttons — NOT removed: the cards stay
-   clickable, the filter is de-emphasis (same visual language as the
-   sheet's off chips, minus the disabled cursor) */
-.blog-card.grey img,
-.blog-card.grey .ph {
-  opacity: 0.35;
-  filter: grayscale(1);
-}
-.blog-card.grey .nm {
-  color: var(--muted);
-}
-.blog-card.grey .sub {
-  opacity: 0.7;
-}
-
 /* "Showing 1-25 of N blogs" count — right-aligned under the search bar,
    same width/padding rules as the other chrome bars so it lines up with
    the column edge. Both blog views render it in the same DOM spot (below

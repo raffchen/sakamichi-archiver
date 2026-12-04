@@ -12,65 +12,60 @@ beforeEach(() => {
 
 describe('blogFilterPrefs', () => {
   it('nothing stored = no defaults for any site', () => {
-    expect(loadFilterPrefs()).toEqual({ grad: [], gens: [], relay: [], members: [] })
+    expect(loadFilterPrefs()).toEqual({ gens: [], members: [] })
   })
 
   it('round-trips every toggle, per site', () => {
-    saveFilterPrefs(['hinatazaka46'], ['nogizaka46:4', 'hinatazaka46:other'], ['nogizaka46'], ['hinatazaka46:山川_宇衣'])
+    saveFilterPrefs(['nogizaka46:4', 'hinatazaka46:other'], ['hinatazaka46:山川_宇衣'])
     expect(loadFilterPrefs()).toEqual({
-      grad: ['hinatazaka46'],
       gens: ['nogizaka46:4', 'hinatazaka46:other'],
-      relay: ['nogizaka46'],
       members: ['hinatazaka46:山川_宇衣'],
     })
   })
 
   it('saving an empty everything drops the key, so a reload starts unfiltered', () => {
-    saveFilterPrefs(['nogizaka46'], [], [], [])
-    saveFilterPrefs([], [], [], [])
+    saveFilterPrefs(['nogizaka46:1'], [])
+    saveFilterPrefs([], [])
     expect(localStorage.getItem('sakamichi-viewer:blog-filters')).toBeNull()
-    expect(loadFilterPrefs()).toEqual({ grad: [], gens: [], relay: [], members: [] })
+    expect(loadFilterPrefs()).toEqual({ gens: [], members: [] })
   })
 
   it('a write for one site carries the others along (the store arrays are per-site)', () => {
-    saveFilterPrefs(['nogizaka46', 'sakurazaka46'], ['sakurazaka46:1'], [], ['nogizaka46:m1'])
+    saveFilterPrefs(['sakurazaka46:1'], ['nogizaka46:m1'])
     // nogi's Reset: only its own entries leave
-    saveFilterPrefs(['sakurazaka46'], ['sakurazaka46:1'], [], [])
+    saveFilterPrefs(['sakurazaka46:1'], [])
     expect(loadFilterPrefs()).toEqual({
-      grad: ['sakurazaka46'],
       gens: ['sakurazaka46:1'],
-      relay: [],
       members: [],
     })
   })
 
   it('junk on disk falls back to defaults instead of throwing', () => {
     localStorage.setItem('sakamichi-viewer:blog-filters', 'not json')
-    expect(loadFilterPrefs()).toEqual({ grad: [], gens: [], relay: [], members: [] })
+    expect(loadFilterPrefs()).toEqual({ gens: [], members: [] })
     localStorage.setItem('sakamichi-viewer:blog-filters', JSON.stringify({ grad: 'nogizaka46' }))
-    expect(loadFilterPrefs()).toEqual({ grad: [], gens: [], relay: [], members: [] })
+    expect(loadFilterPrefs()).toEqual({ gens: [], members: [] })
     localStorage.setItem(
       'sakamichi-viewer:blog-filters',
-      JSON.stringify({ grad: ['nogizaka46', 7, 'nogizaka46'], gens: [null, 'nogizaka46:3'] }),
+      JSON.stringify({ gens: ['nogizaka46', 7, 'nogizaka46'], members: [null, 'nogizaka46:m1'] }),
     )
     expect(loadFilterPrefs()).toEqual({
-      grad: ['nogizaka46'],
-      gens: ['nogizaka46:3'],
-      relay: [],
-      members: [],
+      gens: ['nogizaka46'],
+      members: ['nogizaka46:m1'],
     })
-    /* a blob from before the relay/member filters existed parses without the keys */
+    /* a blob from before the member filter existed parses without the key —
+       and one carrying the retired grad/relay site lists loses those lists */
     localStorage.setItem(
       'sakamichi-viewer:blog-filters',
       JSON.stringify({ grad: ['nogizaka46'], gens: [] }),
     )
-    expect(loadFilterPrefs()).toEqual({ grad: ['nogizaka46'], gens: [], relay: [], members: [] })
+    expect(loadFilterPrefs()).toEqual({ gens: [], members: [] })
   })
 
   it('lives under the app prefix but NOT under the seen: one the store scans', () => {
     // store.svelte.ts loadSeen() iterates every 'sakamichi-viewer:seen:' key;
     // a filter blob in that namespace would be read as a read-marker.
-    saveFilterPrefs(['nogizaka46'], [], [], [])
+    saveFilterPrefs(['nogizaka46:1'], [])
     expect(localStorage.getItem('sakamichi-viewer:seen:nogizaka46')).toBeNull()
   })
 })

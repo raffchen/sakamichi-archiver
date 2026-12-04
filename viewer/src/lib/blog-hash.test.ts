@@ -17,8 +17,6 @@ const base: BlogUrlState = {
   blogFeedPage: 1,
   blogMemberSort: 'latest',
   blogPage: 1,
-  blogGradHiddenSites: [],
-  blogHiddenRelaySites: [],
   blogHiddenGens: [],
   blogHiddenMembers: [],
   blogPostFrom: null,
@@ -31,8 +29,6 @@ describe('parseBlogHash — directory', () => {
       site: 'nogizaka46',
       sort: 'gen-asc',
       page: 1,
-      gradHidden: false,
-      relayHidden: false,
       hiddenGens: [],
       hiddenMembers: [],
       filtersNamed: false,
@@ -72,8 +68,6 @@ describe('parseBlogHash — directory', () => {
       site: 'nogizaka46',
       sort: 'oldest',
       page: 2,
-      gradHidden: false,
-      relayHidden: false,
       hiddenGens: [],
       hiddenMembers: [],
       filtersNamed: false,
@@ -99,15 +93,14 @@ describe('parseBlogHash — directory', () => {
 })
 
 describe('parseBlogHash — ⚙ filter params (directory only)', () => {
-  it('reads hide=<gens> (comma list) and grad=hidden; the legacy gen= params still parse', () => {
-    expect(parseBlogHash('#/blog/nogizaka46?sort=oldest&hide=4,5&grad=hidden&p=2', isSite)).toEqual({
+  it('reads hide=<gens> (comma list); the legacy gen= params still parse', () => {
+    expect(parseBlogHash('#/blog/nogizaka46?sort=oldest&hide=4,5&p=2', isSite)).toEqual({
       /* legacy per-param form, shared links before the rename */
-      ...(parseBlogHash('#/blog/nogizaka46?sort=oldest&gen=4&gen=5&grad=hidden&p=2', isSite) as object),
+      ...(parseBlogHash('#/blog/nogizaka46?sort=oldest&gen=4&gen=5&p=2', isSite) as object),
       kind: 'directory',
       site: 'nogizaka46',
       sort: 'oldest',
       page: 2,
-      gradHidden: true,
       hiddenGens: [4, 5],
       legacy: false,
     })
@@ -115,7 +108,6 @@ describe('parseBlogHash — ⚙ filter params (directory only)', () => {
 
   it('hide=other maps to the gen-less section (null)', () => {
     expect(parseBlogHash('#/blog/nogizaka46?hide=other', isSite)).toMatchObject({
-      gradHidden: false,
       hiddenGens: [null],
     })
     expect(parseBlogHash('#/blog/nogizaka46?hide=1,other', isSite)).toMatchObject({
@@ -123,29 +115,23 @@ describe('parseBlogHash — ⚙ filter params (directory only)', () => {
     })
   })
 
-  it('reads relay=hidden for the relay-blog (期生リレー) toggle', () => {
+  it('the retired relay=/grad= params are just junk (the ⚙ buttons write hide_m)', () => {
     expect(parseBlogHash('#/blog/nogizaka46?relay=hidden', isSite)).toEqual({
       kind: 'directory',
       site: 'nogizaka46',
       sort: 'gen-asc',
       page: 1,
-      gradHidden: false,
-      relayHidden: true,
       hiddenGens: [],
       hiddenMembers: [],
-      filtersNamed: true,
+      filtersNamed: false,
       legacy: false,
     })
-    /* non-`hidden` values are junk today (only the one value exists), but the
-       param was named — the route still speaks for itself */
     expect(parseBlogHash('#/blog/nogizaka46?relay=shown', isSite)).toMatchObject({
-      relayHidden: false,
-      filtersNamed: true,
+      filtersNamed: false,
     })
-    /* it rides the feed-context post URL too */
     expect(
       parseBlogHash('#/blog/m1?sort=latest&relay=hidden&post=9&from=feed', isSite),
-    ).toMatchObject({ kind: 'post', relayHidden: true, filtersNamed: true })
+    ).toMatchObject({ kind: 'post', filtersNamed: false })
   })
 
   it('reads hide_m=<keys> for individually hidden members (per-key percent-encoded)', () => {
@@ -154,8 +140,6 @@ describe('parseBlogHash — ⚙ filter params (directory only)', () => {
       site: 'nogizaka46',
       sort: 'gen-asc',
       page: 1,
-      gradHidden: false,
-      relayHidden: false,
       hiddenGens: [],
       hiddenMembers: ['山川_宇衣', 'm2'],
       filtersNamed: true,
@@ -177,9 +161,8 @@ describe('parseBlogHash — ⚙ filter params (directory only)', () => {
     })
   })
 
-  it('junk hide values and non-hidden grad values are ignored', () => {
-    expect(parseBlogHash('#/blog/nogizaka46?hide=junk,3&grad=shown', isSite)).toMatchObject({
-      gradHidden: false,
+  it('junk hide values are ignored', () => {
+    expect(parseBlogHash('#/blog/nogizaka46?hide=junk,3', isSite)).toMatchObject({
       hiddenGens: [3],
     })
   })
@@ -194,8 +177,7 @@ describe('parseBlogHash — ⚙ filter params (directory only)', () => {
   })
 
   it('the legacy one-param-per-gen form still parses (pre-rename shared links)', () => {
-    expect(parseBlogHash('#/blog/nogizaka46?gen=4&gen=other&grad=hidden', isSite)).toMatchObject({
-      gradHidden: true,
+    expect(parseBlogHash('#/blog/nogizaka46?gen=4&gen=other', isSite)).toMatchObject({
       hiddenGens: [4, null],
     })
     /* hide= wins when both forms ride along */
@@ -205,7 +187,7 @@ describe('parseBlogHash — ⚙ filter params (directory only)', () => {
   })
 
   it('filter params on the member route are not a thing', () => {
-    /* gen/grad only ride the directory and the feed-context post URL —
+    /* filters only ride the directory and the feed-context post URL —
        the member list has no ⚙ menu */
     expect(parseBlogHash('#/blog/m1?hide=4&grad=hidden&relay=hidden', isSite)).toEqual({
       kind: 'member',
@@ -229,17 +211,10 @@ describe('parseBlogHash — filtersNamed (saved defaults vs an explicit URL)', (
 
   it('an empty hide= IS named — "nothing hidden" stated on purpose, not inherited', () => {
     expect(parseBlogHash('#/blog/nogizaka46?hide=', isSite)).toMatchObject({
-      gradHidden: false,
       hiddenGens: [],
       filtersNamed: true,
     })
-    /* grad=shown is junk today (only `hidden` is a value), but the param was
-       named, so the route still speaks for itself */
-    expect(parseBlogHash('#/blog/nogizaka46?grad=shown', isSite)).toMatchObject({
-      gradHidden: false,
-      filtersNamed: true,
-    })
-    for (const h of ['?hide=3', '?grad=hidden', '?relay=hidden', '?gen=4' /* legacy form */])
+    for (const h of ['?hide=3', '?hide_m=m1', '?gen=4' /* legacy form */])
       expect(parseBlogHash('#/blog/nogizaka46' + h, isSite)).toMatchObject({ filtersNamed: true })
   })
 
@@ -257,8 +232,8 @@ describe('parseBlogHash — filtersNamed (saved defaults vs an explicit URL)', (
   })
 
   it('the member-list route stays silent about filters whatever the query says', () => {
-    /* no field to carry it: #/blog/<key> has no ⚙ menu, so its ?hide=/grad=
-       are junk rather than a filter statement (App never reconciles here) */
+    /* no field to carry it: #/blog/<key> has no ⚙ menu, so its ?hide= is
+       junk rather than a filter statement (App never reconciles here) */
     expect(parseBlogHash('#/blog/m1?hide=4&grad=hidden', isSite)).not.toHaveProperty('filtersNamed')
   })
 })
@@ -313,8 +288,6 @@ describe('parseBlogHash — member list and post', () => {
       sort: 'latest',
       page: 1,
       from: null,
-      gradHidden: false,
-      relayHidden: false,
       hiddenGens: [],
       hiddenMembers: [],
       filtersNamed: false,
@@ -328,7 +301,7 @@ describe('parseBlogHash — member list and post', () => {
     })
     /* feed form: the feed's sort, ⚙ filters and page, plus from=feed */
     expect(
-      parseBlogHash('#/blog/m1?sort=oldest&hide=4,other&grad=hidden&p=2&post=123&from=feed', isSite),
+      parseBlogHash('#/blog/m1?sort=oldest&hide=4,other&p=2&post=123&from=feed', isSite),
     ).toEqual({
       kind: 'post',
       member: 'm1',
@@ -336,8 +309,6 @@ describe('parseBlogHash — member list and post', () => {
       sort: 'oldest',
       page: 2,
       from: 'feed',
-      gradHidden: true,
-      relayHidden: false,
       hiddenGens: [4, null],
       hiddenMembers: [],
       filtersNamed: true,
@@ -349,7 +320,6 @@ describe('parseBlogHash — member list and post', () => {
       sort: 'latest',
       page: 1,
       from: 'blog-search',
-      gradHidden: false,
       hiddenGens: [],
     })
   })
@@ -374,8 +344,6 @@ describe('parseBlogHash — member list and post', () => {
       sort: 'oldest',
       page: 1,
       from: null,
-      gradHidden: false,
-      relayHidden: false,
       hiddenGens: [],
       hiddenMembers: [],
       filtersNamed: false,
@@ -411,17 +379,13 @@ describe('blogHash — serialization', () => {
         ...base,
         blogSort: 'oldest',
         blogFeedPage: 2,
-        blogGradHiddenSites: ['nogizaka46'],
-        blogHiddenRelaySites: ['nogizaka46'],
         blogHiddenGens: ['nogizaka46:4'],
+        blogHiddenMembers: ['nogizaka46:山川_宇衣'],
       }),
-    ).toBe('#/blog/nogizaka46?sort=oldest&hide=4&grad=hidden&relay=hidden&p=2')
+    ).toBe('#/blog/nogizaka46?sort=oldest&hide=4&hide_m=%E5%B1%B1%E5%B7%9D_%E5%AE%87%E8%A1%A3&p=2')
     expect(
-      blogHash({ ...base, blogGradHiddenSites: ['nogizaka46'], blogHiddenGens: ['nogizaka46:other'] }),
-    ).toBe('#/blog/nogizaka46?hide=other&grad=hidden')
-    expect(blogHash({ ...base, blogHiddenRelaySites: ['nogizaka46'] })).toBe(
-      '#/blog/nogizaka46?relay=hidden',
-    )
+      blogHash({ ...base, blogHiddenGens: ['nogizaka46:other'] }),
+    ).toBe('#/blog/nogizaka46?hide=other')
   })
 
   it('emits only the current site\'s filters', () => {
@@ -429,10 +393,9 @@ describe('blogHash — serialization', () => {
       blogHash({
         ...base,
         site: 'sakurazaka46',
-        blogGradHiddenSites: ['nogizaka46', 'sakurazaka46'],
         blogHiddenGens: ['nogizaka46:2', 'sakurazaka46:3'],
       }),
-    ).toBe('#/blog/sakurazaka46?hide=3&grad=hidden')
+    ).toBe('#/blog/sakurazaka46?hide=3')
   })
 
   it('canonical gen order: numeric ascending, その他 last, deduped', () => {
@@ -495,21 +458,20 @@ describe('blogHash — serialization', () => {
         blogPost: 123,
         blogSort: 'oldest',
         blogFeedPage: 2,
-        blogGradHiddenSites: ['nogizaka46'],
         blogHiddenGens: ['nogizaka46:4'],
         blogPostFrom: 'feed',
       }),
-    ).toBe('#/blog/m1?sort=oldest&hide=4&grad=hidden&p=2&post=123&from=feed')
-    /* the relay toggle rides the same context */
+    ).toBe('#/blog/m1?sort=oldest&hide=4&p=2&post=123&from=feed')
+    /* the member hides ride the same context */
     expect(
       blogHash({
         ...base,
         blogMember: 'm1',
         blogPost: 123,
-        blogHiddenRelaySites: ['nogizaka46'],
+        blogHiddenMembers: ['nogizaka46:m2'],
         blogPostFrom: 'feed',
       }),
-    ).toBe('#/blog/m1?sort=gen-asc&relay=hidden&post=123&from=feed')
+    ).toBe('#/blog/m1?sort=gen-asc&hide_m=m2&post=123&from=feed')
   })
 })
 
@@ -517,8 +479,6 @@ describe('blogHash — serialization', () => {
    filtersNamed comes back true for — the pair pins the absent-vs-empty rule
    App.svelte's seed/reconcile switch rests on. */
 const named = (s: BlogUrlState) =>
-  s.blogGradHiddenSites.includes(s.site) ||
-  s.blogHiddenRelaySites.includes(s.site) ||
   s.blogHiddenGens.some((k) => k.startsWith(s.site + ':')) ||
   s.blogHiddenMembers.some((k) => k.startsWith(s.site + ':'))
 
@@ -544,8 +504,6 @@ describe('round-trips', () => {
           site: s.site,
           sort: s.blogSort,
           page: s.blogFeedPage,
-          gradHidden: s.blogGradHiddenSites.includes(s.site),
-          relayHidden: s.blogHiddenRelaySites.includes(s.site),
           hiddenGens: s.blogHiddenGens
             .map((k) => (k.endsWith(':other') ? null : Number(k.split(':')[1])))
             .filter((g) => !Number.isNaN(g)),
@@ -563,9 +521,7 @@ describe('round-trips', () => {
           sort: s.blogMemberSort,
           page: 1,
           from: null,
-          gradHidden: false,
-          relayHidden: false,
-          hiddenGens: [],
+              hiddenGens: [],
           hiddenMembers: [],
           filtersNamed: false, // the member-list form never carries filters
           legacy: false,
@@ -589,8 +545,6 @@ describe('round-trips', () => {
       {
         ...base,
         blogSort: 'latest',
-        blogGradHiddenSites: ['nogizaka46'],
-        blogHiddenRelaySites: ['nogizaka46'],
         blogHiddenGens: ['nogizaka46:4', 'nogizaka46:other'],
       },
     ]
@@ -600,8 +554,6 @@ describe('round-trips', () => {
         site: s.site,
         sort: s.blogSort,
         page: s.blogFeedPage,
-        gradHidden: s.blogGradHiddenSites.includes(s.site),
-        relayHidden: s.blogHiddenRelaySites.includes(s.site),
         hiddenGens: s.blogHiddenGens.map((k) =>
           k.endsWith(':other') ? null : Number(k.split(':')[1]),
         ),
@@ -647,12 +599,11 @@ describe('round-trips', () => {
           blogPost: 5,
           blogSort: 'oldest',
           blogFeedPage: 2,
-          blogGradHiddenSites: ['nogizaka46'],
-          blogHiddenRelaySites: ['nogizaka46'],
           blogHiddenGens: ['nogizaka46:4', 'nogizaka46:other'],
+          blogHiddenMembers: ['nogizaka46:m2'],
           blogPostFrom: 'feed',
         },
-        '#/blog/m1?sort=oldest&hide=4,other&grad=hidden&relay=hidden&p=2&post=5&from=feed',
+        '#/blog/m1?sort=oldest&hide=4,other&hide_m=m2&p=2&post=5&from=feed',
       ],
     ]
     for (const [s, hash] of cases) {
@@ -669,8 +620,6 @@ describe('round-trips', () => {
         sort: from === 'feed' ? s.blogSort : s.blogMemberSort,
         page: from === 'feed' ? s.blogFeedPage : s.blogPage,
         from,
-        gradHidden: s.blogGradHiddenSites.includes(s.site),
-        relayHidden: s.blogHiddenRelaySites.includes(s.site),
         legacy: false,
       })
       expect(blogHash({ ...s, blogPost: (r as { post: number }).post })).toBe(hash)

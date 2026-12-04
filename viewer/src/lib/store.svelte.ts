@@ -27,7 +27,7 @@ export type MemberSort = 'latest' | 'oldest'
    index.html inline script reads the same key before first paint so a
    reload in dark doesn't flash light. (The blog ⚙ filters are only
    half-persisted: their SAVED DEFAULTS live in lib/blogFiltersPersist.ts,
-   but the state on screen is URL content — see blogGradHiddenSites.) */
+   but the state on screen is URL content — see blogHiddenGens.) */
 export type Theme = 'light' | 'dark'
 const THEME_KEY = 'sakamichi-viewer:theme'
 
@@ -87,37 +87,26 @@ export const ui = $state({
      through prev/next via the post links so back() computes the page in
      the same ordering. */
   blogMemberSort: 'latest' as MemberSort,
-  /* directory setting: sites hiding graduated members (the ⚙ menu, per
-     site). URL content state: the directory's address carries grad=hidden,
-     and parseHash reconciles the current site's entry from it, so a shared
-     or reloaded URL reproduces the filter. Sites other than the current one
-     keep only their in-session value (the hash effect writes addresses from
-     this state, so a site switch must not leak one site's filters onto
-     another's URL).
-     Seeded on load from lib/blogFiltersPersist.ts: a stored default decides
-     what a BARE #/blog/<site> means for THIS user, and App's hash effect
-     rewrites that address to carry the seeded params (replaceState) — so
-     the URL on screen still names everything, and a URL that names filters
-     always beats storage (parseHash reconciles, and only the ⚙ toggles +
-     Reset write storage). Reset clears both, which is what makes "cleared
-     this session" and "no stored default" impossible to tell apart. */
-  blogGradHiddenSites: filterPrefs.grad,
-  /* directory setting: sites hiding the relay blogs (期生リレー shared
-     accounts — 3期生/4期生/新4期生/5期生/6期生 on nogizaka). Same shape and
-     URL-backed lifecycle as blogGradHiddenSites: the address carries
-     relay=hidden, parseHash reconciles it, blogFiltersPersist seeds a bare
-     URL's default. */
-  blogHiddenRelaySites: filterPrefs.relay,
   /* directory setting: hidden generations (the ⚙ menu, per site) —
      genSettingKey entries ("<site>:<gen>", null gen → "other"), mirrored
-     to the URL as one hide=<gens> comma list. Same
-     URL-backed lifecycle as blogGradHiddenSites above. */
+     to the URL as one hide=<gens> comma list. URL content state: the
+     directory's address carries hide=, parseHash reconciles the current
+     site's entry from it, and blogFiltersPersist seeds a bare URL's
+     default — see blogHiddenMembers below for the full lifecycle. */
   blogHiddenGens: filterPrefs.gens,
   /* directory setting: individually hidden members (the ⚙ sheet, per site) —
      "<site>:<key>" entries (blog directory keys), mirrored to the URL as one
-     hide_m=<keys> comma list. Same URL-backed lifecycle as the other ⚙
-     state: the sheet's applyBlogFiltersFor writes it, Reset clears it, and a
-     shared URL naming hide_m reconciles into it without touching storage. */
+     hide_m=<keys> comma list. URL content state: the address carries
+     hide_m=, parseHash reconciles it, blogFiltersPersist seeds a bare URL's
+     default, and App's hash effect rewrites that address to carry the seeded
+     params — so the URL on screen still names everything, and a URL that
+     names filters always beats storage (parseHash reconciles; only the ⚙
+     sheet + Reset write storage; Reset clears both, which is what makes
+     "cleared this session" and "no stored default" impossible to tell
+     apart). The ⚙ sheet's "Hide graduated members" / "Hide relay blogs"
+     buttons have NO state of their own — they just bulk-write member keys
+     here (the graduated/relay members' hides ride the same state as any
+     hand-picked one). */
   blogHiddenMembers: filterPrefs.members,
   /* light/dark surfaces (index.html applies it pre-paint; App keeps it in
      sync). The per-site header colors are theme-independent for now. */
@@ -147,30 +136,16 @@ export function consumeBlogHashReplace(): boolean {
 /* the store's own arrays ARE the saved defaults' shape (per-site keys), so
    any user-intent change writes them straight through */
 function persistFilterPrefs() {
-  saveFilterPrefs(
-    ui.blogGradHiddenSites,
-    ui.blogHiddenGens,
-    ui.blogHiddenRelaySites,
-    ui.blogHiddenMembers,
-  )
+  saveFilterPrefs(ui.blogHiddenGens, ui.blogHiddenMembers)
 }
 
-export function gradHiddenFor(site: string): boolean {
-  return ui.blogGradHiddenSites.includes(site)
-}
-
-export function relayHiddenFor(site: string): boolean {
-  return ui.blogHiddenRelaySites.includes(site)
-}
-
-/* how many filters this site has on (graduated + relay toggles + hidden
-   gens + hidden members) — the filter button's badge and Reset's disabled
-   state. Persisted defaults are invisible six months later, which is exactly
-   when the count matters. */
+/* how many filters this site has on (hidden gens + hidden members) — the
+   filter button's badge and Reset's disabled state. Persisted defaults are
+   invisible six months later, which is exactly when the count matters. */
 export function activeFiltersFor(site: string): number {
   const gens = ui.blogHiddenGens.filter((k) => k.startsWith(site + ':')).length
   const members = ui.blogHiddenMembers.filter((k) => k.startsWith(site + ':')).length
-  return (gradHiddenFor(site) ? 1 : 0) + (relayHiddenFor(site) ? 1 : 0) + gens + members
+  return gens + members
 }
 
 /* Reset: stop filtering this site for this user — clears the in-session
@@ -181,7 +156,7 @@ export function activeFiltersFor(site: string): number {
    bare in place, so Back still walks screens, not filter edits. */
 export function resetFiltersFor(site: string) {
   if (!activeFiltersFor(site)) return
-  applyBlogFiltersFor(site, { grad: false, relay: false, gens: [], members: [] })
+  applyBlogFiltersFor(site, { gens: [], members: [] })
 }
 
 /* the key for one generation of one site; "other" covers members with no
@@ -199,27 +174,18 @@ export function memberSettingKey(site: string, key: string): string {
 }
 
 /* one-shot apply for the ⚙ filter sheet: it computes the whole desired
-   state for THIS site (toggles + hidden gens + hidden members, already
-   normalized — a fully-hidden generation is carried by `gens`, never by
-   its members' keys) and hands it over; the store writes the arrays, marks
-   the URL replace (a filter edit is a view adjustment — Back skips it) and
+   state for THIS site (hidden gens + hidden members, already normalized —
+   a fully-hidden generation is carried by `gens`, never by its members'
+   keys) and hands it over; the store writes the arrays, marks the URL
+   replace (a filter edit is a view adjustment — Back skips it) and
    persists the saved default. Reset runs the same function with everything
-   off. App's hash effect mirrors the state into the directory's URL
-   (grad=/relay=/hide=/hide_m=) — that's the memory for the screen; a URL
-   naming its own filters still wins (parseHash reconciles without writing
-   back). */
+   empty. App's hash effect mirrors the state into the directory's URL
+   (hide=/hide_m=) — that's the memory for the screen; a URL naming its own
+   filters still wins (parseHash reconciles without writing back). */
 export function applyBlogFiltersFor(
   site: string,
-  f: { grad: boolean; relay: boolean; gens: (number | null)[]; members: string[] },
+  f: { gens: (number | null)[]; members: string[] },
 ) {
-  const gradSet = new Set(ui.blogGradHiddenSites)
-  if (f.grad) gradSet.add(site)
-  else gradSet.delete(site)
-  ui.blogGradHiddenSites = [...gradSet]
-  const relaySet = new Set(ui.blogHiddenRelaySites)
-  if (f.relay) relaySet.add(site)
-  else relaySet.delete(site)
-  ui.blogHiddenRelaySites = [...relaySet]
   ui.blogHiddenGens = [
     ...ui.blogHiddenGens.filter((k) => !k.startsWith(site + ':')),
     ...f.gens.map((g) => genSettingKey(site, g)),

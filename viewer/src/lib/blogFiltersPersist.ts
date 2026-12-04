@@ -1,8 +1,8 @@
 /* The ⚙ blog filters' SAVED DEFAULTS — one key, best-effort.
 
    The filters stay URL content state first: the directory's address (and a
-   feed-context post's) carries `hide=<gens>` + `grad=hidden`, and a URL that
-   names them wins over anything stored (see lib/blog-hash.ts). What lives
+   feed-context post's) carries `hide=<gens>` + `hide_m=<keys>`, and a URL
+   that names them wins over anything stored (see lib/blog-hash.ts). What lives
    here is only the per-site DEFAULT a fresh session starts from: opening a
    bare #/blog/<site> seeds from this, and App's hash effect immediately
    bakes the seeded params back into the address (replaceState), so the URL
@@ -10,18 +10,22 @@
    Storage decides what the BARE form means; it never silently filters a
    URL that named its own filters.
 
-   Written on USER INTENT only — the ⚙ toggles and Reset in store.svelte.ts
-   (via applyBlogFiltersFor). parseHash/reconcileFilters never write here:
+   Written on USER INTENT only — the ⚙ sheet's apply actions and Reset in
+   store.svelte.ts (via applyBlogFiltersFor). parseHash/reconcileFilters
+   never write here:
    opening someone else's ?hide=3 link must not quietly rewrite your saved
    defaults for that site.
 
    The shape mirrors the store's own arrays, which are already keyed per site
-   ("<site>" for the graduated and relay toggles, "<site>:<gen>" for
-   generations), so saving one site's defaults never disturbs another's. */
+   ("<site>:<gen>" for generations, "<site>:<key>" for members), so saving one
+   site's defaults never disturbs another's. The ⚙ sheet's "Hide graduated
+   members" / "Hide relay blogs" buttons just bulk-write member keys — they
+   carry no state of their own. (An older build stored grad/relay site lists
+   too; loadFilterPrefs drops them — the buttons no longer have state.) */
 
 const KEY = 'sakamichi-viewer:blog-filters'
 
-export type BlogFilterPrefs = { grad: string[]; gens: string[]; relay: string[]; members: string[] }
+export type BlogFilterPrefs = { gens: string[]; members: string[] }
 
 /* junk from a different build/version is dropped; duplicates collapse. Only
    the SHAPE is checked here — blog-hash.ts's genOfKey decides which entries
@@ -33,25 +37,19 @@ function strList(v: unknown): string[] {
 export function loadFilterPrefs(): BlogFilterPrefs {
   try {
     const j = JSON.parse(localStorage.getItem(KEY) ?? '{}')
-    return {
-      grad: strList(j.grad),
-      gens: strList(j.gens),
-      relay: strList(j.relay),
-      members: strList(j.members),
-    }
+    return { gens: strList(j.gens), members: strList(j.members) }
   } catch {
-    return { grad: [], gens: [], relay: [], members: [] } // nothing stored, or private mode — every site unfiltered
+    return { gens: [], members: [] } // nothing stored, or private mode — every site unfiltered
   }
 }
 
 /* the caller passes the store's whole arrays (already per-site), so a write
    for one site carries the others' defaults along untouched. Empty everything
    = drop the key: that's the "no saved defaults" state load() reports. */
-export function saveFilterPrefs(grad: string[], gens: string[], relay: string[], members: string[]) {
+export function saveFilterPrefs(gens: string[], members: string[]) {
   try {
-    if (!grad.length && !gens.length && !relay.length && !members.length)
-      localStorage.removeItem(KEY)
-    else localStorage.setItem(KEY, JSON.stringify({ grad, gens, relay, members }))
+    if (!gens.length && !members.length) localStorage.removeItem(KEY)
+    else localStorage.setItem(KEY, JSON.stringify({ gens, members }))
   } catch {
     /* private mode / quota — the defaults just won't survive reloads */
   }
