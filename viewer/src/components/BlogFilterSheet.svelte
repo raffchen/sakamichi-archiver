@@ -271,6 +271,14 @@
   function setSearch(v: string) {
     search = v
   }
+  /* expand/collapse every section — written as explicit pins so the
+     partial/uniform defaults can't fight the choice. Disabled while
+     searching: the query drives the open state then. */
+  function setAllOpen(open: boolean) {
+    const next: Record<string, boolean> = {}
+    for (const s of sections) next[genOpenKey(s)] = open
+    genOpen = next
+  }
 
   /* the sheet's summary: members the current state leaves visible, over the
      site's whole roster */
@@ -379,6 +387,23 @@
 
     <!-- the only scrolling part of the sheet: header, search, group toggles
          and Reset stay pinned; the accordions scroll under them -->
+    <!-- accordion helpers: a hint that swaps for the search note while a
+         query is active, and expand/collapse-all links that step out of
+         the way while the query drives the open state -->
+    <div class="bfs-aux">
+      <span class="hint">
+        {searching ? '検索中 — 該当する期は自動で開きます' : '期をタップして開閉'}
+      </span>
+      <span class="links">
+        <button class="bfs-aux-link" disabled={searching} onclick={() => setAllOpen(true)}>
+          すべて開く
+        </button>
+        <button class="bfs-aux-link" disabled={searching} onclick={() => setAllOpen(false)}>
+          すべて閉じる
+        </button>
+      </span>
+    </div>
+
     <div class="bfs-scroll">
     {#each sections as s (s.label)}
       {@const matched = matchedIn(s)}

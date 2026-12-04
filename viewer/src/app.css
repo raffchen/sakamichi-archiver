@@ -1698,6 +1698,40 @@ body:has(.sheet.login) .sheet {
   font-size: 13px;
 }
 
+/* accordion helpers — a quiet line between the group toggles and the
+   accordions: hint text left, expand/collapse-all links right; the links
+   go translucent while a search is active (the query drives the open
+   state then) */
+.bfs-aux {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px 0 16px;
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.bfs-aux .links {
+  display: flex;
+  gap: 12px;
+}
+.bfs-aux-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 6px;
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.bfs-aux-link:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 /* the graduated/relay toggles — the feed strip's "Mark all read" pill
    language: neutral pill = off, accent fill = on (the buttons bulk-write
    the same member hides the chips write; Reset clears both) */
