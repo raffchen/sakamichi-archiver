@@ -1711,6 +1711,16 @@ body:has(.sheet.login) .sheet {
   text-overflow: ellipsis;
   max-width: 100%;
 }
+/* the romanized name under the kanji — the Talk grid's cell / the blog
+   card's .sub line, scaled to the sheet */
+.bfs-chip .sub {
+  color: var(--muted);
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
 /* hidden chips go the .blog-card.empty route: dim + grayscale — the check
    state lives in the headers, the chips show membership */
 .bfs-chip.off img,
@@ -1720,6 +1730,9 @@ body:has(.sheet.login) .sheet {
 }
 .bfs-chip.off .nm {
   color: var(--muted);
+}
+.bfs-chip.off .sub {
+  opacity: 0.7;
 }
 /* not archived yet: never clickable, always ghosted (directory-card parity) */
 .bfs-chip.empty {
