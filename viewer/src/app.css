@@ -1583,25 +1583,25 @@ body:has(.sheet.login) .sheet {
   text-align: center;
   padding: 10px 0 0;
 }
-/* the two de-emphasis filters as apply buttons, in the feed strip's
-   "Mark all read" pill language: neutral pill = off, accent-filled =
-   applied (greyed members stay in the directory, dimmed + clickable);
-   NOT toggles — clicking an applied button re-applies the same state and
-   Reset clears it */
+/* the graduated/relay toggles — the feed strip's "Mark all read" pill
+   language: neutral pill = off, accent fill = on (the buttons bulk-write
+   the same member hides the chips write; Reset clears both) */
+
 .bfs-applies {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
   margin: 4px 0 2px;
 }
 .bfs-apply {
-  padding: 9px 14px;
+  padding: 9px 10px;
   border-radius: 999px;
   background: var(--pill-bg);
   color: var(--pill-ink);
   font-weight: 600;
-  font-size: 13.5px;
-  text-align: left;
+  font-size: 13px;
+  text-align: center;
+  white-space: nowrap;
 }
 .bfs-apply.on {
   background: var(--accent);

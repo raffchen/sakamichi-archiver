@@ -5,11 +5,11 @@
      accordion per generation, each header a tri-state checkbox with a
      "shown/total" summary; expanded, it's a chip grid of that generation's
      members wearing the Talk tab's current-single artwork. The "Hide
-     graduated members" / "Hide relay blogs" buttons are bulk-select
-     helpers — they mark those members unselected (the same hide_m= state
-     a hand-picked chip writes), and the filter does the hiding: the
-     members vanish from the directory/feed and their chips read as the
-     ordinary greyed-out off state. Whole-generation hides still ride
+     graduated members" / "Hide relay blogs" buttons are toggles over a
+     bulk selection: on marks those members unselected (the same hide_m=
+     state a hand-picked chip writes), off re-selects them — the filter
+     does the hiding either way, and their chips read as the ordinary
+     greyed-out off state while hidden. Whole-generation hides still ride
      hide=<gen>; member-level picks ride hide_m=<keys> — the click
      handlers below normalize between the two, so the state never carries
      both for the same generation (a gen hidden chip-by-chip collapses
@@ -144,12 +144,11 @@
     commit({ gens, members })
   }
 
-  /* the apply buttons: bulk-select helpers. Clicking one marks the site's
-     graduated (or relay) members unselected — the same hide_m= state a
-     hand-picked chip writes, merged with whatever is already hidden — and
-     the ordinary filter machinery does the hiding. The pressed state reads
-     the member state back (every target hidden); Reset at the bottom
-     clears it all. */
+  /* the apply buttons as toggles: on bulk-hides the site's graduated (or
+     relay) members — the same hide_m= state a hand-picked chip writes,
+     merged with whatever is already hidden — off un-hides them. The
+     pressed state reads the member state back (every target hidden);
+     Reset at the bottom clears it all. */
   function targetKeys(grad: boolean): string[] {
     return roster.filter((b) => b.key && (grad ? b.graduated : b.relay)).map((b) => b.key as string)
   }
@@ -160,6 +159,31 @@
       targets.every((b) => !b.key || siteMembers.has(b.key) || genHidden(b.gen_num))
     )
   }
+  /* the off half of the toggle: the targets' keys leave the member list, and
+     a whole-gen hide that covered any of them expands into per-member keys
+     for whoever stays hidden — un-hiding one graduated member must not
+     un-hide her whole generation. Expanded sections are NOT collapsed back
+     (that would re-hide the targets); a section whose every keyed member is
+     a target simply drops its gen hide and shows again. */
+  function liftTargets(grad: boolean) {
+    const members = new Set(siteMembers)
+    for (const b of roster) {
+      if (!b.key || !(grad ? b.graduated : b.relay)) continue
+      members.delete(b.key)
+    }
+    const gens = new Set(siteGens)
+    for (const sec of sections) {
+      const genKey = genKeyOf(sec.gen)
+      if (!gens.has(genKey)) continue
+      if (!sec.members.some((b) => b.key && (grad ? b.graduated : b.relay))) continue
+      gens.delete(genKey)
+      for (const m of sec.members) {
+        if (m.key && !(grad ? m.graduated : m.relay)) members.add(m.key)
+      }
+    }
+    commit({ gens, members })
+  }
+  /* the on half: bulk-hide the targets, exactly like a chip click each */
   function applyTargets(grad: boolean) {
     const members = new Set(siteMembers)
     for (const b of roster) {
@@ -177,6 +201,11 @@
       gens.add(genKeyOf(sec.gen))
     }
     commit({ gens, members })
+  }
+
+  function toggleTargets(grad: boolean) {
+    if (allApplied(grad)) liftTargets(grad)
+    else applyTargets(grad)
   }
 
   /* the sheet's summary: members the current state leaves visible, over the
@@ -219,29 +248,28 @@
       </p>
     {/if}
 
-    <!-- bulk-select helpers: click marks the site's graduated (or relay)
-         members unselected — the same hide_m= state a hand-picked chip
-         writes — and the filter does the hiding. The pressed state reads
-         back from the member state; a site with no such members can't
-         apply anything, so the button sits out. -->
+    <!-- bulk-select toggles, side by side: on marks the site's graduated
+         (or relay) members unselected — the same hide_m= state a
+         hand-picked chip writes — off un-hides them; the accent fill is
+         the state. A site with no such members sits the button out. -->
     <div class="bfs-applies">
       <button
         class="bfs-apply"
         class:on={allApplied(true)}
         disabled={!targetKeys(true).length}
         title={!targetKeys(true).length ? 'no graduated members here' : ''}
-        onclick={() => applyTargets(true)}
+        onclick={() => toggleTargets(true)}
       >
-        Hide graduated members{allApplied(true) ? ' — on' : ''}
+        Hide graduated members
       </button>
       <button
         class="bfs-apply"
         class:on={allApplied(false)}
         disabled={!targetKeys(false).length}
         title={!targetKeys(false).length ? 'no relay blogs here' : ''}
-        onclick={() => applyTargets(false)}
+        onclick={() => toggleTargets(false)}
       >
-        Hide relay blogs{allApplied(false) ? ' — on' : ''}
+        Hide relay blogs
       </button>
     </div>
 
