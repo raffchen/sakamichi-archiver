@@ -23,15 +23,15 @@ at baseline — M13 added the Playwright/axe suite.
 | High impact (H) | 7 | 8 |
 | Contrast (C) | 0 | 1 |
 | Medium (M) | 12 | 13 |
-| Low / polish (L) | 6 | 9 |
+| Low / polish (L) | 7 | 9 |
 
 Partially addressed so far: **H3** (only the arrow-key scoping landed; the
 touch/zoom UI was tried and reverted), **C1** (the fill/ink split landed; the
 header gradient and login gate keep their official white text by choice),
 **L1** (the kebab now meets the 24px target; the other small targets remain).
 
-**Next up:** L8 — the lightbox caption is a non-focusable scroll container.
-M12 is parked at your request.
+**Next up:** L9 — zoom/pan have no path-free pointer alternative. M12 is
+parked at your request.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
@@ -513,8 +513,8 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   The root `Taskfile.yml` exposes `task test`, `task check`, `task test:a11y`
   and `task verify`; `test:a11y` installs Chromium on first use and builds a
   static bundle without `build-index.mjs`.
-- **Verified:** 21 Playwright browser tests pass (11 axe scans, 7
-  keyboard/focus regressions and the L4/L6/L7 interaction flows), 286 Vitest tests pass, `svelte-check` is 0/0, and
+- **Verified:** 22 Playwright browser tests pass (11 axe scans, 7
+  keyboard/focus regressions and the L4/L6/L7/L8 interaction flows), 286 Vitest tests pass, `svelte-check` is 0/0, and
   `vite build` succeeds.
 
 ---
@@ -568,7 +568,7 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
     already shows its split visibly, and play/volume/download titles already
     duplicate an `aria-label`.
   Titles remain as pointer hover extras, never as the only carrier.
-- **Verified:** `svelte-check` 0/0, 286 Vitest tests and 21 Playwright
+- **Verified:** `svelte-check` 0/0, 286 Vitest tests and 22 Playwright
   browser tests pass (axe scans still clean).
 
 ### [x] L4 — Blocking `confirm()` for "Mark all read"
@@ -584,7 +584,7 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   other signed-in devices.
 - **Verified:** the Playwright L4 test opens the sheet, cancels, confirms,
   sees the undo toast, and verifies the progress strip returns from `2/2` to
-  `0/2`; all 21 browser tests pass.
+  `0/2`; all 22 browser tests pass.
 
 ### [x] L5 — Debug overlay ships in production
 - **Where:** `Blog.svelte`, `BlogMember.svelte` (`?flingtrace` trace box).
@@ -592,7 +592,7 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   ?flingtrace`; the trace overlay is unreachable in a production build. The
   dev-only tuning overlay remains available with `?flingtrace` during
   `npm run dev`.
-- **Verified:** `svelte-check` 0/0 and the **286 Vitest / 21 Playwright**
+- **Verified:** `svelte-check` 0/0 and the **286 Vitest / 22 Playwright**
   tests still pass.
 
 ### [x] L6 — Raw upstream blog HTML, unnormalised links, autoplaying audio
@@ -612,7 +612,7 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   WCAG 1.4.2 note.
 - **Verified:** 7 sanitizer tests (event handlers, script/style, forms,
   URL schemes, style pruning, link normalisation, idempotence), now **286
-  Vitest** tests; the 21 Playwright tests and `svelte-check` 0/0 pass.
+  Vitest** tests; the 22 Playwright tests and `svelte-check` 0/0 pass.
 
 ### [x] L7 — No `<noscript>`
 - **Where:** `viewer/index.html`.
@@ -622,12 +622,20 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   inline style (light/dark via `prefers-color-scheme`) so it works even when
   the app bundle never loads, and a real `<h1>` for no-JS screen readers.
 - **Verified:** a Playwright test runs a context with JavaScript disabled and
-  checks the fallback; all 21 browser tests and 286 Vitest tests pass.
+  checks the fallback; all 22 browser tests and 286 Vitest tests pass.
 
-### [ ] L8 — Lightbox caption is another non-focusable scroll container
+### [x] L8 — Lightbox caption is another non-focusable scroll container
 - **Where:** `app.css` `.lb-cap` (`max-height:32dvh; overflow-y:auto`).
-- **Fix:** same treatment as H1 (`tabindex="0"` + focus ring) when long
-  captions overflow.
+- **Done:** the caption uses `use:scrollFocus` (lib/actions.ts). The action
+  only adds `tabindex="0"` when the caption actually overflows, removes it
+  when the content gets shorter, and re-checks on content/resize changes.
+  The existing global `[tabindex]` focus rule supplies the two-tone lightbox
+  ring. Short captions therefore stay out of the tab order; long ones become
+  a real keyboard scroll stop (PageDown/arrow keys).
+- **Verified:** the new Playwright test opens a deliberately huge caption,
+  tabs to it from the lightbox, checks the ring and that PageDown advances
+  `scrollTop`; the short-caption lightbox test also asserts there is no
+  unnecessary `tabindex`. All 22 browser tests and 286 Vitest tests pass.
 
 ### [ ] L9 — Zoom/pan have no path-free pointer alternative
 - **Where:** `Lightbox.svelte` (`zoomDown`/`zoomMove` drag + click,
@@ -661,6 +669,9 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   `:focus-visible` rule for ordinary controls; headers, the login gate and
   the lightbox need the two-tone overlay ring. Don't reintroduce
   `outline: none` without a visible replacement.
+- Overflowing lightbox captions go through `scrollFocus` (L8): only add the
+  tab stop when `scrollHeight > clientHeight`; short captions must stay out
+  of the tab order, and content/resize changes must re-evaluate it.
 - `title` is only a pointer hover extra (L3). Any state or count it explains
   needs visible text or hidden text/`aria-describedby` too; don't add new
   title-only meaning.

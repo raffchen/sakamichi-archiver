@@ -44,6 +44,46 @@ export const screenFocus: Action<HTMLElement> = (node) => {
   if (screenFocusArmed) node.focus({ preventScroll: true })
 }
 
+/** Keep a max-height scroll box out of the tab order until it actually
+    overflows, then make it a focusable keyboard scroll target (L8). The
+    container needs `overflow-y: auto`; content and box changes are observed
+    so opening a longer caption or resizing the viewer updates the stop. */
+export const scrollFocus: Action<HTMLElement> = (node) => {
+  let queued: ReturnType<typeof setTimeout> | undefined
+  let resize: ResizeObserver | undefined
+  let mutations: MutationObserver | undefined
+
+  const sync = () => {
+    const overflows = node.scrollHeight > node.clientHeight + 1
+    if (overflows) node.tabIndex = 0
+    else node.removeAttribute('tabindex')
+  }
+  const schedule = () => {
+    clearTimeout(queued)
+    queued = setTimeout(sync, 0)
+  }
+
+  sync()
+  if (typeof ResizeObserver !== 'undefined') {
+    resize = new ResizeObserver(schedule)
+    resize.observe(node)
+  }
+  if (typeof MutationObserver !== 'undefined') {
+    mutations = new MutationObserver(schedule)
+    mutations.observe(node, { childList: true, characterData: true, subtree: true })
+  }
+  window.addEventListener('resize', schedule)
+
+  return {
+    destroy() {
+      clearTimeout(queued)
+      resize?.disconnect()
+      mutations?.disconnect()
+      window.removeEventListener('resize', schedule)
+    },
+  }
+}
+
 /** Start moving focus into newly mounted screens (App.svelte onMount). */
 export const armScreenFocus = () => {
   screenFocusArmed = true

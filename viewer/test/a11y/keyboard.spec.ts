@@ -77,6 +77,7 @@ test('lightbox traps focus, restores the opener and makes the app inert', async 
 
   const lb = page.locator('.lb')
   await expect(lb).toBeFocused()
+  await expect(page.locator('.lb-cap')).not.toHaveAttribute('tabindex', '0')
   await expect(page.locator('.phone')).toHaveAttribute('inert', '')
   await page.keyboard.press('Tab')
   expect(await page.evaluate(() => !!document.activeElement?.closest('.lb'))).toBe(true)

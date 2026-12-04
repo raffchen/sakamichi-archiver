@@ -1,7 +1,7 @@
 <script lang="ts">
   import { fade } from 'svelte/transition'
   import { onMount } from 'svelte'
-  import { keynav, noPageZoom } from '../lib/actions'
+  import { keynav, noPageZoom, scrollFocus } from '../lib/actions'
   import { closeLightbox, claimMedia, releaseMedia, lightbox, stepLightbox } from '../lib/store.svelte'
   import { motionDuration, prefersReducedMotion } from '../lib/motion.svelte'
   import { fmtFull } from '../lib/format'
@@ -733,5 +733,5 @@
     {/if}
   </div>
 
-  {#if m?.text}<div class="lb-cap">{m.text}</div>{/if}
+  {#if m?.text}<div class="lb-cap" use:scrollFocus>{m.text}</div>{/if}
 </div>
