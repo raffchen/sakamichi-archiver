@@ -1748,6 +1748,16 @@ body:has(.sheet.login) .sheet {
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
+  /* the name flexes and ellipsizes; the graduated marker never shrinks —
+     it's the point of the marker */
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+}
+.bfs-chip .nm .grad {
+  color: var(--muted);
+  font-weight: 500;
+  flex: none;
 }
 /* the romanized name under the kanji — the Talk grid's cell / the blog
    card's .sub line, scaled to the sheet */

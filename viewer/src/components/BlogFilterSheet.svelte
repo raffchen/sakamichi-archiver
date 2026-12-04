@@ -319,7 +319,9 @@
                 {:else}
                   <div class="ph"></div>
                 {/if}
-                <span class="nm">{b.name}</span>
+                <span class="nm">
+                    {b.name}{#if b.graduated}<span class="grad">(卒)</span>{/if}
+                  </span>
                 {#if b.roman}<span class="sub">{b.roman}</span>{/if}
               </button>
             {/each}
