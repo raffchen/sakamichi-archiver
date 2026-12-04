@@ -180,7 +180,14 @@
             <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
             <button class="clear" onclick={() => (chartSite = null)}>· show all sites</button>{/if}
         </p>
-        <div class="chart" aria-label="posts per year">
+        <div class="chart" role="group" aria-label="posts per year">
+          <!-- the visual bars/axis are decorative; this list is the chart's
+               text alternative (the .ycol titles are pointer-only) -->
+          <ul class="sr-only">
+            {#each chart as y (y.year)}
+              <li>{chartTitle(y).replaceAll('\n', ' · ')}</li>
+            {/each}
+          </ul>
           <div class="grid" aria-hidden="true">
             {#each ticks as t (t)}
               <div class="tick" style="bottom: {(t / chartMax) * 100}%">
@@ -189,7 +196,7 @@
               </div>
             {/each}
           </div>
-          <div class="years">
+          <div class="years" aria-hidden="true">
             {#each chart as y (y.year)}
               <div
                 class="ycol"
@@ -209,7 +216,7 @@
             {/each}
           </div>
         </div>
-        <div class="xlabels">
+        <div class="xlabels" aria-hidden="true">
           {#each chart as y (y.year)}
             <span>{y.year}</span>
           {/each}

@@ -275,7 +275,7 @@
           {#if pr != null}
             <span class="rd-chip">{Math.round(pr)}%</span>
           {:else}
-            <span class="rd-dot" aria-label="unread"></span>
+            <span class="rd-dot"><span class="sr-only">未読 / unread</span></span>
           {/if}
         {/if}
         {(h.type === 'blog' ? blogByKey.get(h.key ?? '')?.name : memberBySlug.get(h.slug ?? '')?.name) ?? h.member}

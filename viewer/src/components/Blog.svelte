@@ -620,7 +620,7 @@
                 {#if pr != null}
                   <span class="rd-chip" title="{Math.round(pr)}% read">{Math.round(pr)}%</span>
                 {:else}
-                  <span class="rd-dot" aria-label="unread"></span>
+                  <span class="rd-dot"><span class="sr-only">未読 / unread</span></span>
                 {/if}
               {/if}
               <span class="by">

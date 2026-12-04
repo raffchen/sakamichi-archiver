@@ -323,7 +323,7 @@
           {#if pr != null}
             <span class="rd-chip" title="{Math.round(pr)}% read">{Math.round(pr)}%</span>
           {:else}
-            <span class="rd-dot" aria-label="unread"></span>
+            <span class="rd-dot"><span class="sr-only">未読 / unread</span></span>
           {/if}
         {/if}
         <a class="row-thumb" href={postHref(e.id)} onclick={(ev) => selState.rowClick(ev, String(e.id), i)}>

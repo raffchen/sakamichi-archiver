@@ -22,7 +22,7 @@ checks against the built bundle. No automated a11y tooling was in the repo
 |---|---|---|
 | High impact (H) | 7 | 8 |
 | Contrast (C) | 0 | 1 |
-| Medium (M) | 4 | 13 |
+| Medium (M) | 5 | 13 |
 | Low / polish (L) | 0 | 9 |
 
 Partially addressed so far: **H3** (only the arrow-key scoping landed; the
@@ -32,7 +32,7 @@ header gradient and login gate keep their official white text by choice),
 the row checkbox and the voice controls have designed focus styles; the rest
 still rely on UA defaults).
 
-**Next up:** M5 — `aria-label` on role-less elements is ignored.
+**Next up:** M6 — non-keyboard interactive elements in the info sheet.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
@@ -326,14 +326,22 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   lightbox's current image reads `写真 / photo` while neighbours are `alt=""`
   and the status region still announces `1 / 49 · picture · date`.
 
-### [ ] M5 — `aria-label` on role-less elements is ignored
+### [x] M5 — `aria-label` on role-less elements is ignored
 - **Where:** `<span class="rd-dot" aria-label="unread">` in `Blog.svelte`,
   `BlogMember.svelte`, `SearchScreen.svelte`; `<div class="chart"
   aria-label="posts per year">` in `InfoSheet.svelte`.
-- **Problem:** a generic element has no role for the label to name; AT drops
-  it. There is no `.sr-only`/visually-hidden utility in the app yet.
-- **Fix:** add a visually-hidden utility, use real text for read/unread
-  state, and give the chart a role (img/group) with a text summary.
+- **Problem:** a generic element has no role for the label to name, so AT
+  dropped it. (The `.sr-only` utility that H2 added did not exist when this
+  item was filed.)
+- **Done:** each unread dot now contains real hidden text (`未読 / unread`),
+  which joins the row/link name; the `aria-label`s are gone. The chart is a
+  named `role="group"` with a visually hidden list holding the actual data
+  (`2016: 3 posts · 乃木坂46 3`, …); its painted grid, year columns and x-axis
+  labels are `aria-hidden`.
+- **Verified:** chart renders as `role=group`, `aria-label="posts per year"`,
+  with one list item per year including the per-site split; `.grid`, `.years`
+  and `.xlabels` are all hidden from AT. The dot markup is shared by the
+  three listings and now exposes the text instead of an ignored label.
 
 ### [ ] M6 — Non-keyboard interactive elements in the info sheet
 - **Where:** `InfoSheet.svelte` — chart-filter `<tr onclick>`, and the
@@ -503,6 +511,8 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 - Count numerals and the selected site pill's label are deliberately white
   on the official fills (brand exception); don't "fix" them to dark without
   asking — non-count foregrounds use `--on-accent`.
+- Unread dots carry real hidden text, not `aria-label` on a span (M5); the
+  info chart's data is a hidden list and the painted chart is `aria-hidden`.
 - Media buttons name the action and the item (M4): gallery tiles carry
   type/position/member/stamp; avatars next to their visible name are
   `alt=""`. Keep the lightbox's current-media fallback while neighbour
