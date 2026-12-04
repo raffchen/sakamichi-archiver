@@ -367,7 +367,7 @@
         <input
           class="bfs-search-input"
           type="text"
-          placeholder="メンバーを検索 / search"
+          placeholder="Search members"
           aria-label="search members"
           autocomplete="off"
           spellcheck="false"
@@ -390,8 +390,10 @@
       {#if searching}
         <p class="bfs-search-status" aria-live="polite">
           {matchedTotal === 0
-            ? '該当なし / no members match'
-            : `${matchedTotal} 人が該当 / ${matchedTotal === 1 ? '1 member matches' : `${matchedTotal} members match`}`}
+            ? 'No members match'
+            : matchedTotal === 1
+              ? '1 member matches'
+              : `${matchedTotal} members match`}
         </p>
       {/if}
     </div>
@@ -428,14 +430,16 @@
          the way while the query drives the open state -->
     <div class="bfs-aux">
       <span class="hint">
-        {searching ? '検索中 — 該当する期は自動で開きます' : '期をタップして開閉'}
+        {searching
+          ? 'Searching — matching generations expand automatically'
+          : 'Tap a generation to expand or collapse'}
       </span>
       <span class="links">
         <button class="bfs-aux-link" disabled={searching} onclick={() => setAllOpen(true)}>
-          すべて開く
+          Expand all
         </button>
         <button class="bfs-aux-link" disabled={searching} onclick={() => setAllOpen(false)}>
-          すべて閉じる
+          Collapse all
         </button>
       </span>
     </div>
@@ -503,9 +507,9 @@
 
     {#if searching && matchedTotal === 0}
       <div class="bfs-search-empty">
-        <span class="q">「{search.trim()}」に該当するメンバーはいません</span>
+        <span class="q">No members match “{search.trim()}”</span>
         <span class="hint">
-          ローマ字でも検索できます — "yoda", "kubo" — 期生の数字 ("4") でも
+          Try a romanized name too — “yoda”, “kubo” — or a generation such as “4”.
         </span>
         <button class="bfs-search-empty-clear" onclick={() => setSearch('')}>Clear search</button>
       </div>
