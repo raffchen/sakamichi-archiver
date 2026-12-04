@@ -549,7 +549,7 @@
     margin-bottom: 4px;
   }
   .clear {
-    color: var(--accent, var(--ink));
+    color: var(--accent-ink, var(--ink));
     font-size: 13px;
     margin-left: 6px;
   }

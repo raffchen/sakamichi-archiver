@@ -26,13 +26,14 @@ checks against the built bundle. No automated a11y tooling was in the repo
 | Low / polish (L) | 0 | 9 |
 
 Partially addressed so far: **H3** (only the arrow-key scoping landed; the
-touch/zoom UI was tried and reverted), **M3** (the view's scroll plane is now
-`role="main"`) and **M9** (lightbox slide changes are announced), plus
-**L2** (the screen plane, the row checkbox and the voice controls have
-designed focus styles; the rest still rely on UA defaults).
+touch/zoom UI was tried and reverted), **C1** (the fill/ink split landed; the
+header gradient and login gate keep their official white text by choice),
+**M3** (the view's scroll plane is now `role="main"`) and **M9** (lightbox
+slide changes are announced), plus **L2** (the screen plane, the row checkbox
+and the voice controls have designed focus styles; the rest still rely on UA
+defaults).
 
-**Next up:** C1 — sakura/hinata accent + chrome tokens fail AA in the
-light theme.
+**Next up:** M1 — no state semantics; active tab bar state is colour-only.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
@@ -187,7 +188,7 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
 ## Contrast
 
-### [ ] C1 — Sakurazaka/hinata accent + chrome tokens fail AA in the light theme
+### [~] C1 — Sakurazaka/hinata accent + chrome tokens fail AA in the light theme
 - **Where:** `app.css` tokens (`--accent`, `--section`, `--tab-ink`,
   `--pill-ink`) and the places that use them as text (`.cell .nm`,
   `.blog-card .nm`, `.bp-title`, `.tabs button.on`, `.tabs-row button.on`,
@@ -206,10 +207,30 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   | white on unread badge / `rd-chip` (`--accent`) | 2.35–2.44 | 4.5 |
   | nogizaka accent `#9c2fb5` on white | 6.02 | 4.5 ✓ |
 
-  Dark theme passes; this is a light-theme problem.
-- **Fix:** split "accent fill" from "accent ink" (darker text variants for
-  the light theme), retune `--tab-ink`/`--pill-ink`, and either darken the
-  header gradients or give header text/icon a scrim/ink treatment.
+  The baseline's "dark theme passes" was wrong for nogizaka: its accent
+  `#9c2fb5` is 2.91:1 as text on `--page` in the dark theme.
+- **Done — the fill/ink split, with every official fill and gradient left
+  exactly as-is:**
+  - `--accent-ink` is the text/link colour: sakura `#b04a68` (4.69:1 on the
+    worst light surface, the bubble), hinata `#0f6ea6` (4.97), nogizaka
+    unchanged `#9c2fb5`. The dark theme keeps the bright accents; nogizaka's
+    dark ink is a lighter orchid `#c77de0` (6.21:1).
+  - `--on-accent` is the foreground for accent/badge FILLS: `#1c1c1e` on the
+    two pastel sites, white on nogizaka (6.1–7.3:1 on the fills). Applied to
+    count/site badges, the active site pill, jump-to-newest, `% read` chips,
+    the current pager number, primary selection/filter buttons, the voice
+    play icon, the selected-row check and the search `SIM` chip.
+  - Inactive chrome: `--tab-ink` `#6d6d73` light / `#8e8e96` dark,
+    `--pill-ink` `#6b6b71` (4.7–5.0:1).
+- **Still open (deliberate, brand fidelity):** white title/icons on the
+  sakura/hinata header gradients (1.9–3.0:1) and white text on the login
+  gate's official solid (2.44:1). Dark-ink variants were mocked and rejected
+  in favour of the official app look; closing these needs dark ink or a
+  scrim. Nogizaka's header/badge already pass.
+- **Verified:** computed colours from the built bundle for all three sites in
+  both themes — accent text 4.69–6.02 on white/card/bubble surfaces; dark ink
+  on the pastel fills 6.1–7.3; inactive tabs 4.84/4.98; site pills 4.70; the
+  official fill tokens unchanged. Screenshots in both themes.
 
 ---
 
@@ -427,6 +448,9 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   App exception that preserves the typed query on entry — both are load-bearing.
 - Search inputs are 16px (H8). That is the iOS zoom floor and the size of the
   login/filter-sheet fields; don't shrink them back for looks.
+- The site accent FILLS are the official app colours — don't darken
+  `--site-*`/`--accent`/`--badge` for contrast. Darken text via
+  `--accent-ink` and switch foregrounds via `--on-accent` (C1).
 - `BlogPager` exposes `aria-current="page"` and disabled bounds.
 - Decorative visuals are hidden correctly: `.sb` scrollbar,
   `.bp-progress`, play/mute glyphs, `::before` accents.

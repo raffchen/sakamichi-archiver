@@ -315,7 +315,7 @@
     margin-right: 4px;
     border-radius: 4px;
     background: var(--bubble);
-    color: var(--accent);
+    color: var(--accent-ink);
     font-size: 9px;
     font-weight: 700;
     letter-spacing: 0.04em;
@@ -327,7 +327,7 @@
     padding: 0 5px;
     border-radius: 4px;
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     font-size: 9px;
     font-weight: 700;
   }

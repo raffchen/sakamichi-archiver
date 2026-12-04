@@ -212,7 +212,7 @@
     color: var(--ink);
   }
   .vrow.on .vname {
-    color: var(--accent);
+    color: var(--accent-ink);
   }
   .vname :global(svg) {
     width: 19px;

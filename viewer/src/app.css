@@ -33,7 +33,8 @@
   --raise: #ffffff;
   /* site-switch pills */
   --pill-bg: #f1f1f4;
-  --pill-ink: #7c7c82;
+  /* 4.70:1 on --pill-bg (13.5px bold needs 4.5) */
+  --pill-ink: #6b6b71;
   /* search input */
   --input-bg: #f6f6f8;
   /* secondary-chip ink (the filter sheet's group toggles) — from the
@@ -50,8 +51,8 @@
   /* custom scrollbar thumb (Scrollbar.svelte) */
   --sb-thumb: rgba(0, 0, 0, 0.24);
   --sb-thumb-strong: rgba(0, 0, 0, 0.4);
-  /* inactive tab-bar icons */
-  --tab-ink: #b4b4b9;
+  /* inactive tab-bar icons + 11.5px labels — 4.84:1 on --bar */
+  --tab-ink: #6d6d73;
   color-scheme: light;
 }
 /* tablets: the centered phone column reads as waste at that scale (430px on
@@ -93,6 +94,11 @@
 }
 html[data-site='nogizaka46'] {
   --accent: var(--site-nogizaka46);
+  /* accent-as-text vs accent-as-fill: the deep official purple already
+     passes on white, so ink and fill share it here */
+  --accent-ink: #9c2fb5;
+  /* foreground text/icons on the accent/badge fills (white on a deep fill) */
+  --on-accent: #fff;
   --accent-2: #b25fd0;
   --head-fg: #ffffff;
   --head-bg: linear-gradient(90deg, #b968d5 0%, #8d21ae 100%);
@@ -102,6 +108,11 @@ html[data-site='nogizaka46'] {
 }
 html[data-site='sakurazaka46'] {
   --accent: var(--site-sakurazaka46);
+  /* text ink for the pale official accent (4.69:1+ on the light surfaces);
+     the FILL token above stays the official-app color unchanged */
+  --accent-ink: #b04a68;
+  /* the pastel fills carry dark ink, not white (2.4:1) */
+  --on-accent: #1c1c1e;
   --accent-2: #e9b7c9;
   /* slight header gradient like nogi's, centered on the old solid pink
      so the site keeps its identity (the login gate stays solid — it uses
@@ -114,6 +125,9 @@ html[data-site='sakurazaka46'] {
 }
 html[data-site='hinatazaka46'] {
   --accent: var(--site-hinatazaka46);
+  /* see sakura: ink darkens, the official fill does not */
+  --accent-ink: #0f6ea6;
+  --on-accent: #1c1c1e;
   --accent-2: #8ecfef;
   /* slight header gradient like nogi's, centered on the old solid blue
      (the login gate stays solid — it uses --section) */
@@ -147,10 +161,18 @@ html[data-theme='dark'] {
   --ph: #33333a;
   --track: #3c3c44;
   --mark-bg: #64511a;
-  --tab-ink: #787880;
+  --tab-ink: #8e8e96;
   --sb-thumb: rgba(255, 255, 255, 0.3);
   --sb-thumb-strong: rgba(255, 255, 255, 0.45);
   color-scheme: dark;
+  /* text uses the bright site accent on the dark page; the FILL token above
+     stays the official-app color */
+  --accent-ink: var(--accent);
+}
+/* nogi's official purple is a fine FILL but too dark for text on the dark
+   surfaces (2.91:1); the ink brightens to 6.21:1, the fill is untouched */
+html[data-theme='dark'][data-site='nogizaka46'] {
+  --accent-ink: #c77de0;
 }
 
 * {
@@ -317,7 +339,7 @@ img {
   height: 17px;
   border-radius: 9px;
   background: var(--badge);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 11px;
   font-weight: 700;
   display: grid;
@@ -343,7 +365,7 @@ img {
 }
 .sites button.on {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 /* unread badge on the site pills: same look as the tab badge, scaled to the
    smaller pill so it clears the rounded edge without clipping. Each pill's
@@ -357,12 +379,15 @@ img {
 }
 .site-badge.badge-nogizaka46 {
   background: var(--badge-nogizaka46);
+  color: #fff;
 }
 .site-badge.badge-sakurazaka46 {
   background: var(--badge-sakurazaka46);
+  color: #1c1c1e;
 }
 .site-badge.badge-hinatazaka46 {
   background: var(--badge-hinatazaka46);
+  color: #1c1c1e;
 }
 
 /* ---------- scroll area ----------
@@ -439,7 +464,7 @@ img {
   height: 48px;
   border-radius: 50%;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   display: grid;
   place-items: center;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
@@ -459,7 +484,7 @@ img {
   text-align: center;
   font-weight: 700;
   font-size: 17px;
-  color: var(--section);
+  color: var(--accent-ink);
   padding: 18px 12px 2px;
 }
 .sec.dark {
@@ -494,7 +519,7 @@ img {
   background: var(--ava-bg);
 }
 .cell .nm {
-  color: var(--section);
+  color: var(--accent-ink);
   font-size: 15px;
   line-height: 1.25;
 }
@@ -510,7 +535,7 @@ img {
   height: 22px;
   border-radius: 11px;
   background: var(--badge);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 12px;
   font-weight: 700;
   display: grid;
@@ -794,7 +819,7 @@ img {
   font-size: 14px;
 }
 .vol-wrap:hover .vol-toggle {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .vol-pop {
   position: absolute;
@@ -897,7 +922,7 @@ img {
 .voice .go svg {
   width: 15px;
   height: 15px;
-  fill: #fff;
+  fill: var(--on-accent);
 }
 /* scrubber: same look as the volume slider — 4px rounded track, accent fill
    via --p (set inline from cur/dur), small accent thumb. Two-way bound with
@@ -965,7 +990,7 @@ img {
   background: var(--line);
 }
 .newsep {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .newsep::before,
 .newsep::after {
@@ -1024,7 +1049,7 @@ img {
   display: block;
 }
 .tabs-row button.on {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .tabs-row button.on::after {
   content: '';
@@ -1410,11 +1435,11 @@ img {
   stroke-width: 2.1;
 }
 .tabs button.on {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 /* hover feedback only where there is something to open */
 .tabs button:not(.locked):hover {
-  color: var(--accent);
+  color: var(--accent-ink);
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   border-radius: 10px;
 }
@@ -1550,7 +1575,7 @@ body:has(.sheet.login) .sheet {
   background: var(--bubble);
 }
 .blog-sort-menu button.on {
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 700;
 }
 /* settings toggles keep their check visible even when off — greyed out */
@@ -1589,7 +1614,7 @@ body:has(.sheet.login) .sheet {
 .blog-sort-menu button svg {
   width: 15px;
   height: 15px;
-  color: var(--accent);
+  color: var(--accent-ink);
   flex: none;
 }
 
@@ -1642,7 +1667,7 @@ body:has(.sheet.login) .sheet {
   padding: 0 16px;
   border-radius: 999px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 700;
   font-size: 13.5px;
 }
@@ -1757,7 +1782,7 @@ body:has(.sheet.login) .sheet {
   padding: 8px 18px;
   border-radius: 999px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 700;
   font-size: 13px;
 }
@@ -1786,7 +1811,7 @@ body:has(.sheet.login) .sheet {
   align-items: center;
   min-height: 44px;
   padding: 0 6px;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 11.5px;
   font-weight: 600;
   white-space: nowrap;
@@ -1851,10 +1876,12 @@ body:has(.sheet.login) .sheet {
 .bfs-apply.on {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .bfs-apply.on .num {
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--on-accent);
+  /* 0.9 keeps the count a touch quieter while white-on-nogi stays ≥4.5 */
+  opacity: 0.9;
 }
 .bfs-apply:active {
   background: var(--bubble);
@@ -1882,7 +1909,7 @@ body:has(.sheet.login) .sheet {
   background: var(--bubble);
 }
 .bfs-row.on {
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 700;
 }
 .bfs-row.off svg {
@@ -1892,7 +1919,7 @@ body:has(.sheet.login) .sheet {
 .bfs-row svg {
   width: 15px;
   height: 15px;
-  color: var(--accent);
+  color: var(--accent-ink);
   flex: none;
 }
 .bfs-gen {
@@ -1954,7 +1981,7 @@ body:has(.sheet.login) .sheet {
 }
 /* partial state reads as a third state: accent dash, full color */
 .bfs-row.mixed svg {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 /* chips: the Talk grid's cell language at sheet scale — circular
    current-single artwork, name under, placeholder block when the member
@@ -2088,7 +2115,7 @@ body:has(.sheet.login) .sheet {
 }
 .blog-gen {
   text-align: center;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 15.5px;
   font-weight: 700;
   margin: 24px 0 14px;
@@ -2148,7 +2175,7 @@ a.row-text,
   display: block;
 }
 .blog-card .nm {
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 13.5px;
   font-weight: 600;
   white-space: nowrap;
@@ -2274,7 +2301,7 @@ a.row-text,
 }
 
 .blog-post-row .ttl {
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 700;
   font-size: 14.5px;
   line-height: 1.4;
@@ -2316,7 +2343,7 @@ a.row-text,
   border-radius: 50%;
   border: 1px solid var(--line);
   background: var(--bubble);
-  color: var(--accent);
+  color: var(--accent-ink);
   cursor: pointer;
 }
 .blog-pager .pg-btn:disabled {
@@ -2333,14 +2360,14 @@ a.row-text,
   border: 0;
   border-radius: 50%;
   background: none;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
 .blog-pager .pg-num.cur {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   cursor: default;
 }
 .blog-pager .pg-dots {
@@ -2375,7 +2402,7 @@ a.row-text,
   margin-top: 0;
 }
 .blog-post-row .by .nm {
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 600;
   font-size: 12.5px;
 }
@@ -2393,7 +2420,7 @@ a.row-text,
   padding: 16px 18px 40px;
 }
 .bp-title {
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 18px;
   font-weight: 700;
   line-height: 1.45;
@@ -2469,7 +2496,7 @@ a.row-text,
   text-align: left;
 }
 .bp-nav-btn i {
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 12px;
   flex: none;
 }
@@ -2484,7 +2511,7 @@ a.row-text,
   font-size: 10.5px;
 }
 .bp-nav-btn .ttl {
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 700;
   font-size: 13px;
   line-height: 1.35;
@@ -2561,7 +2588,7 @@ a.row-text,
   padding: 1px 6px;
   border-radius: 999px;
   background: var(--accent);
-  color: var(--bar, #fff);
+  color: var(--on-accent);
   font-size: 10px;
   font-weight: 700;
   line-height: 1.5;
@@ -2600,7 +2627,7 @@ a.row-text,
   padding: 2px 6px;
   border-radius: 999px;
   background: var(--accent);
-  color: var(--bar, #fff);
+  color: var(--on-accent);
   font-size: 10.5px;
   font-weight: 700;
   text-align: center;
@@ -2623,7 +2650,7 @@ a.row-text,
 .blog-count-strip .mark-all {
   border: 1px solid var(--line);
   background: var(--bubble);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 11.5px;
   font-weight: 600;
   padding: 4px 10px;
@@ -2698,6 +2725,11 @@ a.row-text,
   background-color: var(--accent);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5 10 17.5 19 7' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
+/* the pale site fills need an ink check instead of the white one */
+html[data-site='sakurazaka46'] .blog-post-row .row-check:checked,
+html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5 10 17.5 19 7' fill='none' stroke='%231c1c1e' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
 /* keyboard: reveal the checkbox when it takes focus. It is hidden at rest
    (the row reads as a mail-list item); opacity alone left the tab stop and
    its ring invisible to sighted keyboard users. Removing it from the tab
@@ -2756,7 +2788,7 @@ a.row-text,
 .sel-bar .sel-btn.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: var(--bar, #fff);
+  color: var(--on-accent);
 }
 .sel-bar .sel-x {
   display: grid;
