@@ -23,15 +23,15 @@ at baseline — M13 added the Playwright/axe suite.
 | High impact (H) | 7 | 8 |
 | Contrast (C) | 0 | 1 |
 | Medium (M) | 12 | 13 |
-| Low / polish (L) | 1 | 9 |
+| Low / polish (L) | 2 | 9 |
 
 Partially addressed so far: **H3** (only the arrow-key scoping landed; the
 touch/zoom UI was tried and reverted), **C1** (the fill/ink split landed; the
 header gradient and login gate keep their official white text by choice),
 **L1** (the kebab now meets the 24px target; the other small targets remain).
 
-**Next up:** L3 — information carried only by `title`. M12 is parked at your
-request.
+**Next up:** L4 — blocking `confirm()` for "Mark all read". M12 is parked at
+your request.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
@@ -550,12 +550,26 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   least 2px (plus the overlay shadow); all 18 browser tests pass, along with
   277 Vitest tests and svelte-check 0/0.
 
-### [ ] L3 — Information carried only by `title`
+### [x] L3 — Information carried only by `title`
 - **Where:** locked tabs, unread badge counts, `rd-progress`, "no graduated
   members here", volume/play titles.
 - **Problem:** tooltips don't exist on touch and are inconsistently announced.
-- **Fix:** visible text where it matters, otherwise `aria-label` /
-  `aria-describedby` with visually-hidden text.
+- **Done:** titles are now supplemental only:
+  - unread badges carry hidden text with the unread/read split;
+  - `rd-chip` percentages say `N% read` to AT, with the visible percent
+    `aria-hidden`;
+  - `not archived yet` is real hidden text on directory cards and filter
+    chips;
+  - disabled *Hide graduates* / *Hide relay* / *Reset filters* buttons point
+    `aria-describedby` at hidden explanations, and the partial-generation
+    checkbox describes its mixed state;
+  - the favorite star has hidden text;
+  - locked tab reasons were already `aria-describedby` (M2), `rd-progress`
+    already shows its split visibly, and play/volume/download titles already
+    duplicate an `aria-label`.
+  Titles remain as pointer hover extras, never as the only carrier.
+- **Verified:** `svelte-check` 0/0, 277 Vitest tests and 18 Playwright
+  browser tests pass (axe scans still clean).
 
 ### [ ] L4 — Blocking `confirm()` for "Mark all read"
 - **Where:** `BlogMember.svelte` (`confirm(...)`); the feed's mark-all has no
@@ -618,6 +632,9 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   `:focus-visible` rule for ordinary controls; headers, the login gate and
   the lightbox need the two-tone overlay ring. Don't reintroduce
   `outline: none` without a visible replacement.
+- `title` is only a pointer hover extra (L3). Any state or count it explains
+  needs visible text or hidden text/`aria-describedby` too; don't add new
+  title-only meaning.
 - Post images are wrapper buttons with position labels; keep them focusable
   (and keep the image-only-link interception, which prevents dead-host navs).
 - Search bars open on typing, not focus (H7). Keep the IME guards and the

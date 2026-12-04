@@ -556,14 +556,17 @@
         <span class="nm" lang="ja">{b.name}{b.graduated ? ' (卒)' : ''}</span>
         {#if b.roman}<span class="sub">{b.roman}</span>{/if}
         <span class="dt">{b.count ? fmtBlogStamp(b.last!) : '—'}</span>
+        {#if !b.count}<span class="sr-only">not archived yet</span>{/if}
         {#if b.count && blogUnreadCount(b.key, b.count) > 0}
           <!-- unread badge: posts not yet read (in-progress ones included);
-               title spells out the exact split -->
+               the hidden text carries the exact split, the visible number
+               stays for the compact card -->
           <span
             class="unread-badge"
             title="{blogReadCount(b.key, b.count)}/{b.count} read"
           >
-            {blogUnreadCount(b.key, b.count)}
+            <span class="sr-only">{blogUnreadCount(b.key, b.count)} unread · {blogReadCount(b.key, b.count)} of {b.count} read</span>
+            <span aria-hidden="true">{blogUnreadCount(b.key, b.count)}</span>
           </span>
         {/if}
       </svelte:element>
@@ -655,7 +658,10 @@
               {#if !isBlogRead(p.key, Number(p.id))}
                 {@const pr = blogProgress(p.key, Number(p.id))}
                 {#if pr != null}
-                  <span class="rd-chip" title="{Math.round(pr)}% read">{Math.round(pr)}%</span>
+                  <span class="rd-chip" title="{Math.round(pr)}% read">
+                    <span class="sr-only">{Math.round(pr)}% read</span>
+                    <span aria-hidden="true">{Math.round(pr)}%</span>
+                  </span>
                 {:else}
                   <span class="rd-dot"><span class="sr-only">Unread</span></span>
                 {/if}

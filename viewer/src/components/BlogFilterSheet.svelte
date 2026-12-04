@@ -418,8 +418,9 @@
         class="bfs-apply"
         class:on={allApplied(true)}
         aria-pressed={allApplied(true)}
+        aria-describedby={!targetKeys(true).length ? 'bfs-no-graduates' : undefined}
         disabled={!targetKeys(true).length}
-        title={!targetKeys(true).length ? 'no graduated members here' : ''}
+        title={!targetKeys(true).length ? 'No graduated members here' : ''}
         onclick={() => toggleTargets(true)}
       >
         Hide graduates <span class="num">{targetKeys(true).length}</span>
@@ -428,12 +429,15 @@
         class="bfs-apply"
         class:on={allApplied(false)}
         aria-pressed={allApplied(false)}
+        aria-describedby={!targetKeys(false).length ? 'bfs-no-relays' : undefined}
         disabled={!targetKeys(false).length}
-        title={!targetKeys(false).length ? 'no relay blogs here' : ''}
+        title={!targetKeys(false).length ? 'No relay blogs here' : ''}
         onclick={() => toggleTargets(false)}
       >
         Hide relay <span class="num">{targetKeys(false).length}</span>
       </button>
+      {#if !targetKeys(true).length}<span class="sr-only" id="bfs-no-graduates">No graduated members here</span>{/if}
+      {#if !targetKeys(false).length}<span class="sr-only" id="bfs-no-relays">No relay blogs here</span>{/if}
     </div>
 
     <!-- the only scrolling part of the sheet: header, search, group toggles
@@ -481,14 +485,16 @@
               aria-label={s.label}
               lang="ja"
               aria-checked={partial ? 'mixed' : shown > 0}
+              aria-describedby={partial ? `bfs-partial-${s.gen ?? 'other'}` : undefined}
               class:on={shown === matched.length}
               class:off={shown === 0}
               class:mixed={partial}
-              title={partial ? 'some hidden — tap to show all' : ''}
+              title={partial ? 'Some hidden — tap to show all' : ''}
               onclick={() => clickGen(s, matched)}
             >
               {@html icon(partial ? 'minus' : 'check')}
             </button>
+            {#if partial}<span class="sr-only" id={`bfs-partial-${s.gen ?? 'other'}`}>Some hidden — tap to show all</span>{/if}
           </header>
           {#if open}
             <div class="bfs-chips">
@@ -512,6 +518,7 @@
                       {b.name}{#if b.graduated}<span class="grad">(卒)</span>{/if}
                     </span>
                   {#if b.roman}<span class="sub">{b.roman}</span>{/if}
+                  {#if !b.count}<span class="sr-only">not archived yet</span>{/if}
                 </button>
               {/each}
             </div>
@@ -540,7 +547,8 @@
     <button
       class="bfs-reset"
       disabled={!hiddenCount && !searching}
-      title={hiddenCount || searching ? '' : 'no filters on for this site'}
+      aria-describedby={!hiddenCount && !searching ? 'bfs-no-filters' : undefined}
+      title={hiddenCount || searching ? '' : 'No filters on for this site'}
       onclick={() => {
         resetFiltersFor(ui.site)
         setSearch('')
@@ -549,5 +557,6 @@
     >
       Reset filters{hiddenCount ? ` (${hiddenCount})` : ''}
     </button>
+    {#if !hiddenCount && !searching}<span class="sr-only" id="bfs-no-filters">No filters on for this site</span>{/if}
   </div>
 </div>

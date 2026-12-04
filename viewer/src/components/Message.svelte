@@ -63,7 +63,7 @@
     <div class="who-row">
       <span class="who" lang={whoLang}>{who}</span>
       <span class="when">{fmtStamp(m.at)}</span>
-      {#if m.fav}<span class="fav" title="favorite">★</span>{/if}
+      {#if m.fav}<span class="fav" title="favorite"><span class="sr-only">favorite</span><span aria-hidden="true">★</span></span>{/if}
       <div class="menu-anchor" use:clickOutside={() => (menuOpen = false)}>
         <button
           class="kebab"

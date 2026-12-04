@@ -290,7 +290,10 @@
         {#if h.type === 'blog' && h.key && !isBlogRead(h.key, Number(h.id))}
           {@const pr = blogProgress(h.key, Number(h.id))}
           {#if pr != null}
-            <span class="rd-chip">{Math.round(pr)}%</span>
+            <span class="rd-chip">
+              <span class="sr-only">{Math.round(pr)}% read</span>
+              <span aria-hidden="true">{Math.round(pr)}%</span>
+            </span>
           {:else}
             <span class="rd-dot"><span class="sr-only">Unread</span></span>
           {/if}
