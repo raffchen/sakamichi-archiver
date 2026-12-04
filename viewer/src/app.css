@@ -1580,7 +1580,11 @@ body:has(.sheet.login) .sheet {
 .bfs-done {
   margin-left: auto;
   flex: none;
-  padding: 6px 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px; /* touch target */
+  padding: 0 16px;
   border-radius: 999px;
   background: var(--accent);
   color: #fff;
@@ -1817,6 +1821,7 @@ body:has(.sheet.login) .sheet {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: 44px; /* touch target */
   padding: 8px 12px;
   border-radius: 10px;
   font-size: 14.5px;
@@ -1852,9 +1857,12 @@ body:has(.sheet.login) .sheet {
 }
 .bfs-gen-check {
   flex: none;
-  width: 34px;
+  width: 44px; /* 44×44 touch target */
+  min-height: 44px;
+  padding: 0;
+  align-items: center;
   justify-content: center;
-  padding: 8px 0;
+  border-radius: 10px;
 }
 /* partial state reads as a third state: accent dash, full color */
 .bfs-row.mixed svg {

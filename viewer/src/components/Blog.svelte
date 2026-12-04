@@ -333,6 +333,16 @@
 
   let menuOpen = $state(false)
   let sheetOpen = $state(false)
+  /* closing the filter sheet hands focus back to the ⚙ trigger — the sheet
+     is modal, so the keyboard user is stranded behind its backdrop unless
+     the opener takes focus again. All close paths (Done, backdrop, Esc in
+     the sheet, the window-level Esc here) go through this. */
+  let filterBtn = $state<HTMLElement>()
+  function closeSheet() {
+    if (!sheetOpen) return
+    sheetOpen = false
+    filterBtn?.focus({ preventScroll: true })
+  }
   function pickSort(id: SortId) {
     if (id !== ui.blogSort) {
       ui.blogSort = id
@@ -352,7 +362,7 @@
   onkeydown={(e) =>
     e.key === 'Escape' &&
     ((menuOpen = false),
-    (sheetOpen = false),
+    closeSheet(),
     feedSel.closeCtx(),
     feedSel.clearSel())}
 />
@@ -372,6 +382,7 @@
     <button
       class="ic"
       aria-label={hiddenCount ? `filters (${hiddenCount} on)` : 'filters'}
+      bind:this={filterBtn}
       onclick={() => (sheetOpen = true)}
     >
       {@html icon('filter')}
@@ -401,7 +412,7 @@
   </header>
 
   {#if sheetOpen}
-    <BlogFilterSheet {archive} onclose={() => (sheetOpen = false)} />
+    <BlogFilterSheet {archive} onclose={closeSheet} />
   {/if}
 
   <div class="sites">

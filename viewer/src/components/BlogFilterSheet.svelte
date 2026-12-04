@@ -29,6 +29,37 @@
 
   let { archive, onclose }: { archive: Archive; onclose: () => void } = $props()
 
+  /* dialog focus: the card itself takes focus on open (a screen reader
+     announces the dialog; a phone keyboard doesn't pop open), and Tab is
+     trapped inside the sheet while it's modal */
+  const autoFocus = (node: HTMLElement) => node.focus({ preventScroll: true })
+  let card = $state<HTMLElement>()
+  function trapTab(e: KeyboardEvent) {
+    if (e.key !== 'Tab' || !card) return
+    const items = Array.from(
+      card.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((el) => !el.hidden && el.offsetParent !== null)
+    if (!items.length) {
+      e.preventDefault()
+      return
+    }
+    const first = items[0]
+    const last = items[items.length - 1]
+    const active = document.activeElement
+    if (!card.contains(active)) {
+      e.preventDefault()
+      first.focus()
+    } else if (e.shiftKey && (active === first || active === card)) {
+      e.preventDefault()
+      last.focus()
+    } else if (!e.shiftKey && active === last) {
+      e.preventDefault()
+      first.focus()
+    }
+  }
+
   /* the site's whole roster — the sheet's counts cover it all, so they
      always match what the directory can show under the current state */
   const roster = $derived(
@@ -304,12 +335,17 @@
     aria-modal="true"
     aria-label="blog filters"
     tabindex="0"
+    bind:this={card}
+    use:autoFocus
     transition:slide={{ duration: 200 }}
     onclick={(e) => e.stopPropagation()}
+    onkeydown={trapTab}
   >
     <header class="bfs-head">
       <h2>フィルター / filters</h2>
-      <span class="bfs-count">{shownTotal}/{roster.length} shown</span>
+      <span class="bfs-count" aria-live="polite" aria-atomic="true">
+        {shownTotal}/{roster.length} shown
+      </span>
       <button class="bfs-done" onclick={onclose}>Done</button>
     </header>
 
