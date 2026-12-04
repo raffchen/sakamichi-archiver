@@ -21,7 +21,9 @@
   --bubble-media-w: max(300px, min(62%, 420px));
   --page: #ffffff;
   --ink: #1c1c1e;
-  --muted: #8b8b90;
+  /* secondary text — tuned for contrast on --page (~5.5:1, from the filter
+     sheet prototype); the dark value matches it already */
+  --muted: #6b6b71;
   --bubble: #f1f3f6;
   --bubble-ink: #232326;
   --line: #ececef;
