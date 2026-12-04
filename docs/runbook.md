@@ -138,12 +138,18 @@ just those) before expecting a new look to show up.
   nogi graduates' img fields fail, ~38 archived members predate the current
   roster) — the fan wiki (akb48.fandom.com MediaWiki API) fills the gaps
   for all three sites: roster-page crawl → each member page's infobox
-  `jpname` maps romaji back to the kanji names, then
-  `prop=pageimages&piprop=original` fetches the portrait. One crawl per
-  site, cached to `logs/wiki-members-<site>.json`; steady state costs one
-  extra GET per still-missing member. The only members left on their post
-  thumb are the 期生リレー/運営/研究生 group accounts (no portrait exists
-  anywhere). Delete the cache to re-crawl.
+  `jpname` maps romaji back to the kanji names, then the portrait comes
+  from the member page's Profile Images gallery (its group-header section,
+  newest-first — the first entry is the LAST profile from their time in
+  the group; the infobox lead image can't be trusted for graduates, it
+  often shows them at their post-group agency), fetched full-res via
+  `prop=imageinfo&iiprop=url` + `format=original` (defeats the webp
+  negotiation). One crawl per site, cached to
+  `logs/wiki-members-<site>.json`; portraits already sourced from the wiki
+  refresh automatically when the gallery image differs from the infobox
+  one. The only members left on their post thumb are the
+  期生リレー/運営/研究生 group accounts (no portrait exists anywhere).
+  Delete the cache to re-crawl.
 - One-off manual grabs: `docker compose run --rm syncer python grab-blog.py …`
   on the server (`--all`, optionally `--site`; entries are incremental per
   member). Use `--full` only to force a refetch.
