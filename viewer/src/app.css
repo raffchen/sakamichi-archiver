@@ -537,7 +537,11 @@ img {
   border-radius: 999px;
   background: var(--input-bg);
   font: inherit;
-  font-size: 14.5px;
+  /* 16px is the floor that keeps iOS Safari from zooming the page when the
+     field takes focus; it is also the size of the login and filter-sheet
+     inputs. Keyed to the font, not a pointer media query — a tablet with a
+     trackpad reports hover, yet still zooms on a finger tap. */
+  font-size: 16px;
 }
 .hit {
   display: flex;

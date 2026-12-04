@@ -20,7 +20,7 @@ checks against the built bundle. No automated a11y tooling was in the repo
 
 | Group | Done | Total |
 |---|---|---|
-| High impact (H) | 6 | 8 |
+| High impact (H) | 7 | 8 |
 | Contrast (C) | 0 | 1 |
 | Medium (M) | 0 | 13 |
 | Low / polish (L) | 0 | 9 |
@@ -31,7 +31,8 @@ touch/zoom UI was tried and reverted), **M3** (the view's scroll plane is now
 **L2** (the screen plane, the row checkbox and the voice controls have
 designed focus styles; the rest still rely on UA defaults).
 
-**Next up:** H8 — search inputs trigger iOS page zoom on focus.
+**Next up:** C1 — sakura/hinata accent + chrome tokens fail AA in the
+light theme.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
@@ -170,11 +171,17 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   directory (`#/blog-search`) and a member's list (`#/blog-member-search/…`,
   scoped placeholder correct).
 
-### [ ] H8 — Search inputs trigger iOS page zoom on focus
-- **Where:** `app.css` `.searchbar input` (14.5px).
-- **Problem:** iOS Safari zooms the page when focusing an input below 16px.
-  The login and filter-sheet inputs are deliberately 16px for this reason.
-- **Fix:** 16px minimum for the search inputs (or a media-query bump).
+### [x] H8 — Search inputs triggered iOS page zoom on focus
+- **Where:** `app.css` `.searchbar input` (14.5px) — all three screen search
+  bars and the search screen's field share the rule.
+- **Problem:** iOS Safari zooms the page when a focused text field is under
+  16px. The login and filter-sheet inputs were already 16px for this reason;
+  the search bars were the odd ones out.
+- **Done:** 16px. Keyed to the field's font size rather than a coarse-pointer
+  media query: a tablet with a trackpad can report `hover` while still
+  zooming on a finger tap, and the login/filter-sheet floor is 16px anyway.
+- **Verified:** computed size 16px and height 43px on the home, search and
+  member-list bars; placeholders still fit the 430px column (no clipping).
 
 ---
 
@@ -418,6 +425,8 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   (and keep the image-only-link interception, which prevents dead-host navs).
 - Search bars open on typing, not focus (H7). Keep the IME guards and the
   App exception that preserves the typed query on entry — both are load-bearing.
+- Search inputs are 16px (H8). That is the iOS zoom floor and the size of the
+  login/filter-sheet fields; don't shrink them back for looks.
 - `BlogPager` exposes `aria-current="page"` and disabled bounds.
 - Decorative visuals are hidden correctly: `.sb` scrollbar,
   `.bp-progress`, play/mute glyphs, `::before` accents.
