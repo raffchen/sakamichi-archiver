@@ -4,9 +4,11 @@
      go down to individual members. Design: one collapsed-by-default
      accordion per generation, each header a tri-state checkbox with a
      "shown/total" summary; expanded, it's a chip grid of that generation's
-     members wearing the Talk tab's current-single artwork. Whole-generation
-     hides still ride hide=<gen>; member-level picks ride hide_m=<keys> —
-     the click handlers below normalize between the two, so the state never
+     members wearing the Talk tab's current-single artwork. The graduated/
+     relay filters are apply buttons — they GREY their members out (cards
+     stay clickable) rather than removing them. Whole-generation hides
+     still ride hide=<gen>; member-level picks ride hide_m=<keys> — the
+     click handlers below normalize between the two, so the state never
      carries both for the same generation (a gen hidden chip-by-chip
      collapses back to hide=<gen>, and picking a chip out of a hidden gen
      expands it into per-member keys). */
@@ -26,18 +28,15 @@
 
   let { archive, onclose }: { archive: Archive; onclose: () => void } = $props()
 
-  /* eligible = survives the site's global toggles; gen/member hides are
-     separate state and only gate visibility. A member with no directory key
-     (not archived yet) can be toggled like any other — it just has no posts
-     to exclude — and renders with the placeholder block. */
-  const eligible = $derived(
-    (archive.blogs?.members ?? []).filter(
-      (b) =>
-        b.site === ui.site &&
-        !(gradHiddenFor(ui.site) && b.graduated) &&
-        !(relayHiddenFor(ui.site) && b.relay),
-    ),
+  /* the site's whole roster: grey chips (grad/relay de-emphasis) render in
+     their generations alongside normal ones so the sheet's counts match the
+     directory's cards exactly. Grey chips are display-only — their state is
+     the apply buttons' job, not the chip filters'. */
+  const roster = $derived(
+    (archive.blogs?.members ?? []).filter((b) => b.site === ui.site),
   )
+  const isGreyed = (b: BlogMemberInfo) =>
+    (gradHiddenFor(ui.site) && b.graduated) || (relayHiddenFor(ui.site) && b.relay)
 
   /* one accordion per generation, oldest first + その他 last — a fixed
      order (not the directory's ⇅ sort) so sections don't jump while
@@ -46,7 +45,7 @@
   const sections = $derived.by(() => {
     const byNum = new Map<number, BlogMemberInfo[]>()
     const other: BlogMemberInfo[] = []
-    for (const b of eligible) {
+    for (const b of roster) {
       if (b.gen_num == null) {
         other.push(b)
         continue
@@ -83,7 +82,8 @@
   const genKeyOf = (gen: number | null) => (gen === null ? 'other' : String(gen))
   const genHidden = (gen: number | null) => siteGens.has(genKeyOf(gen))
   const memberHidden = (b: BlogMemberInfo) => (b.key ? siteMembers.has(b.key) : false)
-  /* how many of the section's members the CURRENT state leaves visible */
+  /* how many of the section's members the CURRENT state leaves visible —
+     greyed members count (they're de-emphasized, not removed) */
   const visibleIn = (s: Section) => s.members.filter((b) => !genHidden(s.gen) && !memberHidden(b)).length
 
   /* per-generation open state — undefined falls back to the default
@@ -129,9 +129,11 @@
   /* a chip toggles its own hidden key — unless its generation is hidden
      whole, in which case picking one member out expands the gen hide into
      per-member keys (everyone else stays hidden). A generation hidden one
-     chip at a time normalizes back to the whole-gen hide. */
+     chip at a time normalizes back to the whole-gen hide. Grey chips
+     (grad/relay de-emphasis) are display-only: their state is the apply
+     buttons' job. */
   function clickMember(s: Section, b: BlogMemberInfo) {
-    if (!b.key) return // not archived yet — nothing to hide
+    if (!b.key || isGreyed(b)) return
     const gens = new Set(siteGens)
     const members = new Set(siteMembers)
     const genKey = genKeyOf(s.gen)
@@ -149,17 +151,20 @@
     commit({ gens, members })
   }
 
-  function toggleGrad() {
-    commit({ grad: !gradHiddenFor(ui.site) })
+  /* the apply buttons: click = apply the de-emphasis filter (idempotent —
+     the pressed state shows what's on, Reset at the bottom clears it); NOT
+     toggles. Greyed members stay in the directory/feed, just dimmed. */
+  function applyGrad() {
+    commit({ grad: true })
   }
-  function toggleRelay() {
-    commit({ relay: !relayHiddenFor(ui.site) })
+  function applyRelay() {
+    commit({ relay: true })
   }
 
   /* the sheet's summary: members the current state leaves visible, over the
-     site's eligible (not globally-hidden) roster */
+     site's whole roster — greyed members count (visible, just dimmed) */
   const shownTotal = $derived(
-    eligible.filter((b) => !b.key || (!genHidden(b.gen_num) && !memberHidden(b))).length,
+    roster.filter((b) => !b.key || (!genHidden(b.gen_num) && !memberHidden(b))).length,
   )
   const hiddenCount = $derived(activeFiltersFor(ui.site))
 </script>
@@ -185,39 +190,38 @@
   >
     <header class="bfs-head">
       <h2>フィルター / filters</h2>
-      <span class="bfs-count">{shownTotal}/{eligible.length} shown</span>
+      <span class="bfs-count">{shownTotal}/{roster.length} shown</span>
       <button class="bfs-done" onclick={onclose}>Done</button>
     </header>
 
-    {#if !eligible.length}
+    {#if !roster.length}
       <p class="bfs-note">
-        global filters hide every member —<br />turn a toggle back on below
+        このサイトはアーカイブされていません<br />
+        nothing archived for this site yet
       </p>
     {/if}
 
-    <button
-      class="bfs-row setting-row"
-      role="menuitemcheckbox"
-      aria-checked={gradHiddenFor(ui.site)}
-      class:on={gradHiddenFor(ui.site)}
-      class:off={!gradHiddenFor(ui.site)}
-      onclick={toggleGrad}
-    >
-      <span>Hide graduated members</span>
-      {@html icon('check')}
-    </button>
-    <!-- the 期生リレー shared accounts — same per-site toggle as the old menu -->
-    <button
-      class="bfs-row setting-row"
-      role="menuitemcheckbox"
-      aria-checked={relayHiddenFor(ui.site)}
-      class:on={relayHiddenFor(ui.site)}
-      class:off={!relayHiddenFor(ui.site)}
-      onclick={toggleRelay}
-    >
-      <span>Hide relay blogs</span>
-      {@html icon('check')}
-    </button>
+    <!-- the two de-emphasis filters as apply buttons (like the feed strip's
+         "Mark all read"): click = grey the members out in the directory,
+         they stay clickable; the pressed state shows what's on and Reset
+         clears both. Not toggles — clicking an applied button re-applies
+         the same state. -->
+    <div class="bfs-applies">
+      <button
+        class="bfs-apply"
+        class:on={gradHiddenFor(ui.site)}
+        onclick={applyGrad}
+      >
+        Hide graduated members{gradHiddenFor(ui.site) ? ' — on' : ''}
+      </button>
+      <button
+        class="bfs-apply"
+        class:on={relayHiddenFor(ui.site)}
+        onclick={applyRelay}
+      >
+        Hide relay blogs{relayHiddenFor(ui.site) ? ' — on' : ''}
+      </button>
+    </div>
 
     {#each sections as s (s.label)}
       {@const shown = visibleIn(s)}
@@ -250,12 +254,15 @@
         {#if open}
           <div class="bfs-chips">
             {#each s.members as b (b.uuid)}
-              {@const hidden = genHidden(s.gen) || memberHidden(b)}
+              {@const grey = isGreyed(b)}
+              {@const chipHidden = genHidden(s.gen) || memberHidden(b)}
               <button
                 class="bfs-chip"
-                class:off={hidden}
+                class:off={chipHidden || grey}
+                class:grey={grey}
                 class:empty={!b.count}
-                title={b.count ? '' : 'not archived yet'}
+                disabled={grey}
+                title={grey ? 'greyed by the buttons above' : b.count ? '' : 'not archived yet'}
                 onclick={() => clickMember(s, b)}
               >
                 {#if b.home}

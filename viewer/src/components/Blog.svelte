@@ -60,40 +60,42 @@
         .map((k) => k.slice(ui.site.length + 1)),
     ),
   )
-  /* the directory's members under the site's whole ⚙ state: global toggles,
-     whole-generation hides AND individually hidden members — exactly the
-     set every sort can show */
+  /* the directory's members under the site's whole ⚙ state: whole-generation
+     hides AND individually hidden members — exactly the set every sort can
+     show. The graduated/relay filters are NOT removals: they grey the cards
+     out (greyedKeys below) and the members stay clickable. */
   const siteMembers = $derived(
     (archive.blogs?.members ?? [])
       .filter((b) => b.site === ui.site)
-      .filter((b) => !(gradHiddenFor(ui.site) && b.graduated))
-      .filter((b) => !(relayHiddenFor(ui.site) && b.relay))
       .filter((b) => !genHidden.has(genSettingKey(ui.site, b.gen_num)))
       .filter((b) => !memberHidden.has(b.key)),
   )
-  /* every member key that's graduated — the newest-posts feed has no flag of
-     its own, only the directory key, so it filters against this set */
-  const graduatedKeys = $derived(
-    new Set((archive.blogs?.members ?? []).filter((b) => b.graduated).map((b) => b.key)),
-  )
-  /* the same for the relay blogs (期生リレー): the feed only names the member
-     key, so the client-side belt-and-braces filter matches against this set */
-  const relayKeys = $derived(
-    new Set((archive.blogs?.members ?? []).filter((b) => b.relay).map((b) => b.key)),
-  )
-  /* member keys hidden for THIS site (graduated toggle + relay toggle + gen
-     checkboxes + individually hidden members), sent to /api/blog as
-     ?exclude= — the feed is capped at 60 posts, and with oldest-first the
-     60 oldest all come from the oldest generations, so filtering only on
-     the client would empty the list. Reading this derived set in the fetch
-     effect also re-fetches when the settings change. */
+  /* members greyed (NOT removed) by the graduated/relay filters — the apply
+     buttons in the ⚙ sheet set these, the directory dims their cards, and
+     they stay clickable for anyone who wants them */
+  const greyedKeys = $derived.by(() => {
+    const keys = new Set<string>()
+    const grad = gradHiddenFor(ui.site)
+    const relay = relayHiddenFor(ui.site)
+    if (!grad && !relay) return keys
+    for (const b of archive.blogs?.members ?? []) {
+      if (b.site !== ui.site || !b.key) continue
+      if ((grad && b.graduated) || (relay && b.relay)) keys.add(b.key)
+    }
+    return keys
+  })
+  /* member keys hidden for THIS site (gen checkboxes + individually hidden
+     members), sent to /api/blog as ?exclude= — the feed is capped at 60
+     posts, and with oldest-first the 60 oldest all come from the oldest
+     generations, so filtering only on the client would empty the list.
+     Reading this derived set in the fetch effect also re-fetches when the
+     settings change. The grad/relay filters don't exclude anything anymore
+     (greyed members stay in the feed). */
   const hiddenFeedKeys = $derived.by(() => {
     const keys = new Set<string>()
     for (const b of archive.blogs?.members ?? []) {
       if (b.site !== ui.site || !b.key) continue
       if (
-        (gradHiddenFor(ui.site) && b.graduated) ||
-        (relayHiddenFor(ui.site) && b.relay) ||
         genHidden.has(genSettingKey(ui.site, b.gen_num)) ||
         memberHidden.has(b.key)
       )
@@ -211,12 +213,11 @@
   /* the feed is ALSO filtered client-side: belt-and-braces against a stale
      response landing after a settings toggle (the server excludes hidden
      members too — see hiddenFeedKeys), and it reshapes what's already here
-     while the re-fetch is in flight */
+     while the re-fetch is in flight. Gen/member filters remove; the
+     grad/relay filters grey — their members stay in the feed. */
   const latestShown = $derived(
     latest
       ? latest.filter((p) => {
-          if (gradHiddenFor(ui.site) && graduatedKeys.has(p.key)) return false
-          if (relayHiddenFor(ui.site) && relayKeys.has(p.key)) return false
           if (memberHidden.has(p.key)) return false
           return !genHidden.has(genSettingKey(ui.site, genByKey.get(p.key) ?? null))
         })
@@ -226,9 +227,10 @@
   /* the directory's per-site read progress (the strip under the search bar;
      computed from the index's per-member counts + lib/blogRead — no post
      lists fetched). Computed over siteMembers — the ⚙-filtered set, which
-     is EXACTLY the set of members the feed sorts can show — so it doubles
-     as the feed strip's progress, and "Mark all read" there iterates this
-     same set: filtered-out members keep their read state untouched. */
+     is EXACTLY the set of members the feed sorts can show (greyed members
+     included — they're still visible) — so it doubles as the feed strip's
+     progress, and "Mark all read" there iterates this same set:
+     filtered-out members keep their read state untouched. */
   const dirStats = $derived(blogReadStats(siteMembers))
 
   /* ---- feed selection + read actions (shared engine, lib/rowSelection) --
@@ -289,8 +291,8 @@
      posts the feed can show, and whose aggregate dirStats the strip
      displays). Each member marks via its wildcard (markAllBlogRead), so
      thousands of unknown ids read without fetching every page, and
-     filtered-out members — graduated-hidden, relay-hidden, gen-hidden —
-     are never touched. */
+     filtered-out members — gen-hidden and member-hidden — are never
+     touched (greyed members count as visible and get marked). */
   function markAllFeedRead() {
     const members = siteMembers
     const totalPosts = members.reduce((n, b) => n + (b.count ?? 0), 0)
@@ -496,12 +498,14 @@
     {#snippet card(b: BlogMemberInfo)}
       <!-- an <a href> for archived members so middle-/ctrl-click and the
            context menu's open-in-new-tab work natively; unarchived ones stay
-           disabled <button>s (no href = inert anchor, no focus, no menu) -->
+           disabled <button>s (no href = inert anchor, no focus, no menu).
+           The grey class is a plain class STRING, not a class: directive —
+           it's the only one whose value changes after creation (the grad/
+           relay apply buttons), and class directives on <svelte:element>
+           compile to a template path that never re-applies them. -->
       <svelte:element
         this={b.count ? 'a' : 'button'}
-        class="blog-card"
-        class:empty={!b.count}
-        class:grad={b.graduated}
+        class={`blog-card${!b.count ? ' empty' : ''}${b.graduated ? ' grad' : ''}${greyedKeys.has(b.key) ? ' grey' : ''}`}
         href={b.count ? `#/blog/${encodeURIComponent(b.key)}` : undefined}
         disabled={b.count ? undefined : true}
         title={b.count ? '' : 'not archived yet'}

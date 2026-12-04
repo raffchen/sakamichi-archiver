@@ -137,7 +137,9 @@
        list's order. */
     const inFeed = ui.blogPostFrom === 'feed'
     const site = archive.blogs?.members.find((b) => b.key === key)?.site
-    const gradHidden = inFeed && site ? ui.blogGradHiddenSites.includes(site) : false
+    /* the grad/relay filters grey members rather than remove them, so the
+       feed chain excludes only gen-hidden and member-hidden members (the
+       same mapping the feed list fetch uses) */
     const exclude =
       inFeed && site
         ? (archive.blogs?.members ?? [])
@@ -145,8 +147,7 @@
               (b) =>
                 b.site === site &&
                 b.key &&
-                ((gradHidden && b.graduated) ||
-                  ui.blogHiddenGens.includes(genSettingKey(site, b.gen_num))),
+                ui.blogHiddenGens.includes(genSettingKey(site, b.gen_num)),
             )
             .map((b) => b.key as string)
         : []

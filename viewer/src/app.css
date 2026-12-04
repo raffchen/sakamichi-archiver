@@ -1583,6 +1583,34 @@ body:has(.sheet.login) .sheet {
   text-align: center;
   padding: 10px 0 0;
 }
+/* the two de-emphasis filters as apply buttons, in the feed strip's
+   "Mark all read" pill language: neutral pill = off, accent-filled =
+   applied (greyed members stay in the directory, dimmed + clickable);
+   NOT toggles — clicking an applied button re-applies the same state and
+   Reset clears it */
+.bfs-applies {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 2px;
+}
+.bfs-apply {
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: var(--pill-bg);
+  color: var(--pill-ink);
+  font-weight: 600;
+  font-size: 13.5px;
+  text-align: left;
+}
+.bfs-apply.on {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+}
+.bfs-apply:active {
+  transform: scale(0.99);
+}
 /* the toggle rows: checkbox-look rows, check leading like the old menu's
    setting-rows — reuse the same visual contract (on = accent, off = greyed
    check so the row still reads as a checkbox) */
@@ -1600,9 +1628,6 @@ body:has(.sheet.login) .sheet {
 }
 .bfs-row:active {
   background: var(--bubble);
-}
-.bfs-row.setting-row span {
-  flex: 1;
 }
 .bfs-row.on {
   color: var(--accent);
@@ -1747,6 +1772,11 @@ body:has(.sheet.login) .sheet {
 .bfs-chip.off .sub {
   opacity: 0.7;
 }
+/* greyed chips (grad/relay de-emphasis): same dim as .off but display-only
+   — the button is disabled, its state belongs to the apply buttons */
+.bfs-chip.grey {
+  cursor: default;
+}
 /* not archived yet: never clickable, always ghosted (directory-card parity) */
 .bfs-chip.empty {
   cursor: default;
@@ -1870,6 +1900,20 @@ a.row-text,
 }
 .blog-card.empty .nm {
   color: var(--muted);
+}
+/* greyed by the ⚙ grad/relay apply buttons — NOT removed: the cards stay
+   clickable, the filter is de-emphasis (same visual language as the
+   sheet's off chips, minus the disabled cursor) */
+.blog-card.grey img,
+.blog-card.grey .ph {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+.blog-card.grey .nm {
+  color: var(--muted);
+}
+.blog-card.grey .sub {
+  opacity: 0.7;
 }
 
 /* "Showing 1-25 of N blogs" count — right-aligned under the search bar,
