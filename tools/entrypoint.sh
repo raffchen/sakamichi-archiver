@@ -128,11 +128,11 @@ while :; do
     # members (new/edited newest message). Probes carry the heartbeat so a
     # dead container pages within PROBE_INTERVAL, not FULL_INTERVAL.
     for site in $SITES; do
-      echo "[syncer] --- probe $site $(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
-      t0=$(date +%s)
       if case " $MEDIA_SITES " in *" $site "*) false ;; *) true ;; esac; then
         continue   # no Message session: nothing to probe, and the full round
       fi
+      echo "[syncer] --- probe $site $(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
+      t0=$(date +%s)
       if python grab-media.py --site "$site" --subscribed --probe; then
         kuma up "$site probe OK" $(( ($(date +%s) - t0) * 1000 ))
       else
