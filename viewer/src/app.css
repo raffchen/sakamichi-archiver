@@ -36,6 +36,9 @@
   --pill-ink: #7c7c82;
   /* search input */
   --input-bg: #f6f6f8;
+  /* secondary-chip ink (the filter sheet's group toggles) — from the
+     accordion-filter prototype's token set */
+  --filter-ink: #5c5c62;
   /* pressed/hover feedback on chrome */
   --press: rgba(0, 0, 0, 0.05);
   /* image placeholder / loading tile */
@@ -139,6 +142,7 @@ html[data-theme='dark'] {
   --pill-bg: #2c2c33;
   --pill-ink: #9c9ca4;
   --input-bg: #24242b;
+  --filter-ink: #b8b8c0;
   --press: rgba(255, 255, 255, 0.08);
   --ph: #33333a;
   --track: #3c3c44;
@@ -1741,42 +1745,63 @@ body:has(.sheet.login) .sheet {
   cursor: default;
 }
 
-/* the graduated/relay toggles — the feed strip's "Mark all read" pill
-   language: neutral pill = off, accent fill = on (the buttons bulk-write
-   the same member hides the chips write; Reset clears both) */
+/* the graduated/relay toggles — the accordion-filter prototype's exact
+   styling: outlined secondary chips, content-sized (not stretched
+   halves), 40px visual height with a ::after overhang to the 44px touch
+   target. On = accent fill; off = quiet outline so the sheet's top reads
+   as search + secondary refinements. (The buttons bulk-write the same
+   member hides the chips write; Reset clears both.) */
 
 .bfs-applies {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  margin: 4px 0 2px;
+  margin: 10px 0 0;
 }
 .bfs-apply {
-  padding: 9px 10px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 12px;
   border-radius: 999px;
-  background: var(--pill-bg);
-  color: var(--pill-ink);
+  border: 1px solid var(--line);
+  background: var(--raise);
+  color: var(--filter-ink);
   font-weight: 600;
-  font-size: 13px;
-  text-align: center;
+  font-size: 12.5px;
   white-space: nowrap;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+/* 40px visual height, 44px touch target */
+.bfs-apply::after {
+  content: "";
+  position: absolute;
+  inset: -2px 0;
+}
+.bfs-apply:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.bfs-apply .num {
+  color: var(--filter-ink);
+  font-variant-numeric: tabular-nums;
 }
 .bfs-apply.on {
   background: var(--accent);
+  border-color: var(--accent);
   color: #fff;
-  font-weight: 700;
-}
-/* how many members the toggle covers — a quiet count that tints with the
-   fill, so the button reads as "hiding these N" both ways */
-.bfs-apply .num {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 .bfs-apply.on .num {
   color: rgba(255, 255, 255, 0.9);
 }
 .bfs-apply:active {
-  transform: scale(0.99);
+  background: var(--bubble);
+}
+.bfs-apply.on:active {
+  background: var(--badge);
+  border-color: var(--badge);
 }
 /* the toggle rows: checkbox-look rows, check leading like the old menu's
    setting-rows — reuse the same visual contract (on = accent, off = greyed
