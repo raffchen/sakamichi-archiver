@@ -281,12 +281,19 @@
      the sheet shows but never touches the selection state or the URL. A
      fresh sheet (it unmounts on close) starts from the full list. */
   let search = $state('')
+  /* NFKC folds full-width latin (ＹＯＤＡ) and digits (４) onto their ascii
+     forms, on both sides of the match; lowercase + strip every space
+     (regular and full-width) so spacing never matters */
   const normalizeQuery = (v: string) =>
-    v.toLowerCase().replace(/[\s\u3000]+/g, '')
-  /* Japanese name, romanized spelling and the generation label are all
-     searchable — "yoda", "与田", "4" all find the same member */
+    v
+      .normalize('NFKC')
+      .toLowerCase()
+      .replace(/[\s\u3000]+/g, '')
+  /* the kana reading (blog-generations.json — the sort key), the Japanese
+     name, the romanized spelling and the generation label are all
+     searchable — "yoda", "よだ", "与田", "４" all find the same member */
   const memberMatches = (b: BlogMemberInfo, q: string, label: string) =>
-    !q || normalizeQuery(`${b.name}${b.roman ?? ''}${label}`).includes(q)
+    !q || normalizeQuery(`${b.kana ?? ''}${b.name}${b.roman ?? ''}${label}`).includes(q)
   const query = $derived(normalizeQuery(search))
   const searching = $derived(query.length > 0)
   /* matched members per section; a section with none drops out of the sheet
