@@ -1879,6 +1879,9 @@ body:has(.sheet.login) .sheet {
 .bfs-chips {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* chips shrink-wrap their content (below) — center them in the track so
+     the artwork stays on the column axis while the click area hugs it */
+  justify-items: center;
   gap: 14px 8px;
   padding: 10px 6px 14px;
 }
@@ -1897,13 +1900,20 @@ body:has(.sheet.login) .sheet {
   flex-direction: column;
   align-items: center;
   gap: 5px;
-  min-width: 0;
+  /* shrink-wrap instead of stretching across the grid track: on wide
+     6-column layouts the track is ~3× the artwork, and every pixel of the
+     stretched button was click area — width follows the widest line so a
+     tap lands on picture + name, not on dead space beside them */
+  width: max-content;
   text-align: center;
 }
 .bfs-chip img,
 .bfs-chip .ph {
-  width: 100%;
-  max-width: 64px;
+  /* explicit size, not a percentage of the chip: the chip shrink-wraps
+     (width: max-content), and intrinsic sizing would either read the
+     image's natural width (capped too late) or collapse the empty .ph
+     placeholder to zero */
+  width: 72px;
   aspect-ratio: 1;
   border-radius: 50%;
   object-fit: cover;
