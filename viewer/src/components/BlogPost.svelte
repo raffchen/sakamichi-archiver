@@ -32,6 +32,7 @@
 
   let entry = $state<BlogEntry | null>(null)
   let error = $state('')
+  const loadStatus = $derived(!entry && !error ? '読み込み中 / loading post' : '')
   let body = $state<HTMLElement | null>(null)
   let screen = $state<HTMLElement | null>(null)
 
@@ -266,9 +267,10 @@
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div id="main" class="screen" role="main" tabindex="0" use:screenFocus bind:this={screen}>
   <div class="col blog-post">
+    <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{loadStatus}</p>
     <Scrollbar />
   {#if error}
-    <div class="muted-note">読み込み失敗 / {error}</div>
+    <div class="muted-note" role="alert">読み込み失敗 / {error}</div>
   {:else if !entry}
     <div class="muted-note">読み込み中…</div>
   {:else}

@@ -79,6 +79,22 @@
   const localParts = (text: string) =>
     text.split(new RegExp(`(${escRe(q)})`, 'ig')).map((s) => ({ s, hit: q ? s.toLowerCase() === q.toLowerCase() : false }))
 
+  /* result counts are visual-only; this announces the settled outcome once
+     per query (not the debounce/typing churn — `searching` stays silent and
+     the results column is aria-busy while it flips) */
+  const searchStatus = $derived.by(() => {
+    if (!q || searching || !results) return ''
+    if (results.available) {
+      const exact = results.exact.length
+      const related = results.related.length
+      if (!exact && !related) return `該当なし / no matches for “${q}”`
+      return `${exact}件の完全一致、${related}件の関連 / ${exact} exact, ${related} related for “${q}”`
+    }
+    if (localHits.length)
+      return `${localHits.length}件 / ${localHits.length} local matches for “${q}”`
+    return '検索を利用できません / search unavailable'
+  })
+
   let seq = 0
   $effect(() => {
     const query = q
@@ -180,7 +196,8 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div id="main" class="screen" role="main" tabindex="0" use:screenFocus>
-  <div class="col">
+  <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{searchStatus}</p>
+  <div class="col" aria-busy={searching}>
     <Scrollbar />
   {#if !q}
     <p class="muted-note">

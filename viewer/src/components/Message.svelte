@@ -3,6 +3,7 @@
   import type { Member, Msg } from '../lib/types'
   import { fmtStamp } from '../lib/format'
   import { clickOutside } from '../lib/actions'
+  import { announce } from '../lib/announce.svelte'
   import { icon } from '../lib/icons'
   import VoiceMsg from './VoiceMsg.svelte'
 
@@ -34,8 +35,10 @@
     try {
       await navigator.clipboard.writeText(url)
       copied = true
+      announce('リンクをコピーしました / link copied')
     } catch {
       copied = false // clipboard blocked (permissions/insecure context)
+      announce('リンクをコピーできませんでした / could not copy link')
     }
     setTimeout(() => {
       copied = false

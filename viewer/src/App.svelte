@@ -27,6 +27,7 @@
   import Thread from './components/Thread.svelte'
   import Login from './components/Login.svelte'
   import { auth, checkAuth } from './lib/auth.svelte'
+  import { announce, announcement } from './lib/announce.svelte'
   import { initReadSync } from './lib/readSync.svelte'
   import { armScreenFocus, screenFocus } from './lib/actions'
   import { disp } from './lib/display'
@@ -78,6 +79,18 @@
     ui.query = ''
   })
 
+  /* the topmost screen's name — the thread/gallery member, blog member (or
+     the Blogs directory), "Messages" on the talk side. ui.slug intentionally
+     lingers when a blog is open, so the blog view must be checked first. */
+  const viewWho = $derived.by(() => {
+    if (ui.view === 'blog' || publicBlogSearch) {
+      const b = archive.blogs?.members.find((m) => m.key === ui.blogMember)
+      return ui.blogMember ? (b?.name ?? ui.blogMember.replace(/_/g, ' ')) : 'Blogs'
+    }
+    if (current) return disp(current)
+    return 'Messages'
+  })
+
   /* the active site drives the whole theme (purple / pale pink); the theme
      attribute mirrors the store (index.html set it pre-paint) */
   $effect(() => {
@@ -91,20 +104,54 @@
       'content',
       ui.site === 'sakurazaka46' ? '#de8fa9' : ui.site === 'hinatazaka46' ? '#5bb2e5' : '#a03fbf',
     )
-    /* title follows the topmost screen: thread/gallery member, blog member
-       (or the Blogs directory), "Messages" on the talk side — ui.slug
-       intentionally lingers when a blog is open, so the blog view must be
-       checked first */
-    let who: string
-    if (ui.view === 'blog' || publicBlogSearch) {
-      const b = archive.blogs?.members.find((m) => m.key === ui.blogMember)
-      who = ui.blogMember ? (b?.name ?? ui.blogMember.replace(/_/g, ' ')) : 'Blogs'
-    } else if (current) {
-      who = disp(current)
-    } else {
-      who = 'Messages'
+    document.title = `${viewWho} — 坂道 Message アーカイブ`
+  })
+
+  /* SPA route changes announce themselves: focus lands on the new screen's
+     role=main plane, but "main" alone doesn't name the view. The lightbox is
+     excluded — it has its own slide status region. The first route (page
+     load/deep link) is not announced; the browser's document title covers it
+     and a live-region dump on load is noise. */
+  const routeLabel = $derived.by(() => {
+    if (lightbox.open) return ''
+    const site = archive.sites[ui.site]?.name ?? ui.site
+    if (ui.view === 'home') return `ホーム / Home — ${site}`
+    if (ui.view === 'thread')
+      return current ? `${disp(current)} — メッセージ / messages` : 'メッセージ / messages'
+    if (ui.view === 'gallery')
+      return current ? `${disp(current)} — メディア / media` : 'メディア / media'
+    if (ui.view === 'search') {
+      if (ui.searchScope === 'blog' || ui.searchScope === 'blog-member') {
+        const b = archive.blogs?.members.find((m) => m.key === ui.blogMember)
+        const who = ui.blogMember ? (b?.name ?? ui.blogMember.replace(/_/g, ' ')) : null
+        return who ? `ブログ検索 / Blog search — ${who}` : 'ブログ検索 / Blog search'
+      }
+      if (ui.searchScope === 'message-member') {
+        const m = archive.members.find((x) => x.slug === ui.slug)
+        return m ? `${disp(m)} の検索 / search messages` : '検索 / Search'
+      }
+      return '検索 / Search'
     }
-    document.title = `${who} — 坂道 Message アーカイブ`
+    if (ui.view === 'blog') {
+      if (ui.blogPost != null) return `${viewWho} — ブログ記事 / blog post`
+      if (ui.blogMember) return `${viewWho} — ブログ / blog`
+      return `ブログ / Blogs — ${site}`
+    }
+    return 'メンバーが見つかりません / member not found'
+  })
+
+  let lastRouteKey = ''
+  let routeAnnounced = false
+  $effect(() => {
+    const key = [ui.view, ui.slug, ui.site, ui.blogMember, ui.blogPost, ui.searchScope].join('|')
+    const label = routeLabel
+    if (!routed || key === lastRouteKey) return
+    lastRouteKey = key
+    if (!routeAnnounced) {
+      routeAnnounced = true // page load / deep link — not a user navigation
+      return
+    }
+    if (label) announce(label)
   })
 
   /* every overlay dialog (media viewer, info sheet, login gate) makes the
@@ -463,6 +510,10 @@
     skipToContent()
   }}
 >本文へスキップ / skip to content</a>
+
+<!-- route + action announcements (M9); the screens keep their own live
+     status regions next to the content they describe -->
+<p id="app-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true">{announcement()}</p>
 
 <div
   class="phone {ui.site === 'sakurazaka46'

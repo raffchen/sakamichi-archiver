@@ -28,6 +28,7 @@
   import SelectionBar from './SelectionBar.svelte'
   import { fmtBlogStamp } from '../lib/format'
   import { icon } from '../lib/icons'
+  import { announce } from '../lib/announce.svelte'
   import { screenFocus } from '../lib/actions'
   import { enterOpensSearch, inputOpensSearch } from '../lib/searchField'
   import { onDestroy } from 'svelte'
@@ -80,7 +81,9 @@
   const readCount = $derived(blogReadCount(key, total))
   const unreadCount = $derived(blogUnreadCount(key, total))
   function markAll() {
-    if (confirm(`Mark all ${total} of ${memberName}'s posts as read?`)) markAllBlogRead(key)
+    if (!confirm(`Mark all ${total} of ${memberName}'s posts as read?`)) return
+    markAllBlogRead(key)
+    announce(`${total}件を既読にしました / marked all ${total} posts read`)
   }
 
   /* ---- first-unread jump ----
@@ -109,10 +112,16 @@
         }).then((d) => d.entries),
       )
       if (token !== jumpToken) return // superseded while walking
-      if (!hit) return // everything read since the strip was drawn
+      if (!hit) {
+        // everything read since the strip was drawn
+        announce('未読の投稿はありません / no unread posts')
+        return
+      }
       ui.blogPost = Number(hit.id) // open the post, like tapping its row
     } catch (e) {
       console.error('first-unread walk failed:', e)
+      if (token === jumpToken)
+        announce('未読の検索に失敗しました / could not search for unread posts')
     } finally {
       if (token === jumpToken) jumpBusy = false
     }
@@ -144,12 +153,18 @@
   })
 
   function markSel(read: boolean) {
+    let n = 0
     for (const token of selState.sel) {
       const id = Number(token)
       if (!Number.isFinite(id)) continue
       read ? markBlogRead(key, id) : markBlogUnread(key, id)
+      n++
     }
     selState.clearSel()
+    if (n)
+      announce(
+        read ? `${n}件を既読にしました / marked ${n} read` : `${n}件を未読にしました / marked ${n} unread`,
+      )
   }
 
   /* desktop right-click actions — the engine holds the menu state and its
@@ -170,6 +185,7 @@
     selState.closeCtx()
   }
 
+  const loadStatus = $derived(!entries && !error ? '読み込み中 / loading posts' : '')
   const pages = $derived(Math.max(1, Math.ceil(total / PER_PAGE)))
   /* "Showing 1-25 of N blogs" strip under the search bar */
   const countStart = $derived((ui.blogPage - 1) * PER_PAGE + 1)
@@ -288,7 +304,7 @@
            space-between, so two loose buttons would be pinned to opposite
            ends with the whole gap between them -->
       <span class="mark-actions">
-        <button class="mark-all" disabled={jumpBusy} onclick={jumpToOldestUnread}>
+        <button class="mark-all" disabled={jumpBusy} aria-busy={jumpBusy} onclick={jumpToOldestUnread}>
           {jumpBusy ? 'Looking…' : 'First unread'}
         </button>
         <button class="mark-all" onclick={markAll}>Mark all read</button>
@@ -307,9 +323,10 @@
     </div>
   {/if}
   <div class="col blog-member" class:selmode={selState.selMode} bind:clientWidth={colW}>
+    <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{loadStatus}</p>
     <Scrollbar />
   {#if error}
-    <div class="muted-note">読み込み失敗 / {error}</div>
+    <div class="muted-note" role="alert">読み込み失敗 / {error}</div>
   {:else if !entries}
     <div class="muted-note">読み込み中…</div>
   {:else}

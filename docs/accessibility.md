@@ -22,17 +22,17 @@ checks against the built bundle. No automated a11y tooling was in the repo
 |---|---|---|
 | High impact (H) | 7 | 8 |
 | Contrast (C) | 0 | 1 |
-| Medium (M) | 8 | 13 |
+| Medium (M) | 9 | 13 |
 | Low / polish (L) | 0 | 9 |
 
 Partially addressed so far: **H3** (only the arrow-key scoping landed; the
 touch/zoom UI was tried and reverted), **C1** (the fill/ink split landed; the
 header gradient and login gate keep their official white text by choice),
-**M9** (lightbox slide changes are announced), plus **L2** (the screen plane,
-the row checkbox and the voice controls have designed focus styles; the rest
-still rely on UA defaults).
+plus **L2** (the screen plane, the row checkbox and the voice controls have
+designed focus styles; the rest still rely on UA defaults).
 
-**Next up:** M9 (remainder) — status changes are still silent outside the lightbox.
+**Next up:** M10 — the document is `lang="ja"` but much of the chrome is
+English.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
@@ -410,16 +410,35 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   returns with `/api/auth` `authed:false`. The info sheet is inert/trapped and
   restores focus on close.
 
-### [~] M9 — Status changes are silent
+### [x] M9 — Status changes are silent
 - **Where:** loading notes (`読み込み中…`), "copied!", search result counts,
   "Mark all read" progress, SPA view changes.
-- **Problem:** only the filter sheet uses `aria-live`; `document.title`
-  updates don't announce a view change.
-- **Done (partial):** the lightbox announces its item on every slide change
-  (`role="status"`); the rest is unchanged.
-- **Fix:** `role="status"`/`aria-live` for async results, `aria-busy` where
-  useful, and a route-change announcement (or focus already lands on the
-  screen now — verify with a screen reader).
+- **Problem:** only the filter sheet used `aria-live`; `document.title`
+  updates don't announce a view change, and the visible loading/result text
+  was silent to a screen reader.
+- **Done:** `lib/announce.svelte.ts` provides one polite `role="status"`
+  region (mounted by App, outside `.phone`); repeated messages alternate a
+  trailing zero-width space so an identical status still mutates the region.
+  It carries:
+  - SPA route announcements (Home + site, member messages/media, blog
+    directory/member/post, both search scopes). The first route (page load or
+    deep link) is skipped, and the lightbox is excluded because it has its own
+    slide status.
+  - "Mark all read" / selection results in both blog views, first-unread
+    outcomes, and copy-link success/failure from the message menu.
+  The screens keep local, persistent hidden status regions next to the
+  content they describe: Blog/BlogMember/BlogPost announce their loading
+  state (not just the visual note) and use `role="alert"` for load failures;
+  SearchScreen announces the settled exact/related counts (or no matches /
+  unavailable) once per query — not the debounce churn — while the results
+  column is `aria-busy` during the fetch. "First unread" buttons expose
+  `aria-busy` while walking.
+- **Verified (local server, headless CDP):** initial load leaves the announcer
+  empty; entering the blog directory/member and both search scopes updates it;
+  a query settles to the no-match status in the results region; a mocked
+  25-post member list announces `25件を既読にしました / marked all 25 posts
+  read` after Mark all read; the lightbox keeps its own slide status; 273
+  tests pass and svelte-check is clean.
 
 ### [ ] M10 — Language tagging doesn't match the UI
 - **Where:** `index.html` (`lang="ja"`), mixed English chrome.
@@ -525,8 +544,9 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
 - List rows and back targets are real `<a href>` / button elements, so
   ctrl/middle-click and context menus work.
-- `BlogFilterSheet` is the reference dialog: `aria-modal`, initial focus, Tab
-  trap, `aria-live` counts, `aria-checked` tri-state chips.
+- `BlogFilterSheet` keeps its own dialog trap/backdrop (it lives inside
+  `.phone`): `aria-modal`, initial focus, Tab trap, `aria-live` counts,
+  `aria-checked` tri-state chips.
 - `Lightbox` is now a proper modal too: `role="dialog"` + label, focus in,
   Tab trap, inert background, focus restored to the opener, live slide status.
 - `keynav` leaves arrows to focused form/media controls and only
@@ -552,6 +572,11 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   up. The login gate is modal — its only exit is the visible public-blog
   button. Logout lives in the Talk home footer, not the info sheet, and only
   shows while the gate is on and passed.
+- Status announcements are split (M9): `lib/announce.svelte.ts` is the one
+  global polite region for routes and actions; screens keep their own
+  loading/search status next to the content. Keep route announcements off the
+  initial load and out of the lightbox, and keep search announcements to the
+  settled result, not every keystroke.
 - Sort and context popovers are plain named button groups, not menus (M7);
   triggers expose `aria-expanded`/`aria-controls` and Esc/pick restores
   trigger focus. The backdrop is pointer-only (`tabindex="-1"`).

@@ -30,6 +30,7 @@
   } from '../lib/blogRead.svelte'
   import { createRowSelection } from '../lib/rowSelection.svelte'
   import { icon } from '../lib/icons'
+  import { announce } from '../lib/announce.svelte'
   import { screenFocus } from '../lib/actions'
   import { enterOpensSearch, inputOpensSearch } from '../lib/searchField'
   import { onDestroy } from 'svelte'
@@ -155,6 +156,9 @@
   let dirScreen = $state<HTMLElement | null>(null)
 
   /* "Showing x-y of N blogs", pager math shared with the member list */
+  const feedLoading = $derived(
+    (ui.blogSort === 'latest' || ui.blogSort === 'oldest') && !latest && !latestErr,
+  )
   const feedPages = $derived(Math.max(1, Math.ceil(latestTotal / BLOG_PER_PAGE)))
   const feedStart = $derived((ui.blogFeedPage - 1) * BLOG_PER_PAGE + 1)
   const feedEnd = $derived(Math.min(ui.blogFeedPage * BLOG_PER_PAGE, latestTotal))
@@ -246,12 +250,18 @@
     return { key: tok.slice(0, c), id: Number(tok.slice(c + 1)) }
   }
   function markSel(read: boolean) {
+    let n = 0
     for (const tok of feedSel.sel) {
       const { key, id } = tokParts(tok)
       if (!Number.isFinite(id)) continue
       read ? markBlogRead(key, id) : markBlogUnread(key, id)
+      n++
     }
     feedSel.clearSel()
+    if (n)
+      announce(
+        read ? `${n}件を既読にしました / marked ${n} read` : `${n}件を未読にしました / marked ${n} unread`,
+      )
   }
   /* desktop right-click actions on a feed row (the engine holds the menu
      state; marking needs the token -> (member, post) mapping this view owns) */
@@ -286,6 +296,7 @@
     )
       return
     for (const b of members) markAllBlogRead(b.key)
+    announce(`${totalPosts}件を既読にしました / marked all ${totalPosts} posts read`)
   }
 
   /* ---- first-unread jump (feed flavor) ----
@@ -321,13 +332,19 @@
         },
       )
       if (token !== jumpToken) return // superseded while walking
-      if (!hit || !hit.key) return // everything read since the strip was drawn
+      if (!hit || !hit.key) {
+        // everything read since the strip was drawn
+        announce('未読の投稿はありません / no unread posts')
+        return
+      }
       if (hiddenFeedKeys.has(hit.key)) return // filters changed mid-walk — the hit is hidden now
       ui.blogMember = hit.key
       ui.blogPost = Number(hit.id)
       ui.blogPostFrom = 'feed'
     } catch (e) {
       console.error('first-unread walk failed:', e)
+      if (token === jumpToken)
+        announce('未読の検索に失敗しました / could not search for unread posts')
     } finally {
       if (token === jumpToken) jumpBusy = false
     }
@@ -495,7 +512,7 @@
              space-between, so two loose buttons would be pinned to opposite
              ends with the whole gap between them -->
         <span class="mark-actions">
-          <button class="mark-all" disabled={jumpBusy} onclick={jumpToOldestUnread}>
+          <button class="mark-all" disabled={jumpBusy} aria-busy={jumpBusy} onclick={jumpToOldestUnread}>
             {jumpBusy ? 'Looking…' : 'First unread'}
           </button>
           <button class="mark-all" onclick={markAllFeedRead}>Mark all read</button>
@@ -514,6 +531,9 @@
       </div>
     {/if}
     <div class="col blog-directory" class:selmode={feedSel.selMode} bind:clientWidth={colW}>
+    <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">
+      {feedLoading ? '読み込み中 / loading posts' : ''}
+    </p>
     <Scrollbar />
     {#snippet card(b: BlogMemberInfo)}
       <!-- an <a href> for archived members so middle-/ctrl-click and the
@@ -561,7 +581,7 @@
       </p>
     {:else if ui.blogSort === 'latest' || ui.blogSort === 'oldest'}
       {#if latestErr}
-        <div class="muted-note">読み込み失敗 / {latestErr}</div>
+        <div class="muted-note" role="alert">読み込み失敗 / {latestErr}</div>
       {:else if !latestShown}
         <div class="muted-note">読み込み中…</div>
       {:else}
