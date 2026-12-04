@@ -20,7 +20,7 @@ checks against the built bundle. No automated a11y tooling was in the repo
 
 | Group | Done | Total |
 |---|---|---|
-| High impact (H) | 2 | 8 |
+| High impact (H) | 3 | 8 |
 | Contrast (C) | 0 | 1 |
 | Medium (M) | 0 | 13 |
 | Low / polish (L) | 0 | 9 |
@@ -28,10 +28,10 @@ checks against the built bundle. No automated a11y tooling was in the repo
 Partially addressed so far: **H3** (only the arrow-key scoping landed; the
 touch/zoom UI was tried and reverted), **M3** (the view's scroll plane is now
 `role="main"`) and **M9** (lightbox slide changes are announced), plus
-**L2** (the screen plane has a designed focus style; the rest still rely on
-UA defaults).
+**L2** (the screen plane and the voice controls have designed focus styles;
+the rest still rely on UA defaults).
 
-**Next up:** H4 — voice volume keyboard/touch access.
+**Next up:** H5 — invisible focusable row checkboxes.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
@@ -94,14 +94,26 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   step at fit; desktop chevrons are unchanged; Tab trap / focus restore from
   H2 still work with them.
 
-### [ ] H4 — Voice volume is unreachable without a mouse; mute missing on touch
-- **Where:** `app.css` `.vol-pop` / `.vol-wrap` rules, `VoiceMsg.svelte`.
-- **Problem:** `.vol-pop` is hidden with `visibility:hidden` until
-  `.vol-wrap:hover` — a hidden element is not focusable, so the slider never
-  enters the tab order. On coarse pointers `.vol-wrap` is `display:none`,
-  which also removes the mute button on phones.
-- **Fix:** reveal on `:focus-within` as well as hover; keep a touch-visible
-  control (mute button at minimum, volume accessible another way).
+### [x] H4 — Voice volume slider is hover-only; mute hidden on touch
+- **Where:** `app.css` `.vol-wrap` / `.vol-pop` / `.vol-slider`,
+  `VoiceMsg.svelte`.
+- **Problem:** the popover only opened on `:hover`, and `visibility:hidden`
+  also removed the slider from the tab order — keyboard users could not reach
+  a control mouse users got. On coarse pointers the whole `.vol-wrap` was
+  `display:none`, mute included.
+- **Decision:** no duplicate volume slider on touch — the device's media
+  buttons own the level, and play/pause already satisfies WCAG 1.4.2. The
+  finding narrows to the keyboard gap plus a mute escape.
+- **Done:** `.vol-wrap:focus-within` opens the popover, so Tab from the
+  speaker button reaches the slider; both controls have explicit `--ink`
+  focus rings. Coarse pointers now hide only the popover — the speaker button
+  stays. It always restores sound from a silent state (`muted`, or a zero
+  volume persisted from another input mode), using 0.8 when the slider sits
+  at 0, with the label/icon following.
+- **Verified:** desktop: focus speaker → popover visible → slider focused
+  with a 2 px ring → blur hides it; zero-volume click → 0.8, unmuted. Touch
+  emulated (`blink-settings`): `.vol-wrap` visible, `.vol-pop` hidden, same
+  escape works.
 
 ### [ ] H5 — Focusable but invisible blog row checkboxes
 - **Where:** `app.css` `.blog-post-row .row-check`; used by `Blog.svelte`,
@@ -299,7 +311,8 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 ## Low / polish
 
 ### [ ] L1 — Small pointer targets
-- **Where:** `app.css` — kebab ≈27×19px (`.msg .kebab`), `.vol-toggle` 26px,
+- **Where:** `app.css` — kebab ≈27×19px (`.msg .kebab`), `.vol-toggle`
+  26px (now also the touch mute escape),
   header `.ic` 34px, volume slider track 4px, gallery filter buttons.
 - **Note:** all are ≥24px (WCAG 2.5.8 AA) except the kebab height; none reach
   the 44px comfort target.
@@ -370,6 +383,8 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   Tab trap, inert background, focus restored to the opener, live slide status.
 - `keynav` leaves arrows to focused form/media controls and only
   `preventDefault`s keys it handles (keep it that way when reusing it).
+- Voice volume: the popover opens on focus as well as hover, and touch keeps
+  only the speaker/mute escape (the level itself is the OS's job).
 - `BlogPager` exposes `aria-current="page"` and disabled bounds.
 - Decorative visuals are hidden correctly: `.sb` scrollbar,
   `.bp-progress`, play/mute glyphs, `::before` accents.

@@ -28,6 +28,20 @@
     else a.pause()
   }
 
+  /* the speaker button is also the only in-app volume escape on touch (the
+     slider is hidden there): from any silent state — muted, or a zero volume
+     persisted from another input mode — it always brings sound back, using a
+     comfortable level when the slider sits at 0 */
+  const silent = $derived(muted || vol === 0)
+  function toggleMute() {
+    if (!silent) {
+      muted = true
+      return
+    }
+    muted = false
+    if (vol === 0) vol = 0.8
+  }
+
   /* the media-page voice player remounts this per selected row and wants
      playback to start immediately (the tap that chose the row provides the
      user activation) */
@@ -92,12 +106,12 @@
       </div>
       <button
         class="vol-toggle"
-        onclick={() => (muted = !muted)}
-        aria-label={muted ? 'unmute' : 'mute'}
-        title={muted ? 'unmute' : 'mute'}
+        onclick={toggleMute}
+        aria-label={silent ? 'unmute' : 'mute'}
+        title={silent ? 'unmute' : 'mute'}
       >
         <i
-          class="fa-solid {muted || vol === 0 ? 'fa-volume-xmark' : vol < 0.5 ? 'fa-volume-low' : 'fa-volume-high'}"
+          class="fa-solid {silent ? 'fa-volume-xmark' : vol < 0.5 ? 'fa-volume-low' : 'fa-volume-high'}"
         ></i>
       </button>
     </div>

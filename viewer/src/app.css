@@ -820,6 +820,13 @@ img {
   opacity: 1;
   visibility: visible;
 }
+/* keyboard: focusing the speaker button (or the slider) opens the popover —
+   :hover alone left the slider out of the tab order (visibility:hidden);
+   it closes again when focus leaves the group */
+.vol-wrap:focus-within .vol-pop {
+  opacity: 1;
+  visibility: visible;
+}
 /* match the progress bar: same 4px rounded track, accent fill, small accent thumb.
    --v is the fill fraction, set inline from the component. */
 .vol-slider {
@@ -833,6 +840,18 @@ img {
   border-radius: 2px;
   background: linear-gradient(to top, var(--accent) var(--v, 100%), var(--track) var(--v, 100%));
   cursor: pointer;
+}
+/* the custom track/thumb suppress the UA styling, so focus needs its own
+   marker (the slider is only a few px wide). --ink, not the accent: it clears
+   3:1 on the bubble in every theme. */
+.vol-slider:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.vol-toggle:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 .vol-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -853,10 +872,12 @@ img {
 .vol-slider::-moz-range-track {
   background: transparent;
 }
-/* hover-only affordance: hide the volume control on coarse pointers (phones) —
-   their hardware volume buttons do the job */
+/* touch: the slider stays out — the device's hardware buttons own the level
+   (and pause/stop already satisfies WCAG 1.4.2). The speaker button stays:
+   it is the only in-app way back from a persisted mute / zero volume, which
+   a hardware volume key cannot clear. */
 @media (hover: none), (pointer: coarse) {
-  .vol-wrap {
+  .vol-pop {
     display: none;
   }
 }
