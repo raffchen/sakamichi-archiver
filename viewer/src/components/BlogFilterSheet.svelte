@@ -478,14 +478,18 @@
 
     <!-- clears this site's filters AND its saved default (Reset means
          "stop filtering this site for me", so a reload stays clean) —
-         other sites keep theirs. Disabled when nothing is hidden. -->
+         other sites keep theirs. The sheet stays open: reset also clears
+         the search and collapses the accordions, so the sheet reads back
+         its boot layout with everyone visible. Disabled when nothing is
+         hidden. -->
     <button
       class="bfs-reset"
-      disabled={!hiddenCount}
-      title={hiddenCount ? '' : 'no filters on for this site'}
+      disabled={!hiddenCount && !searching}
+      title={hiddenCount || searching ? '' : 'no filters on for this site'}
       onclick={() => {
         resetFiltersFor(ui.site)
-        onclose()
+        setSearch('')
+        genOpen = {}
       }}
     >
       Reset filters{hiddenCount ? ` (${hiddenCount})` : ''}
