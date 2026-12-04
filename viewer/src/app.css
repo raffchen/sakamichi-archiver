@@ -2416,6 +2416,27 @@ a.row-text,
   margin: 10px 0;
   cursor: zoom-in;
 }
+/* post images are viewer triggers. The wrapper button hugs the image (so
+   the archived layout is unchanged: the image keeps its own margins) and
+   gives keyboard/AT users a real control: Tab focuses it, Enter/Space opens
+   the shared lightbox. */
+.blog-post .bp-img-btn {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 8px;
+  cursor: zoom-in;
+}
+/* the rare upstream image-only link that stays a link: ring the image, which
+   is the link's whole content */
+.blog-post .bp-img-btn:focus-visible,
+.blog-post a[data-bp-img]:focus-visible img {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.blog-post a[data-bp-img] {
+  cursor: zoom-in;
+}
 .bp-end {
   text-align: center;
   color: var(--muted);

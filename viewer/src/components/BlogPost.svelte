@@ -173,21 +173,65 @@
       .catch((e) => (error = String(e)))
   })
 
-  /* wire up image taps once the HTML lands — the shared lightbox shows the
-     post's images as one swipeable set, captioned by the post title */
+  /* wire up image activation once the HTML lands — the shared lightbox shows
+     the post's images as one swipeable set, captioned by the post title.
+     A wrapper <button> (not role=button on the image) keeps the archived
+     markup's block layout and gives every picture a real focusable control,
+     so Enter/Space work for free. The rare upstream image-only link (dead
+     hosts are already unwrapped by the normalizer) keeps its href for
+     ctrl/meta-click, but a plain click/Enter opens the archived viewer. */
   $effect(() => {
     if (!entry || !body) return
-    const imgs = [...body.querySelectorAll('img')]
-      .map((el) => (el as HTMLImageElement).getAttribute('src'))
-      .filter((s): s is string => !!s)
-    if (!imgs.length) return
-    const handlers = imgs.map((src, i) => {
-      const el = [...body!.querySelectorAll('img')].find((x) => x.getAttribute('src') === src)
-      const fn = () => showBlogLightbox(imgs, i, entry!.at, entry!.title || null)
-      el?.addEventListener('click', fn)
-      return { el, fn }
+    const items = [...body.querySelectorAll<HTMLImageElement>('img')]
+      .map((el) => ({ el, src: el.getAttribute('src') }))
+      .filter((x): x is { el: HTMLImageElement; src: string } => !!x.src)
+    if (!items.length) return
+    const srcs = items.map((x) => x.src)
+    const openAt = (i: number) => showBlogLightbox(srcs, i, entry!.at, entry!.title || null)
+    const cleanups: (() => void)[] = []
+    const wiredLinks = new Set<HTMLAnchorElement>()
+
+    items.forEach(({ el: img }, i) => {
+      const label = `画像を開く / open image ${i + 1} of ${items.length}`
+      const link = img.closest('a')
+      if (link) {
+        /* one handler per link; multiple images in one anchor would
+           otherwise stack handlers (none in this archive) */
+        if (wiredLinks.has(link)) return
+        wiredLinks.add(link)
+        const oldLabel = link.getAttribute('aria-label')
+        link.setAttribute('aria-label', label)
+        link.setAttribute('data-bp-img', '')
+        const onClick = (e: MouseEvent) => {
+          /* ctrl/meta/shift/middle-click keeps the original link */
+          if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return
+          e.preventDefault()
+          openAt(i)
+        }
+        link.addEventListener('click', onClick)
+        cleanups.push(() => {
+          link.removeEventListener('click', onClick)
+          link.removeAttribute('data-bp-img')
+          if (oldLabel == null) link.removeAttribute('aria-label')
+          else link.setAttribute('aria-label', oldLabel)
+        })
+        return
+      }
+
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'bp-img-btn'
+      btn.setAttribute('aria-label', label)
+      img.replaceWith(btn)
+      btn.appendChild(img)
+      const onClick = () => openAt(i)
+      btn.addEventListener('click', onClick)
+      cleanups.push(() => {
+        btn.removeEventListener('click', onClick)
+        btn.replaceWith(img) // no-op when the body was already replaced
+      })
     })
-    return () => handlers.forEach(({ el, fn }) => el?.removeEventListener('click', fn))
+    return () => cleanups.forEach((fn) => fn())
   })
 </script>
 

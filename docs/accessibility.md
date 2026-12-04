@@ -20,7 +20,7 @@ checks against the built bundle. No automated a11y tooling was in the repo
 
 | Group | Done | Total |
 |---|---|---|
-| High impact (H) | 4 | 8 |
+| High impact (H) | 5 | 8 |
 | Contrast (C) | 0 | 1 |
 | Medium (M) | 0 | 13 |
 | Low / polish (L) | 0 | 9 |
@@ -31,7 +31,7 @@ touch/zoom UI was tried and reverted), **M3** (the view's scroll plane is now
 **L2** (the screen plane, the row checkbox and the voice controls have
 designed focus styles; the rest still rely on UA defaults).
 
-**Next up:** H6 — blog post images are pointer-only.
+**Next up:** H7 — search fields navigate on focus.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
@@ -129,14 +129,23 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   solid 2 px `--ink` ring at 24×24; toggling shows the selection bar and
   marks the row.
 
-### [ ] H6 — Blog post images only open the lightbox via pointer
-- **Where:** `components/BlogPost.svelte` image-tap effect (`addEventListener`
-  on `<img>`).
-- **Problem:** images aren't focusable and aren't wrapped in a button/link, so
-  keyboard and screen-reader users cannot open post images at all.
-- **Fix:** wrap rendered post images in a real `<button>`/`<a>` (or add
-  `tabindex=0` + role/button semantics + key handling) and give each an
-  accessible name (title/index).
+### [x] H6 — Blog post images only opened the lightbox via pointer
+- **Where:** `BlogPost.svelte` (image-tap effect), `app.css` `.blog-post`.
+- **Problem:** images only got a click listener; they are not focusable and
+  have no control semantics, so keyboard and AT users could not open any post
+  image at all.
+- **Done:** each standalone image is wrapped in a real `<button type="button">`
+  (no role hacks, no layout change — the button hugs the photo, which keeps
+  its margins) labelled `画像を開く / open image N of M`. Tab reaches it,
+  Enter/Space opens the shared lightbox, and the modal's focus restore lands
+  back on the image. The rare upstream image-only link (dead hosts are already
+  unwrapped by `normalizeBlogContent`) keeps its `href`: plain click/Enter
+  opens the archived viewer, ctrl/meta/shift-click still follows the link.
+- **Verified:** real posts (3 images → 3 buttons, labels/count correct; an
+  inline `width:844px` image still fits the 394px column); focus ring is a
+  2 px `--ink` outline; click opens the viewer at the right index; Esc returns
+  focus to the image; on the two official-page image links, a plain click
+  opens the viewer and the page does not navigate.
 
 ### [ ] H7 — Search fields navigate the app on focus
 - **Where:** `Home.svelte`, `Blog.svelte`, `BlogMember.svelte` search inputs
@@ -392,6 +401,8 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   only the speaker/mute escape (the level itself is the OS's job).
 - Row checkboxes stay keyboard focusable and reveal themselves on focus —
   that tab stop is the keyboard path into selection, don't hide it.
+- Post images are wrapper buttons with position labels; keep them focusable
+  (and keep the image-only-link interception, which prevents dead-host navs).
 - `BlogPager` exposes `aria-current="page"` and disabled bounds.
 - Decorative visuals are hidden correctly: `.sb` scrollbar,
   `.bp-progress`, play/mute glyphs, `::before` accents.
