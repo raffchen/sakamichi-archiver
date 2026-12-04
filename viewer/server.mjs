@@ -289,11 +289,33 @@ function authorized(req) {
    blog shapes). */
 const READ_STATE_PATH = path.join(path.dirname(DB_PATH), 'blog-read-state.json')
 let readState = null
+/* A3: keys that resolve to inherited slots (`members['__proto__']` IS
+   Object.prototype) would turn fold writes into process-wide prototype
+   pollution — never fold ops for them. Length cap: real keys are slugs /
+   directory keys / uuids, all well under this; the body cap is 512 KB. */
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+const safeKey = (k) =>
+  typeof k === 'string' && k && k.length <= 120 && !DANGEROUS_KEYS.has(k) ? k : null
+/* stamps are UTC ISO 8601 (lexicographic == chronological for the fold's
+   max) — anything else could pin a marker above every real stamp forever */
+const ISO_STAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/
 const getReadState = () => {
   if (readState) return readState
   try {
     const j = JSON.parse(fs.readFileSync(READ_STATE_PATH, 'utf8'))
-    readState = j?.v === 1 && j.members && typeof j.members === 'object' ? j : { v: 1, members: {} }
+    if (j?.v === 1 && j.members && typeof j.members === 'object') {
+      /* self-heal anything a pre-fix server stored: polluted keys are
+         deleted (JSON.parse gives them as own properties), junk stamps
+         could never be exceeded so they only freeze markers */
+      for (const bucket of ['members', 'seen']) {
+        const b = j[bucket]
+        if (!b || typeof b !== 'object') continue
+        for (const k of DANGEROUS_KEYS) delete b[k]
+        if (bucket === 'seen')
+          for (const [k, at] of Object.entries(b)) if (!ISO_STAMP_RE.test(at)) delete b[k]
+      }
+      readState = j
+    } else readState = { v: 1, members: {} }
   } catch {
     readState = { v: 1, members: {} } // first boot, or a corrupt file — start clean
   }
@@ -308,9 +330,13 @@ const saveReadState = () => {
     say(`! read-state save failed: ${e.message}`)
   }
 }
-/* member state bucket, created on demand; junk entries self-heal here */
+/* member state bucket, created on demand; junk entries self-heal here.
+   Dangerous keys get a throwaway bucket — writes to it discard, so a
+   hostile op can't reach Object.prototype (defense in depth behind the
+   safeKey guards in foldReadOps). */
 const readMember = (k) => {
   const members = getReadState().members
+  if (!safeKey(k)) return {}
   if (!members[k] || typeof members[k] !== 'object') members[k] = {}
   return members[k]
 }
@@ -327,7 +353,7 @@ function foldReadOps(body) {
      read, device A unmarked, B refreshed and still showed read). Re-reading
      clears the tombstone. */
   for (const [k, id] of pairs(body?.read)) {
-    if (typeof k !== 'string' || !k) continue
+    if (!safeKey(k)) continue
     const nid = readId(id)
     if (nid == null) continue
     const m = readMember(k)
@@ -350,7 +376,7 @@ function foldReadOps(body) {
     n++
   }
   for (const [k, id] of pairs(body?.unread)) {
-    if (typeof k !== 'string' || !k) continue
+    if (!safeKey(k)) continue
     const nid = readId(id)
     if (nid == null) continue
     const m = readMember(k)
@@ -370,7 +396,7 @@ function foldReadOps(body) {
     n++
   }
   for (const k of pairs(body?.all)) {
-    if (typeof k !== 'string' || !k) continue
+    if (!safeKey(k)) continue
     const m = readMember(k)
     m.all = 1
     delete m.r
@@ -383,7 +409,7 @@ function foldReadOps(body) {
      the user explicitly asked to go back, and the client's snapshot already
      contains their prior wildcard/read/exception/progress state. */
   for (const st of pairs(body?.restore)) {
-    if (!st || typeof st.k !== 'string' || !st.k || typeof st !== 'object') continue
+    if (!st || typeof st !== 'object' || !safeKey(st.k)) continue
     const members = getReadState().members
     const m = {}
     if (st.all) {
@@ -412,7 +438,7 @@ function foldReadOps(body) {
   const prog = body?.progress
   if (prog && typeof prog === 'object') {
     for (const [k, posts] of Object.entries(prog)) {
-      if (typeof k !== 'string' || !k || !posts || typeof posts !== 'object') continue
+      if (!safeKey(k) || !posts || typeof posts !== 'object') continue
       const m = readMember(k)
       for (const [id, pct] of Object.entries(posts)) {
         const nid = readId(Number(id))
@@ -453,8 +479,8 @@ function foldReadOps(body) {
     const st = getReadState()
     if (!st.seen || typeof st.seen !== 'object') st.seen = {}
     for (const [slug, at] of Object.entries(seen)) {
-      if (typeof slug !== 'string' || !slug || typeof at !== 'string' || !at) continue
-      const cur = st.seen[slug]
+      if (!safeKey(slug) || typeof at !== 'string' || !ISO_STAMP_RE.test(at)) continue
+      const cur = Object.hasOwn(st.seen, slug) ? st.seen[slug] : undefined
       if (typeof cur !== 'string' || cur < at) {
         st.seen[slug] = at
         n++
