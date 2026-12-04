@@ -1110,6 +1110,12 @@ const app = http.createServer(async (req, res) => {
     }
     if (!db) return sendJson(res, 200, empty)
 
+    /* B1: the handle must not outlive the request — before this fix every
+       search leaked its connection (and its sqlite side files), so a busy
+       server burned fds at ~2/search until EMFILE. Per-request reopen is
+       also deliberate: the DB is synced in place by the media watcher, and
+       openSearchDb recreates it after a manual delete — a long-lived handle
+       (like getFeedDb) would go stale in that edge case, so none. */
     try {
       const results = []
       const cps = [...raw]
@@ -1471,6 +1477,10 @@ const app = http.createServer(async (req, res) => {
     } catch (e) {
       say(`! /api/search failed (${e.message})`)
       return sendJson(res, 200, empty)
+    } finally {
+      try {
+        db.close()
+      } catch {}
     }
   }
 
