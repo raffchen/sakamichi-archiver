@@ -413,7 +413,11 @@ def grab_single(site_key: str, key: str, url: str | None, name: str | None = Non
 
 WIKI_API = "https://akb48.fandom.com/api.php"
 # the fan wiki covers every sakamichi group; keyed per site for future gaps
-WIKI_PAGES = {"sakurazaka46": "Sakurazaka46 Members"}
+WIKI_PAGES = {
+    "nogizaka46": "Nogizaka46 Members",
+    "sakurazaka46": "Sakurazaka46 Members",
+    "hinatazaka46": "Hinatazaka46 Members",
+}
 
 
 def wiki_member_index(site_key: str) -> dict[str, dict]:
@@ -481,22 +485,55 @@ def sync_singles(site_key: str, members: dict[str, dict]) -> int:
     """portrait pass over the whole member list — skipped members included,
     their future chips still want a face. Runs on every blog sync; the dedup
     makes a steady-state pass two GETs per site (JSONP/scrape only)."""
+    # members archived before their graduation (or before leaving the API's
+    # current roster) have no roster entry but their blog dirs — and their
+    # chips — are still live: pick their display names out of _blogs.json
+    extra: dict[str, dict] = {}
+    roster_norms = {norm_name(i["display"]) for i in members.values()}
+    root = BLOGS / site_key / "blogs"
+    if root.exists():
+        for d in root.iterdir():
+            state_file = d / "blog" / "_blogs.json"
+            if not state_file.exists():
+                continue
+            try:
+                name = json.loads(state_file.read_text()).get("member")
+            except (OSError, ValueError):
+                continue
+            if name and norm_name(name) not in roster_norms and name.replace(" ", "_") not in extra:
+                extra[name.replace(" ", "_")] = {"display": name, "img": None}
+        if extra:
+            print(f"  [singles] +{len(extra)} archived member(s) not in the roster")
+    members = {**members, **extra}
     got = 0
     for info in members.values():
         key = info["display"].replace(" ", "_")
         if grab_single(site_key, key, info.get("img")):
             got += 1
             time.sleep(SLEEP)
-    # official sources don't cover everyone (sakurazaka's artist page drops
-    # graduated members; 増本 綺良 isn't on it at all) — the fan wiki fills
-    # the gaps, matched back to the roster through the infobox's jpname
-    missing = [i for i in members.values() if not i.get("img")]
+    # official sources don't cover everyone — the saku artist page's regex
+    # misses its graduated entries, hinata's JSONP ships no image_src for
+    # graduates, and a handful of nogi graduates' img fields fail too. The
+    # fan wiki fills every gap, matched back to the roster through the
+    # infobox's jpname
+    def _has_portrait(k: str) -> bool:
+        try:
+            d = BLOGS / site_key / "blogs" / k / "single"
+            return any(not f.name.startswith("_")
+                       and f.suffix.lower() in (".jpg", ".jpeg", ".png", ".gif", ".webp")
+                       for f in d.iterdir())
+        except OSError:
+            return False
+
+    missing = [i for i in members.values() if not _has_portrait(i["display"].replace(" ", "_"))]
     if missing:
         wiki = wiki_member_index(site_key)
         by_jp = {norm_name(v["jp"]): romaji for romaji, v in wiki.items() if v.get("jp")}
+        unmatched = []
         for info in missing:
             romaji = by_jp.get(norm_name(info["display"]))
             if not romaji:
+                unmatched.append(info["display"])
                 continue
             try:
                 j = fetch_json(f"{WIKI_API}?action=query&format=json&formatversion=2"
@@ -509,6 +546,8 @@ def sync_singles(site_key: str, members: dict[str, dict]) -> int:
                                    name=wiki[romaji].get("img") or None):
                 got += 1
                 time.sleep(SLEEP)
+        if unmatched:
+            print(f"    [wiki] no portrait source for: {', '.join(unmatched)}")
     return got
 
 
