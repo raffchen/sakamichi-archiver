@@ -45,7 +45,7 @@ const normId = (id: number | string): number | null => {
   return Number.isFinite(n) ? n : null
 }
 
-/* ---------- range codec: sorted unique number[] <-> "a-b,c" ---------- */
+/* range codec: sorted unique number[] <-> "a-b,c" */
 
 export function encodeRanges(ids: number[]): string {
   const sorted = [...new Set(ids)].sort((a, b) => a - b)
@@ -73,7 +73,7 @@ export function decodeRanges(s: string): number[] {
   return out
 }
 
-/* ---------- load / save ---------- */
+/* load / save */
 
 type StoredMember = { r: string; u?: string; p?: Record<string, number> }
 type Stored = { v: number; members: Record<string, StoredMember> }
@@ -166,7 +166,7 @@ function persistDebounced() {
   }, 400)
 }
 
-/* ---------- queries ---------- */
+/* queries */
 
 export const isBlogRead = (key: string, id: number | string): boolean => {
   const nid = normId(id)
@@ -192,7 +192,7 @@ export const blogReadCount = (key: string, total: number): number =>
 export const blogUnreadCount = (key: string, total: number): number =>
   Math.max(0, total - blogReadCount(key, total))
 
-/* ---------- first-unread jump ----------
+/* first-unread jump
 
    Walk a list OLDEST-FIRST (the ?order=asc page order) in pages and stop
    at the first post that isn't read. The target is the oldest unread
@@ -242,7 +242,7 @@ export function blogReadStats(members: { key: string; count: number }[]): {
   return { read, total }
 }
 
-/* ---------- snapshots (L4 undo) ----------
+/* snapshots (L4 undo)
 
    Bulk actions can be undone exactly. Capture the affected members' internal
    shape (wildcard, plain read set, wildcard exceptions and scroll progress)
@@ -301,7 +301,7 @@ export function restoreBlogRead(snapshot: BlogReadSnapshot): void {
   }
 }
 
-/* ---------- mutations ---------- */
+/* mutations */
 
 function dropProgress(key: string, id: number | string) {
   const nid = normId(id)
@@ -415,7 +415,7 @@ export function markAllBlogRead(key: string) {
   recordOp({ t: 'all', k: key })
 }
 
-/* ---------- server sync (phase 2) ----------
+/* server sync (phase 2)
 
    The ops pipeline, flush, and init live in lib/readSync.svelte.ts (shared
    with the talk side's seen markers); this module registers its own merge

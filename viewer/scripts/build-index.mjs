@@ -105,7 +105,7 @@ const THUMB_W = 400
 
 const say = (...a) => !QUIET && console.log(...a)
 
-// ---------------------------------------------------------------- helpers
+// helpers
 const enc = (p) => p.split('/').map(encodeURIComponent).join('/')
 /* grab-blog's norm_name: the mirror dirs' name key, mirrored here so the
    roster joins back (roster names differ in kana width / 﨑 for some) */
@@ -251,7 +251,7 @@ function thumbName(thumbnail) {
   return (i > 0 ? base.slice(0, i) : base) + '.jpg'
 }
 
-// ---------------------------------------------------------------- main
+// main
 if (!fs.existsSync(MEDIA)) {
   // In a container the media volume can legitimately be empty on first boot —
   // write an empty index instead of failing so the viewer still comes up; the
@@ -433,7 +433,7 @@ const totals = members.reduce(
   { messages: 0, media: 0, disk: { files: diskStats.files, bytes: diskStats.bytes } },
 )
 
-// ---------------------------------------------------------------- blogs
+// blogs
 /* media/blogs/<name>/blog/_blogs.json — written by tools/grab-blog.py for ALL
    blog members (the official blog is public, no subscription needed). The
    index carries directory metadata only (who, generation, count, latest);
@@ -732,7 +732,7 @@ const index = {
   blogs: { members: blogMembers, stats: blogStats },
 }
 
-// ---- semantic no-op detection --------------------------------------------
+// semantic no-op detection
 // Hash the index payload (everything except generated_at/content_hash). If the
 // hash matches the served index, skip the write entirely: generated_at stays
 // put, /api/version stops changing, and clients never reload. This is what
@@ -780,7 +780,7 @@ if (!contentChanged) {
   say(`thumbs: ${thumbNote}`)
 }
 
-// ---- search DB mirror (stage 1/3/5) --------------------------------------
+// search DB mirror (stage 1/3/5)
 // Runs after index.json is written so a DB problem can never block serving.
 // Derived + rebuildable: delete the file and the next build recreates it.
 // Skipped only when the DB itself carries this exact content hash — a hash

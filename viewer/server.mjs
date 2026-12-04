@@ -54,7 +54,7 @@ const LOGS = path.resolve(process.env.LOGS_DIR || path.join(ROOT, 'logs'))
 const DB_PATH = process.env.DB_PATH || path.join(PUB, 'index.sqlite')
 const UPLOAD_TOKEN = process.env.UPLOAD_TOKEN || ''
 
-/* ---- optional login gate (VIEWER_PASSWORD) ----------------------------
+/* optional login gate (VIEWER_PASSWORD)
    The talk/message side of the archive is subscription content; the blog
    archive is fine to be public. When VIEWER_PASSWORD is set, every path
    carrying message data (needsAuth below) answers 401 until the client
@@ -266,7 +266,7 @@ function authorized(req) {
   return got.length === want.length && crypto.timingSafeEqual(got, want)
 }
 
-/* ---- reader-state sync (/api/blog-read, phase 2) -----------------------
+/* reader-state sync (/api/blog-read, phase 2)
    The client tracks reading progress in localStorage — blog read/unread
    sets (lib/blogRead.svelte.ts) and the talk side's per-member seen
    markers (store.svelte.ts) — and logged-in devices sync both through
@@ -512,7 +512,7 @@ function sessionStatus() {
 
 const say = (...a) => console.log(`[server]`, ...a)
 
-// ---------------------------------------------------------------- reindex
+// reindex
 let rebuilding = false
 let dirtyDuringRebuild = false
 let lastError = null
@@ -638,7 +638,7 @@ function watchMedia() {
   return { watchers, sweep }
 }
 
-// ---------------------------------------------------------------- static
+// static
 const mediaFiles = sirv(MEDIA, {
   dev: true, // check the filesystem per request: the syncer adds files while we run
   single: false,
@@ -711,7 +711,7 @@ function sendHtml(res, status, html) {
   res.end(html)
 }
 
-// ---------------------------------------------------------------- handler
+// handler
 const app = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost')
   const p = url.pathname
@@ -722,7 +722,7 @@ const app = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, lastError })
   }
 
-  /* ---- translation coverage (search-db.md §5.7/§7 item 8): aggregate counts
+  /* translation coverage (search-db.md §5.7/§7 item 8): aggregate counts
      only — no message or post content, so it stays public like health. The
      HTML page at /status renders it for humans; the JSON endpoint is the
      same data for scripts. ---- */
@@ -810,7 +810,7 @@ const app = http.createServer(async (req, res) => {
   }
 
 
-  /* ---- login gate: status + login + logout, then the path gate. Everything
+  /* login gate: status + login + logout, then the path gate. Everything
      below that carries talk data answers 401 {error:'auth required'} to
      anonymous clients (needsAuth above); the SPA's login screen (auth.svelte.ts)
      handles the UX. ---- */
@@ -859,7 +859,7 @@ const app = http.createServer(async (req, res) => {
     return sendJson(res, 401, { error: 'auth required' })
   }
 
-  /* ---- blog read/unread sync (see the block near authorized()) -------- */
+  /* blog read/unread sync (see the block near authorized()) */
   if (p === '/api/blog-read' && req.method === 'GET') {
     return sendJson(res, 200, getReadState())
   }
@@ -951,7 +951,7 @@ const app = http.createServer(async (req, res) => {
     }
   }
 
-  // --- one member, full texts (stage 4): thread/gallery fetch this on open
+  // one member, full texts (stage 4): thread/gallery fetch this on open
   // when the slim index flagged textsTruncated
   if (p.startsWith('/api/member/')) {
     const raw = readIndexJson()
@@ -968,7 +968,7 @@ const app = http.createServer(async (req, res) => {
     return sendJson(res, 200, mem)
   }
 
-  // --- search (stage 2): exact matches over messages + blog posts via FTS5.
+  // search (stage 2): exact matches over messages + blog posts via FTS5.
   // Reads the indexer's derived SQLite (WAL → concurrent with rebuilds); when
   // the DB is absent/corrupt the endpoint reports available:false and the
   // client falls back to its in-memory scan. The `related` (semantic) section
@@ -1376,7 +1376,7 @@ const app = http.createServer(async (req, res) => {
     }
   }
 
-  // --- session-cookie upload + status (bearer-gated; 404 unless configured) ---
+  // session-cookie upload + status (bearer-gated; 404 unless configured)
   if (p.startsWith('/api/secrets/')) {
     if (!UPLOAD_TOKEN) return sendJson(res, 404, { error: 'disabled (UPLOAD_TOKEN not set)' })
 
@@ -1417,7 +1417,7 @@ const app = http.createServer(async (req, res) => {
     return sendJson(res, 404, { error: 'unknown api route' })
   }
 
-  // --- blog posts (tools/grab-blog.py output) — bodies stay on disk and are
+  // blog posts (tools/grab-blog.py output) — bodies stay on disk and are
   //     fetched lazily: the list strips content to a plain-text lead, the
   //     detail endpoint returns the full HTML for one post
   /* /thumbs/blog/<key>/<name>.jpg can 404 while the thumb pipeline hasn't
@@ -1676,7 +1676,7 @@ const app = http.createServer(async (req, res) => {
   )
 })
 
-// ---------------------------------------------------------------- boot
+// boot
 say(`media: ${MEDIA}`)
 say(`dist:  ${DIST}`)
 say(`logs:  ${LOGS} (upload endpoint ${UPLOAD_TOKEN ? 'enabled' : 'disabled — no UPLOAD_TOKEN'})`)

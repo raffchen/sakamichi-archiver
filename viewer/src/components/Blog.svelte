@@ -225,7 +225,7 @@
      filtered-out members keep their read state untouched. */
   const dirStats = $derived(blogReadStats(siteMembers))
 
-  /* ---- feed selection + read actions (shared engine, lib/rowSelection) --
+  /* feed selection + read actions (shared engine, lib/rowSelection) --
      The feed rows select exactly like the member list's: long-press
      (touch) or the hover checkbox (desktop) starts, taps toggle,
      shift-click/check range-selects, the bottom bar marks read/unread.
@@ -320,7 +320,7 @@
     })
   }
 
-  /* ---- first-unread jump (feed flavor) ----
+  /* first-unread jump (feed flavor)
      "First unread" walks THIS SITE's feed oldest-first (?order=asc, the
      same ⚙ exclusions the list itself fetches with) until it hits a post
      the user hasn't read — across members, so it's the oldest unread

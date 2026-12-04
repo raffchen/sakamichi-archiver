@@ -60,7 +60,7 @@
     return r.height > 0 ? r.height / screen.clientHeight : 1
   }
 
-  /* --- thumb / track interaction --- */
+  /* thumb / track interaction */
   let startY = 0
   let startScroll = 0
   let activePointer = -1

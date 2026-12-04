@@ -36,7 +36,7 @@
   let body = $state<HTMLElement | null>(null)
   let screen = $state<HTMLElement | null>(null)
 
-  /* ---- read/unread + scroll-depth tracking (lib/blogRead.svelte) ----
+  /* read/unread + scroll-depth tracking (lib/blogRead.svelte)
      An unread post reads when its scroll depth reaches READ_PCT (95%) — or
      immediately when it can't scroll at all (short posts, metadata-only
      backfill entries with empty bodies). Below that, the depth is recorded

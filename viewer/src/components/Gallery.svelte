@@ -194,7 +194,7 @@
     background: none;
   }
 
-  /* ---- voice tab: official list design ---- */
+  /* voice tab: official list design */
   .vlist {
     padding-bottom: 8px;
   }

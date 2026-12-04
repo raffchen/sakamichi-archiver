@@ -25,7 +25,7 @@
   const q = $derived(ui.query.trim())
   const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-  /* ---- server search (stage 2): exact section from the SQLite FTS index.
+  /* server search (stage 2): exact section from the SQLite FTS index.
      Debounced, abortable; any failure (no DB, endpoint missing, network)
      drops back to the instant client-side scan over index.json messages. */
   type Hit = {

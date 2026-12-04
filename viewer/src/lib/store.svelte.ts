@@ -327,7 +327,7 @@ export function back(archiveMembers: { slug: string }[] | null) {
   } else goHome()
 }
 
-/* ---- stage 4: full texts on demand ------------------------------------
+/* stage 4: full texts on demand
    The served index is slim (old message texts dropped). Thread/Gallery fetch
    the full member from /api/member/<slug> once and cache it here; setArchive
    drops entries for members whose data changed, so a swap never serves
@@ -366,7 +366,7 @@ export function ensureFullTexts(member: Member) {
   )
 }
 
-/* ---- archive: reactive, swappable in place (docs/inplace-reindex.md) ----
+/* archive: reactive, swappable in place (docs/inplace-reindex.md)
    main.ts polls /api/version and swaps a freshly fetched index into this
    state instead of reloading the page — playback, volume, scroll and the
    open thread all survive. Set before mount, so consumers see a non-null
@@ -399,7 +399,7 @@ export function setArchive(next: Archive) {
   fullTick++
 }
 
-/* ---- one media at a time ----------------------------------------------
+/* one media at a time
    A voice bubble and a lightbox video are independent elements; whoever plays
    claims the bus, which pauses whatever was playing before. */
 let activeEl: HTMLMediaElement | null = null

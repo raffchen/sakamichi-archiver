@@ -289,7 +289,7 @@
     beginSettle(canCommit && (far || flick) ? -towards * bodyW : 0)
   }
 
-  /* ---- full-size zoom (mouse) ----
+  /* full-size zoom (mouse)
      A fitted image smaller than its natural size offers a zoom-in cursor;
      clicking it zooms to 100% centered on the clicked point. While zoomed
      the cursor is grab and dragging pans freely; a release that moved <5px
@@ -535,7 +535,7 @@
     closeLightbox()
   }
 
-  /* ---- focus management: the viewer is a modal dialog ----
+  /* focus management: the viewer is a modal dialog
      Focus moves in here; App puts the rest of the app inert and returns
      focus to the opener on close (restoreLightboxFocus, so the restore also
      works while the close fade is still playing). Tab stays inside — see

@@ -69,7 +69,7 @@ const rows2 = new DatabaseSync(DB, { readOnly: true })
 console.log('post_trans rows left (expect 0):', rows2.prepare('SELECT count(*) c FROM post_trans').get())
 rows2.close()
 
-// ---- FuguMT filler targets (search-db.md §7.1, schema v8) ----------------
+// FuguMT filler targets (search-db.md §7.1, schema v8)
 // filler targets = posts with no translation + stale fugumt rows;
 // stale gemma4 rows are counted but never handed to the filler.
 // (external writes go through one persistent handle — transient handles can
@@ -92,7 +92,7 @@ console.log('after gemma upgrade (expect 0 targets, row fresh):', t.todo.length,
 ext.prepare("UPDATE posts SET body_md5 = 'edited-again' WHERE member_key = 'cowboyish_rintaro' AND post_id = '201'").run()
 t = db.enFillerTargets()
 console.log('after gemma-row edit (expect 0 targets, staleGemma 1):', t.todo.length, t.staleGemma)
-// ---- message EN index (search-db.md §7 item 8, schema v9) -----------------
+// message EN index (search-db.md §7 item 8, schema v9)
 // whole-message EN vectors at vec rowid = message rowid; same gate shapes as
 // the posts flow (body_md5 staleness, en_md5 embed gate, orphan sweep)
 await db.syncMessages(new Map([

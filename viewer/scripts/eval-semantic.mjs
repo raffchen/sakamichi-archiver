@@ -44,7 +44,7 @@ const MODEL_KEY = strArg('model', 'e5')
 const SPEC = MODELS[MODEL_KEY]
 if (!SPEC) throw new Error(`unknown model ${MODEL_KEY} (have: ${Object.keys(MODELS).join(', ')})`)
 
-/* ---------------- chunking (mirrors db.mjs chunkText, configurable) ------- */
+/* chunking (mirrors db.mjs chunkText, configurable) */
 function chunkText(text, size, overlap, sep) {
   const body = String(text ?? '').trim()
   if (!body) return []
@@ -67,7 +67,7 @@ function chunkText(text, size, overlap, sep) {
   return out.filter(Boolean)
 }
 
-/* ---------------- load posts --------------------------------------------- */
+/* load posts */
 const db = new DatabaseSync(new URL('../public/index.sqlite', import.meta.url).pathname, { readOnly: true })
 const all = db
   .prepare('SELECT member_key AS mk, post_id AS id, member_name AS mn, title, body FROM posts')
@@ -91,7 +91,7 @@ function cleanTitle(p) {
   return t.replace(/\s+/g, ' ').trim()
 }
 
-/* ---------------- queries ------------------------------------------------- */
+/* queries */
 const titleQ = []
 const excerptQ = []
 for (const p of posts) {
@@ -116,7 +116,7 @@ const labeledQ = labeledFile.queries
   .filter((x) => x.rels.length > 0)
 console.log(`queries: title=${titleQ.length} excerpt=${excerptQ.length} labeled=${labeledQ.length}`)
 
-/* ---------------- variants ------------------------------------------------ */
+/* variants */
 /* Each variant returns [{ key, text, kind }] — kind distinguishes a body
    chunk from a standalone title vector (for the calibration report). */
 const baseChunks = (p) => chunkText(p.body, 480, 80, ' ')
@@ -152,7 +152,7 @@ const variants = {
   ],
 }
 
-/* ---------------- embed with a text-keyed memo ---------------------------- */
+/* embed with a text-keyed memo */
 env.cacheDir = process.env.MODEL_DIR || new URL('../model-cache', import.meta.url).pathname
 const MAX_CHARS = 4000
 console.log(`model: ${MODEL_KEY} → ${SPEC.id} (pooling=${SPEC.pooling})`)
@@ -199,7 +199,7 @@ const sample = (arr, n) => {
   return out
 }
 
-/* ---------------- per-query metrics --------------------------------------- */
+/* per-query metrics */
 function evaluate(vectors, queries) {
   // group vectors by post key
   const byPost = new Map()
@@ -245,7 +245,7 @@ function evaluate(vectors, queries) {
   }
 }
 
-/* ---------------- run ----------------------------------------------------- */
+/* run */
 const queryTypes = [
   ['title', titleQ],
   ['excerpt', excerptQ],

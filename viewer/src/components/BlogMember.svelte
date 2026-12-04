@@ -100,7 +100,7 @@
     })
   }
 
-  /* ---- first-unread jump ----
+  /* first-unread jump
      "First unread" walks the member's list oldest-first until it hits a
      post the user hasn't read — the OLDEST unread, wherever it sits: read
      streaks, mark-all wildcards, and in-progress chips on newer posts don't
@@ -141,7 +141,7 @@
     }
   }
 
-  /* ---- selection mode (shared engine, lib/rowSelection.svelte) ----
+  /* selection mode (shared engine, lib/rowSelection.svelte)
      LONG-PRESS a row (touch, the app pattern) or click its hover CHECKBOX
      (the mail-app pattern) to start selecting; taps then toggle rows,
      shift-check selects a RANGE in the list's current order, and the

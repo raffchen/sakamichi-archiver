@@ -1,4 +1,4 @@
-/* ---------- themes: nogizaka = purple, sakurazaka = pale pink (per screenshots) */
+/* themes: nogizaka = purple, sakurazaka = pale pink (per screenshots) */
 :root {
   /* phone width: 430px minimum, 42% of the display so the card grids gain
      columns as the monitor widens (cards keep roughly constant size:
@@ -144,7 +144,7 @@ html[data-site='hinatazaka46'] {
   --badge: var(--badge-hinatazaka46);
 }
 
-/* ---------- dark mode ----------
+/* dark mode
    Set on <html> as data-theme (index.html inline script pre-paint; App keeps
    it in sync). Surfaces invert; the per-site headers/acents above keep their
    official-app colors in both themes. color-scheme follows so native
@@ -255,7 +255,7 @@ img {
   outline-offset: var(--focus-ring-offset);
 }
 
-/* ---------- phone shell */
+/* phone shell */
 .phone {
   /* --app-zoom scales everything; the /zoom keeps the rendered frame at
      exactly one viewport tall/wide (i.e. the layout viewport shrinks,
@@ -279,7 +279,7 @@ img {
   }
 }
 
-/* ---------- headers */
+/* headers */
 .head {
   flex: none;
   min-height: 56px;
@@ -389,7 +389,7 @@ img {
   padding: 0 4px;
 }
 
-/* ---------- site switch */
+/* site switch */
 .sites {
   display: flex;
   gap: 8px;
@@ -432,7 +432,7 @@ img {
   background: var(--badge-hinatazaka46);
 }
 
-/* ---------- scroll area ----------
+/* scroll area
    .screen IS the scroll plane and spans the whole window; the phone column
    is the centered white .col inside it */
 .screen {
@@ -521,7 +521,7 @@ img {
   transform: scale(0.94);
 }
 
-/* ---------- home grid */
+/* home grid */
 .sec {
   text-align: center;
   font-weight: 700;
@@ -627,7 +627,7 @@ img {
   font-size: 12.5px;
 }
 
-/* ---------- search */
+/* search */
 .searchbar {
   padding: 12px;
 }
@@ -677,7 +677,7 @@ img {
   color: inherit;
 }
 
-/* ---------- thread ----------
+/* thread
    Matches the real chat: avatar row, "Name  11/12 3:57", gray bubble. */
 .thread {
   padding: 8px 0 24px;
@@ -1105,7 +1105,7 @@ img {
   font-size: 14px;
 }
 
-/* ---------- gallery (media list, official-app style) ----------
+/* gallery (media list, official-app style)
    icon tabs + month sections, oldest at the top, newest at the bottom
    (the list opens scrolled to the bottom, like the real app) */
 .tabs-row {
@@ -1230,7 +1230,7 @@ img {
   width: 22px;
   height: 22px;
 }
-/* ---------- lightbox ---------- */
+/* lightbox */
 .lb {
   /* fullscreen + acrylic: the thread stays faintly visible behind a blur */
   position: fixed;
@@ -1488,7 +1488,7 @@ img {
   overflow-y: auto;
 }
 
-/* ---------- tab bar ---------- */
+/* tab bar */
 .tabs {
   flex: none;
   display: flex;
@@ -1540,7 +1540,7 @@ img {
   cursor: default;
 }
 
-/* ---------- info sheet ---------- */
+/* info sheet */
 .sheet {
   position: fixed;
   inset: 0;
@@ -1587,7 +1587,7 @@ img {
   margin-top: 12px;
 }
 
-/* ---------- fatal ---------- */
+/* fatal */
 .fatal {
   max-width: 520px;
   margin: 12vh auto;
@@ -1601,7 +1601,7 @@ img {
   border-radius: 5px;
 }
 
-/* ---------- blog tab (directory / member list / post) */
+/* blog tab (directory / member list / post) */
 .blog-title {
   /* the app paints the tab title in the header's own fg (white on both
      sites now) — NOT the accent color */
@@ -1693,7 +1693,7 @@ img {
   flex: none;
 }
 
-/* ---------- blog ⚙ filter sheet ----------
+/* blog ⚙ filter sheet
    Bottom sheet in the info-sheet language (.sheet/.card do the anchoring,
    zoom and 78dvh cap): a tri-state accordion per generation — headers carry
    a shown/total summary and a checkbox that's off when the whole generation
@@ -2605,7 +2605,7 @@ a.row-text,
 
 
 
-/* ---------- responsive card grids ----------
+/* responsive card grids
    the column tracks 42vw (up to 1100px), so on wider monitors the card
    grids simply fit more per row while the cards keep roughly their size:
    3 cols on laptops → 4 at ~1560px → 5 at ~2100px (gallery tiles 4/5/6) */
@@ -2628,7 +2628,7 @@ a.row-text,
   }
 }
 
-/* ===== blog read/unread tracking (lib/blogRead.svelte) ===== */
+/* blog read/unread tracking (lib/blogRead.svelte) */
 
 /* post view: thin reading-progress bar between the header and the post —
    fill = scroll depth, same accent color whether read or not (read posts
@@ -2753,7 +2753,7 @@ a.row-text,
   text-align: center;
 }
 
-/* ===== blog selection mode (long-press / hover checkbox) ===== */
+/* blog selection mode (long-press / hover checkbox) */
 
 /* the rows are interactive multi-way now: no text selection or iOS callout
    while a long-press is brewing */
@@ -2925,7 +2925,7 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
   background: color-mix(in srgb, var(--accent) 12%, var(--bubble));
 }
 
-/* ---------- confirmation + undo (L4) ---------- */
+/* confirmation + undo (L4) */
 .sheet.confirm .card {
   padding-bottom: calc(18px + env(safe-area-inset-bottom));
 }
@@ -2999,7 +2999,6 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
   box-shadow: var(--focus-ring-overlay-shadow);
 }
 
-/* ---------- reduced motion ---------- */
 /* Collapse CSS transitions/keyframes and any smooth scroll for users who ask
    the OS to reduce motion. Svelte transition directives are JS-driven, so the
    components pass motionDuration() to them and the Lightbox/Thread skip their
