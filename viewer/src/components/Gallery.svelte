@@ -111,7 +111,14 @@
   {:else if filter === 'voice'}
     <div class="vlist">
       {#each sorted as m (m.id)}
-        <button class="vrow" class:on={selId === m.id} aria-pressed={selId === m.id} onclick={() => (selId = m.id)}>
+        {@const pos = sorted.findIndex((x) => x.id === m.id) + 1}
+        <button
+          class="vrow"
+          class:on={selId === m.id}
+          aria-pressed={selId === m.id}
+          aria-label={`音声メッセージ / voice message ${pos} / ${sorted.length} — ${who} — ${fmtMediaStamp(m.at)} — ${fmtDur(m.dur)}`}
+          onclick={() => (selId = m.id)}
+        >
           <span class="vava">
             <img src={member.avatar ?? member.home ?? ''} alt="" loading="lazy" />
             {#if m.at > lastSeen}<span class="vdot"></span>{/if}
@@ -132,18 +139,31 @@
       <h2 class="month">{mo.label}</h2>
       <div class="mgrid">
         {#each mo.items as m (m.id)}
+          {@const pos = sorted.findIndex((x) => x.id === m.id) + 1}
           <figure>
             {#if m.type === 'voice'}
-              <button class="vthumb" onclick={() => open(m)} aria-label="音声を再生 / play voice message">
+              <button
+                class="vthumb"
+                onclick={() => open(m)}
+                aria-label={`音声を再生 / play voice message ${pos} / ${sorted.length} — ${who} — ${fmtMediaStamp(m.at)}`}
+              >
                 <i>{@html icon('voice')}</i>
               </button>
             {:else if m.type === 'video'}
-              <button class="gbtn" onclick={() => open(m)} aria-label="開く / open">
+              <button
+                class="gbtn"
+                onclick={() => open(m)}
+                aria-label={`動画を再生 / play video ${pos} / ${sorted.length} — ${who} — ${fmtMediaStamp(m.at)}`}
+              >
                 <img src={m.thumb ?? m.file ?? ''} alt="" loading="lazy" />
                 <span class="vplay" aria-hidden="true"><i>{@html icon('play')}</i></span>
               </button>
             {:else}
-              <button class="gbtn" onclick={() => open(m)} aria-label="開く / open">
+              <button
+                class="gbtn"
+                onclick={() => open(m)}
+                aria-label={`写真を開く / open photo ${pos} / ${sorted.length} — ${who} — ${fmtMediaStamp(m.at)}`}
+              >
                 <img src={m.thumb ?? m.file ?? ''} alt="" loading="lazy" />
               </button>
             {/if}

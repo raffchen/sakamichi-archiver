@@ -22,7 +22,7 @@ checks against the built bundle. No automated a11y tooling was in the repo
 |---|---|---|
 | High impact (H) | 7 | 8 |
 | Contrast (C) | 0 | 1 |
-| Medium (M) | 3 | 13 |
+| Medium (M) | 4 | 13 |
 | Low / polish (L) | 0 | 9 |
 
 Partially addressed so far: **H3** (only the arrow-key scoping landed; the
@@ -32,7 +32,7 @@ header gradient and login gate keep their official white text by choice),
 the row checkbox and the voice controls have designed focus styles; the rest
 still rely on UA defaults).
 
-**Next up:** M4 — vague or duplicated accessible names.
+**Next up:** M5 — `aria-label` on role-less elements is ignored.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
@@ -304,16 +304,27 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   exactly once; nav label is "Sections". Headers render unchanged: the
   Thread and Blog titles stay left, Home stays centred.
 
-### [ ] M4 — Vague or duplicated accessible names
+### [x] M4 — Vague or duplicated accessible names
 - **Where:** `Gallery.svelte` tiles ("開く / open", "play voice message"),
   `Message.svelte` ("open photo", "play video"), blog card images
   (`alt={b.name}` duplicates the adjacent visible name), `Lightbox.svelte`
   (all media `alt=""`).
-- **Problem:** gallery tiles are indistinguishable by name; duplicate alt
-  text repeats the name; media content has no textual fallback.
-- **Fix:** include type/date/member in tile names, make card avatars `alt=""`
-  (adjacent text names them), and give lightbox media at least a type/caption
-  fallback.
+- **Problem:** gallery tiles were indistinguishable by name; duplicate alt
+  text repeated the name; media content had no textual fallback.
+- **Done:** gallery tiles name the action, their position in the filtered
+  list, the member and the stamp (`open photo 3 / 58 — … — 9/26/2026 2:44`);
+  the voice rows add duration. Message photo/video buttons include the member
+  and message stamp, and the voice bubble's play/pause includes its stamp.
+  Avatars whose name is already adjacent text are `alt=""` (home cells, blog
+  cards, filter-sheet chips). The lightbox's current picture gets a type
+  fallback (`写真 / photo`, or `ブログ画像 / blog image` for blog images),
+  the `<video>`/`<audio>` get names, and neighbour stills stay decorative —
+  the live region announces the current item.
+- **Verified:** gallery 58/58 buttons labelled, 58 unique; voice rows name
+  position/stamp/duration; thread photo/video and voice buttons carry the
+  member+stamp; blog cards and home cells expose no duplicate image alt; the
+  lightbox's current image reads `写真 / photo` while neighbours are `alt=""`
+  and the status region still announces `1 / 49 · picture · date`.
 
 ### [ ] M5 — `aria-label` on role-less elements is ignored
 - **Where:** `<span class="rd-dot" aria-label="unread">` in `Blog.svelte`,
@@ -492,6 +503,10 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 - Count numerals and the selected site pill's label are deliberately white
   on the official fills (brand exception); don't "fix" them to dark without
   asking — non-count foregrounds use `--on-accent`.
+- Media buttons name the action and the item (M4): gallery tiles carry
+  type/position/member/stamp; avatars next to their visible name are
+  `alt=""`. Keep the lightbox's current-media fallback while neighbour
+  stills stay decorative (the live region names the slide).
 - News is a real external link (M2): `news` config holds a `{dy}` template
   filled in JST at click time — don't hard-code a month. Locked tabs stay
   focusable with `aria-disabled` plus a described reason.

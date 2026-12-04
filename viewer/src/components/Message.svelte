@@ -79,7 +79,11 @@
     {:else if m.type === 'picture'}
       <div class="bubble media">
         {#if m.file}
-          <button class="shot-btn" onclick={() => onOpenMedia(m)} aria-label="開く / open photo">
+          <button
+            class="shot-btn"
+            onclick={() => onOpenMedia(m)}
+            aria-label={`写真を開く / open photo — ${who} — ${fmtStamp(m.at)}`}
+          >
             <img class="shot" style={style} src={m.thumb ?? m.file} alt="" loading="lazy" />
           </button>
         {:else}
@@ -96,7 +100,11 @@
             {:else}
               <video class="poster" src={m.file} preload="metadata" muted playsinline></video>
             {/if}
-            <button class="play" onclick={() => onOpenMedia(m)} aria-label="play video">
+            <button
+              class="play"
+              onclick={() => onOpenMedia(m)}
+              aria-label={`動画を再生 / play video — ${who} — ${fmtStamp(m.at)}`}
+            >
               <i>{@html icon('play')}</i>
             </button>
             {#if m.silent}<span class="no-audio">🔇 This video has no audio</span>{/if}

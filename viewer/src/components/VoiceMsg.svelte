@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Msg } from '../lib/types'
-  import { fmtDur } from '../lib/format'
+  import { fmtDur, fmtStamp } from '../lib/format'
   import { icon } from '../lib/icons'
   import { claimMedia, releaseMedia } from '../lib/store.svelte'
   import { loadVolume, saveVolume, loadPosition, savePosition, clearPosition } from '../lib/mediaPersist'
@@ -73,7 +73,13 @@
 
 <div class="bubble media voice">
   <div class="vrow">
-    <button class="go" onclick={toggle} aria-label={playing ? 'pause' : 'play'}>
+    <button
+      class="go"
+      onclick={toggle}
+      aria-label={playing
+        ? `一時停止 / pause voice message — ${fmtStamp(m.at)}`
+        : `再生 / play voice message — ${fmtStamp(m.at)}`}
+    >
       {@html icon(playing ? 'pause' : 'play')}
     </button>
     <!-- draggable scrubber: two-way bound with the audio's currentTime,

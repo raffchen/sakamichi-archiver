@@ -511,7 +511,7 @@
         title={b.count ? '' : 'not archived yet'}
       >
         {#if b.thumb}
-          <img src={b.thumb} loading="lazy" alt={b.name} />
+          <img src={b.thumb} loading="lazy" alt="" />
         {:else}
           <div class="ph"></div>
         {/if}

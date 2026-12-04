@@ -160,7 +160,7 @@
 
 {#snippet cell(m: Member)}
   <button class="cell" onclick={() => openMember(m.slug)}>
-    <img class="ava" src={m.home ?? m.avatar ?? ''} alt={label(m)} loading="lazy" />
+    <img class="ava" src={m.home ?? m.avatar ?? ''} alt="" loading="lazy" />
     {#if unreadCount(m.slug, m.messages) > 0}
       <span class="pill">{unreadCount(m.slug, m.messages)}</span>
     {/if}

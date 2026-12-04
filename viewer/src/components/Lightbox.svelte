@@ -620,7 +620,7 @@
                 <img
                   bind:this={curImgEl}
                   src={s.it.file ?? s.it.thumb ?? ''}
-                  alt=""
+                  alt={lightbox.kind === 'blog' ? 'ブログ画像 / blog image' : '写真 / photo'}
                   draggable="false"
                   onload={noteImg}
                   class:zoomable={scale <= 1 && shrunk}
@@ -645,6 +645,7 @@
                   controls
                   autoplay
                   playsinline
+                  aria-label="動画 / video"
                   muted={s.it.silent}
                   bind:volume={lbVol}
                   onloadedmetadata={(e) => resume(e.currentTarget, s.it)}
@@ -667,6 +668,7 @@
                   bind:this={mediaEl}
                   class="lb-audio"
                   src={s.it.file ?? ''}
+                  aria-label="音声 / voice message"
                   controls
                   autoplay
                   bind:volume={lbVol}
@@ -687,7 +689,9 @@
                 ></audio>
               {/if}
             <!-- neighbours show a still instead of live media: a video sliding
-                 by must not autoplay, an audio clip has nothing to show -->
+                 by must not autoplay, an audio clip has nothing to show. They
+                 stay decorative (alt="") — the live region announces the
+                 current item. -->
             {:else if s.it.type === 'picture'}
               <img src={s.it.file ?? s.it.thumb ?? ''} alt="" />
             {:else if s.it.type === 'video'}
