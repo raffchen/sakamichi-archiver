@@ -469,7 +469,7 @@
               aria-expanded={open}
               onclick={() => toggleOpen(s, partial)}
             >
-              <span class="chev" class:closed={!open}>{@html icon('chevron-down')}</span>
+              <span class="chev" class:closed={!open}>{@html icon('chevron')}</span>
               <span class="lbl">{s.label}</span>
               <span class="cnt">{shown}/{matched.length}</span>
             </button>
