@@ -2673,8 +2673,15 @@ a.row-text,
   background-color: var(--accent);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5 10 17.5 19 7' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
+/* keyboard: reveal the checkbox when it takes focus. It is hidden at rest
+   (the row reads as a mail-list item); opacity alone left the tab stop and
+   its ring invisible to sighted keyboard users. Removing it from the tab
+   order instead would remove the only keyboard path into selection, so the
+   control stays focusable and shows itself. --ink clears 3:1 in every theme. */
 .blog-post-row .row-check:focus-visible {
-  outline: 2px solid var(--accent);
+  opacity: 1;
+  pointer-events: auto;
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 /* a selected row wears an accent ring and a faint accent wash */

@@ -20,7 +20,7 @@ checks against the built bundle. No automated a11y tooling was in the repo
 
 | Group | Done | Total |
 |---|---|---|
-| High impact (H) | 3 | 8 |
+| High impact (H) | 4 | 8 |
 | Contrast (C) | 0 | 1 |
 | Medium (M) | 0 | 13 |
 | Low / polish (L) | 0 | 9 |
@@ -28,10 +28,10 @@ checks against the built bundle. No automated a11y tooling was in the repo
 Partially addressed so far: **H3** (only the arrow-key scoping landed; the
 touch/zoom UI was tried and reverted), **M3** (the view's scroll plane is now
 `role="main"`) and **M9** (lightbox slide changes are announced), plus
-**L2** (the screen plane and the voice controls have designed focus styles;
-the rest still rely on UA defaults).
+**L2** (the screen plane, the row checkbox and the voice controls have
+designed focus styles; the rest still rely on UA defaults).
 
-**Next up:** H5 — invisible focusable row checkboxes.
+**Next up:** H6 — blog post images are pointer-only.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
@@ -115,14 +115,19 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   emulated (`blink-settings`): `.vol-wrap` visible, `.vol-pop` hidden, same
   escape works.
 
-### [ ] H5 — Focusable but invisible blog row checkboxes
-- **Where:** `app.css` `.blog-post-row .row-check`; used by `Blog.svelte`,
+### [x] H5 — Focusable but invisible blog row checkboxes
+- **Where:** `app.css` `.blog-post-row .row-check`; `Blog.svelte`,
   `BlogMember.svelte`.
-- **Problem:** `opacity:0; pointer-events:none` keeps the checkbox focusable:
-  25 invisible tab stops per page, and the `:focus-visible` ring is painted
-  at opacity 0 too.
-- **Fix:** `visibility:hidden` (or remove from tab order) until selection
-  mode/hover reveals them; keep the visible focus ring once shown.
+- **Problem:** `opacity:0; pointer-events:none` kept the checkbox focusable:
+  the tab stop and its `:focus-visible` ring both painted at opacity 0.
+- **Done:** the checkbox reveals itself on `:focus-visible` (opacity 1,
+  pointer-events back, 2 px `--ink` ring). It deliberately stays in the tab
+  order — these checkboxes are the only keyboard path into selection mode, so
+  removing them until hover/selmode would remove keyboard selection — but a
+  sighted keyboard user now sees each control as it takes focus.
+- **Verified:** real member list (25 rows): rest opacity 0; focus opacity 1,
+  solid 2 px `--ink` ring at 24×24; toggling shows the selection bar and
+  marks the row.
 
 ### [ ] H6 — Blog post images only open the lightbox via pointer
 - **Where:** `components/BlogPost.svelte` image-tap effect (`addEventListener`
@@ -320,8 +325,8 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   actions on touch.
 
 ### [~] L2 — Focus styling relies on UA defaults
-- **Where:** `app.css` — only `.row-check:focus-visible` and (new)
-  `.screen:focus-visible` are designed; everything else gets the browser ring,
+- **Where:** `app.css` — `.screen`, the row checkbox and the voice
+  slider/toggle have designed rings; everything else gets the browser ring,
   which is low-contrast over the gradient headers and the lightbox.
 - **Fix:** one global `:focus-visible` token (color, width, offset) applied to
   buttons/links/inputs, with an overlay-appropriate variant.
@@ -385,6 +390,8 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   `preventDefault`s keys it handles (keep it that way when reusing it).
 - Voice volume: the popover opens on focus as well as hover, and touch keeps
   only the speaker/mute escape (the level itself is the OS's job).
+- Row checkboxes stay keyboard focusable and reveal themselves on focus —
+  that tab stop is the keyboard path into selection, don't hide it.
 - `BlogPager` exposes `aria-current="page"` and disabled bounds.
 - Decorative visuals are hidden correctly: `.sb` scrollbar,
   `.bp-progress`, play/mute glyphs, `::before` accents.
