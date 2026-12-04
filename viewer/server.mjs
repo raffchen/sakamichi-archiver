@@ -1399,6 +1399,7 @@ const app = http.createServer(async (req, res) => {
       if (parts[1] !== 'thumbs' || parts[2] !== 'blog' || !parts[3] || !parts[4]) return next2()
       const stem = parts[4].replace(/\.jpg$/i, '')
       if (!stem || stem.includes('..')) return next2()
+      const face = stem.match(/^_(single|talk)(\.\d+)?$/)   // cache-busted face crop
       const fold = (w) => w.normalize('NFKC').replace(/\uFA11/g, '\u5D0E')
       for (const { root, site } of blogRoots(MEDIA)) {
         const dir = fs.existsSync(path.join(root, parts[3]))
@@ -1407,9 +1408,12 @@ const app = http.createServer(async (req, res) => {
         if (!dir) continue
         let hit = null
         try {
-          hit = stem === '_single'
-            ? /* the chip-face thumb: original lives under single/, not files/ */
-              fs.readdirSync(path.join(root, dir, 'single'))[0] ?? null
+          hit = face
+            ? /* the chip-face thumb: original lives under single/, not
+                 files/ — recover it whatever the cache-buster version */
+              fs.readdirSync(path.join(root, dir, 'single')).find((f) => !f.startsWith('_')) ?? null
+            : stem === '_single'
+              ? fs.readdirSync(path.join(root, dir, 'single'))[0] ?? null
             : fs
                 .readdirSync(path.join(root, dir, 'blog', 'files'))
                 .find((f) => f.slice(0, f.lastIndexOf('.')) === stem)
