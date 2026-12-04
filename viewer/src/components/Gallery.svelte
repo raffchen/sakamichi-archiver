@@ -82,7 +82,7 @@
   <button class="ic back" aria-label="back" onclick={() => (ui.view = 'thread')}>
     <i class="fa-solid fa-chevron-left"></i>
   </button>
-  <span class="title-left">{who} — Media</span>
+  <h1 class="title-left">{who} — Media</h1>
   <button class="ic" aria-label="open thread" title="thread" onclick={() => openMember(member.slug)}>
     <i class="fa-solid fa-comment-dots"></i>
   </button>
@@ -103,7 +103,7 @@
 </div>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div class="screen" role="main" tabindex="0" use:screenFocus bind:this={screenEl}>
+<div id="main" class="screen" role="main" tabindex="0" use:screenFocus bind:this={screenEl}>
   <div class="col">
     <Scrollbar />
   {#if !sorted.length}

@@ -432,7 +432,23 @@
   /* blogHash lives in lib/blog-hash.ts — it serializes exactly the fields
      of ui that name the blog screen (site/member/post/sort/page), so it's
      unit-testable against parseBlogHash; ui passes structurally. */
+
+  /* M3: first tab stop jumps straight to the view's scroll plane. The plane
+     is already role=main tabindex=0 (H1); focusing it also lets arrows/Page
+     keys scroll immediately. */
+  function skipToContent() {
+    document.getElementById('main')?.focus()
+  }
 </script>
+
+<a
+  class="skip-link"
+  href="#main"
+  onclick={(e) => {
+    e.preventDefault()
+    skipToContent()
+  }}
+>本文へスキップ / skip to content</a>
 
 <div
   class="phone {ui.site === 'sakurazaka46'
@@ -457,7 +473,7 @@
     <Blog {archive} />
   {:else}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <div class="screen" role="main" tabindex="0" use:screenFocus>
+    <div id="main" class="screen" role="main" tabindex="0" use:screenFocus>
       <div class="col">
         <div class="muted-note">メンバーが見つかりません / member not found</div>
       </div>

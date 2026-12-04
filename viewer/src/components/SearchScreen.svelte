@@ -158,7 +158,7 @@
   <button class="ic back" aria-label="back" onclick={goBack}>
     <i class="fa-solid fa-chevron-left"></i>
   </button>
-  <span class="title-left">{blogCorpus ? 'Blog search' : 'Search'}</span>
+  <h1 class="title-left">{blogCorpus ? 'Blog search' : 'Search'}</h1>
   <span class="sp"></span>
 </header>
 
@@ -179,7 +179,7 @@
 </div>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div class="screen" role="main" tabindex="0" use:screenFocus>
+<div id="main" class="screen" role="main" tabindex="0" use:screenFocus>
   <div class="col">
     <Scrollbar />
   {#if !q}
@@ -202,7 +202,7 @@
       </p>
 
       {#if results.exact.length}
-        <p class="section-label">完全一致 / exact matches</p>
+        <h2 class="section-label">完全一致 / exact matches</h2>
         {#each results.exact as h (`${h.type}-${h.key ?? h.slug}-${h.id}`)}
           {@render hitCard(h)}
         {/each}
@@ -213,7 +213,7 @@
       {#if results.related.length}
         {@const relBlog = results.related.filter((h) => h.type === 'blog')}
         {@const relMsg = results.related.filter((h) => h.type === 'message')}
-        <p class="section-label">おすすめ / related</p>
+        <h2 class="section-label">おすすめ / related</h2>
         {#if relBlog.length}
           <p class="sub-label">ブログ / blog posts</p>
           {#each relBlog as h (`${h.type}-${h.key ?? h.slug}-${h.id}`)}

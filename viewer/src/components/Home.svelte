@@ -119,7 +119,7 @@
 </div>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div class="screen" role="main" tabindex="0" use:screenFocus>
+<div id="main" class="screen" role="main" tabindex="0" use:screenFocus>
   <div class="col">
     <Scrollbar />
   {#if !members.length}

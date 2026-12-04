@@ -22,18 +22,17 @@ checks against the built bundle. No automated a11y tooling was in the repo
 |---|---|---|
 | High impact (H) | 7 | 8 |
 | Contrast (C) | 0 | 1 |
-| Medium (M) | 2 | 13 |
+| Medium (M) | 3 | 13 |
 | Low / polish (L) | 0 | 9 |
 
 Partially addressed so far: **H3** (only the arrow-key scoping landed; the
 touch/zoom UI was tried and reverted), **C1** (the fill/ink split landed; the
 header gradient and login gate keep their official white text by choice),
-**M3** (the view's scroll plane is now `role="main"`) and **M9** (lightbox
-slide changes are announced), plus **L2** (the screen plane, the row checkbox
-and the voice controls have designed focus styles; the rest still rely on UA
-defaults).
+**M9** (lightbox slide changes are announced), plus **L2** (the screen plane,
+the row checkbox and the voice controls have designed focus styles; the rest
+still rely on UA defaults).
 
-**Next up:** M3 (remainder) — no skip link; the tab-bar nav is unlabeled and deep screens still use spans for headings.
+**Next up:** M4 — vague or duplicated accessible names.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
@@ -285,14 +284,25 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   blog, news and official URL), so the local check covers the focusable
   branch via the markup only.
 
-### [~] M3 — No skip link; landmark and heading semantics are thin
+### [x] M3 — No skip link; landmark and heading semantics are thin
 - **Where:** `App.svelte` + all screens. **Partially fixed by H1:** each view's
-  scroll plane is now `role="main"`.
-- **Open:** no skip-to-content link; `<nav class="tabs">` is unlabeled;
-  deep screens use `<span class="title-left">` instead of `<h1>` (Thread,
-  Gallery, Search), so heading navigation is broken there.
-- **Fix:** skip link, `aria-label` on the tab bar nav, real `h1` per screen
-  (or a consistent heading structure), verify heading order.
+  scroll plane is now `role="main"` with `id="main"`.
+- **Problem:** there was no skip-to-content link; `<nav class="tabs">` was
+  unlabeled; deep screens used `<span class="title-left">` instead of `<h1>`
+  (Blog directory, Thread, Gallery, Search), so heading navigation skipped
+  the screen title.
+- **Done:** a first-tab-stop skip link (bilingual, off-screen until focused)
+  focuses the active scroll plane, so arrows/Page keys work immediately. The
+  bottom nav is labelled "Sections". The four span titles are now `h1`s; Home,
+  BlogMember and BlogPost already had one, giving exactly one `h1` per view.
+  Search's "exact matches / related" group labels are `h2`s under it. CSS:
+  `.head .title-left` gained `margin-left: 0`, since `.head h1`'s
+  `margin: 0 auto` would otherwise centre the left-aligned titles.
+- **Verified:** first Tab lands on the skip link (top -66px → 8px on focus);
+  Enter focuses `#main`; every view has one `h1` with the expected text
+  (Talk / Blogs / member name / Search / "member — Media"); `#main` appears
+  exactly once; nav label is "Sections". Headers render unchanged: the
+  Thread and Blog titles stay left, Home stays centred.
 
 ### [ ] M4 — Vague or duplicated accessible names
 - **Where:** `Gallery.svelte` tiles ("開く / open", "play voice message"),
@@ -485,6 +495,9 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 - News is a real external link (M2): `news` config holds a `{dy}` template
   filled in JST at click time — don't hard-code a month. Locked tabs stay
   focusable with `aria-disabled` plus a described reason.
+- Every view has one `h1` in its header (M3), and the first Tab stop is the
+  skip link. The left-aligned header titles depend on `.head .title-left`'s
+  `margin-left:0` — `.head h1` centres with `margin: 0 auto`.
 - `BlogPager` exposes `aria-current="page"` and disabled bounds; the bottom
   tabs (M1) do the same plus a shape marker, and site/filter/media toggles
   expose `aria-pressed` — keep state out of colour-only styling.

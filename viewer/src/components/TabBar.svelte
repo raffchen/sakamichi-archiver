@@ -40,7 +40,7 @@
   ])
 </script>
 
-<nav class="tabs">
+<nav class="tabs" aria-label="Sections">
   {#each tabs as t (t.id)}
     <button
       class:on={(t.id === 'talk' && onTalk()) || (t.id === 'blog' && onBlog())}

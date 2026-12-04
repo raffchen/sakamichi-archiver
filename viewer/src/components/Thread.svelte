@@ -115,7 +115,7 @@
   <button class="ic back" aria-label="back" onclick={() => (ui.view = 'home')}>
     <i class="fa-solid fa-chevron-left"></i>
   </button>
-  <span class="title-left">{who}</span>
+  <h1 class="title-left">{who}</h1>
   <button
     class="ic"
     title="search this member’s messages"
@@ -144,7 +144,7 @@
 </header>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div class="screen" role="main" tabindex="0" use:screenFocus bind:this={el} onscroll={onScroll}>
+<div id="main" class="screen" role="main" tabindex="0" use:screenFocus bind:this={el} onscroll={onScroll}>
   <div class="col">
     <Scrollbar />
     <div class="thread">
