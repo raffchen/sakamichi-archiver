@@ -5,19 +5,22 @@
    "name": "乃木坂46",
    "roman": "Nogizaka46",
    "origin": "https://message.nogizaka46.com",
-   "official": "https://www.nogizaka46.com/"
+   "official": "https://www.nogizaka46.com/",
+   "news": "https://www.nogizaka46.com/s/n46/news/list?ima=0000&dy={dy}"
   },
   "sakurazaka46": {
    "name": "櫻坂46",
    "roman": "Sakurazaka46",
    "origin": "https://message.sakurazaka46.com",
-   "official": "https://www.sakurazaka46.com/"
+   "official": "https://www.sakurazaka46.com/",
+   "news": "https://sakurazaka46.com/s/s46/news/list?ima=0000&dy={dy}"
   },
   "hinatazaka46": {
    "name": "日向坂46",
    "roman": "Hinatazaka46",
    "origin": "https://www.hinatazaka46.com",
-   "official": "https://www.hinatazaka46.com/"
+   "official": "https://www.hinatazaka46.com/",
+   "news": "https://www.hinatazaka46.com/s/official/news/list?ima=0000&dy={dy}"
   }
  },
  "members": {

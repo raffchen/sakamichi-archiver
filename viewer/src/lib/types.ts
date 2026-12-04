@@ -48,6 +48,7 @@ export interface Site {
   roman: string
   origin?: string
   official?: string // the group's own website (the Official tab's link)
+  news?: string // official news list, with a {dy}=yyyyMM (JST) placeholder
 }
 
 export interface BlogMemberInfo {

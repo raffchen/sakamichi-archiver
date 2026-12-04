@@ -1459,7 +1459,6 @@ img {
 .tabs button.locked {
   opacity: 0.62;
   cursor: default;
-  pointer-events: none;
 }
 
 /* ---------- info sheet ---------- */

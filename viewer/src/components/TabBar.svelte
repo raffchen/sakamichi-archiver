@@ -3,6 +3,7 @@
   import { goHome, openBlogTab, info, ui } from '../lib/store.svelte'
   import { auth } from '../lib/auth.svelte'
   import { icon } from '../lib/icons'
+  import { fillNewsMonth } from '../lib/news'
 
   let { archive }: { archive: Archive } = $props()
 
@@ -13,6 +14,9 @@
   /* the Official tab opens the group's own website (archive.config.json);
      sites without an official URL keep the tab locked */
   const officialUrl = $derived(archive.sites[ui.site]?.official ?? null)
+  /* the news list is a real external page (month-scoped, JST); config stores
+     the `{dy}` template, the click fills it so an open tab doesn't go stale */
+  const newsTpl = $derived(archive.sites[ui.site]?.news ?? null)
 
   const onTalk = () =>
     ui.view === 'home' ||
@@ -29,9 +33,9 @@
 
   const tabs = $derived([
     { id: 'talk', label: 'Talk', ic: 'talk', locked: false },
-    { id: 'blog', label: 'Blog', ic: 'blog', locked: !hasBlogs },
-    { id: 'news', label: 'News', ic: 'news', locked: true },
-    { id: 'official', label: 'Official', ic: isSaka ? 'official-saka' : isHinata ? 'official-hinata' : 'official', locked: !officialUrl, url: officialUrl ?? undefined },
+    { id: 'blog', label: 'Blog', ic: 'blog', locked: !hasBlogs, lockedTitle: 'no blog archive for this site' },
+    { id: 'news', label: 'News', ic: 'news', locked: !newsTpl, url: newsTpl ? fillNewsMonth(newsTpl) : undefined, lockedTitle: 'no official news link for this site' },
+    { id: 'official', label: 'Official', ic: isSaka ? 'official-saka' : isHinata ? 'official-hinata' : 'official', locked: !officialUrl, url: officialUrl ?? undefined, lockedTitle: 'no official site for this group' },
     { id: 'info', label: 'Info', ic: 'info', locked: infoLocked, lockedTitle: 'login to view the talk archive' },
   ])
 </script>
@@ -42,13 +46,16 @@
       class:on={(t.id === 'talk' && onTalk()) || (t.id === 'blog' && onBlog())}
       aria-current={(t.id === 'talk' && onTalk()) || (t.id === 'blog' && onBlog()) ? 'page' : undefined}
       class:locked={t.locked}
-      disabled={t.locked}
+      aria-disabled={t.locked || undefined}
+      aria-describedby={t.locked ? `tab-locked-${t.id}` : undefined}
       title={t.url ?? (t.locked ? (t.lockedTitle ?? 'not part of the archive') : '')}
       onclick={() => {
+        if (t.locked) return
         if (t.id === 'talk') goHome()
         else if (t.id === 'blog') openBlogTab()
+        else if (t.id === 'news' && newsTpl) window.open(fillNewsMonth(newsTpl), '_blank', 'noopener')
         else if (t.url) window.open(t.url, '_blank', 'noopener') // external site, archive stays put
-        else if (!t.locked) info.open = true
+        else info.open = true
       }}
     >
       {@html icon(t.ic)}
@@ -56,3 +63,11 @@
     </button>
   {/each}
 </nav>
+<!-- reasons for the unavailable tabs; referenced by aria-describedby so a
+     focusable aria-disabled tab still explains itself without joining its
+     accessible name -->
+<div class="sr-only">
+  {#each tabs.filter((t) => t.locked) as t (t.id)}
+    <span id="tab-locked-{t.id}">{t.lockedTitle ?? 'not part of the archive'}</span>
+  {/each}
+</div>

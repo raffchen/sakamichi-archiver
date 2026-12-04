@@ -22,7 +22,7 @@ checks against the built bundle. No automated a11y tooling was in the repo
 |---|---|---|
 | High impact (H) | 7 | 8 |
 | Contrast (C) | 0 | 1 |
-| Medium (M) | 1 | 13 |
+| Medium (M) | 2 | 13 |
 | Low / polish (L) | 0 | 9 |
 
 Partially addressed so far: **H3** (only the arrow-key scoping landed; the
@@ -33,7 +33,7 @@ slide changes are announced), plus **L2** (the screen plane, the row checkbox
 and the voice controls have designed focus styles; the rest still rely on UA
 defaults).
 
-**Next up:** M2 — locked tabs are unexplained and unreachable.
+**Next up:** M3 (remainder) — no skip link; the tab-bar nav is unlabeled and deep screens still use spans for headings.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
@@ -260,15 +260,30 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   that row `aria-pressed="true"`; the filter sheet's `Hide graduates` flips
   `false → true` and hides the targets. No visual regressions in the tab bar.
 
-### [ ] M2 — Locked tabs are unexplained and unreachable
+### [x] M2 — Locked tabs are unexplained and unreachable
 - **Where:** `TabBar.svelte` + `app.css` `.tabs button.locked`.
 - **Problem:** `disabled` plus `pointer-events:none`: the `title` explanation
-  can't be hovered and disabled buttons are skipped by keyboard/AT. "News" is
-  permanently dead; "Info" only explains "login to view the talk archive"
-  via title.
-- **Fix:** keep the tab focusable with `aria-disabled`, announce the reason
-  (visible or `aria-describedby`), and drop the permanently dead entry or
-  replace it with something real.
+  couldn't be hovered and disabled buttons were skipped by keyboard/AT.
+  "News" was permanently dead; "Info" only explained "login to view the talk
+  archive" via title.
+- **Done:** News is real — it opens the group's official news list for the
+  current month (`dy=yyyyMM` in **JST**, filled at click time) in a new tab.
+  Per-site URL templates live in `archive.config.json` (`news`). The `ima`
+  parameter is a cache/version tag the news route ignores: `0000`, `5330` and
+  an absent value return the same page and headers (the pages stamp their own
+  fixed value on their links), so all three sites use `ima=0000`. The tabs
+  that remain locked are focusable buttons with `aria-disabled`, their
+  `title` tooltip, and an `aria-describedby` pointing at a visually hidden
+  reason ("no blog archive…", "no official news link…", "no official site…",
+  "login to view the talk archive"); clicking is a no-op and
+  `pointer-events:none` is gone. Config with no `news`/`official` link simply
+  leaves that tab locked.
+- **Verified:** `lib/news.test.ts` pins the JST month boundary (15:00Z =
+  Tokyo midnight) and zero-padding; in the built app all three sites' News
+  button opens the right URL with `dy` = the current JST month and is not
+  disabled. Locked tabs don't occur in the current config (every site has a
+  blog, news and official URL), so the local check covers the focusable
+  branch via the markup only.
 
 ### [~] M3 — No skip link; landmark and heading semantics are thin
 - **Where:** `App.svelte` + all screens. **Partially fixed by H1:** each view's
@@ -467,6 +482,9 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 - Count numerals and the selected site pill's label are deliberately white
   on the official fills (brand exception); don't "fix" them to dark without
   asking — non-count foregrounds use `--on-accent`.
+- News is a real external link (M2): `news` config holds a `{dy}` template
+  filled in JST at click time — don't hard-code a month. Locked tabs stay
+  focusable with `aria-disabled` plus a described reason.
 - `BlogPager` exposes `aria-current="page"` and disabled bounds; the bottom
   tabs (M1) do the same plus a shape marker, and site/filter/media toggles
   expose `aria-pressed` — keep state out of colour-only styling.
