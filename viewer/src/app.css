@@ -573,6 +573,40 @@ img {
   text-align: center;
   line-height: 1.7;
 }
+/* Talk home session row — logout lives here because the talk side is the
+   only gated surface; quiet text button with a 44px target */
+.session {
+  margin: -14px 16px 20px;
+  text-align: center;
+}
+.logout {
+  min-height: 44px;
+  padding: 8px 12px;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.logout:hover {
+  color: var(--ink);
+}
+.logout:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.logout:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.logout-err {
+  display: block;
+  margin-top: 6px;
+  color: var(--accent-ink);
+  font-size: 12.5px;
+}
 
 /* ---------- search */
 .searchbar {
@@ -1492,22 +1526,6 @@ img {
   background: rgba(0, 0, 0, 0.4);
   display: grid;
   place-items: end center;
-}
-/* the login gate must not trap a passwordless visitor: while it is up, the
-   tab bar paints above every sheet (and stays clickable), and sheets anchor
-   their cards to the bar's top edge. Other states (info sheet alone) keep
-   the old fullscreen-modal behavior — the bar dims under them. */
-body:has(.sheet.login) .tabs {
-  position: relative;
-  z-index: 56;
-}
-body:has(.sheet.login) .sheet {
-  /* the sheet lives OUTSIDE the zoomed .phone, so its px are real, while the
-     bar inside the phone renders at ~54.7px × --app-zoom — multiply so the
-     card's bottom edge tracks the bar's top edge at every zoom level. 54
-     (a hair under the bar's height) tucks the card's bottom edge behind the
-     bar, which paints on top — flush anchor, no gap, nothing hidden. */
-  padding-bottom: calc(54px * var(--app-zoom) + env(safe-area-inset-bottom));
 }
 .sheet .card {
   /* zoomed to match the .phone frame; divide viewport units so the

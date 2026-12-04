@@ -1,0 +1,86 @@
+/* Shared modal-dialog behaviour for the info sheet and login gate:
+   focus moves inside on mount, Tab/Shift+Tab wrap between the focusable
+   controls, Esc runs onClose, and focus returns to the opener on unmount.
+   The background is made inert by App.svelte (the lightbox does the same).
+   The blog filter sheet stays on its own equivalent trap because it lives
+   inside .phone (the inert target), not beside it. */
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+export type DialogOptions = {
+  onClose?: () => void
+  /* self = the dialog container (it needs tabindex="-1"/"0")
+     first = the first control; none = leave focus to the component */
+  focus?: 'self' | 'first' | 'none'
+}
+
+export function dialog(
+  node: HTMLElement,
+  opts: DialogOptions = {},
+): { update: (next: DialogOptions) => void; destroy: () => void } {
+  const previous = document.activeElement as HTMLElement | null
+  let options = opts
+
+  const focusables = () =>
+    Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+      (el) => !el.hidden && el.offsetParent !== null,
+    )
+
+  const focusInitial = () => {
+    if (options.focus === 'none') return
+    if (options.focus === 'first') {
+      ;(focusables()[0] ?? node).focus({ preventScroll: true })
+      return
+    }
+    if (node.hasAttribute('tabindex')) node.focus({ preventScroll: true })
+    else (focusables()[0] ?? node).focus({ preventScroll: true })
+  }
+  const t = setTimeout(focusInitial, 0)
+
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      e.stopPropagation()
+      options.onClose?.()
+      return
+    }
+    if (e.key !== 'Tab') return
+    const items = focusables()
+    if (!items.length) {
+      e.preventDefault()
+      node.focus({ preventScroll: true })
+      return
+    }
+    const first = items[0]
+    const last = items[items.length - 1]
+    const active = document.activeElement
+    if (!node.contains(active)) {
+      e.preventDefault()
+      first.focus({ preventScroll: true })
+    } else if (e.shiftKey && (active === first || active === node)) {
+      e.preventDefault()
+      last.focus({ preventScroll: true })
+    } else if (!e.shiftKey && active === last) {
+      e.preventDefault()
+      first.focus({ preventScroll: true })
+    }
+  }
+  node.addEventListener('keydown', onKey)
+
+  return {
+    update(next) {
+      options = next
+    },
+    destroy() {
+      clearTimeout(t)
+      node.removeEventListener('keydown', onKey)
+      /* defer one task: the app's inert effect removes the background's
+         inert attribute after this unmount, and focusing while it is still
+         inert is a no-op (the opener is usually the Info tab inside .phone) */
+      setTimeout(() => {
+        if (previous?.isConnected) previous.focus({ preventScroll: true })
+      }, 0)
+    },
+  }
+}

@@ -54,6 +54,9 @@
     ui.view === 'search' && (ui.searchScope === 'blog' || ui.searchScope === 'blog-member'),
   )
   const talkView = $derived(!(ui.view === 'blog' || publicBlogSearch))
+  const loginOpen = $derived(
+    auth.open || (auth.checked && auth.required && !auth.authed && talkView),
+  )
 
   /* Clear the shared search query when the visible search context changes, so
      a search in one scope doesn't linger in another (blog tab → talk tab, a
@@ -104,21 +107,32 @@
     document.title = `${who} — 坂道 Message アーカイブ`
   })
 
-  /* the media viewer is a modal: while it is open the whole app behind it
-     (headers, tab bar, thread/blog) is inert — nothing can be clicked, tabbed
-     to or read behind the dialog. On close the attribute goes and focus
-     returns to the opener (the media button) or, when that is gone, to the
-     view's scroll plane. Living here, not in Lightbox, keeps the cleanup off
-     the component's fade-out: focus returns at close time, not 130 ms later
-     when the outro happens to finish. */
+  /* every overlay dialog (media viewer, info sheet, login gate) makes the
+     app behind it inert — nothing can be clicked, tabbed to or read behind
+     it. The dialogs themselves live OUTSIDE .phone (the blog filter sheet is
+     inside it and has its own trap/backdrop). */
+  $effect(() => {
+    const behind = document.querySelector<HTMLElement>('.phone')
+    if (!behind) return
+    /* the skip link sits outside .phone (first in the document) — inert it
+       too, or a screen reader could jump into the background while a dialog
+       is up */
+    const skip = document.querySelector<HTMLElement>('.skip-link')
+    if (lightbox.open || info.open || loginOpen) {
+      behind.setAttribute('inert', '')
+      skip?.setAttribute('inert', '')
+    } else {
+      behind.removeAttribute('inert')
+      skip?.removeAttribute('inert')
+    }
+  })
+
+  /* the media viewer's own focus restore stays separate: it runs at close
+     time, not when the fade-out ends. Living here, not in Lightbox, keeps the
+     cleanup off the component's outro. */
   $effect(() => {
     if (!lightbox.open) return
-    const behind = document.querySelector<HTMLElement>('.phone')
-    behind?.setAttribute('inert', '')
-    return () => {
-      behind?.removeAttribute('inert')
-      restoreLightboxFocus()
-    }
+    return () => restoreLightboxFocus()
   })
 
   /* hash <-> state: Back, reload and deep links all work. The URL names the
@@ -491,8 +505,9 @@
      blog-archive stats, every talk view the message one -->
   <InfoSheet {archive} blog={!talkView} talkView onclose={() => (info.open = false)} />
 {/if}
-{#if auth.open || (auth.checked && auth.required && !auth.authed && talkView)}
-  <!-- login gate: the Blog tab stays public; any talk view asks for the
-       password (a 401 from a gated fetch opens it explicitly too) -->
+{#if loginOpen}
+  <!-- login gate: modal; the public blog is reachable from the card's visible
+       exit button. Any talk view asks for the password (a 401 from a gated
+       fetch opens it explicitly too). -->
   <Login />
 {/if}

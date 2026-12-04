@@ -34,6 +34,19 @@ export function requireLogin() {
 /** POST the password. A success reloads the page: the anon-slimmed index is
     replaced by the full one and every <img>/<video> (which can't retry a
     401 themselves) starts fresh with the session cookie in place. */
+/* Clear the session cookie and reload so the anon index replaces the full
+   one. Returns false (the session is untouched) on a network/server error. */
+export async function logout(): Promise<boolean> {
+  try {
+    const r = await fetch('/api/logout', { method: 'POST' })
+    if (!r.ok) return false
+    location.reload()
+    return true
+  } catch {
+    return false
+  }
+}
+
 export async function login(password: string): Promise<boolean> {
   auth.busy = true
   auth.error = ''

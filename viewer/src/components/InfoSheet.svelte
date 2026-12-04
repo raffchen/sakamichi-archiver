@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Archive } from '../lib/types'
-  import { keynav } from '../lib/actions'
+  import { dialog } from '../lib/dialog'
   import {
     fmtDateTime,
     fmtBlogStamp,
@@ -146,7 +146,6 @@
   role="presentation"
   transition:fade={{ duration: 120 }}
   onclick={onclose}
-  use:keynav={{ onEsc: onclose }}
 >
   <div
     class="card"
@@ -156,6 +155,7 @@
     tabindex="0"
     transition:slide={{ duration: 200 }}
     onclick={(e) => e.stopPropagation()}
+    use:dialog={{ onClose: onclose }}
   >
     {#if blog && panel}
       <h2>アーカイブ / blog archive</h2>

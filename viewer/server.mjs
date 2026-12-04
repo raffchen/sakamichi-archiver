@@ -818,7 +818,9 @@ const app = http.createServer(async (req, res) => {
   }
 
   if (p === '/api/logout' && req.method === 'POST') {
-    res.setHeader('Set-Cookie', `${AUTH_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`)
+    // match the login cookie's Secure attribute when the client came over TLS
+    const secure = String(req.headers['x-forwarded-proto'] || '').includes('https') ? '; Secure' : ''
+    res.setHeader('Set-Cookie', `${AUTH_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`)
     return sendJson(res, 200, { ok: true })
   }
 

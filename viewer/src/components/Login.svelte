@@ -1,6 +1,7 @@
 <script lang="ts">
   import { auth, login } from '../lib/auth.svelte'
-  import { keynav } from '../lib/actions'
+  import { dialog } from '../lib/dialog'
+  import { openBlog } from '../lib/store.svelte'
   import { icon } from '../lib/icons'
   import { fade, slide } from 'svelte/transition'
 
@@ -13,6 +14,13 @@
   $effect(() => {
     input?.focus()
   })
+  /* the gate is modal; the public blog is the one place a passwordless
+     visitor can go, so that is the visible exit (and Esc) */
+  function browseBlog() {
+    auth.open = false
+    auth.error = ''
+    openBlog()
+  }
 </script>
 
 <!-- same sheet/card language as the info sheet; Esc dismisses — the gate
@@ -28,24 +36,28 @@
     class="card"
     role="dialog"
     aria-modal="true"
-    aria-label="login"
+    aria-labelledby="login-title"
     tabindex="0"
     out:slide={{ duration: 200 }}
-    use:keynav={{ onEsc: () => (auth.open = false) }}
+    use:dialog={{ onClose: browseBlog, focus: 'none' }}
   >
     <span class="lock" aria-hidden="true">{@html icon('lock')}</span>
-    <h2>ログイン / login</h2>
+    <h2 id="login-title">ログイン / login</h2>
     <p class="note">
       Talk アーカイブの閲覧にはログインが必要です<br />
       the Talk archive requires a login — the Blog tab is public
     </p>
     <form onsubmit={(e) => { e.preventDefault(); submit() }}>
+      <label class="sr-only" for="login-pw">パスワード / password</label>
       <input
+        id="login-pw"
         bind:this={input}
         bind:value={pw}
         type="password"
         autocomplete="current-password"
         placeholder="password"
+        aria-describedby={auth.error ? 'login-err' : undefined}
+        aria-invalid={auth.error ? 'true' : undefined}
         disabled={auth.busy}
       />
       <button type="submit" disabled={auth.busy || !pw}>
@@ -53,8 +65,11 @@
       </button>
     </form>
     {#if auth.error}
-      <p class="err">{auth.error}</p>
+      <p class="err" id="login-err" role="alert">{auth.error}</p>
     {/if}
+    <button type="button" class="browse" onclick={browseBlog}>
+      ブログを見る / browse the blog
+    </button>
   </div>
 </div>
 
@@ -119,6 +134,28 @@
     color: #fff;
     font-size: 13px;
     margin: 10px 0 0;
+  }
+  /* the visible way out for a passwordless visitor: the public blog */
+  .browse {
+    align-self: flex-start;
+    min-height: 44px;
+    margin-top: 6px;
+    padding: 8px 0;
+    background: none;
+    border: 0;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .browse:hover {
+    opacity: 0.85;
+  }
+  .browse:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+    border-radius: 3px;
   }
   /* beat the global .sheet .note (muted gray reads badly on the gradient) */
   .sheet.login .note {

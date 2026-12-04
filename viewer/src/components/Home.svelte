@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import type { Archive, Member } from '../lib/types'
   import { openMember, toggleTheme, ui, unreadCount } from '../lib/store.svelte'
+  import { auth, logout } from '../lib/auth.svelte'
   import { icon } from '../lib/icons'
   import { daysAgo, fmtFull } from '../lib/format'
   import { disp } from '../lib/display'
@@ -70,6 +71,18 @@
     archive.members
       .filter((m) => (m.site ?? 'nogizaka46') === k)
       .reduce((n, m) => n + unreadCount(m.slug, m.messages), 0)
+
+  let logoutBusy = $state(false)
+  let logoutErr = $state('')
+  async function doLogout() {
+    if (logoutBusy) return
+    logoutBusy = true
+    logoutErr = ''
+    if (!(await logout())) {
+      logoutErr = 'ログアウトできませんでした / could not log out'
+      logoutBusy = false
+    }
+  }
 
   /* typing is the gesture that opens the search screen (focus-nav pulled the
      field out from under Tab); the IME guards live in lib/searchField.ts */
@@ -152,9 +165,16 @@
   <p class="muted-note">
     {site.name}：{siteTotals(ui.site).messages} messages · {siteTotals(ui.site).media} media<br />
     {archive.totals.messages} messages · {archive.totals.media} media total<br />
-    sync: {fmtFull(lastChecked ?? archive.generated_at)}<br />
-    tap a member to open the thread
+    sync: {fmtFull(lastChecked ?? archive.generated_at)}
   </p>
+  {#if auth.required && auth.authed}
+    <p class="session">
+      <button class="logout" disabled={logoutBusy} aria-busy={logoutBusy} onclick={doLogout}>
+        ログアウト / log out
+      </button>
+      {#if logoutErr}<span class="logout-err" role="alert">{logoutErr}</span>{/if}
+    </p>
+  {/if}
   </div>
 </div>
 

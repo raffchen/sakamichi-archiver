@@ -22,7 +22,7 @@ checks against the built bundle. No automated a11y tooling was in the repo
 |---|---|---|
 | High impact (H) | 7 | 8 |
 | Contrast (C) | 0 | 1 |
-| Medium (M) | 7 | 13 |
+| Medium (M) | 8 | 13 |
 | Low / polish (L) | 0 | 9 |
 
 Partially addressed so far: **H3** (only the arrow-key scoping landed; the
@@ -32,7 +32,7 @@ header gradient and login gate keep their official white text by choice),
 the row checkbox and the voice controls have designed focus styles; the rest
 still rely on UA defaults).
 
-**Next up:** M8 — dialog behaviour is inconsistent; login has no exit path.
+**Next up:** M9 (remainder) — status changes are still silent outside the lightbox.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
@@ -381,16 +381,34 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   `role="group" aria-label="message actions"` with `aria-controls`; a grep
   finds no `role="menu"`/`menuitem` left.
 
-### [ ] M8 — Dialog behaviour is inconsistent; login has no exit path
+### [x] M8 — Dialog behaviour is inconsistent; login has no exit path
 - **Where:** `InfoSheet.svelte`, `Login.svelte`, `BlogFilterSheet.svelte`.
-- **Problem:** `InfoSheet` and `Login` declare `aria-modal="true"` but don't
-  trap focus (`BlogFilterSheet` does). `Login` deliberately leaves the tab bar
-  clickable behind the modal — contradictory. The login password field is
-  labelled by placeholder only, the error is a plain `<p>` (not announced),
-  there is no visible dismiss control, and there is no logout anywhere.
-- **Fix:** one shared dialog primitive (focus in, trap, restore, inert
-  background), `role="alert"`/`aria-describedby` for the error, a visible
-  close, and a logout action.
+- **Problem:** `InfoSheet` and `Login` declared `aria-modal="true"` but didn't
+  trap focus (`BlogFilterSheet` did). `Login` deliberately left the tab bar
+  clickable behind the modal — contradictory. The login password field was
+  labelled by placeholder only, the error was a plain `<p>` (not announced),
+  there was no visible dismiss control, and there was no logout anywhere.
+- **Done:** `lib/dialog.ts` is the shared action (initial focus, Tab wrap,
+  Esc → onClose, opener focus restored on unmount). InfoSheet and Login use
+  it; BlogFilterSheet keeps its equivalent trap because it lives inside
+  `.phone` (the inert target). App marks `.phone` (and the outside skip link)
+  inert for the lightbox, info sheet and login gate, and the old CSS that
+  lifted the tab bar above the login sheet is gone. Login gained an
+  `aria-labelledby` title, a real (visually hidden) password label,
+  `role="alert"` + `aria-describedby` + `aria-invalid` on its error, and a
+  visible **"ブログを見る / browse the blog"** exit (Esc does the same) — the
+  modal's only escape is the public side. Logout uses the existing
+  `POST /api/logout` (Secure flag now matches login when on TLS) through a
+  `logout()` helper; the **Talk home footer** shows a busy-aware
+  `ログアウト / log out` button only when the gate is on and passed, with an
+  alert on failure. The "tap a member to open the thread" hint is gone.
+- **Verified (local server, `VIEWER_PASSWORD=test`):** the login gate makes
+  `.phone` inert, traps Tab between the input and the blog exit, focuses the
+  password field, and shows the wrong-password error with `role=alert`,
+  `aria-describedby` and `aria-invalid`. Correct login lands on Home with the
+  footer logout button (no tap hint); logout clears the cookie and the gate
+  returns with `/api/auth` `authed:false`. The info sheet is inert/trapped and
+  restores focus on close.
 
 ### [~] M9 — Status changes are silent
 - **Where:** loading notes (`読み込み中…`), "copied!", search result counts,
@@ -529,6 +547,11 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 - Count numerals and the selected site pill's label are deliberately white
   on the official fills (brand exception); don't "fix" them to dark without
   asking — non-count foregrounds use `--on-accent`.
+- Dialog behaviour is shared (M8): `lib/dialog.ts` handles focus-in, Tab
+  wrap, Esc and focus restore; the app background is inert while a dialog is
+  up. The login gate is modal — its only exit is the visible public-blog
+  button. Logout lives in the Talk home footer, not the info sheet, and only
+  shows while the gate is on and passed.
 - Sort and context popovers are plain named button groups, not menus (M7);
   triggers expose `aria-expanded`/`aria-controls` and Esc/pick restores
   trigger focus. The backdrop is pointer-only (`tabindex="-1"`).
