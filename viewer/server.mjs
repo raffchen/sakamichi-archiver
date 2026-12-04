@@ -376,6 +376,37 @@ function foldReadOps(body) {
     delete m.p
     n++
   }
+  /* an undo sends the exact member shape captured before the bulk action.
+     Unlike the fold ops above this is deliberately a REPLACE for that member:
+     the user explicitly asked to go back, and the client's snapshot already
+     contains their prior wildcard/read/exception/progress state. */
+  for (const st of pairs(body?.restore)) {
+    if (!st || typeof st.k !== 'string' || !st.k || typeof st !== 'object') continue
+    const members = getReadState().members
+    const m = {}
+    if (st.all) {
+      m.all = 1
+      const u = [...new Set(pairs(st.u).map(readId).filter((x) => x != null))]
+      if (u.length) m.u = u
+    } else {
+      const r = [...new Set(pairs(st.r).map(readId).filter((x) => x != null))]
+      const u = [...new Set(pairs(st.u).map(readId).filter((x) => x != null))]
+      const p2 = {}
+      if (st.p && typeof st.p === 'object')
+        for (const [id, pct] of Object.entries(st.p)) {
+          const nid = readId(Number(id))
+          const p = Number(pct)
+          if (nid != null && Number.isFinite(p) && p >= 1 && p < 95) p2[nid] = p
+        }
+      if (r.length) m.r = r
+      if (u.length) m.u = u
+      if (Object.keys(p2).length) m.p = p2
+    }
+    if (Object.keys(m).length) members[st.k] = m
+    else delete members[st.k]
+    n++
+  }
+
   const prog = body?.progress
   if (prog && typeof prog === 'object') {
     for (const [k, posts] of Object.entries(prog)) {

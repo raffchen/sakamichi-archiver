@@ -26,7 +26,10 @@
   import TabBar from './components/TabBar.svelte'
   import Thread from './components/Thread.svelte'
   import Login from './components/Login.svelte'
+  import ConfirmSheet from './components/ConfirmSheet.svelte'
+  import UndoToast from './components/UndoToast.svelte'
   import { auth, checkAuth } from './lib/auth.svelte'
+  import { confirmState } from './lib/confirm.svelte'
   import { announce, announcement } from './lib/announce.svelte'
   import { initReadSync } from './lib/readSync.svelte'
   import { armScreenFocus, screenFocus } from './lib/actions'
@@ -58,6 +61,7 @@
   const loginOpen = $derived(
     auth.open || (auth.checked && auth.required && !auth.authed && talkView),
   )
+  const confirmOpen = $derived(!!confirmState())
 
   /* Clear the shared search query when the visible search context changes, so
      a search in one scope doesn't linger in another (blog tab → talk tab, a
@@ -166,7 +170,7 @@
        too, or a screen reader could jump into the background while a dialog
        is up */
     const skip = document.querySelector<HTMLElement>('.skip-link')
-    if (lightbox.open || info.open || loginOpen) {
+    if (lightbox.open || info.open || loginOpen || confirmOpen) {
       behind.setAttribute('inert', '')
       skip?.setAttribute('inert', '')
     } else {
@@ -562,4 +566,10 @@
        exit button. Any talk view asks for the password (a 401 from a gated
        fetch opens it explicitly too). -->
   <Login />
+{/if}
+{#if !confirmOpen && !loginOpen && !info.open && !lightbox.open}
+  <UndoToast />
+{/if}
+{#if confirmOpen}
+  <ConfirmSheet />
 {/if}

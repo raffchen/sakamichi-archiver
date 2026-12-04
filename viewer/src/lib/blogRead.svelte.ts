@@ -242,6 +242,65 @@ export function blogReadStats(members: { key: string; count: number }[]): {
   return { read, total }
 }
 
+/* ---------- snapshots (L4 undo) ----------
+
+   Bulk actions can be undone exactly. Capture the affected members' internal
+   shape (wildcard, plain read set, wildcard exceptions and scroll progress)
+   before the action; restoring it is a local replacement plus one `restore`
+   sync op so another device converges on the same undo. */
+export type BlogReadSnapshot = Record<
+  string,
+  { all: boolean; read: number[]; unread: number[]; progress: Record<string, number> }
+>
+
+export function snapshotBlogRead(keys: Iterable<string>): BlogReadSnapshot {
+  const out: BlogReadSnapshot = {}
+  for (const key of new Set(keys)) {
+    out[key] = {
+      all: allReadSet.has(key),
+      read: [...(readMap[key] ?? [])],
+      unread: [...(unreadExMap[key] ?? [])],
+      progress: { ...(progressMap[key] ?? {}) },
+    }
+  }
+  return out
+}
+
+export function restoreBlogRead(snapshot: BlogReadSnapshot): void {
+  const nextRead = { ...readMap }
+  const nextAll = new Set(allReadSet)
+  const nextUnread = { ...unreadExMap }
+  const nextProgress = { ...progressMap }
+
+  for (const [key, snap] of Object.entries(snapshot)) {
+    delete nextRead[key]
+    nextAll.delete(key)
+    delete nextUnread[key]
+    delete nextProgress[key]
+    if (snap.all) nextAll.add(key)
+    else if (snap.read.length) nextRead[key] = new Set(snap.read)
+    if (snap.unread.length) nextUnread[key] = new Set(snap.unread)
+    if (Object.keys(snap.progress).length) nextProgress[key] = { ...snap.progress }
+  }
+
+  readMap = nextRead
+  allReadSet = nextAll
+  unreadExMap = nextUnread
+  progressMap = nextProgress
+  persistNow()
+
+  for (const [key, snap] of Object.entries(snapshot)) {
+    recordOp({
+      t: 'restore',
+      k: key,
+      all: snap.all,
+      r: snap.read,
+      u: snap.unread,
+      p: snap.progress,
+    })
+  }
+}
+
 /* ---------- mutations ---------- */
 
 function dropProgress(key: string, id: number | string) {

@@ -27,10 +27,14 @@
     markAllBlogRead,
     markBlogRead,
     markBlogUnread,
+    restoreBlogRead,
+    snapshotBlogRead,
   } from '../lib/blogRead.svelte'
   import { createRowSelection } from '../lib/rowSelection.svelte'
   import { icon } from '../lib/icons'
   import { announce } from '../lib/announce.svelte'
+  import { askConfirm } from '../lib/confirm.svelte'
+  import { showUndo } from '../lib/undo.svelte'
   import { screenFocus } from '../lib/actions'
   import { enterOpensSearch, inputOpensSearch } from '../lib/searchField'
   import { onDestroy } from 'svelte'
@@ -250,6 +254,12 @@
     return { key: tok.slice(0, c), id: Number(tok.slice(c + 1)) }
   }
   function markSel(read: boolean) {
+    const keys = new Set<string>()
+    for (const tok of feedSel.sel) {
+      const { key, id } = tokParts(tok)
+      if (Number.isFinite(id)) keys.add(key)
+    }
+    const snapshot = snapshotBlogRead(keys)
     let n = 0
     for (const tok of feedSel.sel) {
       const { key, id } = tokParts(tok)
@@ -258,10 +268,15 @@
       n++
     }
     feedSel.clearSel()
-    if (n)
-      announce(
-        read ? `Marked ${n} read` : `Marked ${n} unread`,
+    if (n) {
+      showUndo(
+        read ? `Marked ${n} read.` : `Marked ${n} unread.`,
+        () => {
+          restoreBlogRead(snapshot)
+          announce('Read state restored')
+        },
       )
+    }
   }
   /* desktop right-click actions on a feed row (the engine holds the menu
      state; marking needs the token -> (member, post) mapping this view owns) */
@@ -287,16 +302,22 @@
      thousands of unknown ids read without fetching every page, and
      filtered-out members — gen-hidden and member-hidden — are never
      touched. */
-  function markAllFeedRead() {
+  async function markAllFeedRead() {
     const members = siteMembers
     const totalPosts = members.reduce((n, b) => n + (b.count ?? 0), 0)
-    if (
-      !members.length ||
-      !confirm(`Mark all ${totalPosts} posts of ${members.length} members as read?`)
-    )
-      return
+    if (!members.length) return
+    const ok = await askConfirm({
+      title: `Mark all ${totalPosts} posts read?`,
+      body: `Only the ${members.length} member${members.length === 1 ? '' : 's'} your filters leave visible are affected. You can undo this afterwards.`,
+      confirmLabel: 'Mark all read',
+    })
+    if (!ok) return
+    const snapshot = snapshotBlogRead(members.map((b) => b.key))
     for (const b of members) markAllBlogRead(b.key)
-    announce(`Marked all ${totalPosts} posts read`)
+    showUndo(`Marked all ${totalPosts} posts read.`, () => {
+      restoreBlogRead(snapshot)
+      announce('Read state restored')
+    })
   }
 
   /* ---- first-unread jump (feed flavor) ----

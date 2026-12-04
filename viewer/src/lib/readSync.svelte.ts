@@ -22,6 +22,7 @@ export type ReadOp =
   | { t: 'read'; k: string; id: number } // blog post read
   | { t: 'unread'; k: string; id: number } // blog post marked unread
   | { t: 'all'; k: string } // blog member marked all-read (wildcard)
+  | { t: 'restore'; k: string; all: boolean; r: number[]; u: number[]; p: Record<string, number> } // undo a read-state change
   | { t: 'progress'; k: string; id: number; pct: number } // blog scroll depth
   | { t: 'seen'; k: string; at: string } // talk member seen through `at` (ISO UTC)
 
@@ -64,13 +65,15 @@ async function flushOps() {
     read: [string, number][]
     unread: [string, number][]
     all: string[]
+    restore: { k: string; all: boolean; r: number[]; u: number[]; p: Record<string, number> }[]
     progress: Record<string, Record<string, number>>
     seen: Record<string, string>
-  } = { read: [], unread: [], all: [], progress: {}, seen: {} }
+  } = { read: [], unread: [], all: [], restore: [], progress: {}, seen: {} }
   for (const o of batch) {
     if (o.t === 'read') body.read.push([o.k, o.id])
     else if (o.t === 'unread') body.unread.push([o.k, o.id])
     else if (o.t === 'all') body.all.push(o.k)
+    else if (o.t === 'restore') body.restore.push({ k: o.k, all: o.all, r: o.r, u: o.u, p: o.p })
     else if (o.t === 'seen') body.seen[o.k] = o.at
     else (body.progress[o.k] ??= {})[String(o.id)] = o.pct
   }

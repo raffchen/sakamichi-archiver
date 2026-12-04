@@ -23,14 +23,14 @@ at baseline — M13 added the Playwright/axe suite.
 | High impact (H) | 7 | 8 |
 | Contrast (C) | 0 | 1 |
 | Medium (M) | 12 | 13 |
-| Low / polish (L) | 2 | 9 |
+| Low / polish (L) | 3 | 9 |
 
 Partially addressed so far: **H3** (only the arrow-key scoping landed; the
 touch/zoom UI was tried and reverted), **C1** (the fill/ink split landed; the
 header gradient and login gate keep their official white text by choice),
 **L1** (the kebab now meets the 24px target; the other small targets remain).
 
-**Next up:** L4 — blocking `confirm()` for "Mark all read". M12 is parked at
+**Next up:** L5 — the debug fling overlay ships in production. M12 is parked at
 your request.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
@@ -479,7 +479,7 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 - **Verified (headless Chrome, emulated dark + reduced motion):** a fresh
   profile opens dark; Scrollbar transition computes to ~0s; toggling to light
   stores `light` and a reload under the dark OS stays light. Unit tests cover
-  the motion media query/listener and OS/saved theme precedence; 277 tests
+  the motion media query/listener and OS/saved theme precedence; 279 tests
   pass and svelte-check is clean.
 
 ### [ ] M12 — Custom scrollbar replaces the native one and is pointer-only
@@ -513,8 +513,8 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   The root `Taskfile.yml` exposes `task test`, `task check`, `task test:a11y`
   and `task verify`; `test:a11y` installs Chromium on first use and builds a
   static bundle without `build-index.mjs`.
-- **Verified:** 18 Playwright browser tests pass (11 axe scans + 7
-  keyboard/focus), 277 Vitest tests pass, `svelte-check` is 0/0, and
+- **Verified:** 19 Playwright browser tests pass (11 axe scans, 7
+  keyboard/focus regressions and the L4 confirmation/undo flow), 279 Vitest tests pass, `svelte-check` is 0/0, and
   `vite build` succeeds.
 
 ---
@@ -548,7 +548,7 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 - **Verified:** a Playwright test focuses the skip link, header control,
   login input and a lightbox control and asserts a non-none outline of at
   least 2px (plus the overlay shadow); all 18 browser tests pass, along with
-  277 Vitest tests and svelte-check 0/0.
+  279 Vitest tests and svelte-check 0/0.
 
 ### [x] L3 — Information carried only by `title`
 - **Where:** locked tabs, unread badge counts, `rd-progress`, "no graduated
@@ -568,14 +568,23 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
     already shows its split visibly, and play/volume/download titles already
     duplicate an `aria-label`.
   Titles remain as pointer hover extras, never as the only carrier.
-- **Verified:** `svelte-check` 0/0, 277 Vitest tests and 18 Playwright
+- **Verified:** `svelte-check` 0/0, 279 Vitest tests and 19 Playwright
   browser tests pass (axe scans still clean).
 
-### [ ] L4 — Blocking `confirm()` for "Mark all read"
+### [x] L4 — Blocking `confirm()` for "Mark all read"
 - **Where:** `BlogMember.svelte` (`confirm(...)`); the feed's mark-all has no
   confirmation.
-- **Fix:** an in-app confirmation (sheet/dialog) or undo, consistent with the
-  rest of the UI.
+- **Done:** an app-level `ConfirmSheet` (alertdialog, shared dialog action,
+  inert app, focus restore) now asks before both member and feed mark-all,
+  with scope-aware copy. After applying, a 12-second undo toast restores the
+  exact prior read shape — wildcard, unread exceptions, read set and progress
+  — not just a blanket unread. Selection read/unread actions get the same
+  undo without a confirmation. `lib/blogRead` snapshots/restores the state;
+  `readSync` and `server.mjs` carry a `restore` op so the undo also reaches
+  other signed-in devices.
+- **Verified:** the Playwright L4 test opens the sheet, cancels, confirms,
+  sees the undo toast, and verifies the progress strip returns from `2/2` to
+  `0/2`; all 19 browser tests pass.
 
 ### [ ] L5 — Debug overlay ships in production
 - **Where:** `Blog.svelte`, `BlogMember.svelte` (`?flingtrace` trace box).
@@ -635,6 +644,10 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 - `title` is only a pointer hover extra (L3). Any state or count it explains
   needs visible text or hidden text/`aria-describedby` too; don't add new
   title-only meaning.
+- Bulk read actions use `lib/confirm` + `ConfirmSheet` and `lib/undo` (L4),
+  never native `confirm()`. Undo restores a `BlogReadSnapshot` exactly and
+  emits the `restore` sync op; keep both halves in sync when changing the
+  read-state model.
 - Post images are wrapper buttons with position labels; keep them focusable
   (and keep the image-only-link interception, which prevents dead-host navs).
 - Search bars open on typing, not focus (H7). Keep the IME guards and the

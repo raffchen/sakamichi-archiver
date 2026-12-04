@@ -21,6 +21,8 @@
     markAllBlogRead,
     markBlogRead,
     markBlogUnread,
+    restoreBlogRead,
+    snapshotBlogRead,
   } from '../lib/blogRead.svelte'
   import { createRowSelection } from '../lib/rowSelection.svelte'
   import Scrollbar from './Scrollbar.svelte'
@@ -29,6 +31,8 @@
   import { fmtBlogStamp } from '../lib/format'
   import { icon } from '../lib/icons'
   import { announce } from '../lib/announce.svelte'
+  import { askConfirm } from '../lib/confirm.svelte'
+  import { showUndo } from '../lib/undo.svelte'
   import { screenFocus } from '../lib/actions'
   import { enterOpensSearch, inputOpensSearch } from '../lib/searchField'
   import { onDestroy } from 'svelte'
@@ -80,10 +84,20 @@
      the mark-all seed (lib/blogRead.svelte holds the state + rules) */
   const readCount = $derived(blogReadCount(key, total))
   const unreadCount = $derived(blogUnreadCount(key, total))
-  function markAll() {
-    if (!confirm(`Mark all ${total} of ${memberName}'s posts as read?`)) return
+  async function markAll() {
+    const count = total
+    const ok = await askConfirm({
+      title: `Mark all ${count} posts read?`,
+      body: `This only affects ${memberName}'s posts. You can undo it afterwards.`,
+      confirmLabel: 'Mark all read',
+    })
+    if (!ok) return
+    const snapshot = snapshotBlogRead([key])
     markAllBlogRead(key)
-    announce(`Marked all ${total} posts read`)
+    showUndo(`Marked all ${count} posts read.`, () => {
+      restoreBlogRead(snapshot)
+      announce('Read state restored')
+    })
   }
 
   /* ---- first-unread jump ----
@@ -153,6 +167,7 @@
   })
 
   function markSel(read: boolean) {
+    const snapshot = snapshotBlogRead([key])
     let n = 0
     for (const token of selState.sel) {
       const id = Number(token)
@@ -161,10 +176,15 @@
       n++
     }
     selState.clearSel()
-    if (n)
-      announce(
-        read ? `Marked ${n} read` : `Marked ${n} unread`,
+    if (n) {
+      showUndo(
+        read ? `Marked ${n} read.` : `Marked ${n} unread.`,
+        () => {
+          restoreBlogRead(snapshot)
+          announce('Read state restored')
+        },
       )
+    }
   }
 
   /* desktop right-click actions — the engine holds the menu state and its

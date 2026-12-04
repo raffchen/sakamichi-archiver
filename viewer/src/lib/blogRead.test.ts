@@ -65,6 +65,34 @@ describe('read state', () => {
     expect(br.blogReadCount('山川_宇衣', 300)).toBe(1)
   })
 
+  it('snapshot/restore undoes a wildcard mark exactly', () => {
+    br.markBlogRead('山川_宇衣', 1)
+    br.setBlogProgress('山川_宇衣', 2, 40)
+    const snap = br.snapshotBlogRead(['山川_宇衣'])
+
+    br.markAllBlogRead('山川_宇衣')
+    expect(br.isBlogRead('山川_宇衣', 2)).toBe(true)
+    expect(br.blogProgress('山川_宇衣', 2)).toBeNull()
+
+    br.restoreBlogRead(snap)
+    expect(br.isBlogRead('山川_宇衣', 1)).toBe(true)
+    expect(br.isBlogRead('山川_宇衣', 2)).toBe(false)
+    expect(br.blogProgress('山川_宇衣', 2)).toBe(40)
+  })
+
+  it('snapshot/restore keeps a prior wildcard unread exception', () => {
+    br.markAllBlogRead('a')
+    br.markBlogUnread('a', 2)
+    const snap = br.snapshotBlogRead(['a'])
+
+    br.markAllBlogRead('a') // undo target: exception cleared
+    expect(br.isBlogRead('a', 2)).toBe(true)
+
+    br.restoreBlogRead(snap)
+    expect(br.isBlogRead('a', 2)).toBe(false)
+    expect(br.isBlogRead('a', 3)).toBe(true)
+  })
+
   it('members are independent, and untouched members stay out of storage', () => {
     br.markBlogRead('山川_宇衣', 1)
     br.markBlogRead('小林由依', 2)
@@ -306,6 +334,7 @@ describe('server sync (phase 2)', () => {
         read: [['a', 5]],
         unread: [],
         all: ['b'],
+        restore: [],
         progress: { a: { 6: 40 } },
         seen: {},
       }),

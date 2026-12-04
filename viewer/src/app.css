@@ -2925,6 +2925,80 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
   background: color-mix(in srgb, var(--accent) 12%, var(--bubble));
 }
 
+/* ---------- confirmation + undo (L4) ---------- */
+.sheet.confirm .card {
+  padding-bottom: calc(18px + env(safe-area-inset-bottom));
+}
+.confirm-body {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.confirm-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+.confirm-actions button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.confirm-cancel {
+  background: var(--bubble);
+  color: var(--ink);
+}
+.confirm-ok {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.undo-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(74px + env(safe-area-inset-bottom));
+  z-index: 70;
+  width: min(420px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 16px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--page);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+  font-size: 13.5px;
+}
+.undo-msg {
+  flex: 1;
+  line-height: 1.35;
+}
+.undo-btn {
+  flex: none;
+  min-height: 32px;
+  padding: 0 4px;
+  color: var(--page);
+  font-weight: 700;
+  text-decoration: underline;
+}
+.undo-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: var(--page);
+  opacity: 0.75;
+}
+.undo-toast :where(.undo-btn, .undo-close):focus-visible {
+  outline-color: var(--focus-ring-overlay);
+  box-shadow: var(--focus-ring-overlay-shadow);
+}
+
 /* ---------- reduced motion ---------- */
 /* Collapse CSS transitions/keyframes and any smooth scroll for users who ask
    the OS to reduce motion. Svelte transition directives are JS-driven, so the
