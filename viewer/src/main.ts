@@ -72,8 +72,17 @@ loadArchive()
     mount(App, { target })
   })
   .catch((err) => {
-    target.innerHTML =
-      `<div class="fatal"><h2>Archive index not found</h2>` +
-      `<p>${String(err?.message ?? err)}</p>` +
-      `<p>The index is generated when the server starts and refreshed as new media arrives.</p></div>`
+    /* A7: build the fatal screen with DOM APIs, not innerHTML — the error
+       message can echo request content (e.g. a failed fetch's URL), and
+       textContent keeps it inert however hostile it looks. */
+    const box = document.createElement('div')
+    box.className = 'fatal'
+    const h = document.createElement('h2')
+    h.textContent = 'Archive index not found'
+    const p1 = document.createElement('p')
+    p1.textContent = String(err?.message ?? err)
+    const p2 = document.createElement('p')
+    p2.textContent = 'The index is generated when the server starts and refreshed as new media arrives.'
+    box.append(h, p1, p2)
+    target.replaceChildren(box)
   })
