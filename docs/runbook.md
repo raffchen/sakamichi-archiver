@@ -133,13 +133,17 @@ just those) before expecting a new look to show up.
   members the messages tree never carries. Same-name dedup keeps a
   steady-state pass at two GETs per site. `--singles-only` runs just the
   mirror pass (backfill), skipping blog grabs.
-  Official sources don't cover everyone — the fan wiki (akb48.fandom.com
-  MediaWiki API) fills the gaps: roster-page crawl → each member page's
-  infobox `jpname` maps romaji back to the blog roster's kanji, then
-  `prop=pageimages&piprop=original` fetches the portrait. One crawl,
-  cached to `logs/wiki-members-<site>.json`; steady state costs one extra
-  GET per still-missing member (currently just saku's 増本 綺良, absent
-  from the artist page). Delete that cache to re-crawl.
+  Official sources don't cover everyone (saku's artist-page regex misses
+  graduated entries, hinata's JSONP has no image_src for graduates, three
+  nogi graduates' img fields fail, ~38 archived members predate the current
+  roster) — the fan wiki (akb48.fandom.com MediaWiki API) fills the gaps
+  for all three sites: roster-page crawl → each member page's infobox
+  `jpname` maps romaji back to the kanji names, then
+  `prop=pageimages&piprop=original` fetches the portrait. One crawl per
+  site, cached to `logs/wiki-members-<site>.json`; steady state costs one
+  extra GET per still-missing member. The only members left on their post
+  thumb are the 期生リレー/運営/研究生 group accounts (no portrait exists
+  anywhere). Delete the cache to re-crawl.
 - One-off manual grabs: `docker compose run --rm syncer python grab-blog.py …`
   on the server (`--all`, optionally `--site`; entries are incremental per
   member). Use `--full` only to force a refetch.
