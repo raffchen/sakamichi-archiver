@@ -400,7 +400,9 @@ def grab_single(site_key: str, key: str, url: str | None, name: str | None = Non
         fetch_url = url.split("?")[0]
         if re.fullmatch(r"\d+_\d+_102400\.jpg", base):
             fetch_url = re.sub(r"/\d+_\d+_102400\.jpg$", "/800_1360_102400.jpg", fetch_url)
-        data = fetch(fetch_url)
+        else:
+            fetch_url = url   # third-party URLs may carry format/content hints
+        data = fetch(fetch_url, headers={"Accept": "image/jpeg,image/png,image/*;q=0.8,*/*;q=0.5"})
         # name by what actually landed: the image header carries the real
         # dimensions (the CDN may ignore the requested size entirely)
         size = _image_size(data)
@@ -424,11 +426,56 @@ def grab_single(site_key: str, key: str, url: str | None, name: str | None = Non
 
 WIKI_API = "https://akb48.fandom.com/api.php"
 # the fan wiki covers every sakamichi group; keyed per site for future gaps
+WIKI_GROUPS = {
+    "nogizaka46": "Nogizaka46",
+    "sakurazaka46": "Sakurazaka46",
+    "hinatazaka46": "Hinatazaka46",
+}
 WIKI_PAGES = {
     "nogizaka46": "Nogizaka46 Members",
     "sakurazaka46": "Sakurazaka46 Members",
     "hinatazaka46": "Hinatazaka46 Members",
 }
+
+
+def _wiki_file_url(fname: str) -> str | None:
+    """full-res original of a fandom file — imageinfo gives the canonical
+    static URL; format=original defeats static.wikia's webp negotiation"""
+    try:
+        j = fetch_json(f"{WIKI_API}?action=query&format=json&formatversion=2"
+                       f"&prop=imageinfo&iiprop=url&titles=File:{urllib.parse.quote(fname)}")
+        url = j.get("query", {}).get("pages", [{}])[0].get("imageinfo", [{}])[0].get("url")
+        return url + ("&format=original" if "?" in url else "?format=original") if url else None
+    except Exception as e:
+        print(f"    wiki file {fname}: {e}")
+        return None
+
+
+def _last_group_profile(content: str, group: str) -> str:
+    """file name of the member's newest profile image for <group> in the
+    page's Profile Images gallery. The infobox lead image can't be trusted
+    for graduates — it often shows them at their post-group agency (宮田
+    愛萌's is a Farm.inc shot) — while the gallery lists the group-era
+    profiles newest-first, so its first entry under the group header is the
+    last one from their time in the group. The tabber label varies
+    ("Profile Image=" / "Profile Images=")."""
+    m = re.search(r"Profile Image[s]?=(.*?)(?=$)", content, re.S)
+    if not m:
+        return ""
+    seg = m.group(1)[:max(m.end(1), 0)]
+    cut = seg.find("|-|")   # next tabber tab
+    if cut > 0:
+        seg = seg[:cut]
+    gm = re.search(rf";\s*{group}\s*$", seg, re.M)
+    if gm:
+        rest = seg[gm.end():]
+        nxt = re.search(r"\n;\s*\w", rest)
+        if nxt:
+            rest = rest[:nxt.start()]
+    else:
+        rest = seg   # pre-transfer graduates: no group section, first gallery
+    fm = re.search(r"^\s*([^\n|]+?\.(?:jpe?g|png|gif|webp))\s*\|", rest, re.M | re.I)
+    return fm.group(1).strip().replace(" ", "_") if fm else ""
 
 
 def wiki_member_index(site_key: str) -> dict[str, dict]:
@@ -485,7 +532,8 @@ def wiki_member_index(site_key: str) -> dict[str, dict]:
             # fandom writes the reading template as {{kana|…}} or {{Kana|…}}
             jp = re.sub(r"\{\{[Kk]ana\|([^|}]+)\|[^}]*\}\}", r"\1", m.group(1)).strip()
             img_m = re.search(r"\|\s*image\s*=\s*([^\n|]+)", content)
-            out[title] = {"jp": jp, "img": img_m.group(1).strip().replace(" ", "_") if img_m else ""}
+            out[title] = {"jp": jp, "img": img_m.group(1).strip().replace(" ", "_") if img_m else "",
+                          "group_img": _last_group_profile(content, WIKI_GROUPS.get(site_key, ""))}
         time.sleep(SLEEP)
     if out:
         cache.parent.mkdir(parents=True, exist_ok=True)
@@ -538,8 +586,8 @@ def sync_singles(site_key: str, members: dict[str, dict]) -> int:
             return False
 
     missing = [i for i in members.values() if not _has_portrait(i["display"].replace(" ", "_"))]
-    if missing:
-        wiki = wiki_member_index(site_key)
+    wiki = wiki_member_index(site_key)
+    if wiki:
         by_jp = {norm_name(v["jp"]): romaji for romaji, v in wiki.items() if v.get("jp")}
         unmatched = []
         for info in missing:
@@ -547,19 +595,39 @@ def sync_singles(site_key: str, members: dict[str, dict]) -> int:
             if not romaji:
                 unmatched.append(info["display"])
                 continue
-            try:
-                j = fetch_json(f"{WIKI_API}?action=query&format=json&formatversion=2"
-                               f"&prop=pageimages&piprop=original&titles={urllib.parse.quote(romaji)}")
-                src = j.get("query", {}).get("pages", [{}])[0].get("original", {}).get("source")
-            except Exception as e:
-                print(f"    wiki: {romaji}: {e}")
-                src = None
-            if src and grab_single(site_key, info["display"].replace(" ", "_"), src,
-                                   name=wiki[romaji].get("img") or None):
+            # prefer the gallery's last group profile over the infobox lead
+            # image — for graduates the lead often shows the post-group agency
+            fname = wiki[romaji].get("group_img") or wiki[romaji].get("img")
+            if not fname:
+                unmatched.append(info["display"])
+                continue
+            src = _wiki_file_url(fname)
+            if src and grab_single(site_key, info["display"].replace(" ", "_"), src, name=fname):
                 got += 1
                 time.sleep(SLEEP)
         if unmatched:
             print(f"    [wiki] no portrait source for: {', '.join(unmatched)}")
+        # portraits already sourced from the wiki's infobox may show a
+        # graduated member at their post-group agency — refresh them with the
+        # gallery's last group profile when the two differ (the _source marker
+        # holds the infobox file name exactly when the wiki sourced it)
+        for info in members.values():
+            key = info["display"].replace(" ", "_")
+            romaji = by_jp.get(norm_name(info["display"]))
+            wiki_e = wiki.get(romaji) if romaji else None
+            if not wiki_e or not wiki_e.get("group_img"):
+                continue
+            try:
+                marker = json.loads((BLOGS / site_key / "blogs" / key / "single"
+                                     / "_source.json").read_text())
+            except (OSError, ValueError):
+                continue
+            g_img = wiki_e["group_img"]
+            if marker == wiki_e.get("img") and g_img != marker:
+                src = _wiki_file_url(g_img)
+                if src and grab_single(site_key, key, src, name=g_img):
+                    got += 1
+                    time.sleep(SLEEP)
     return got
 
 
