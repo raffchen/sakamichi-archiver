@@ -1757,6 +1757,15 @@ body:has(.sheet.login) .sheet {
   color: #fff;
   font-weight: 700;
 }
+/* how many members the toggle covers — a quiet count that tints with the
+   fill, so the button reads as "hiding these N" both ways */
+.bfs-apply .num {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.bfs-apply.on .num {
+  color: rgba(255, 255, 255, 0.9);
+}
 .bfs-apply:active {
   transform: scale(0.99);
 }

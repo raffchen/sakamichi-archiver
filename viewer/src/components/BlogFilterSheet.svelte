@@ -372,7 +372,7 @@
         title={!targetKeys(true).length ? 'no graduated members here' : ''}
         onclick={() => toggleTargets(true)}
       >
-        Hide graduated members
+        Hide graduated members <span class="num">{targetKeys(true).length}</span>
       </button>
       <button
         class="bfs-apply"
@@ -381,7 +381,7 @@
         title={!targetKeys(false).length ? 'no relay blogs here' : ''}
         onclick={() => toggleTargets(false)}
       >
-        Hide relay blogs
+        Hide relay blogs <span class="num">{targetKeys(false).length}</span>
       </button>
     </div>
 
