@@ -59,12 +59,19 @@
      a search in one scope doesn't linger in another (blog tab → talk tab, a
      member's blog search → the blog list, …). Screens without a bar report
      null and are ignored, so an open-and-return through a result keeps the
-     search. Runs before paint, so the destination bar never flashes stale. */
+     search. Runs before paint, so the destination bar never flashes stale.
+     Entering a search screen from a non-search bar is the exception: typing
+     into the bar is now the gesture that opens it (H7), so the freshly typed
+     query is the point of the transition, not stale state to wipe. */
   let lastBarCtx: string | null = null
   $effect(() => {
     const ctx = searchBarContext()
     if (ctx === null || ctx === lastBarCtx) return
+    const prev = lastBarCtx
     lastBarCtx = ctx
+    const enteringSearchFromBar =
+      prev !== null && !prev.startsWith('search:') && ctx.startsWith('search:')
+    if (enteringSearchFromBar) return
     ui.query = ''
   })
 

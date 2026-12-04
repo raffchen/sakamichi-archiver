@@ -6,6 +6,7 @@
   import { daysAgo, fmtFull } from '../lib/format'
   import { disp } from '../lib/display'
   import { screenFocus } from '../lib/actions'
+  import { enterOpensSearch, inputOpensSearch } from '../lib/searchField'
   import Scrollbar from './Scrollbar.svelte'
 
   let {
@@ -69,6 +70,13 @@
     archive.members
       .filter((m) => (m.site ?? 'nogizaka46') === k)
       .reduce((n, m) => n + unreadCount(m.slug, m.messages), 0)
+
+  /* typing is the gesture that opens the search screen (focus-nav pulled the
+     field out from under Tab); the IME guards live in lib/searchField.ts */
+  function openSearch() {
+    ui.searchScope = 'message'
+    ui.view = 'search'
+  }
 </script>
 
 <header class="head">
@@ -102,12 +110,11 @@
     placeholder="Search messages"
     aria-label="search"
     value={ui.query}
-    onfocus={() => {
-      ui.searchScope = 'message'
-      ui.view = 'search'
+    oninput={(e) => {
+      ui.query = e.currentTarget.value
+      if (inputOpensSearch(e)) openSearch()
     }}
-    onkeydown={(e) => e.key === 'Enter' && ((ui.searchScope = 'message'), (ui.view = 'search'))}
-    oninput={(e) => (ui.query = e.currentTarget.value)}
+    onkeydown={(e) => enterOpensSearch(e, e.currentTarget.value) && openSearch()}
   />
 </div>
 

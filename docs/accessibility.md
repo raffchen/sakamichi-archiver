@@ -20,7 +20,7 @@ checks against the built bundle. No automated a11y tooling was in the repo
 
 | Group | Done | Total |
 |---|---|---|
-| High impact (H) | 5 | 8 |
+| High impact (H) | 6 | 8 |
 | Contrast (C) | 0 | 1 |
 | Medium (M) | 0 | 13 |
 | Low / polish (L) | 0 | 9 |
@@ -31,7 +31,7 @@ touch/zoom UI was tried and reverted), **M3** (the view's scroll plane is now
 **L2** (the screen plane, the row checkbox and the voice controls have
 designed focus styles; the rest still rely on UA defaults).
 
-**Next up:** H7 — search fields navigate on focus.
+**Next up:** H8 — search inputs trigger iOS page zoom on focus.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
@@ -147,15 +147,28 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   focus to the image; on the two official-page image links, a plain click
   opens the viewer and the page does not navigate.
 
-### [ ] H7 — Search fields navigate the app on focus
+### [x] H7 — Search fields navigated the app on focus
 - **Where:** `Home.svelte`, `Blog.svelte`, `BlogMember.svelte` search inputs
-  (`onfocus` switch to the search view).
-- **Problem:** tabbing to the field teleports the user to another screen and
-  unmounts the field under focus — unpredictable Tab order, especially for
-  keyboard/AT users.
-- **Fix:** trigger the transition on click/Enter or a dedicated search button,
-  not on focus; or keep the field mounted and navigate only once a query is
-  submitted.
+  (`onfocus` switched to the search view), `App.svelte` query-clearing effect.
+- **Problem:** tabbing to the field teleported the user to another screen and
+  unmounted the field under focus — unpredictable Tab order for keyboard/AT
+  users, and a trap for anyone just passing through.
+- **Done:** the three bars now open the search screen when the user actually
+  types (or presses Enter with a non-empty query). Typing is the intent; Tab
+  or clicking the field just focuses it, and Tab can move on. The shared
+  guards live in `lib/searchField.ts`: input during an IME composition is
+  ignored (navigating would kill the composition — the committed event that
+  follows opens the screen), and Enter during composition (incl. legacy
+  keyCode 229) is the IME's commit key, not a submit.
+  The App effect that clears the shared query on scope changes now leaves the
+  query alone when a search screen is entered from a non-search bar — that
+  query is the gesture that opened it. Leaving search still clears it, and
+  scope→scope switches still clear.
+- **Verified:** focus (and composing input) keeps the field mounted; a
+  committed character opens the screen with the query carried and the search
+  input focused; Back clears it; bare Enter does nothing; same for the blog
+  directory (`#/blog-search`) and a member's list (`#/blog-member-search/…`,
+  scoped placeholder correct).
 
 ### [ ] H8 — Search inputs trigger iOS page zoom on focus
 - **Where:** `app.css` `.searchbar input` (14.5px).
@@ -403,6 +416,8 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   that tab stop is the keyboard path into selection, don't hide it.
 - Post images are wrapper buttons with position labels; keep them focusable
   (and keep the image-only-link interception, which prevents dead-host navs).
+- Search bars open on typing, not focus (H7). Keep the IME guards and the
+  App exception that preserves the typed query on entry — both are load-bearing.
 - `BlogPager` exposes `aria-current="page"` and disabled bounds.
 - Decorative visuals are hidden correctly: `.sb` scrollbar,
   `.bp-progress`, play/mute glyphs, `::before` accents.

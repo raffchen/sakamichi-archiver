@@ -29,6 +29,7 @@
   import { fmtBlogStamp } from '../lib/format'
   import { icon } from '../lib/icons'
   import { screenFocus } from '../lib/actions'
+  import { enterOpensSearch, inputOpensSearch } from '../lib/searchField'
   import { onDestroy } from 'svelte'
 
   let { archive }: { archive: Archive } = $props()
@@ -57,6 +58,14 @@
      so the post's prev/next chain and back target derive from the address */
   const postHref = (id: string | number) =>
     blogHash({ ...ui, blogPost: Number(id), blogPostFrom: null })
+
+  /* typing is the gesture that opens this member's blog search (focus-nav
+     pulled the field out from under Tab); the IME guards are shared */
+  function openSearch() {
+    ui.blogMember = key
+    ui.searchScope = 'blog-member'
+    ui.view = 'search'
+  }
 
   let entries = $state<BlogEntry[] | null>(null)
   let total = $state(0)
@@ -240,14 +249,11 @@
     placeholder={`Search ${memberName}'s blog posts`}
     aria-label={`Search ${memberName}'s blog posts`}
     value={ui.query}
-    onfocus={() => {
-      ui.blogMember = key
-      ui.searchScope = 'blog-member'
-      ui.view = 'search'
+    oninput={(e) => {
+      ui.query = e.currentTarget.value
+      if (inputOpensSearch(e)) openSearch()
     }}
-    onkeydown={(e) =>
-      e.key === 'Enter' && ((ui.blogMember = key), (ui.searchScope = 'blog-member'), (ui.view = 'search'))}
-    oninput={(e) => (ui.query = e.currentTarget.value)}
+    onkeydown={(e) => enterOpensSearch(e, e.currentTarget.value) && openSearch()}
   />
 </div>
 

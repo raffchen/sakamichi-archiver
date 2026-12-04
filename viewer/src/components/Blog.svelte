@@ -31,6 +31,7 @@
   import { createRowSelection } from '../lib/rowSelection.svelte'
   import { icon } from '../lib/icons'
   import { screenFocus } from '../lib/actions'
+  import { enterOpensSearch, inputOpensSearch } from '../lib/searchField'
   import { onDestroy } from 'svelte'
   import Scrollbar from './Scrollbar.svelte'
   import BlogFilterSheet from './BlogFilterSheet.svelte'
@@ -352,6 +353,12 @@
     }
     menuOpen = false
   }
+  /* typing is the gesture that opens the blog search (focus-nav pulled the
+     field out from under Tab); the IME guards live in lib/searchField.ts */
+  function openSearch() {
+    ui.searchScope = 'blog'
+    ui.view = 'search'
+  }
   /* how many filters the active site has on — the filter button's badge, the
      sheet Reset's disabled state and its own count. Saved defaults
      are invisible once a reload brought them back, which is exactly when a
@@ -433,12 +440,11 @@
       placeholder="Search blog posts"
       aria-label="search blog posts"
       value={ui.query}
-      onfocus={() => {
-        ui.searchScope = 'blog'
-        ui.view = 'search'
+      oninput={(e) => {
+        ui.query = e.currentTarget.value
+        if (inputOpensSearch(e)) openSearch()
       }}
-      onkeydown={(e) => e.key === 'Enter' && ((ui.searchScope = 'blog'), (ui.view = 'search'))}
-      oninput={(e) => (ui.query = e.currentTarget.value)}
+      onkeydown={(e) => enterOpensSearch(e, e.currentTarget.value) && openSearch()}
     />
   </div>
 
