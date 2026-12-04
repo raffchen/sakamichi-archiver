@@ -107,6 +107,9 @@ const say = (...a) => !QUIET && console.log(...a)
 
 // ---------------------------------------------------------------- helpers
 const enc = (p) => p.split('/').map(encodeURIComponent).join('/')
+/* grab-blog's norm_name: the mirror dirs' name key, mirrored here so the
+   roster joins back (roster names differ in kana width / 﨑 for some) */
+const normKey = (s) => s.replace(/_/g, ' ').replace(/﨑/g, '崎').replace(/ /g, '').toLowerCase()
 
 function readJson(file) {
   try {
@@ -454,6 +457,8 @@ const blogBusiest = new Map()
 /* blogs: one pass per root found above (site-scoped trees, then the legacy
    flat tree if it still exists); site comes from the layout hint with
    _blogs.json as tiebreak/authority */
+const blogFaces = new Map()   // norm(display-name key) -> face URL
+const blogUuidFaces = new Map() // site/uuid -> dir key, for archived members
 for (const { root: blogsRoot, siteHint } of legacyBlogRoots) {
   for (const key of fs.readdirSync(blogsRoot)) {
     const state = readJson(path.join(blogsRoot, key, 'blog', '_blogs.json'))
@@ -516,6 +521,9 @@ for (const { root: blogsRoot, siteHint } of legacyBlogRoots) {
         ? `/thumbs/blog/${enc(key)}/${enc(thumbName(lastWithThumb.thumbnail))}`
         : null,
     })
+    /* archived members also join by uuid (below) */
+    const single = newestAsset(path.join(blogsRoot, key, 'single'))
+    if (single) blogUuidFaces.set(`${blogSite ?? ''}/${state.member_uuid}`, key)
     /* mirror for the search DB (stage 1): full bodies, keyed per member */
     let srcMtime = null
     try {
@@ -588,19 +596,44 @@ for (const [date, count] of blogBusiest)
   if (!busiest || count > busiest.count) busiest = { date, count }
 blogStats.busiestDay = busiest
 
-/* the ⚙ filter sheet's member chips want the Talk tab's face: a subscribed
-   member's current-single artwork (members[].home). The blog roster carries
+/* the portrait mirror scan: every blogs/<key>/single dir grab-blog synced —
+   independent of archive state, because the mirror exists mostly for members
+   WITHOUT an archive (graduated, unsubscribed). grab-blog keyed the dirs by
+   the display name it resolved; the roster joins back through the same
+   normalization (half/full-width kana, 﨑/崎, spaces, case) — the uuid join
+   only covers archived members, whose _blogs.json carries member_uuid. */
+for (const { root: blogsRoot, siteHint } of legacyBlogRoots) {
+  const sitePrefix = siteHint ? `${siteHint}/blogs/` : ''
+  let keys = []
+  try { keys = fs.readdirSync(blogsRoot) } catch { continue }
+  for (const key of keys) {
+    const single = newestAsset(path.join(blogsRoot, key, 'single'))
+    if (!single) continue
+    const face = `/media/${enc(`${sitePrefix}${key}/single/${single}`)}`
+    blogFaces.set(`${siteHint ?? ''}/${normKey(key)}`, face)
+  }
+}
+/* the ⚙ filter sheet's member chips want a face, in this order: the Talk
+   tab's current-single artwork (members[].home) — the blog roster carries
    the official display name ("苗字 名前") and _member.json names the talk
    side the same way, so a site+name join covers it; the directory key joins
-   the slug for members whose blog dir was keyed by slug. Nobody else falls
-   back to their latest post's thumb (the directory card's own image). */
+   the slug for members whose blog dir was keyed by slug. Members without a
+   talk subscription (graduated, unsubscribed — the messages tree never
+   carries them all) take the official-portrait mirror grab-blog syncs to
+   blogs/<key>/single; the latest post's thumb is the last resort. */
 const talkFaces = new Map()
 for (const m of members) {
   talkFaces.set(`${m.site ?? ''}/${m.name}`, m.home)
   talkFaces.set(`${m.site ?? ''}/${m.slug}`, m.home)
 }
-for (const b of blogMembers)
-  b.home = talkFaces.get(`${b.site}/${b.name}`) ?? talkFaces.get(`${b.site}/${b.key}`) ?? b.thumb
+for (const b of blogMembers) {
+  const dirKey = blogUuidFaces.get(`${b.site}/${b.uuid}`)
+  b.home = talkFaces.get(`${b.site}/${b.name}`)
+    ?? talkFaces.get(`${b.site}/${b.key}`)
+    ?? (dirKey ? blogFaces.get(`${b.site}/${normKey(dirKey)}`) : null)
+    ?? blogFaces.get(`${b.site}/${normKey(b.name)}`)
+    ?? b.thumb
+}
 
 const siteOrder = Object.keys(sites)
 /* members sort by kana reading when we have it — Intl.Collator('ja') can't

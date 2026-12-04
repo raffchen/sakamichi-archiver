@@ -121,6 +121,13 @@ new posts instead of the whole archive, which was ~10 min of ffmpeg per boot).
   blog phase; its failure is loud but doesn't flip the Kuma heartbeat (media is
   the paging signal). Up-to-date members cost one API page each (~1–2 min
   per site).
+- **Chip face mirror**: every blog sync also mirrors each member's official
+  portrait under `media/<site>/blogs/<key>/single/` — the whole member list
+  (graduated included; the sources are the official sites' public member
+  listings, no talk token), so the ⚙ filter sheet's chips have a face for
+  members the messages tree never carries. Same-name dedup keeps a
+  steady-state pass at two GETs per site. `--singles-only` runs just the
+  mirror pass (backfill), skipping blog grabs.
 - One-off manual grabs: `docker compose run --rm syncer python grab-blog.py …`
   on the server (`--all`, optionally `--site`; entries are incremental per
   member). Use `--full` only to force a refetch.

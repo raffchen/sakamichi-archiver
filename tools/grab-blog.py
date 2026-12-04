@@ -170,17 +170,36 @@ def norm_name(s: str) -> str:
     return s.replace("_", " ").replace("﨑", "崎").replace(" ", "").casefold()
 
 
-def nogi_official_names() -> dict[str, str]:
-    """code (== member_uuid) -> kanji name, from the official site's public
+def nogi_official_members() -> dict[str, dict]:
+    """code (== member_uuid) -> {name, img} from the official site's public
     JSONP — blog-members returns romaji for nogizaka, and the archive dirs
-    should be kanji like the messages tree"""
+    should be kanji like the messages tree. img is the official portrait,
+    the ⚙ chip mirror's face (public CDN, covers graduated members)."""
     try:
         raw = fetch("https://www.nogizaka46.com/s/n46/api/list/member?callback=res")
         data = json.loads(re.search(r"res\((.*)\)\s*;?\s*$", raw.decode("utf-8", "replace"), re.S).group(1))["data"]
-        return {str(x["code"]): x["name"] for x in data if x.get("name")}
+        return {str(x["code"]): {"name": x["name"], "img": x.get("img")}
+                for x in data if x.get("name")}
     except Exception as e:
         print(f"  [names] official JSONP unavailable ({e}) — romaji dirs will be used")
         return {}
+
+
+def saku_official_images() -> dict[str, str]:
+    """member_uuid -> official portrait, scraped off the members search page —
+    sakurazaka's official site has no JSON API at all; the page pairs each
+    artist link (artist/<id>, and the id == member_uuid) with its img. No
+    URL means the member has no portrait (graduated members aren't listed)."""
+    try:
+        page = fetch("https://www.sakurazaka46.com/s/s46/search/artist").decode("utf-8", "replace")
+    except Exception as e:
+        print(f"  [imgs] sakurazaka member page unavailable ({e})")
+        return {}
+    out = {}
+    for m in re.finditer(r'artist/(\d+)\?[\s\S]{0,600}?<img[^>]*src="([^"]*)"', page):
+        url = m.group(2)
+        out[m.group(1)] = ("https://www.sakurazaka46.com" + url) if url.startswith("/") else url
+    return out
 
 
 def load_members(site_key: str, site: dict, gens: dict) -> dict[str, dict]:
@@ -201,7 +220,9 @@ def load_members(site_key: str, site: dict, gens: dict) -> dict[str, dict]:
             raise SystemExit(f"  [members] no token and no cache ({e}) — run once with a valid token")
         members = json.loads(cache.read_text())
         print(f"  [members] API unavailable ({e}) — using cached {len(members)}")
-    jp_names = nogi_official_names() if site_key == "nogizaka46" else {}
+    official = nogi_official_members() if site_key == "nogizaka46" else {}
+    jp_names = {u: v["name"] for u, v in official.items()}
+    saku_imgs = saku_official_images() if site_key == "sakurazaka46" else {}
     out = {}
     for m in members:
         uuid = str(m.get("member_uuid") or m["id"])
@@ -217,9 +238,13 @@ def load_members(site_key: str, site: dict, gens: dict) -> dict[str, dict]:
             # group account (日向坂46) = the mascot's blog, ポカ 公式ブログ —
             # archived like a member; its diary API id is "000", not "00"
             m["name"] = display = "ポカ"
+        # the official portrait for the chip mirror: the JSONP/scrape cover all
+        # sites; hinatazaka's member source IS the official JSONP (image_src)
+        img = (official.get(uuid) or {}).get("img") or saku_imgs.get(uuid) \
+            or (m.get("image_src") if site_key == "hinatazaka46" else None)
         out[norm_name(m.get("name") or "")] = {
             "uuid": uuid, "blog_id": m.get("id"), "group_id": m.get("group_id"),
-            "name": m.get("name"), "display": display,
+            "name": m.get("name"), "display": display, "img": img,
         }
     return out
 
@@ -310,6 +335,44 @@ def download_images(member_dir: Path, eid: str, content: str,
     return content, saved, thumb_local
 
 
+def grab_single(site_key: str, key: str, url: str | None) -> bool:
+    """mirror the member's official portrait under blogs/<key>/single — the ⚙
+    chip's face for members the messages tree can't cover (no subscription,
+    graduated). Same-name dedup like grab-media's download, so a sync only
+    downloads when the portrait actually changed. False = skipped/unchanged."""
+    if not url:
+        return False
+    base = url.split("?")[0].rsplit("/", 1)[-1]
+    if not base:
+        return False
+    dest = BLOGS / site_key / "blogs" / key / "single" / base
+    if dest.exists():
+        return False
+    try:
+        data = fetch(url)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dest.with_suffix(dest.suffix + ".tmp")
+        tmp.write_bytes(data)
+        tmp.replace(dest)
+        return True
+    except Exception as e:
+        print(f"    single: {base}: {e}")
+        return False
+
+
+def sync_singles(site_key: str, members: dict[str, dict]) -> int:
+    """portrait pass over the whole member list — skipped members included,
+    their future chips still want a face. Runs on every blog sync; the dedup
+    makes a steady-state pass two GETs per site (JSONP/scrape only)."""
+    got = 0
+    for info in members.values():
+        key = info["display"].replace(" ", "_")
+        if grab_single(site_key, key, info.get("img")):
+            got += 1
+            time.sleep(SLEEP)
+    return got
+
+
 def grab_member(site_key: str, site: dict, members: dict[str, dict],
                 member_key: str, info: dict, only_new: bool = True) -> None:
     print(f"  {member_key}: blog member {info['name']} (uuid {info['uuid']})")
@@ -385,6 +448,7 @@ def main() -> None:
     full = "--full" in sys.argv
     grab_all = "--all" in sys.argv
     relays = "--relays" in sys.argv   # one-off: include relay diaries (backfill-only)
+    singles_only = "--singles-only" in sys.argv  # backfill the portrait mirror, no blogs
     site_filter = None
     if "--site" in sys.argv:
         site_filter = sys.argv[sys.argv.index("--site") + 1]
@@ -402,6 +466,11 @@ def main() -> None:
                 print(e)
                 continue
             print(f"=== {site_key}: {len(members)} blog member(s) ===")
+            got = sync_singles(site_key, members)
+            if got:
+                print(f"  [singles] {site_key}: {got} new portrait(s)")
+            if singles_only:
+                continue
             for info in members.values():
                 key = info["display"].replace(" ", "_")
                 why = skip_reason(site_key, info["uuid"], key, gens, include_relays=relays)
@@ -431,6 +500,9 @@ def main() -> None:
                 members = load_members(site_key, site, gens)
             except SystemExit as e:
                 print(e)
+                continue
+            sync_singles(site_key, members)
+            if singles_only:
                 continue
             for name in names:
                 info = members.get(norm_name(members_cfg[name]["roman"])) or members.get(norm_name(name))
