@@ -284,6 +284,9 @@
       </button>
     </div>
 
+    <!-- the only scrolling part of the sheet: header, search, group toggles
+         and Reset stay pinned; the accordions scroll under them -->
+    <div class="bfs-scroll">
     {#each sections as s (s.label)}
       {@const shown = visibleIn(s)}
       {@const partial = partialOf(s)}
@@ -340,6 +343,7 @@
         {/if}
       </section>
     {/each}
+    </div>
 
     <!-- clears this site's filters AND its saved default (Reset means
          "stop filtering this site for me", so a reload stays clean) —

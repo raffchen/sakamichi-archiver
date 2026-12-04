@@ -1547,6 +1547,18 @@ body:has(.sheet.login) .sheet {
 .bfs .card {
   display: flex;
   flex-direction: column;
+  /* the card never scrolls itself (.sheet .card's overflow-y stays off) —
+     only the accordion region below scrolls, so the header, group toggles
+     and Reset stay in view while the member filters move */
+  overflow: hidden;
+}
+/* the accordion region — the sheet's one scrollable part; everything above
+   (header) and below (Reset) sits outside it */
+.bfs-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 0 6px;
 }
 .bfs-head {
   display: flex;
