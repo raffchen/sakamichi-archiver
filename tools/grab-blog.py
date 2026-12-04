@@ -246,12 +246,6 @@ def load_members(site_key: str, site: dict, gens: dict) -> dict[str, dict]:
         # sites; hinatazaka's member source IS the official JSONP (image_src)
         img = (official.get(uuid) or {}).get("img") or saku_imgs.get(uuid) \
             or (m.get("image_src") if site_key == "hinatazaka46" else None)
-        if not img and site_key == "nogizaka46":
-            # relay/ops accounts (期生リレー, 運営スタッフ, 研究生) have no
-            # portrait anywhere — the official blog list shows them this
-            # placeholder icon, so the chips match the official site instead
-            # of inheriting the newest post's thumbnail
-            img = "https://www.nogizaka46.com/files/46/assets/img/blog/none.png"
         if site_key == "hinatazaka46" and uuid == "00":
             # the JSONP's image_src for the group account is a 400x320 logo;
             # the mascot's real square portrait lives on the same CDN under
@@ -578,13 +572,7 @@ def sync_singles(site_key: str, members: dict[str, dict]) -> int:
             except (OSError, ValueError):
                 continue
             if name and norm_name(name) not in roster_norms and d.name not in extra:
-                # nogi's relay/ops accounts carry no portrait — the official
-                # blog list shows them the none.png placeholder icon; use it
-                # so their chips match the official site instead of
-                # inheriting the newest post's thumbnail
-                extra[d.name] = {"display": name, "key": d.name, "img": (
-                    "https://www.nogizaka46.com/files/46/assets/img/blog/none.png"
-                    if site_key == "nogizaka46" else None)}
+                extra[d.name] = {"display": name, "key": d.name, "img": None}
         if extra:
             print(f"  [singles] +{len(extra)} archived member(s) not in the roster")
     members = {**members, **extra}
@@ -609,28 +597,41 @@ def sync_singles(site_key: str, members: dict[str, dict]) -> int:
         except OSError:
             return False
 
-    missing = [i for i in members.values() if not _has_portrait(i["display"].replace(" ", "_"))]
+    missing = [i for i in members.values()
+               if not _has_portrait(i.get("key") or i["display"].replace(" ", "_"))]
     wiki = wiki_member_index(site_key)
     if wiki:
         by_jp = {norm_name(v["jp"]): romaji for romaji, v in wiki.items() if v.get("jp")}
         unmatched = []
         for info in missing:
+            key = info.get("key") or info["display"].replace(" ", "_")
             romaji = by_jp.get(norm_name(info["display"]))
             if not romaji:
-                unmatched.append(info["display"])
+                unmatched.append(info)
                 continue
             # prefer the gallery's last group profile over the infobox lead
             # image — for graduates the lead often shows the post-group agency
             fname = wiki[romaji].get("group_img") or wiki[romaji].get("img")
             if not fname:
-                unmatched.append(info["display"])
+                unmatched.append(info)
                 continue
             src = _wiki_file_url(fname)
-            if src and grab_single(site_key, info["display"].replace(" ", "_"), src, name=fname):
+            if src and grab_single(site_key, key, src, name=fname):
                 got += 1
                 time.sleep(SLEEP)
         if unmatched:
-            print(f"    [wiki] no portrait source for: {', '.join(unmatched)}")
+            print(f"    [wiki] no portrait source for: {', '.join(i['display'] for i in unmatched)}")
+            # nogi shows its relay/ops accounts (期生リレー, 運営スタッフ,
+            # 研究生) a placeholder icon on the official blog list — mirror
+            # it for them HERE, after the wiki had its chance, so real
+            # members with a failing img field still resolve through the
+            # wiki instead of being painted with the placeholder
+            if site_key == "nogizaka46":
+                for info in unmatched:
+                    if grab_single(site_key, info.get("key") or info["display"].replace(" ", "_"),
+                                   "https://www.nogizaka46.com/files/46/assets/img/blog/none.png"):
+                        got += 1
+                        time.sleep(SLEEP)
         # portraits already sourced from the wiki's infobox may show a
         # graduated member at their post-group agency — refresh them with the
         # gallery's last group profile when the two differ (the _source marker
