@@ -1895,6 +1895,14 @@ body:has(.sheet.login) .sheet {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
+/* 4k-class displays: the card caps at --phone-w (1100 CSS px), so extra
+   monitor width only widens the tracks — a 7th column keeps the chip
+   grid dense instead of airy */
+@media (min-width: 2560px) {
+  .bfs-chips {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
 .bfs-chip {
   display: flex;
   flex-direction: column;
