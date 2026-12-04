@@ -135,6 +135,11 @@ function needsAuth(p, qp) {
   return false
 }
 
+/* A5: state-changing POSTs must declare JSON — a cross-site form (the
+   text/plain enctype trick that SameSite=Lax doesn't fully cover) can't
+   produce that header, and no legitimate client posts without it. */
+const wantsJson = (req) => /^application\/json\b/i.test(String(req.headers['content-type'] || ''))
+
 /* naive per-IP throttle on failed logins: escalating lockout, in-memory
    (resets on restart — the goal is slowing brute force, not forensics) */
 const loginFails = new Map() // ip → { n, until }
@@ -679,17 +684,13 @@ const mediaFiles = sirv(MEDIA, {
   setHeaders(res, file) {
     // .jfif is JPEG; some CDNs serve it without a usable type
     if (/\.jfif$/i.test(file)) res.setHeader('Content-Type', 'image/jpeg')
-    /* blog media (…/blogs/…) is public like the blog archive itself.
-       Message media rides the login boundary (needsAuth), so once the gate
-       is on it must not land in shared caches or be readable cross-origin:
-       private + no wildcard CORS. With no AUTH_SECRET everything is public
-       and the old headers stand. */
-    if (!AUTH_SECRET || /\/blogs\//.test(file)) {
-      res.setHeader('Access-Control-Allow-Origin', '*')
-      res.setHeader('Cache-Control', 'public, max-age=86400')
-    } else {
-      res.setHeader('Cache-Control', 'private, max-age=86400')
-    }
+    /* A5: no wildcard CORS — the SPA and the API are same-origin in
+       production (vite dev has its own proxy), so the header only ever
+       served cross-origin reads of the archive from any web page the
+       visitor had open. <img> tags never needed it in the first place.
+       Message media also stays out of shared caches once the login gate
+       is on (A1). */
+    res.setHeader('Cache-Control', !AUTH_SECRET || /\/blogs\//.test(file) ? 'public, max-age=86400' : 'private, max-age=86400')
   },
 })
 
@@ -723,10 +724,9 @@ const pubFiles = sirv(PUB, {
        staleness the build itself doesn't already have. index.json (and
        everything else under public/) keeps sirv's no-store.
        /thumbs/blog/** is public (needsAuth); talk thumbs (/thumbs/<slug>/…)
-       ride the login boundary, so with the gate on they get private caching
-       and no wildcard CORS — a shared cache must never hold them. */
+       ride the login boundary, so with the gate on they stay out of shared
+       caches. No wildcard CORS either way (A5 — same-origin SPA). */
     if (/^\/thumbs\/blog\//.test(file) || !AUTH_SECRET) {
-      res.setHeader('Access-Control-Allow-Origin', '*')
       if (/^\/thumbs\//.test(file)) res.setHeader('Cache-Control', 'public, max-age=604800')
     } else if (/^\/thumbs\//.test(file)) {
       res.setHeader('Cache-Control', 'private, max-age=604800')
@@ -893,6 +893,7 @@ const app = http.createServer(async (req, res) => {
   }
 
   if (p === '/api/login' && req.method === 'POST') {
+    if (!wantsJson(req)) return sendJson(res, 415, { error: 'content-type must be application/json' })
     if (!AUTH_SECRET) return sendJson(res, 400, { error: 'auth disabled (VIEWER_PASSWORD not set)' })
     const ip = req.socket.remoteAddress || '?'
     const throttledUntil = loginThrottled(ip)
@@ -923,6 +924,7 @@ const app = http.createServer(async (req, res) => {
   }
 
   if (p === '/api/logout' && req.method === 'POST') {
+    if (!wantsJson(req)) return sendJson(res, 415, { error: 'content-type must be application/json' })
     // match the login cookie's Secure attribute when the client came over TLS
     const secure = String(req.headers['x-forwarded-proto'] || '').includes('https') ? '; Secure' : ''
     res.setHeader('Set-Cookie', `${AUTH_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`)
@@ -938,6 +940,7 @@ const app = http.createServer(async (req, res) => {
     return sendJson(res, 200, getReadState())
   }
   if (p === '/api/blog-read' && req.method === 'POST') {
+    if (!wantsJson(req)) return sendJson(res, 415, { error: 'content-type must be application/json' })
     let body
     try {
       body = JSON.parse((await readBody(req, 512 * 1024)) || '{}')
@@ -1009,7 +1012,6 @@ const app = http.createServer(async (req, res) => {
       res.writeHead(200, {
         'Content-Type': 'application/json',
         'Cache-Control': 'no-store',
-        'Access-Control-Allow-Origin': '*',
       })
       return res.end(isAuthed(req) ? slimCache.full : slimCache.anon)
     } catch (e) {
@@ -1019,7 +1021,6 @@ const app = http.createServer(async (req, res) => {
       res.writeHead(200, {
         'Content-Type': 'application/json',
         'Cache-Control': 'no-store',
-        'Access-Control-Allow-Origin': '*',
       })
       return res.end(raw)
     }

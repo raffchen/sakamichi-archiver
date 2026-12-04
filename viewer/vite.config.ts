@@ -93,7 +93,7 @@ const serve = () =>
     setHeaders(res, file) {
       // .jfif is JPEG; some CDNs serve it without a usable type
       if (/\.jfif$/i.test(file)) res.setHeader('Content-Type', 'image/jpeg')
-      res.setHeader('Access-Control-Allow-Origin', '*')
+      // no wildcard CORS (A5): the dev SPA is same-origin on :5173
     },
   })
 

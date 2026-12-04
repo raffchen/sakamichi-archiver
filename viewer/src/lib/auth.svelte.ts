@@ -38,7 +38,8 @@ export function requireLogin() {
    one. Returns false (the session is untouched) on a network/server error. */
 export async function logout(): Promise<boolean> {
   try {
-    const r = await fetch('/api/logout', { method: 'POST' })
+    // JSON content-type is required by the server (A5 — blocks cross-site form posts)
+    const r = await fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' } })
     if (!r.ok) return false
     location.reload()
     return true
