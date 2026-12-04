@@ -86,17 +86,18 @@
   /* how many of the section's members the CURRENT state leaves visible */
   const visibleIn = (s: Section) => s.members.filter((b) => !genHidden(s.gen) && !memberHidden(b)).length
 
-  /* collapsed = user-collapsed. Sections with a partial selection default
-     expanded (what's excluded should be visible without a click); uniform
-     ones default collapsed (the summary + check carry the state). */
-  let collapsed = $state(new Set<string>())
-  const isOpen = (s: Section, partial: boolean) =>
-    partial ? !collapsed.has(s.label) : collapsed.has(s.label)
+  /* per-generation open state — undefined falls back to the default
+     (partial = expanded, what's excluded should be visible without a
+     click; uniform = collapsed, the summary + check carry the state).
+     Keyed "<site>:<gen>" — 期生 labels repeat across sites, and the sheet
+     stays open through a site switch. */
+  let genOpen = $state<Record<string, boolean>>({})
+  const genOpenKey = (s: Section) => `${ui.site}:${genKeyOf(s.gen)}`
+  const isOpen = (s: Section, partial: boolean) => genOpen[genOpenKey(s)] ?? partial
   function toggleOpen(s: Section, partial: boolean) {
-    const next = new Set(collapsed)
-    if (isOpen(s, partial)) next.add(s.label)
-    else next.delete(s.label)
-    collapsed = next
+    const next = { ...genOpen }
+    next[genOpenKey(s)] = !isOpen(s, partial)
+    genOpen = next
   }
 
   /* hand the whole desired state for this site to the store — it marks the
