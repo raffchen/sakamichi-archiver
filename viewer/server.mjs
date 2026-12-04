@@ -106,10 +106,11 @@ function isAuthed(req) {
     archive (and its media) is deliberately public. /index.json is the RAW
     on-disk index (unslimmed, full texts) so it must never reach an
     anonymous client; the slimmed /api/index handles that (anon variant
-    below). Message media is path-distinguishable under the group-first
-    layout (media/<site>/messages/**, thumbs mirror it) — legacy flat
-    message trees (media/<member>) would NOT be gated by the segment check,
-    but this archive has none (see docs/deployment.md §2.1). */
+    below). Fail closed on media: everything under /media/ and /thumbs/ is
+    gated EXCEPT the blog trees — media/**…/blogs/** (site-scoped + legacy
+    flat) and /thumbs/blog/** — so talk thumbnails (/thumbs/<slug>/<id>.jpg,
+    which carry no /messages/ segment; build-index uses the bare slug as
+    thumbDirName) can't leak. Anything un-decodable stays gated. */
 function needsAuth(p, qp) {
   if (p.startsWith('/api/member/')) return true
   if (p === '/api/search') return qp.get('type') !== 'blog' // blog search stays public
@@ -118,9 +119,10 @@ function needsAuth(p, qp) {
      itself is public */
   if (p === '/api/blog-read') return true
   if (p === '/index.json') return true
-  if (/^\/(media|thumbs)\//.test(p)) {
+  if (/^\/thumbs\//.test(p)) return !/^\/thumbs\/blog(\/|$)/.test(p)
+  if (/^\/media\//.test(p)) {
     try {
-      return /\/messages\//.test(decodeURIComponent(p))
+      return !/\/blogs\//.test(decodeURIComponent(p))
     } catch {
       return true // un-decodable path — treat as sensitive
     }
@@ -646,13 +648,17 @@ const mediaFiles = sirv(MEDIA, {
   setHeaders(res, file) {
     // .jfif is JPEG; some CDNs serve it without a usable type
     if (/\.jfif$/i.test(file)) res.setHeader('Content-Type', 'image/jpeg')
-    res.setHeader('Access-Control-Allow-Origin', '*')
-    /* dev-mode sirv stamps no-store on everything, which made every screen
-       switch re-download media. Archive files are write-once per name (the
-       grabber skips existing files); 24h bounds the staleness window if a
-       repair ever rewrites one — overrides sirv's own header (send() keeps
-       headers we set first). */
-    res.setHeader('Cache-Control', 'public, max-age=86400')
+    /* blog media (…/blogs/…) is public like the blog archive itself.
+       Message media rides the login boundary (needsAuth), so once the gate
+       is on it must not land in shared caches or be readable cross-origin:
+       private + no wildcard CORS. With no AUTH_SECRET everything is public
+       and the old headers stand. */
+    if (!AUTH_SECRET || /\/blogs\//.test(file)) {
+      res.setHeader('Access-Control-Allow-Origin', '*')
+      res.setHeader('Cache-Control', 'public, max-age=86400')
+    } else {
+      res.setHeader('Cache-Control', 'private, max-age=86400')
+    }
   },
 })
 
@@ -680,13 +686,20 @@ const pubFiles = sirv(PUB, {
   extensions: [],
   setHeaders(res, file) {
     if (/\.jfif$/i.test(file)) res.setHeader('Content-Type', 'image/jpeg')
-    res.setHeader('Access-Control-Allow-Origin', '*')
     /* thumbs are the whole point of the crop pipeline — a week here keeps
        tab/list switches from re-fetching them. They're write-once per source
        name (build-index skips existing outputs), so long caching adds no
        staleness the build itself doesn't already have. index.json (and
-       everything else under public/) keeps sirv's no-store. */
-    if (/^\/thumbs\//.test(file)) res.setHeader('Cache-Control', 'public, max-age=604800')
+       everything else under public/) keeps sirv's no-store.
+       /thumbs/blog/** is public (needsAuth); talk thumbs (/thumbs/<slug>/…)
+       ride the login boundary, so with the gate on they get private caching
+       and no wildcard CORS — a shared cache must never hold them. */
+    if (/^\/thumbs\/blog\//.test(file) || !AUTH_SECRET) {
+      res.setHeader('Access-Control-Allow-Origin', '*')
+      if (/^\/thumbs\//.test(file)) res.setHeader('Cache-Control', 'public, max-age=604800')
+    } else if (/^\/thumbs\//.test(file)) {
+      res.setHeader('Cache-Control', 'private, max-age=604800')
+    }
   },
 })
 
