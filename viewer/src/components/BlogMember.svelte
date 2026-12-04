@@ -83,7 +83,7 @@
   function markAll() {
     if (!confirm(`Mark all ${total} of ${memberName}'s posts as read?`)) return
     markAllBlogRead(key)
-    announce(`${total}件を既読にしました / marked all ${total} posts read`)
+    announce(`Marked all ${total} posts read`)
   }
 
   /* ---- first-unread jump ----
@@ -114,14 +114,14 @@
       if (token !== jumpToken) return // superseded while walking
       if (!hit) {
         // everything read since the strip was drawn
-        announce('未読の投稿はありません / no unread posts')
+        announce('No unread posts')
         return
       }
       ui.blogPost = Number(hit.id) // open the post, like tapping its row
     } catch (e) {
       console.error('first-unread walk failed:', e)
       if (token === jumpToken)
-        announce('未読の検索に失敗しました / could not search for unread posts')
+        announce('Could not search for unread posts')
     } finally {
       if (token === jumpToken) jumpBusy = false
     }
@@ -163,7 +163,7 @@
     selState.clearSel()
     if (n)
       announce(
-        read ? `${n}件を既読にしました / marked ${n} read` : `${n}件を未読にしました / marked ${n} unread`,
+        read ? `Marked ${n} read` : `Marked ${n} unread`,
       )
   }
 
@@ -185,7 +185,7 @@
     selState.closeCtx()
   }
 
-  const loadStatus = $derived(!entries && !error ? '読み込み中 / loading posts' : '')
+  const loadStatus = $derived(!entries && !error ? 'Loading posts' : '')
   const pages = $derived(Math.max(1, Math.ceil(total / PER_PAGE)))
   /* "Showing 1-25 of N blogs" strip under the search bar */
   const countStart = $derived((ui.blogPage - 1) * PER_PAGE + 1)
@@ -235,7 +235,7 @@
   <!-- the name links the list's first page (jump home from a deep page);
        real anchor, so middle-/ctrl-click opens the list in a new tab too -->
   <h1>
-    <a class="head-name" href={`#/blog/${encodeURIComponent(key)}`}>{memberName}</a>
+    <a class="head-name" lang="ja" href={`#/blog/${encodeURIComponent(key)}`}>{memberName}</a>
   </h1>
   <button
     class="ic"
@@ -272,7 +272,7 @@
        the theme is reachable on every blog screen -->
   <button
     class="ic"
-    aria-label={ui.theme === 'dark' ? 'ライトモード / light mode' : 'ダークモード / dark mode'}
+    aria-label={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
     onclick={toggleTheme}
   >
     {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
@@ -326,9 +326,9 @@
     <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{loadStatus}</p>
     <Scrollbar />
   {#if error}
-    <div class="muted-note" role="alert">読み込み失敗 / {error}</div>
+    <div class="muted-note" role="alert">Could not load — {error}</div>
   {:else if !entries}
-    <div class="muted-note">読み込み中…</div>
+    <div class="muted-note">Loading…</div>
   {:else}
     {#each entries as e, i (e.id)}
       <!-- split-anchor row (same layout the feed uses) so the checkbox can
@@ -360,7 +360,7 @@
           {#if pr != null}
             <span class="rd-chip" title="{Math.round(pr)}% read">{Math.round(pr)}%</span>
           {:else}
-            <span class="rd-dot"><span class="sr-only">未読 / unread</span></span>
+            <span class="rd-dot"><span class="sr-only">Unread</span></span>
           {/if}
         {/if}
         <a class="row-thumb" href={postHref(e.id)} onclick={(ev) => selState.rowClick(ev, String(e.id), i)}>
@@ -382,8 +382,8 @@
         </a>
         <a class="row-text" href={postHref(e.id)} onclick={(ev) => selState.rowClick(ev, String(e.id), i)}>
           <span class="tx">
-            <span class="ttl">{e.title || '(無題)'}</span>
-            <span class="lead">{e.lead ?? ''}</span>
+            <span class="ttl" lang="ja">{e.title || '(Untitled)'}</span>
+            <span class="lead" lang="ja">{e.lead ?? ''}</span>
             <span class="dt">{fmtBlogStamp(e.at)}</span>
           </span>
         </a>

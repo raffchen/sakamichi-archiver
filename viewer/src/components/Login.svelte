@@ -42,13 +42,12 @@
     use:dialog={{ onClose: browseBlog, focus: 'none' }}
   >
     <span class="lock" aria-hidden="true">{@html icon('lock')}</span>
-    <h2 id="login-title">ログイン / login</h2>
+    <h2 id="login-title">Log in</h2>
     <p class="note">
-      Talk アーカイブの閲覧にはログインが必要です<br />
-      the Talk archive requires a login — the Blog tab is public
+      The Talk archive requires a login — the Blog tab is public
     </p>
     <form onsubmit={(e) => { e.preventDefault(); submit() }}>
-      <label class="sr-only" for="login-pw">パスワード / password</label>
+      <label class="sr-only" for="login-pw">Password</label>
       <input
         id="login-pw"
         bind:this={input}
@@ -61,14 +60,14 @@
         disabled={auth.busy}
       />
       <button type="submit" disabled={auth.busy || !pw}>
-        {auth.busy ? '…' : 'ログイン'}
+        {auth.busy ? '…' : 'Log in'}
       </button>
     </form>
     {#if auth.error}
       <p class="err" id="login-err" role="alert">{auth.error}</p>
     {/if}
     <button type="button" class="browse" onclick={browseBlog}>
-      ブログを見る / browse the blog
+      Browse the blog
     </button>
   </div>
 </div>

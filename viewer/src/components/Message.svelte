@@ -13,13 +13,19 @@
     who,
     onOpenMedia,
     linked = false,
+    whoLang,
+    whoLabel,
   }: {
     m: Msg
     member: Member
     who: string
+    /* romanized name for accessible labels (the visible name can be Japanese) */
+    whoLabel?: string
     onOpenMedia: (m: Msg) => void
     /* true when this row is the target of a shared #/thread/<slug>/<id> link */
     linked?: boolean
+    /* the displayed member name is Japanese (nogi uses the romanized name) */
+    whoLang?: 'ja'
   } = $props()
 
   const style = $derived(m.ratio ? `aspect-ratio:${m.ratio};` : '')
@@ -35,10 +41,10 @@
     try {
       await navigator.clipboard.writeText(url)
       copied = true
-      announce('リンクをコピーしました / link copied')
+      announce('Link copied')
     } catch {
       copied = false // clipboard blocked (permissions/insecure context)
-      announce('リンクをコピーできませんでした / could not copy link')
+      announce('Could not copy link')
     }
     setTimeout(() => {
       copied = false
@@ -54,7 +60,7 @@
   <img class="ava" src={member.avatar ?? member.home ?? ''} alt="" loading="lazy" />
   <div class="col">
     <div class="who-row">
-      <span class="who">{who}</span>
+      <span class="who" lang={whoLang}>{who}</span>
       <span class="when">{fmtStamp(m.at)}</span>
       {#if m.fav}<span class="fav" title="favorite">★</span>{/if}
       <div class="menu-anchor" use:clickOutside={() => (menuOpen = false)}>
@@ -92,9 +98,9 @@
 
     {#if m.type === 'text'}
       {#if m.text}
-        <div class="bubble">{m.text}</div>
+        <div class="bubble" lang="ja">{m.text}</div>
       {:else}
-        <div class="missing">（テキストなし / empty message）</div>
+        <div class="missing">Empty message</div>
       {/if}
     {:else if m.type === 'picture'}
       <div class="bubble media">
@@ -102,14 +108,14 @@
           <button
             class="shot-btn"
             onclick={() => onOpenMedia(m)}
-            aria-label={`写真を開く / open photo — ${who} — ${fmtStamp(m.at)}`}
+            aria-label={`Open photo — ${whoLabel ?? who} — ${fmtStamp(m.at)}`}
           >
             <img class="shot" style={style} src={m.thumb ?? m.file} alt="" loading="lazy" />
           </button>
         {:else}
-          <div class="missing">📷 画像は未アーカイブ / image not archived</div>
+          <div class="missing">📷 Image not archived</div>
         {/if}
-        {#if m.text}<div class="cap">{m.text}</div>{/if}
+        {#if m.text}<div class="cap" lang="ja">{m.text}</div>{/if}
       </div>
     {:else if m.type === 'video'}
       <div class="bubble media">
@@ -123,21 +129,21 @@
             <button
               class="play"
               onclick={() => onOpenMedia(m)}
-              aria-label={`動画を再生 / play video — ${who} — ${fmtStamp(m.at)}`}
+              aria-label={`Play video — ${whoLabel ?? who} — ${fmtStamp(m.at)}`}
             >
               <i>{@html icon('play')}</i>
             </button>
             {#if m.silent}<span class="no-audio">🔇 This video has no audio</span>{/if}
           </div>
         {:else}
-          <div class="missing">🎬 動画は未アーカイブ / video not archived</div>
+          <div class="missing">🎬 Video not archived</div>
         {/if}
-        {#if m.text}<div class="cap">{m.text}</div>{/if}
+        {#if m.text}<div class="cap" lang="ja">{m.text}</div>{/if}
       </div>
     {:else if m.type === 'voice'}
       <VoiceMsg {m} />
     {:else}
-      <div class="missing">未対応のメッセージ種別: {m.type} / unsupported message type</div>
+      <div class="missing">Unsupported message type: {m.type}</div>
     {/if}
   </div>
 </div>

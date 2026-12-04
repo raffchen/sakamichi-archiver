@@ -12,6 +12,7 @@
 
   const jp = $derived(ui.site === 'sakurazaka46' || ui.site === 'hinatazaka46')
   const who = $derived(jp ? member.name : disp(member))
+  const whoLabel = $derived(disp(member))
   const tabs = [
     { id: 'all', label: 'All', ic: 'grid' },
     { id: 'picture', label: 'Photos', ic: 'photo' },
@@ -82,7 +83,7 @@
   <button class="ic back" aria-label="back" onclick={() => (ui.view = 'thread')}>
     <i class="fa-solid fa-chevron-left"></i>
   </button>
-  <h1 class="title-left">{who} — Media</h1>
+  <h1 class="title-left"><span lang={jp ? 'ja' : undefined}>{who}</span> — Media</h1>
   <button class="ic" aria-label="open thread" title="thread" onclick={() => openMember(member.slug)}>
     <i class="fa-solid fa-comment-dots"></i>
   </button>
@@ -107,7 +108,7 @@
   <div class="col">
     <Scrollbar />
   {#if !sorted.length}
-    <p class="muted-note">該当なし / no media{member.missing ? ` — ${member.missing} 件は未アーカイブ` : ''}</p>
+    <p class="muted-note">No media{member.missing ? ` — ${member.missing} not archived` : ''}</p>
   {:else if filter === 'voice'}
     <div class="vlist">
       {#each sorted as m (m.id)}
@@ -116,7 +117,7 @@
           class="vrow"
           class:on={selId === m.id}
           aria-pressed={selId === m.id}
-          aria-label={`音声メッセージ / voice message ${pos} / ${sorted.length} — ${who} — ${fmtMediaStamp(m.at)} — ${fmtDur(m.dur)}`}
+          aria-label={`Voice message ${pos} / ${sorted.length} — ${whoLabel} — ${fmtMediaStamp(m.at)} — ${fmtDur(m.dur)}`}
           onclick={() => (selId = m.id)}
         >
           <span class="vava">
@@ -124,7 +125,7 @@
             {#if m.at > lastSeen}<span class="vdot"></span>{/if}
           </span>
           <span class="vname">
-            {who}
+            <span lang={jp ? 'ja' : undefined}>{who}</span>
             {#if selId === m.id}<i class="vwave">{@html icon('voice')}</i>{/if}
           </span>
           <span class="vmeta">
@@ -145,7 +146,7 @@
               <button
                 class="vthumb"
                 onclick={() => open(m)}
-                aria-label={`音声を再生 / play voice message ${pos} / ${sorted.length} — ${who} — ${fmtMediaStamp(m.at)}`}
+                aria-label={`Play voice message ${pos} / ${sorted.length} — ${whoLabel} — ${fmtMediaStamp(m.at)}`}
               >
                 <i>{@html icon('voice')}</i>
               </button>
@@ -153,7 +154,7 @@
               <button
                 class="gbtn"
                 onclick={() => open(m)}
-                aria-label={`動画を再生 / play video ${pos} / ${sorted.length} — ${who} — ${fmtMediaStamp(m.at)}`}
+                aria-label={`Play video ${pos} / ${sorted.length} — ${whoLabel} — ${fmtMediaStamp(m.at)}`}
               >
                 <img src={m.thumb ?? m.file ?? ''} alt="" loading="lazy" />
                 <span class="vplay" aria-hidden="true"><i>{@html icon('play')}</i></span>
@@ -162,7 +163,7 @@
               <button
                 class="gbtn"
                 onclick={() => open(m)}
-                aria-label={`写真を開く / open photo ${pos} / ${sorted.length} — ${who} — ${fmtMediaStamp(m.at)}`}
+                aria-label={`Open photo ${pos} / ${sorted.length} — ${whoLabel} — ${fmtMediaStamp(m.at)}`}
               >
                 <img src={m.thumb ?? m.file ?? ''} alt="" loading="lazy" />
               </button>
@@ -182,7 +183,7 @@
 </div>
 
 {#if filter === 'voice' && sel}
-  <VoicePlayer m={sel} {member} {who} />
+  <VoicePlayer m={sel} {member} {who} whoLang={jp ? 'ja' : undefined} />
 {/if}
 
 <style>

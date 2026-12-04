@@ -77,8 +77,8 @@
       class="go"
       onclick={toggle}
       aria-label={playing
-        ? `一時停止 / pause voice message — ${fmtStamp(m.at)}`
-        : `再生 / play voice message — ${fmtStamp(m.at)}`}
+        ? `Pause voice message — ${fmtStamp(m.at)}`
+        : `Play voice message — ${fmtStamp(m.at)}`}
     >
       {@html icon(playing ? 'pause' : 'play')}
     </button>
@@ -161,7 +161,7 @@
     }}
   ></audio>
 {:else}
-  <div class="missing">🔊 通話メッセージ（未アーカイブ）/ voice message not archived</div>
+  <div class="missing">🔊 Voice message not archived</div>
 {/if}
 
 <style>

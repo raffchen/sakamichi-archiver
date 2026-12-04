@@ -51,10 +51,9 @@
     if (!talk) return ''
     const parts: string[] = []
     if (talk.last) parts.push(`newest message ${fmtStamp(talk.last)}`)
-    if (talk.busiestDay)
-      parts.push(`busiest day ${fmtDayShort(talk.busiestDay.day)} — ${talk.busiestDay.count} messages`)
     return parts.join(' · ')
   })
+  const talkBusiest = $derived(talk?.busiestDay ?? null)
   const talkPulse2 = $derived.by(() => {
     if (!talk) return ''
     const parts: string[] = []
@@ -135,7 +134,7 @@
   const chartTitle = (y: (typeof chart)[number]) =>
     [
       `${y.year}: ${y.total.toLocaleString()} posts`,
-      ...y.segs.map((s) => `${archive.sites[s.site]?.name ?? s.site} ${s.n.toLocaleString()}`),
+      ...y.segs.map((s) => `${archive.sites[s.site]?.roman ?? archive.sites[s.site]?.name ?? s.site} ${s.n.toLocaleString()}`),
     ].join('\n')
 </script>
 
@@ -158,7 +157,7 @@
     use:dialog={{ onClose: onclose }}
   >
     {#if blog && panel}
-      <h2>アーカイブ / blog archive</h2>
+      <h2>Blog archive</h2>
       <button class="close" aria-label="close" onclick={onclose}>✕</button>
       <p class="big">
         {panel.posts.toLocaleString()} posts · {panel.members} members ({panel.members - panel.graduated} current / {panel.graduated} graduated)
@@ -176,7 +175,7 @@
 
       {#if chart.length}
         <p class="chartcap">
-          posts per year — {chartLabel}{#if chartSite}
+          posts per year — <span lang={chartSite ? 'ja' : undefined}>{chartLabel}</span>{#if chartSite}
             <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
             <button class="clear" onclick={() => (chartSite = null)}>· show all sites</button>{/if}
         </p>
@@ -248,12 +247,12 @@
                 <button
                   class="row-filter"
                   aria-pressed={r.site === chartSite}
-                  aria-label={`${r.label} — show posts per year`}
+                  aria-label={`${archive.sites[r.site]?.roman ?? r.label} — show posts per year`}
                   title="show this site's posts per year"
                   onclick={(e) => {
                     e.stopPropagation()
                     toggleChart(r.site)
-                  }}>{r.label}</button><br />
+                  }}><span lang="ja">{r.label}</span></button><br />
                 <span style="color:var(--muted);font-size:12px">{r.graduated} graduated</span>
               </td>
               <td class="r">{r.members}</td>
@@ -273,7 +272,7 @@
       </p>
       <p class="pulse">
         {#if panel.busiestDay}busiest day: {panel.busiestDay.date} — {panel.busiestDay.count} posts<br />{/if}
-        {#if panel.top}most prolific: {panel.top.name} — {panel.top.count.toLocaleString()} posts{panel.top.graduated
+        {#if panel.top}most prolific: <span lang="ja">{panel.top.name}</span> — {panel.top.count.toLocaleString()} posts{panel.top.graduated
           ? ' · graduated'
           : ''}{/if}
       </p>
@@ -285,7 +284,7 @@
         new posts appear here automatically after each sync round
       </p>
     {:else if talkView && talk}
-      <h2>アーカイブ / message archive</h2>
+      <h2>Message archive</h2>
       <button class="close" aria-label="close" onclick={onclose}>✕</button>
       <p class="big">
         {talk.msgs.toLocaleString()} messages · {talk.members} members ({talk.sites}
@@ -318,7 +317,7 @@
       {#each roster as g (g.key)}
         {#if roster.length > 1 && g.name}
           <div class="chiph">
-            <i class="dot" style="background: var(--site-{g.key}, var(--accent))"></i>{g.name}
+            <i class="dot" style="background: var(--site-{g.key}, var(--accent))"></i><span lang="ja">{g.name}</span>
           </div>
         {/if}
         <div class="chips">
@@ -332,7 +331,7 @@
               onclick={() => (chipOpen = chipOpen === m.slug ? null : m.slug)}
             >
               <span class="ch">
-                <span class="cn">{m.roman ?? m.name}</span>
+                <span class="cn" lang={m.roman ? undefined : 'ja'}>{m.roman ?? m.name}</span>
                 <span class="cc">{m.message_count}</span>
               </span>
               {#if chipOpen === m.slug}
@@ -344,7 +343,7 @@
                   </span>
                   <span class="cdrow">📷 {m.counts.picture ?? 0} · 🎬 {m.counts.video ?? 0} · 🔊 {m.counts.voice ?? 0}</span>
                   {#if m.first && m.last}<span class="cdrow">{fmtDateTime(m.first)} → {fmtDateTime(m.last)}</span>{/if}
-                  {#if openPulse?.busiestDay}<span class="cdrow">most active {fmtDayShort(openPulse.busiestDay.day)} — {openPulse.busiestDay.count}</span>{/if}
+                  {#if openPulse?.busiestDay}<span class="cdrow">most active <span lang="ja">{fmtDayShort(openPulse.busiestDay.day)}</span> — {openPulse.busiestDay.count}</span>{/if}
                   {#if openPulse?.last7 != null}<span class="cdrow">{openPulse.last7} in the last 7 days</span>{/if}
                   {#if openPulse?.listen}<span class="cdrow">{fmtListen(openPulse.listen)} listen/watch</span>{/if}
                 </span>
@@ -354,10 +353,10 @@
         </div>
       {/each}
 
-      <p class="pulse">{talkPulse1}</p>
+      <p class="pulse">{talkPulse1}{#if talkBusiest}{talkPulse1 ? ' · ' : ''}busiest day <span lang="ja">{fmtDayShort(talkBusiest.day)}</span> — {talkBusiest.count} messages{/if}</p>
       <p class="pulse">{talkPulse2}</p>
       <p class="pulse">
-        {#if talk.topRate}top talker: {talk.topRate.member.name} —
+        {#if talk.topRate}top talker: <span lang="ja">{talk.topRate.member.name}</span> —
           {talk.topRate.perDay.toFixed(1)} msgs/day ({talk.topRate.msgs.toLocaleString()} in
           {talk.topRate.days}
           {talk.topRate.days === 1 ? 'day' : 'days'}){/if}
@@ -373,15 +372,15 @@
         new messages appear here automatically after each sync<br />
       </p>
     {:else}
-      <h2>アーカイブ / archive</h2>
+      <h2>Archive</h2>
       <button class="close" aria-label="close" onclick={onclose}>✕</button>
       <table>
         <tbody>
           {#each archive.members as m (m.slug)}
             <tr>
               <td>
-                {m.roman ?? m.name}<br />
-                <span style="color:var(--muted);font-size:12px">{m.name} · group {m.group_id} · {m.site}</span>
+                <span lang={m.roman ? undefined : 'ja'}>{m.roman ?? m.name}</span><br />
+                <span style="color:var(--muted);font-size:12px"><span lang="ja">{m.name}</span> · group {m.group_id} · {m.site}</span>
               </td>
               <td class="r">
                 {m.message_count} msgs<br />

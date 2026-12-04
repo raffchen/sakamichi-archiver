@@ -3,12 +3,12 @@
   import { fmtMediaStamp } from '../lib/format'
   import VoiceMsg from './VoiceMsg.svelte'
 
-  let { m, member, who }: { m: Msg; member: Member; who: string } = $props()
+  let { m, member, who, whoLang }: { m: Msg; member: Member; who: string; whoLang?: 'ja' } = $props()
 </script>
 
 <div class="vplayer">
   <div class="vplayer-head">
-    <span class="vp-name">{who}</span>
+    <span class="vp-name" lang={whoLang}>{who}</span>
     <span class="vp-date">{fmtMediaStamp(m.at)}</span>
   </div>
 
@@ -19,7 +19,7 @@
       <VoiceMsg {m} autostart />
     {/key}
   {:else}
-    <div class="missing">🔊 通話メッセージ（未アーカイブ）/ voice not archived</div>
+    <div class="missing">🔊 Voice message not archived</div>
   {/if}
 </div>
 

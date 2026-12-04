@@ -87,12 +87,12 @@
     if (results.available) {
       const exact = results.exact.length
       const related = results.related.length
-      if (!exact && !related) return `該当なし / no matches for “${q}”`
-      return `${exact}件の完全一致、${related}件の関連 / ${exact} exact, ${related} related for “${q}”`
+      if (!exact && !related) return `No matches for “${q}”`
+      return `${exact} exact, ${related} related for “${q}”`
     }
     if (localHits.length)
-      return `${localHits.length}件 / ${localHits.length} local matches for “${q}”`
-    return '検索を利用できません / search unavailable'
+      return `${localHits.length} local matches for “${q}”`
+    return 'Search unavailable'
   })
 
   let seq = 0
@@ -184,12 +184,12 @@
     bind:this={input}
     bind:value={ui.query}
     placeholder={scopedName
-      ? `search ${scopedName}'s blog posts`
+      ? `Search ${scopedName}'s blog posts`
       : scopedMsgName
-        ? `search ${scopedMsgName}'s messages`
+        ? `Search ${scopedMsgName}'s messages`
         : blogCorpus
-          ? 'ブログを検索 / search blog posts'
-          : 'キーワード / keyword'}
+          ? 'Search blog posts'
+          : 'Keyword'}
     aria-label="search"
   />
 </div>
@@ -202,43 +202,43 @@
   {#if !q}
     <p class="muted-note">
       {#if blogCorpus}
-        {scopedName ? `searching ${scopedName}'s blog posts` : 'ブログ記事を検索 / searching blog posts'}
+        {scopedName ? `Searching ${scopedName}'s blog posts` : 'Searching blog posts'}
       {:else if scopedMsgName}
-        searching {scopedMsgName}'s messages
+        Searching {scopedMsgName}'s messages
       {:else}
-        {archive.totals.messages} 件のメッセージから検索 / searching {archive.totals.messages} messages
+        Searching {archive.totals.messages} messages
       {/if}
     </p>
   {:else if results?.available}
     {#if !results.exact.length && !results.related.length}
-      <p class="muted-note">該当なし / no matches for “{q}”</p>
+      <p class="muted-note">No matches for “{q}”</p>
     {:else}
       <p class="muted-note">
-        {results.exact.length} 件 · {results.took_ms}ms
+        {results.exact.length} results · {results.took_ms}ms
         {#if searching}<span class="spin">⋯</span>{/if}
       </p>
 
       {#if results.exact.length}
-        <h2 class="section-label">完全一致 / exact matches</h2>
+        <h2 class="section-label">Exact matches</h2>
         {#each results.exact as h (`${h.type}-${h.key ?? h.slug}-${h.id}`)}
           {@render hitCard(h)}
         {/each}
       {:else if results.related.length}
-        <p class="muted-note">完全一致なし / showing related</p>
+        <p class="muted-note">No exact matches — showing related</p>
       {/if}
 
       {#if results.related.length}
         {@const relBlog = results.related.filter((h) => h.type === 'blog')}
         {@const relMsg = results.related.filter((h) => h.type === 'message')}
-        <h2 class="section-label">おすすめ / related</h2>
+        <h2 class="section-label">Related</h2>
         {#if relBlog.length}
-          <p class="sub-label">ブログ / blog posts</p>
+          <p class="sub-label">Blog posts</p>
           {#each relBlog as h (`${h.type}-${h.key ?? h.slug}-${h.id}`)}
             {@render hitCard(h, true)}
           {/each}
         {/if}
         {#if relMsg.length}
-          <p class="sub-label">メッセージ / messages</p>
+          <p class="sub-label">Messages</p>
           {#each relMsg as h (`${h.type}-${h.slug}-${h.id}`)}
             {@render hitCard(h, true)}
           {/each}
@@ -246,19 +246,19 @@
       {/if}
     {/if}
   {:else if searching && (blogCorpus || archive.textsTruncated)}
-    <p class="muted-note">検索中…</p>
+    <p class="muted-note">Searching…</p>
   {:else if blogCorpus}
-    <p class="muted-note">ブログ検索にはアーカイブサーバーが必要 / blog search needs the archive server</p>
+    <p class="muted-note">Blog search needs the archive server</p>
   {:else if archive.textsTruncated}
-    <p class="muted-note">検索にはアーカイブサーバーが必要 / search needs the archive server</p>
+    <p class="muted-note">Search needs the archive server</p>
   {:else if localHits.length}
-    <p class="muted-note">{localHits.length}{localHits.length >= 300 ? '+' : ''} 件中</p>
+    <p class="muted-note">{localHits.length}{localHits.length >= 300 ? '+' : ''} results</p>
     {#each localHits as h (`${h.m.slug}-${h.msg.id}`)}
       <a class="hit" href={`#/thread/${encodeURIComponent(h.m.slug)}/${h.msg.id}`}>
         <img class="ava" src={h.m.avatar ?? h.m.home ?? ''} alt="" loading="lazy" />
         <span>
-          <span class="m">{h.m.roman ?? h.m.name} · {fmtFull(h.msg.at)} · {h.msg.type}</span>
-          <span class="t">
+          <span class="m"><span lang={h.m.roman ? undefined : 'ja'}>{h.m.roman ?? h.m.name}</span> · {fmtFull(h.msg.at)} · {h.msg.type}</span>
+          <span class="t" lang="ja">
             {#each localParts(h.msg.text ?? '') as p}
               {#if p.hit}<mark>{p.s}</mark>{:else}{p.s}{/if}
             {/each}
@@ -267,7 +267,7 @@
       </a>
     {/each}
   {:else}
-    <p class="muted-note">該当なし / no matches for “{q}”</p>
+    <p class="muted-note">No matches for “{q}”</p>
   {/if}
   </div>
 </div>
@@ -292,16 +292,16 @@
           {#if pr != null}
             <span class="rd-chip">{Math.round(pr)}%</span>
           {:else}
-            <span class="rd-dot"><span class="sr-only">未読 / unread</span></span>
+            <span class="rd-dot"><span class="sr-only">Unread</span></span>
           {/if}
         {/if}
-        {(h.type === 'blog' ? blogByKey.get(h.key ?? '')?.name : memberBySlug.get(h.slug ?? '')?.name) ?? h.member}
+        <span lang="ja">{(h.type === 'blog' ? blogByKey.get(h.key ?? '')?.name : memberBySlug.get(h.slug ?? '')?.name) ?? h.member}</span>
         · {h.type === 'blog' ? (h.at ?? '').slice(0, 10) : h.at ? fmtFull(h.at) : ''}{#if h.type === 'message'} · {h.mtype}{/if}
       </span>
       {#if h.type === 'blog' && h.title}
-        <span class="t">{h.title}</span>
+        <span class="t" lang="ja">{h.title}</span>
       {/if}
-      <span class="t"><!-- safe: server-controlled snippet over stripped plain text -->
+      <span class="t" lang="ja"><!-- safe: server-controlled snippet over stripped plain text -->
         {@html h.snippet}
       </span>
       {#if related && h.score != null}

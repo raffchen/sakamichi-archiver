@@ -87,9 +87,9 @@ Per-site theming (nogizaka purple / sakurazaka pink) matches the official apps.
   **messages**, the Blog tab's (under the site pills) searches **blog posts**,
   a member list's bar searches just **that member's blog posts**, and a
   thread's magnifier (next to the media button) searches just **that member's
-  messages**. All are server-backed (`/api/search`) with two sections — `完全一致 / exact matches`
+  messages**. All are server-backed (`/api/search`) with two sections — `Exact matches`
   (FTS5 substring search, reading-aware: ひかり finds 光, さくら finds 桜) and
-  `おすすめ / related` (semantic: local ONNX embeddings rank posts/messages by
+  `Related` (semantic: local ONNX embeddings rank posts/messages by
   meaning, so English queries surface Japanese content, with % similarity
   chips)
 - **Info sheet** — per-member counts and date ranges
@@ -139,7 +139,7 @@ Alongside `public/index.json` the indexer maintains a derived **SQLite**
 search index (`viewer/scripts/db.mjs` — posts + messages with FTS5, kuromoji
 reading columns and local ONNX embeddings via sqlite-vec, all rebuildable
 from the files alone). The UI's search runs against it via `/api/search`:
-exact matches are FTS5 with reading-aware matching, and the おすすめ / related
+exact matches are FTS5 with reading-aware matching, and the Related
 section ranks posts and messages by embedding similarity (fully local — no
 API, content never leaves the box). The index lives in the `viewer-db`
 volume (stays warm across deploys) and the embedding model in `viewer-model`

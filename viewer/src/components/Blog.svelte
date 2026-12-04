@@ -260,7 +260,7 @@
     feedSel.clearSel()
     if (n)
       announce(
-        read ? `${n}件を既読にしました / marked ${n} read` : `${n}件を未読にしました / marked ${n} unread`,
+        read ? `Marked ${n} read` : `Marked ${n} unread`,
       )
   }
   /* desktop right-click actions on a feed row (the engine holds the menu
@@ -296,7 +296,7 @@
     )
       return
     for (const b of members) markAllBlogRead(b.key)
-    announce(`${totalPosts}件を既読にしました / marked all ${totalPosts} posts read`)
+    announce(`Marked all ${totalPosts} posts read`)
   }
 
   /* ---- first-unread jump (feed flavor) ----
@@ -334,7 +334,7 @@
       if (token !== jumpToken) return // superseded while walking
       if (!hit || !hit.key) {
         // everything read since the strip was drawn
-        announce('未読の投稿はありません / no unread posts')
+        announce('No unread posts')
         return
       }
       if (hiddenFeedKeys.has(hit.key)) return // filters changed mid-walk — the hit is hidden now
@@ -344,7 +344,7 @@
     } catch (e) {
       console.error('first-unread walk failed:', e)
       if (token === jumpToken)
-        announce('未読の検索に失敗しました / could not search for unread posts')
+        announce('Could not search for unread posts')
     } finally {
       if (token === jumpToken) jumpBusy = false
     }
@@ -431,7 +431,7 @@
     <!-- dark-mode toggle, rightmost like on the Talk header -->
     <button
       class="ic"
-      aria-label={ui.theme === 'dark' ? 'ライトモード / light mode' : 'ダークモード / dark mode'}
+      aria-label={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
       onclick={toggleTheme}
     >
       {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
@@ -532,7 +532,7 @@
     {/if}
     <div class="col blog-directory" class:selmode={feedSel.selMode} bind:clientWidth={colW}>
     <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">
-      {feedLoading ? '読み込み中 / loading posts' : ''}
+      {feedLoading ? 'Loading posts' : ''}
     </p>
     <Scrollbar />
     {#snippet card(b: BlogMemberInfo)}
@@ -553,7 +553,7 @@
         {:else}
           <div class="ph"></div>
         {/if}
-        <span class="nm">{b.name}{b.graduated ? ' (卒)' : ''}</span>
+        <span class="nm" lang="ja">{b.name}{b.graduated ? ' (卒)' : ''}</span>
         {#if b.roman}<span class="sub">{b.roman}</span>{/if}
         <span class="dt">{b.count ? fmtBlogStamp(b.last!) : '—'}</span>
         {#if b.count && blogUnreadCount(b.key, b.count) > 0}
@@ -571,19 +571,17 @@
 
     {#if !(archive.blogs?.members ?? []).some((b) => b.site === ui.site)}
       <p class="muted-note">
-        このサイトはアーカイブされていません<br />
-        nothing archived for this site yet
+        Nothing archived for this site yet
       </p>
     {:else if !siteMembers.length}
       <p class="muted-note">
-        表示する期生がありません<br />
-        every generation is hidden
+        Every generation is hidden
       </p>
     {:else if ui.blogSort === 'latest' || ui.blogSort === 'oldest'}
       {#if latestErr}
-        <div class="muted-note" role="alert">読み込み失敗 / {latestErr}</div>
+        <div class="muted-note" role="alert">Could not load — {latestErr}</div>
       {:else if !latestShown}
-        <div class="muted-note">読み込み中…</div>
+        <div class="muted-note">Loading…</div>
       {:else}
         <div class="blog-latest">
           {#each latestShown as p, i (p.key + '/' + p.id)}
@@ -647,8 +645,8 @@
                 })}
                 onclick={(ev) => feedSel.rowClick(ev, tok, i)}
               >
-                <span class="ttl">{p.title || '(無題)'}</span>
-                <span class="lead">{p.lead ?? ''}</span>
+                <span class="ttl" lang="ja">{p.title || '(Untitled)'}</span>
+                <span class="lead" lang="ja">{p.lead ?? ''}</span>
               </a>
               <!-- unread badge pinned top-right like the member list's rows
                    (a direct row child — the .blog-post-row > .rd-* rule
@@ -658,12 +656,13 @@
                 {#if pr != null}
                   <span class="rd-chip" title="{Math.round(pr)}% read">{Math.round(pr)}%</span>
                 {:else}
-                  <span class="rd-dot"><span class="sr-only">未読 / unread</span></span>
+                  <span class="rd-dot"><span class="sr-only">Unread</span></span>
                 {/if}
               {/if}
               <span class="by">
                 <a
                   class="nm"
+                  lang="ja"
                   href={blogHash({
                     ...ui,
                     blogMember: p.key,
@@ -687,7 +686,7 @@
       </div>
     {:else}
       {#each sections as sec (sec.label)}
-        <h2 class="blog-gen">{sec.label}</h2>
+        <h2 class="blog-gen" lang="ja">{sec.label}</h2>
         <div class="blog-grid">
           {#each sec.members as b (b.uuid)}
             {@render card(b)}

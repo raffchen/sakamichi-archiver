@@ -79,7 +79,7 @@
     logoutBusy = true
     logoutErr = ''
     if (!(await logout())) {
-      logoutErr = 'ログアウトできませんでした / could not log out'
+      logoutErr = 'Could not log out'
       logoutBusy = false
     }
   }
@@ -99,7 +99,7 @@
        in dark); the 34px slot keeps the centered title balanced -->
   <button
     class="ic"
-    aria-label={ui.theme === 'dark' ? 'ライトモード / light mode' : 'ダークモード / dark mode'}
+    aria-label={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
     onclick={toggleTheme}
   >
     {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
@@ -109,7 +109,7 @@
 <div class="sites" role="group" aria-label="sites">
   {#each siteKeys as k (k)}
     <button class:on={k === ui.site} aria-pressed={k === ui.site} onclick={() => (ui.site = k)}>
-      {archive.sites[k]?.name ?? k}
+      <span lang="ja">{archive.sites[k]?.name ?? k}</span>
       {#if siteUnread(k) > 0}
         <span class="count-badge site-badge badge-{k}">{siteUnread(k)}</span>
       {/if}
@@ -137,8 +137,7 @@
     <Scrollbar />
   {#if !members.length}
     <p class="muted-note">
-      このサイトはアーカイブされていません<br />
-      nothing archived for this site yet
+      Nothing archived for this site yet
     </p>
   {/if}
 
@@ -153,7 +152,7 @@
 
   {#if offline.length}
     <div class="rule"></div>
-    <h2 class="sec" class:dark={!jp}>{site.name}</h2>
+    <h2 class="sec" class:dark={!jp} lang="ja">{site.name}</h2>
     <div class="grid">
       {#each offline as m (m.slug)}
         {@render cell(m)}
@@ -163,14 +162,14 @@
 
   <div class="rule"></div>
   <p class="muted-note">
-    {site.name}：{siteTotals(ui.site).messages} messages · {siteTotals(ui.site).media} media<br />
+    <span lang="ja">{site.name}</span>: {siteTotals(ui.site).messages} messages · {siteTotals(ui.site).media} media<br />
     {archive.totals.messages} messages · {archive.totals.media} media total<br />
     sync: {fmtFull(lastChecked ?? archive.generated_at)}
   </p>
   {#if auth.required && auth.authed}
     <p class="session">
       <button class="logout" disabled={logoutBusy} aria-busy={logoutBusy} onclick={doLogout}>
-        ログアウト / log out
+        Log out
       </button>
       {#if logoutErr}<span class="logout-err" role="alert">{logoutErr}</span>{/if}
     </p>
@@ -184,7 +183,7 @@
     {#if unreadCount(m.slug, m.messages) > 0}
       <span class="pill">{unreadCount(m.slug, m.messages)}</span>
     {/if}
-    <span class="nm">{label(m)}</span>
+    <span class="nm" lang="ja">{label(m)}</span>
     {#if sub(m)}
       <span class="sub">{sub(m)}</span>
     {/if}

@@ -586,7 +586,7 @@
   class="lb"
   role="dialog"
   aria-modal="true"
-  aria-label="メディアビューア / media viewer"
+  aria-label="Media viewer"
   tabindex="-1"
   bind:this={lbEl}
   transition:fade={{ duration: 130 }}
@@ -620,7 +620,7 @@
                 <img
                   bind:this={curImgEl}
                   src={s.it.file ?? s.it.thumb ?? ''}
-                  alt={lightbox.kind === 'blog' ? 'ブログ画像 / blog image' : '写真 / photo'}
+                  alt={lightbox.kind === 'blog' ? 'Blog image' : 'Photo'}
                   draggable="false"
                   onload={noteImg}
                   class:zoomable={scale <= 1 && shrunk}
@@ -645,7 +645,7 @@
                   controls
                   autoplay
                   playsinline
-                  aria-label="動画 / video"
+                  aria-label="Video"
                   muted={s.it.silent}
                   bind:volume={lbVol}
                   onloadedmetadata={(e) => resume(e.currentTarget, s.it)}
@@ -668,7 +668,7 @@
                   bind:this={mediaEl}
                   class="lb-audio"
                   src={s.it.file ?? ''}
-                  aria-label="音声 / voice message"
+                  aria-label="Voice message"
                   controls
                   autoplay
                   bind:volume={lbVol}

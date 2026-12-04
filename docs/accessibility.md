@@ -22,7 +22,7 @@ checks against the built bundle. No automated a11y tooling was in the repo
 |---|---|---|
 | High impact (H) | 7 | 8 |
 | Contrast (C) | 0 | 1 |
-| Medium (M) | 9 | 13 |
+| Medium (M) | 10 | 13 |
 | Low / polish (L) | 0 | 9 |
 
 Partially addressed so far: **H3** (only the arrow-key scoping landed; the
@@ -31,8 +31,7 @@ header gradient and login gate keep their official white text by choice),
 plus **L2** (the screen plane, the row checkbox and the voice controls have
 designed focus styles; the rest still rely on UA defaults).
 
-**Next up:** M10 — the document is `lang="ja"` but much of the chrome is
-English.
+**Next up:** M11 — no reduced-motion or colour-scheme preferences.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
@@ -436,17 +435,31 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 - **Verified (local server, headless CDP):** initial load leaves the announcer
   empty; entering the blog directory/member and both search scopes updates it;
   a query settles to the no-match status in the results region; a mocked
-  25-post member list announces `25件を既読にしました / marked all 25 posts
-  read` after Mark all read; the lightbox keeps its own slide status; 273
+  25-post member list announces `Marked all 25 posts read` after Mark all
+  read; the lightbox keeps its own slide status; 273
   tests pass and svelte-check is clean.
 
-### [ ] M10 — Language tagging doesn't match the UI
+### [x] M10 — Language tagging doesn't match the UI
 - **Where:** `index.html` (`lang="ja"`), mixed English chrome.
-- **Problem:** most navigation/chrome strings are English ("Talk", "Online",
-  "Mark all read", "copy link", "Showing 1-25 of 812"), so AT pronounces them
+- **Problem:** most navigation/chrome strings were English ("Talk", "Online",
+  "Mark all read", "copy link", "Showing 1-25 of 812"), so AT pronounced them
   with a Japanese voice.
-- **Fix:** `lang="en"` on English-only regions (or make the document `en` and
-  tag Japanese content), consistently across screens.
+- **Done:** the document is `lang="en"` and the UI copy is English end to end:
+  title, boot error, skip link, route announcements, Home, Thread/messages,
+  Gallery, Search, Blog (directory/member/post/filter sheet), Info, Login,
+  Lightbox and the loading/error/announcement strings. Per request, the
+  **generation labels (`N期生`, `その他`), `(卒)` and the Japanese date format
+  stay**; group and member names also stay. Those are tagged `lang="ja"`,
+  along with Japanese message/blog/search content (bubbles, captions, post
+  titles/bodies, lead text, nav titles, snippets). Media aria-labels and the
+  chart's hidden text use romanized names where one exists so those generated
+  strings stay English.
+- **Verified (static build + local server):** `<html lang="en">`; Home group
+  pills/member names `lang="ja"`; a Sakura thread's header, day separator,
+  message author and bubble all `lang="ja"` (the Japanese date is unchanged);
+  Blog generation labels and names tagged; Login/Info/filter copy English;
+  Search section labels English with Japanese snippets tagged. Tests and
+  svelte-check pass.
 
 ### [ ] M11 — No reduced-motion or colour-scheme preferences
 - **Where:** `app.css`, `lib/store.svelte.ts` theme load.
@@ -572,6 +585,10 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   up. The login gate is modal — its only exit is the visible public-blog
   button. Logout lives in the Talk home footer, not the info sheet, and only
   shows while the gate is on and passed.
+- The UI language is English (`lang="en"`), with Japanese only for names,
+  generation labels (`N期生`, `その他`), `(卒)`, the Japanese date format and
+  Japanese content. Keep those tagged `lang="ja"` — don't drop the tags when
+  moving text around.
 - Status announcements are split (M9): `lib/announce.svelte.ts` is the one
   global polite region for routes and actions; screens keep their own
   loading/search status next to the content. Keep route announcements off the

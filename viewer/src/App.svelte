@@ -85,7 +85,7 @@
   const viewWho = $derived.by(() => {
     if (ui.view === 'blog' || publicBlogSearch) {
       const b = archive.blogs?.members.find((m) => m.key === ui.blogMember)
-      return ui.blogMember ? (b?.name ?? ui.blogMember.replace(/_/g, ' ')) : 'Blogs'
+      return ui.blogMember ? (b?.roman ?? b?.name ?? ui.blogMember.replace(/_/g, ' ')) : 'Blogs'
     }
     if (current) return disp(current)
     return 'Messages'
@@ -104,7 +104,7 @@
       'content',
       ui.site === 'sakurazaka46' ? '#de8fa9' : ui.site === 'hinatazaka46' ? '#5bb2e5' : '#a03fbf',
     )
-    document.title = `${viewWho} — 坂道 Message アーカイブ`
+    document.title = `${viewWho} — Sakamichi Message Archive`
   })
 
   /* SPA route changes announce themselves: focus lands on the new screen's
@@ -114,30 +114,31 @@
      and a live-region dump on load is noise. */
   const routeLabel = $derived.by(() => {
     if (lightbox.open) return ''
-    const site = archive.sites[ui.site]?.name ?? ui.site
-    if (ui.view === 'home') return `ホーム / Home — ${site}`
+    const siteRec = archive.sites[ui.site]
+    const site = siteRec?.roman ?? siteRec?.name ?? ui.site
+    if (ui.view === 'home') return `Home — ${site}`
     if (ui.view === 'thread')
-      return current ? `${disp(current)} — メッセージ / messages` : 'メッセージ / messages'
+      return current ? `${disp(current)} — Messages` : 'Messages'
     if (ui.view === 'gallery')
-      return current ? `${disp(current)} — メディア / media` : 'メディア / media'
+      return current ? `${disp(current)} — Media` : 'Media'
     if (ui.view === 'search') {
       if (ui.searchScope === 'blog' || ui.searchScope === 'blog-member') {
         const b = archive.blogs?.members.find((m) => m.key === ui.blogMember)
-        const who = ui.blogMember ? (b?.name ?? ui.blogMember.replace(/_/g, ' ')) : null
-        return who ? `ブログ検索 / Blog search — ${who}` : 'ブログ検索 / Blog search'
+        const who = ui.blogMember ? (b?.roman ?? b?.name ?? ui.blogMember.replace(/_/g, ' ')) : null
+        return who ? `Blog search — ${who}` : 'Blog search'
       }
       if (ui.searchScope === 'message-member') {
         const m = archive.members.find((x) => x.slug === ui.slug)
-        return m ? `${disp(m)} の検索 / search messages` : '検索 / Search'
+        return m ? `Search messages — ${disp(m)}` : 'Search'
       }
-      return '検索 / Search'
+      return 'Search'
     }
     if (ui.view === 'blog') {
-      if (ui.blogPost != null) return `${viewWho} — ブログ記事 / blog post`
-      if (ui.blogMember) return `${viewWho} — ブログ / blog`
-      return `ブログ / Blogs — ${site}`
+      if (ui.blogPost != null) return `${viewWho} — Blog post`
+      if (ui.blogMember) return `${viewWho} — Blog`
+      return `Blogs — ${site}`
     }
-    return 'メンバーが見つかりません / member not found'
+    return 'Member not found'
   })
 
   let lastRouteKey = ''
@@ -509,7 +510,7 @@
     e.preventDefault()
     skipToContent()
   }}
->本文へスキップ / skip to content</a>
+>Skip to content</a>
 
 <!-- route + action announcements (M9); the screens keep their own live
      status regions next to the content they describe -->
@@ -540,7 +541,7 @@
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div id="main" class="screen" role="main" tabindex="0" use:screenFocus>
       <div class="col">
-        <div class="muted-note">メンバーが見つかりません / member not found</div>
+        <div class="muted-note">Member not found</div>
       </div>
     </div>
   {/if}

@@ -115,7 +115,7 @@
   <button class="ic back" aria-label="back" onclick={() => (ui.view = 'home')}>
     <i class="fa-solid fa-chevron-left"></i>
   </button>
-  <h1 class="title-left">{who}</h1>
+  <h1 class="title-left" lang={jp ? 'ja' : undefined}>{who}</h1>
   <button
     class="ic"
     title="search this member’s messages"
@@ -135,8 +135,8 @@
   <!-- dark-mode toggle, rightmost like on the blog screens -->
   <button
     class="ic"
-    title={ui.theme === 'dark' ? 'ライトモード / light mode' : 'ダークモード / dark mode'}
-    aria-label={ui.theme === 'dark' ? 'ライトモード / light mode' : 'ダークモード / dark mode'}
+    title={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
+    aria-label={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
     onclick={toggleTheme}
   >
     {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
@@ -150,17 +150,17 @@
     <div class="thread">
       <div class="top-load" use:sentinel={{ onLoad: loadOlder, enabled: !atStart }}>
         {atStart
-          ? `—— 先頭 / start of archive (${member.message_count} messages) ——`
+          ? `— Start of archive (${member.message_count} messages) —`
           : `older messages… ${shown}/${member.message_count}`}
       </div>
 
       {#each blocks as b (b.k)}
         {#if b.kind === 'sep'}
-          <div class="daysep">{fmtDayLabel(b.at)}</div>
+          <div class="daysep" lang="ja">{fmtDayLabel(b.at)}</div>
         {:else if b.kind === 'new'}
           <div class="newsep">New</div>
         {:else}
-          <Message m={b.m} {member} {who} onOpenMedia={openMedia} linked={linked === b.m.id} />
+          <Message m={b.m} {member} {who} whoLabel={disp(member)} whoLang={jp ? 'ja' : undefined} onOpenMedia={openMedia} linked={linked === b.m.id} />
         {/if}
       {/each}
     </div>

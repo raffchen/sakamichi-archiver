@@ -32,7 +32,7 @@
 
   let entry = $state<BlogEntry | null>(null)
   let error = $state('')
-  const loadStatus = $derived(!entry && !error ? '読み込み中 / loading post' : '')
+  const loadStatus = $derived(!entry && !error ? 'Loading post' : '')
   let body = $state<HTMLElement | null>(null)
   let screen = $state<HTMLElement | null>(null)
 
@@ -193,7 +193,7 @@
     const wiredLinks = new Set<HTMLAnchorElement>()
 
     items.forEach(({ el: img }, i) => {
-      const label = `画像を開く / open image ${i + 1} of ${items.length}`
+      const label = `Open image ${i + 1} of ${items.length}`
       const link = img.closest('a')
       if (link) {
         /* one handler per link; multiple images in one anchor would
@@ -243,13 +243,13 @@
   <!-- the name links the member's list page 1 — real anchor, so middle-/
        ctrl-click opens the list in a new tab too -->
   <h1>
-    <a class="head-name" href={`#/blog/${encodeURIComponent(key)}`}>{entry?.creator ?? ''}</a>
+    <a class="head-name" lang="ja" href={`#/blog/${encodeURIComponent(key)}`}>{entry?.creator ?? ''}</a>
   </h1>
   <!-- read/unread marking lives in the member list's long-press selection
        bar — the post header carries only the theme toggle -->
   <button
     class="ic"
-    aria-label={ui.theme === 'dark' ? 'ライトモード / light mode' : 'ダークモード / dark mode'}
+    aria-label={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
     onclick={toggleTheme}
   >
     {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
@@ -270,13 +270,13 @@
     <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{loadStatus}</p>
     <Scrollbar />
   {#if error}
-    <div class="muted-note" role="alert">読み込み失敗 / {error}</div>
+    <div class="muted-note" role="alert">Could not load — {error}</div>
   {:else if !entry}
-    <div class="muted-note">読み込み中…</div>
+    <div class="muted-note">Loading…</div>
   {:else}
-    <h2 class="bp-title">{entry.title || '(無題)'}</h2>
+    <h2 class="bp-title" lang="ja">{entry.title || '(Untitled)'}</h2>
     <div class="bp-date">{fmtFull(entry.at)}</div>
-    <div bind:this={body}>{@html normalizeBlogContent(entry.content ?? '')}</div>
+    <div bind:this={body} lang="ja">{@html normalizeBlogContent(entry.content ?? '')}</div>
     <div class="bp-end">— end —</div>
     {#if nav && (nav.prev || nav.next)}
       <nav class="bp-nav" aria-label="post navigation">
@@ -284,8 +284,8 @@
           <a class="bp-nav-btn" href={navHref(nav.prev)}>
             <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
             <span class="txt">
-              <span class="lbl">前の投稿</span>
-              <span class="ttl">{nav.prev.title || '(無題)'}</span>
+              <span class="lbl">Previous post</span>
+              <span class="ttl" lang="ja">{nav.prev.title || '(Untitled)'}</span>
             </span>
           </a>
         {:else}
@@ -295,8 +295,8 @@
           <a class="bp-nav-btn right" href={navHref(nav.next)}>
             <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
             <span class="txt">
-              <span class="lbl">次の投稿</span>
-              <span class="ttl">{nav.next.title || '(無題)'}</span>
+              <span class="lbl">Next post</span>
+              <span class="ttl" lang="ja">{nav.next.title || '(Untitled)'}</span>
             </span>
           </a>
         {:else}

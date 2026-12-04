@@ -73,7 +73,7 @@ loadArchive()
   })
   .catch((err) => {
     target.innerHTML =
-      `<div class="fatal"><h2>index が見つかりません</h2>` +
+      `<div class="fatal"><h2>Archive index not found</h2>` +
       `<p>${String(err?.message ?? err)}</p>` +
       `<p>The index is generated when the server starts and refreshed as new media arrives.</p></div>`
   })

@@ -353,7 +353,7 @@
     onkeydown={trapTab}
   >
     <header class="bfs-head">
-      <h2>フィルター / filters</h2>
+      <h2>Filters</h2>
       <span class="bfs-count" aria-live="polite" aria-atomic="true">
         {shownTotal}/{roster.length} shown
       </span>
@@ -362,8 +362,7 @@
 
     {#if !roster.length}
       <p class="bfs-note">
-        このサイトはアーカイブされていません<br />
-        nothing archived for this site yet
+        Nothing archived for this site yet
       </p>
     {/if}
 
@@ -472,7 +471,7 @@
               onclick={() => toggleOpen(s, partial)}
             >
               <span class="chev" class:closed={!open}>{@html icon('chevron')}</span>
-              <span class="lbl">{s.label}</span>
+              <span class="lbl" lang="ja">{s.label}</span>
               <span class="cnt">{shown}/{matched.length}</span>
             </button>
             <button
@@ -506,7 +505,7 @@
                   {:else}
                     <div class="ph"></div>
                   {/if}
-                  <span class="nm">
+                  <span class="nm" lang="ja">
                       {b.name}{#if b.graduated}<span class="grad">(卒)</span>{/if}
                     </span>
                   {#if b.roman}<span class="sub">{b.roman}</span>{/if}

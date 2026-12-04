@@ -62,10 +62,10 @@ export async function login(password: string): Promise<boolean> {
     }
     auth.error =
       r.status === 429
-        ? 'しばらく待ってから再試行してください / too many attempts'
-        : 'パスワードが違います / wrong password'
+        ? 'Too many attempts — wait a moment and try again'
+        : 'Wrong password'
   } catch {
-    auth.error = 'ネットワークエラー / network error'
+    auth.error = 'Network error'
   } finally {
     auth.busy = false
   }

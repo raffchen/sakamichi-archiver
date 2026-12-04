@@ -81,12 +81,12 @@ describe('login', () => {
       vi.fn(async () => new Response(JSON.stringify({ error: 'wrong password' }), { status: 401 })),
     )
     expect(await mod.login('bad')).toBe(false)
-    expect(auth.error).toContain('wrong password')
+    expect(auth.error).toContain('Wrong password')
   })
 
   it('shows the throttle message on 429', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 429 })))
     expect(await mod.login('x')).toBe(false)
-    expect(auth.error).toContain('too many attempts')
+    expect(auth.error).toContain('Too many attempts')
   })
 })
