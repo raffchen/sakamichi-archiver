@@ -1,0 +1,116 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+import { mockBackend } from './harness'
+
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
+
+/* C1: these are the deliberate brand-chrome exceptions documented in
+   docs/accessibility.md — white chrome on the site headers, the login gate,
+   and white count numerals on the official fills. Keep this list small and
+   limited to the colour-contrast pass; every other rule still covers them. */
+const CONTRAST_EXCEPTIONS = [
+  '.head',
+  '.sheet.login .card',
+  '.count-badge',
+  '.site-badge',
+  '.unread-badge',
+  '.pill',
+  '.sites button.on',
+]
+
+async function scan(page: Page, label: string) {
+  const structure = await new AxeBuilder({ page })
+    .withTags(TAGS)
+    .disableRules(['color-contrast'])
+    .analyze()
+  expect(
+    structure.violations,
+    `${label} — non-colour violations:\n${JSON.stringify(structure.violations, null, 2)}`,
+  ).toEqual([])
+
+  let contrast = new AxeBuilder({ page }).withRules(['color-contrast'])
+  for (const selector of CONTRAST_EXCEPTIONS) contrast = contrast.exclude(selector)
+  const colours = await contrast.analyze()
+  expect(
+    colours.violations,
+    `${label} — contrast violations:\n${JSON.stringify(colours.violations, null, 2)}`,
+  ).toEqual([])
+}
+
+async function open(page: Page, path: string, opts: Parameters<typeof mockBackend>[1] = {}) {
+  await mockBackend(page, opts)
+  await page.goto(path)
+}
+
+test('home has no axe violations', async ({ page }) => {
+  await open(page, '/#/talk/nogizaka46')
+  await page.locator('.cell').first().waitFor()
+  await scan(page, 'home')
+})
+
+test('thread has no axe violations', async ({ page }) => {
+  await open(page, '/#/thread/test-member')
+  await page.locator('.msg').first().waitFor()
+  await scan(page, 'thread')
+})
+
+test('gallery has no axe violations', async ({ page }) => {
+  await open(page, '/#/gallery/test-member')
+  await page.locator('.gbtn').first().waitFor()
+  await scan(page, 'gallery')
+})
+
+test('search has no axe violations', async ({ page }) => {
+  await open(page, '/#/search')
+  await page.locator('.searchbar input').fill('テスト')
+  await page.locator('.hit').first().waitFor()
+  await scan(page, 'search')
+})
+
+test('blog directory has no axe violations', async ({ page }) => {
+  await open(page, '/#/blog/nogizaka46')
+  await page.locator('.blog-card').first().waitFor()
+  await scan(page, 'blog directory')
+})
+
+test('blog member list has no axe violations', async ({ page }) => {
+  await open(page, '/#/blog/test-member')
+  await page.locator('.blog-post-row').first().waitFor()
+  await scan(page, 'blog member')
+})
+
+test('blog post has no axe violations', async ({ page }) => {
+  await open(page, '/#/blog/test-member?post=1')
+  await page.locator('.bp-title').waitFor()
+  await scan(page, 'blog post')
+})
+
+test('blog filter sheet has no axe violations', async ({ page }) => {
+  await open(page, '/#/blog/nogizaka46')
+  await page.locator('.blog-card').first().waitFor()
+  await page.getByRole('button', { name: 'filters', exact: true }).click()
+  await page.locator('.bfs-head').waitFor()
+  await scan(page, 'blog filter sheet')
+})
+
+test('info sheet has no axe violations', async ({ page }) => {
+  await open(page, '/#/talk/nogizaka46')
+  await page.locator('.cell').first().waitFor()
+  await page.getByRole('button', { name: 'Info', exact: true }).click()
+  await page.locator('.sheet .card').waitFor()
+  await scan(page, 'info sheet')
+})
+
+test('login gate has no axe violations', async ({ page }) => {
+  await open(page, '/#/talk/nogizaka46', { authRequired: true })
+  await page.locator('#login-pw').waitFor()
+  await scan(page, 'login gate')
+})
+
+test('media lightbox has no axe violations', async ({ page }) => {
+  await open(page, '/#/thread/test-member')
+  await page.locator('.msg').first().waitFor()
+  await page.locator('.shot-btn').first().click()
+  await page.locator('.lb').waitFor()
+  await scan(page, 'lightbox')
+})

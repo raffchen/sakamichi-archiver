@@ -1,0 +1,96 @@
+import { expect, test, type Page } from '@playwright/test'
+import { mockBackend } from './harness'
+
+async function open(
+  page: Page,
+  path: string,
+  opts: Parameters<typeof mockBackend>[1] = {},
+) {
+  await mockBackend(page, opts)
+  await page.goto(path)
+}
+
+test('skip link is the first tab stop and focuses the scroll plane', async ({ page }) => {
+  await open(page, '/#/talk/nogizaka46')
+  await page.locator('.cell').first().waitFor()
+
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.skip-link')).toBeFocused()
+
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#main')).toBeFocused()
+})
+
+test('search opens from typing, not from focusing the field', async ({ page }) => {
+  await open(page, '/#/talk/nogizaka46')
+  await page.locator('.cell').first().waitFor()
+  const input = page.locator('.searchbar input')
+  await input.click()
+  await expect(page).toHaveURL(/#\/talk\/nogizaka46/)
+
+  await input.fill('テスト')
+  await expect(page).toHaveURL(/#\/search/)
+  await expect(page.locator('.searchbar input')).toBeFocused()
+})
+
+test('login gate traps focus and Esc exits to the public blog', async ({ page }) => {
+  await open(page, '/#/talk/nogizaka46', { authRequired: true })
+  const input = page.locator('#login-pw')
+  await expect(input).toBeFocused()
+  await expect(page.locator('.phone')).toHaveAttribute('inert', '')
+
+  await page.keyboard.press('Shift+Tab')
+  await expect(page.locator('.browse')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(input).toBeFocused()
+
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.login')).toHaveCount(0)
+  await expect(page).toHaveURL(/#\/blog\/nogizaka46/)
+  await expect(page.locator('.phone')).not.toHaveAttribute('inert', '')
+})
+
+test('info sheet traps focus and restores the opener', async ({ page }) => {
+  await open(page, '/#/talk/nogizaka46')
+  await page.locator('.cell').first().waitFor()
+  const info = page.getByRole('button', { name: 'Info', exact: true })
+  await info.click()
+
+  const card = page.locator('.sheet .card')
+  await expect(card).toBeFocused()
+  await expect(page.locator('.phone')).toHaveAttribute('inert', '')
+  await page.keyboard.press('Tab')
+  expect(
+    await page.evaluate(() => !!document.activeElement?.closest('.sheet .card')),
+  ).toBe(true)
+
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.sheet')).toHaveCount(0)
+  await expect(info).toBeFocused()
+})
+
+test('lightbox traps focus, restores the opener and makes the app inert', async ({ page }) => {
+  await open(page, '/#/thread/test-member')
+  await page.locator('.msg').first().waitFor()
+  const shot = page.locator('.shot-btn').first()
+  await shot.click()
+
+  const lb = page.locator('.lb')
+  await expect(lb).toBeFocused()
+  await expect(page.locator('.phone')).toHaveAttribute('inert', '')
+  await page.keyboard.press('Tab')
+  expect(await page.evaluate(() => !!document.activeElement?.closest('.lb'))).toBe(true)
+
+  await page.keyboard.press('Escape')
+  await expect(lb).toHaveCount(0)
+  await expect(shot).toBeFocused()
+  await expect(page.locator('.phone')).not.toHaveAttribute('inert', '')
+})
+
+test('row checkboxes remain keyboard focusable', async ({ page }) => {
+  await open(page, '/#/blog/test-member')
+  const check = page.locator('.row-check').first()
+  await check.waitFor()
+  await check.focus()
+  await expect(check).toBeFocused()
+})

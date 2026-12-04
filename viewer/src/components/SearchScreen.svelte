@@ -318,13 +318,13 @@
     font-weight: 600;
     letter-spacing: 0.05em;
     text-transform: uppercase;
-    opacity: 0.55;
+    color: var(--muted);
   }
   .sub-label {
     margin: 8px 14px 2px;
     font-size: 10px;
     font-weight: 600;
-    opacity: 0.45;
+    color: var(--muted);
   }
   .badge {
     display: inline-block;

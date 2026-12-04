@@ -7,11 +7,14 @@
     "predev": "node scripts/build-index.mjs",
     "dev": "vite",
     "build": "node scripts/build-index.mjs && vite build",
+    "build:static": "vite build",
     "preview": "vite preview",
+    "serve:static": "vite preview --port 4187 --strictPort",
     "start": "node server.mjs",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:a11y": "playwright test"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
@@ -21,7 +24,9 @@
     "sqlite-vec": "^0.1.9"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@fortawesome/fontawesome-free": "^7.3.1",
+    "@playwright/test": "^1.65.2",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@types/node": "^26.6.6",
     "happy-dom": "^21.0.4",

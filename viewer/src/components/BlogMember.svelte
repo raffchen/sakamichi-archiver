@@ -363,7 +363,7 @@
             <span class="rd-dot"><span class="sr-only">Unread</span></span>
           {/if}
         {/if}
-        <a class="row-thumb" href={postHref(e.id)} onclick={(ev) => selState.rowClick(ev, String(e.id), i)}>
+        <a class="row-thumb" aria-label={`Open post: ${e.title || '(Untitled)'}`} href={postHref(e.id)} onclick={(ev) => selState.rowClick(ev, String(e.id), i)}>
           {#if e.thumbnail}
             <!-- thumb = server-generated square crop; the full file is the
                  fallback (e.g. --no-thumbs builds) and stays the lightbox src -->

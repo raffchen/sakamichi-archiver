@@ -29,9 +29,33 @@ tabs live-reload. Nothing to do by hand.
 | `npm run build` + `npm run preview` | production build, served on :4173 |
 | `npm run check` | `svelte-check` (types + a11y) |
 | `npm run test` | `vitest run` (unit tests for format/display/store/actions/auth/mediaPersist, happy-dom) |
+| `npm run test:a11y` | Playwright + axe browser scans and keyboard/focus tests (uses a fixture; no `media/` needed) |
+| `npm run build:static` / `npm run serve:static` | bundle-only build + preview on :4187 (what the a11y suite uses) |
 
 Index flags: `npm run index -- --no-thumbs` (skip ffmpeg), `--force-thumbs`
 (re-encode every poster), `--quiet`.
+
+## Taskfile
+
+The repository root has a `Taskfile.yml` (requires
+[go-task](https://taskfile.dev/)); run `task --list` from the root.
+Useful tasks:
+
+```sh
+task check      # svelte-check
+task test       # Vitest
+task test:a11y  # Playwright axe + keyboard/focus tests
+task verify     # all three
+task dev        # Vite dev server
+task build      # index + production bundle (local media required)
+task deploy     # ./deploy.sh
+```
+
+`task test:a11y` installs the Playwright Chromium on first use. The suite
+serves a fixture archive and mocks `/api/*`, so it does not need `../media/`.
+The deliberate brand-chrome contrast exceptions are listed in
+`test/a11y/a11y.spec.ts`; keep that list small and limited to the documented
+C1 exceptions.
 
 ## Why the media is served, not copied
 

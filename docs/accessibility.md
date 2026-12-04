@@ -14,7 +14,7 @@ numbers drift as items land.
 **Method:** static review of components, `app.css`, `index.html`,
 `lib/actions.ts` and the blog-HTML pipeline, plus targeted headless-Chrome
 checks against the built bundle. No automated a11y tooling was in the repo
-(see M13).
+at baseline — M13 added the Playwright/axe suite.
 
 ## Status
 
@@ -22,7 +22,7 @@ checks against the built bundle. No automated a11y tooling was in the repo
 |---|---|---|
 | High impact (H) | 7 | 8 |
 | Contrast (C) | 0 | 1 |
-| Medium (M) | 11 | 13 |
+| Medium (M) | 12 | 13 |
 | Low / polish (L) | 0 | 9 |
 
 Partially addressed so far: **H3** (only the arrow-key scoping landed; the
@@ -31,7 +31,7 @@ header gradient and login gate keep their official white text by choice),
 plus **L2** (the screen plane, the row checkbox and the voice controls have
 designed focus styles; the rest still rely on UA defaults).
 
-**Next up:** M12 — the custom scrollbar replaces the native one and is pointer-only.
+**Next up:** L1 — small pointer targets. M12 is parked at your request.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
@@ -492,12 +492,29 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   or make the custom rail discoverable (visible while scrolling, track click,
   larger thumb) — and document the trade-off.
 
-### [ ] M13 — No automated accessibility checks in CI
+### [x] M13 — No automated accessibility checks
 - **Where:** `viewer/package.json` scripts, test setup.
-- **Problem:** `svelte-check` catches some template warnings, but nothing
-  runs axe/Lighthouse and there are no component-level a11y tests.
-- **Fix:** add axe-core (e.g. in a smoke test against the built bundle) and/or
-  Lighthouse CI, plus keep `npm run check` warning-free (it is today).
+- **Problem:** `svelte-check` catches some template warnings, but nothing ran
+  axe/Lighthouse and there were no component-level a11y tests.
+- **Done (local gate, no hosted CI by choice):** `@playwright/test` +
+  `@axe-core/playwright` run a fixture-backed browser suite
+  (`viewer/test/a11y`). It mocks `/api/*`, serves a tracked fixture (no
+  `media/` or ignored `index.json` needed) and scans: Talk home, thread,
+  gallery, search, blog directory/member/post, filter sheet, info sheet,
+  login gate and media lightbox. A second suite covers keyboard/focus paths:
+  skip link, typing-opens-search, login trap + Esc exit, info trap/restore,
+  lightbox trap/restore/inert, and row-checkbox focusability.
+  Contrast scans exclude only the documented C1 brand-chrome exceptions
+  (`.head`, login card, count badges/pills, selected site pill). The run
+  found and fixed three real issues: the search section/sub-label opacity
+  contrast, the placeholder-only blog row thumbnail link name, and the
+  filter sheet's generation checkbox name.
+  The root `Taskfile.yml` exposes `task test`, `task check`, `task test:a11y`
+  and `task verify`; `test:a11y` installs Chromium on first use and builds a
+  static bundle without `build-index.mjs`.
+- **Verified:** 17 Playwright browser tests pass (11 axe scans + 6
+  keyboard/focus), 277 Vitest tests pass, `svelte-check` is 0/0, and
+  `vite build` succeeds.
 
 ---
 
@@ -615,6 +632,11 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   loading/search status next to the content. Keep route announcements off the
   initial load and out of the lightbox, and keep search announcements to the
   settled result, not every keystroke.
+- Automated a11y checks live in `viewer/test/a11y` (Playwright + axe) and run
+  via `task test:a11y` / `task verify`. The fixture/mocked API keeps them
+  independent of `media/`; don't turn off colour-contrast globally — extend
+  the small, documented C1 exception list only if a real brand exception
+  changes.
 - Sort and context popovers are plain named button groups, not menus (M7);
   triggers expose `aria-expanded`/`aria-controls` and Esc/pick restores
   trigger focus. The backdrop is pointer-only (`tabindex="-1"`).

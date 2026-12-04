@@ -478,6 +478,8 @@
             <button
               class="bfs-row bfs-gen-check"
               role="checkbox"
+              aria-label={s.label}
+              lang="ja"
               aria-checked={partial ? 'mixed' : shown > 0}
               class:on={shown === matched.length}
               class:off={shown === 0}

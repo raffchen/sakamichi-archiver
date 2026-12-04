@@ -621,6 +621,7 @@
                    order and back lands on the same feed page -->
               <a
                 class="row-thumb"
+                aria-label={`Open post: ${p.title || '(Untitled)'}`}
                 href={blogHash({
                   ...ui,
                   blogMember: p.key,

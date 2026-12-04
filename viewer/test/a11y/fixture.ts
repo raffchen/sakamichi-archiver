@@ -1,0 +1,198 @@
+import type { Archive, BlogEntry, Msg } from '../../src/lib/types'
+
+/* A tiny, deterministic archive for the browser tests. It deliberately keeps
+   one member with every media kind used by the thread/gallery/lightbox so the
+   scans exercise those screens without the real 15 GB media tree. */
+const PNG =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nGQAAAAASUVORK5CYII='
+
+const messages: Msg[] = [
+  {
+    id: 1,
+    type: 'text',
+    at: '2026-11-01T10:00:00Z',
+    updated: '2026-11-01T10:00:00Z',
+    text: 'こんにちは、テストです。',
+    silent: false,
+    fav: false,
+    mime: null,
+    file: null,
+    thumb: null,
+    poster: null,
+    ratio: null,
+    dur: null,
+    missing: false,
+  },
+  {
+    id: 2,
+    type: 'picture',
+    at: '2026-11-02T10:00:00Z',
+    updated: '2026-11-02T10:00:00Z',
+    text: '写真です',
+    silent: false,
+    fav: false,
+    mime: 'image/png',
+    file: PNG,
+    thumb: PNG,
+    poster: null,
+    ratio: 1,
+    dur: null,
+    missing: false,
+  },
+  {
+    id: 3,
+    type: 'text',
+    at: '2026-11-03T10:00:00Z',
+    updated: '2026-11-03T10:00:00Z',
+    text: 'またね',
+    silent: false,
+    fav: false,
+    mime: null,
+    file: null,
+    thumb: null,
+    poster: null,
+    ratio: null,
+    dur: null,
+    missing: false,
+  },
+]
+
+export const archive: Archive = {
+  generated_at: '2026-11-03T12:00:00Z',
+  display_name: 'test',
+  sites: {
+    nogizaka46: {
+      name: '乃木坂46',
+      roman: 'Nogizaka46',
+      official: 'https://www.nogizaka46.com/',
+      news: 'https://www.nogizaka46.com/news/?dy={dy}',
+    },
+    sakurazaka46: {
+      name: '櫻坂46',
+      roman: 'Sakurazaka46',
+      official: 'https://sakurazaka46.com/',
+      news: 'https://sakurazaka46.com/news/?dy={dy}',
+    },
+  },
+  totals: { messages: 3, media: 1 },
+  members: [
+    {
+      slug: 'test-member',
+      name: 'テスト 花',
+      roman: 'Hana Test',
+      site: 'nogizaka46',
+      group_id: null,
+      member_id: null,
+      home: null,
+      avatar: null,
+      first: messages[0]!.at,
+      last: messages[2]!.at,
+      counts: { text: 2, picture: 1 },
+      message_count: 3,
+      media_count: 1,
+      missing: 0,
+      source: 'test',
+      messages,
+    },
+  ],
+  blogs: {
+    members: [
+      {
+        key: 'test-member',
+        site: 'nogizaka46',
+        uuid: 'blog-test-member',
+        name: 'テスト 花',
+        kana: 'てすと はな',
+        roman: 'Hana Test',
+        gen: '1期生',
+        gen_num: 1,
+        relay: false,
+        graduated: false,
+        count: 2,
+        first: '2026/11/01 10:00:00',
+        last: '2026/11/02 10:00:00',
+        thumb: null,
+        home: null,
+      },
+      {
+        key: 'sakura-member',
+        site: 'sakurazaka46',
+        uuid: 'blog-sakura-member',
+        name: '桜 花',
+        kana: null,
+        roman: null,
+        gen: '1期生',
+        gen_num: 1,
+        relay: false,
+        graduated: false,
+        count: 0,
+        first: null,
+        last: null,
+        thumb: null,
+        home: null,
+      },
+    ],
+  },
+}
+
+export const blogEntries: BlogEntry[] = [
+  {
+    id: '1',
+    title: 'はじめまして',
+    creator: 'テスト 花',
+    at: '2026/11/01 10:00:00',
+    link: null,
+    thumbnail: null,
+    thumb: null,
+    content: '<p>こんにちは。ブログの本文です。</p>',
+    lead: 'こんにちは。ブログの本文です。',
+  },
+  {
+    id: '2',
+    title: '今日の出来事',
+    creator: 'テスト 花',
+    at: '2026/11/02 10:00:00',
+    link: null,
+    thumbnail: null,
+    thumb: null,
+    content: '<p>今日も元気です。</p>',
+    lead: '今日も元気です。',
+  },
+]
+
+export const feedPosts = [
+  {
+    key: 'test-member',
+    member: 'テスト 花',
+    id: '1',
+    title: blogEntries[0]!.title,
+    at: blogEntries[0]!.at,
+    thumbnail: null,
+    thumb: null,
+    lead: blogEntries[0]!.lead,
+  },
+  {
+    key: 'test-member',
+    member: 'テスト 花',
+    id: '2',
+    title: blogEntries[1]!.title,
+    at: blogEntries[1]!.at,
+    thumbnail: null,
+    thumb: null,
+    lead: blogEntries[1]!.lead,
+  },
+]
+
+export const searchHits = [
+  {
+    type: 'message' as const,
+    slug: 'test-member',
+    id: 1,
+    member: 'テスト 花',
+    at: messages[0]!.at,
+    mtype: 'text',
+    site: 'nogizaka46',
+    avatar: null,
+    snippet: 'こんにちは、テストです。',
+  },
+]
