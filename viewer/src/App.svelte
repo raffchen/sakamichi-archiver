@@ -241,6 +241,17 @@
            alone. No origin snapshot needed: the URL carries everything. */
         ui.blogMemberSort = route_.sort
         ui.blogMember = route_.member
+        /* a deep link names the member — adopt their site so the theme and
+           the ⚙ filter scope match, list URL or post URL alike (a refreshed
+           #/blog/<key> carries no site of its own, and without this it stays
+           the session's/default site — nogizaka on a fresh load). The ⚙
+           filters are content state ONLY on the feed-context post URL
+           (hide=/hide_m=) — reconcile them against the member's site,
+           exactly like the directory branch. The member/search forms carry
+           no filter params and must not touch the state: absent ≠ defaults
+           there, the filters simply aren't that URL's content. */
+        const bm = route_.member ? archive.blogs?.members.find((b) => b.key === route_.member) : null
+        if (bm?.site) ui.site = bm.site
         if (route_.kind === 'post') {
           ui.blogPost = route_.post
           if (route_.from === 'feed') {
@@ -260,25 +271,14 @@
              and an unconditional assignment would retrigger BlogPost's
              fetch effect on the second, no-op parse. */
           if (ui.blogPostFrom !== route_.from) ui.blogPostFrom = route_.from
-          /* a deep link names the member — adopt their site so the theme
-             and the ⚙ filter scope match. The ⚙ filters are content state
-             ONLY on the feed-context URL (hide=/hide_m=) — reconcile
-             them against the member's site, exactly like the directory
-             branch. The member/search forms carry no filter params and must
-             not touch the state: absent ≠ defaults there, the filters
-             simply aren't that URL's content. */
-          const bm = route_.member ? archive.blogs?.members.find((b) => b.key === route_.member) : null
-          if (bm?.site) {
-            ui.site = bm.site
-            if (route_.from === 'feed') {
-              /* same rule as the directory: name it and it's the truth,
-                 silent and it inherits the site's saved/in-session defaults
-                 (replace-marked so the post's address gains the params
-                 without pushing a second entry for the same screen) */
-              if (route_.filtersNamed)
-                reconcileFilters(bm.site, route_.hiddenGens, route_.hiddenMembers)
-              else markBlogHashReplace()
-            }
+          if (bm?.site && route_.from === 'feed') {
+            /* same rule as the directory: name it and it's the truth,
+               silent and it inherits the site's saved/in-session defaults
+               (replace-marked so the post's address gains the params
+               without pushing a second entry for the same screen) */
+            if (route_.filtersNamed)
+              reconcileFilters(bm.site, route_.hiddenGens, route_.hiddenMembers)
+            else markBlogHashReplace()
           }
         } else {
           /* no p param = page 1 — set it explicitly so Back from
