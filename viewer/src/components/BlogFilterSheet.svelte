@@ -418,19 +418,21 @@
         class="bfs-apply"
         class:on={allApplied(true)}
         disabled={!targetKeys(true).length}
+        aria-label="Hide graduated members"
         title={!targetKeys(true).length ? 'no graduated members here' : ''}
         onclick={() => toggleTargets(true)}
       >
-        Hide graduated members <span class="num">{targetKeys(true).length}</span>
+        Hide graduates <span class="num">{targetKeys(true).length}</span>
       </button>
       <button
         class="bfs-apply"
         class:on={allApplied(false)}
         disabled={!targetKeys(false).length}
+        aria-label="Hide relay blogs"
         title={!targetKeys(false).length ? 'no relay blogs here' : ''}
         onclick={() => toggleTargets(false)}
       >
-        Hide relay blogs <span class="num">{targetKeys(false).length}</span>
+        Hide relay <span class="num">{targetKeys(false).length}</span>
       </button>
     </div>
 
