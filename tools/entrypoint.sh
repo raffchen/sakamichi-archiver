@@ -56,7 +56,7 @@ PROBE_SECS=0
 # grab-media is the paid Message grabber — it only knows the sites a session
 # cookie exists for (nogi/saku today). SYNC_SITES may name more (hinata: blogs
 # + portraits only), so the media branch below is gated on this list.
-MEDIA_SITES=" $(python grab-media.py --list-sites 2>/dev/null) "
+MEDIA_SITES=" $(python grab-media.py --list-sites 2>/dev/null | tr '\n' ' ') "
 last_blog=0   # epoch of the last blog pass; 0 = due immediately on start
 last_full=0   # epoch of the last full round; 0 = due immediately on start
 last_probe=0  # epoch of the last probe round (only meaningful when PROBE_SECS > 0)
