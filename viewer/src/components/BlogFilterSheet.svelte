@@ -82,6 +82,10 @@
   /* how many of the section's members the CURRENT state leaves visible */
   const visibleIn = (s: Section) =>
     s.members.filter((b) => !genHidden(s.gen) && !memberHidden(b)).length
+  const partialOf = (s: Section) => {
+    const shown = visibleIn(s)
+    return shown > 0 && shown < s.members.length
+  }
 
   /* per-generation open state — undefined falls back to the default
      (partial = expanded, what's excluded should be visible without a
@@ -204,6 +208,13 @@
   }
 
   function toggleTargets(grad: boolean) {
+    /* pin every section's open state to an explicit value first: applying
+       or lifting the bulk hide flips generations between uniform and
+       partial, and the partial default would otherwise pop collapsed
+       accordions open — a Hide/Show click must not rearrange the sheet */
+    const pinned = { ...genOpen }
+    for (const s of sections) pinned[genOpenKey(s)] = isOpen(s, partialOf(s))
+    genOpen = pinned
     if (allApplied(grad)) liftTargets(grad)
     else applyTargets(grad)
   }
@@ -275,7 +286,7 @@
 
     {#each sections as s (s.label)}
       {@const shown = visibleIn(s)}
-      {@const partial = shown > 0 && shown < s.members.length}
+      {@const partial = partialOf(s)}
       {@const open = isOpen(s, partial)}
       <section class="bfs-gen">
         <header class="bfs-gen-head">
