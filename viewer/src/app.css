@@ -1634,7 +1634,10 @@ body:has(.sheet.login) .sheet {
   height: 44px;
   padding: 0 44px 0 34px;
   border-radius: 999px;
-  border: 1px solid transparent;
+  /* the .searchbar input's edge: --input-bg and the card's --raise are the
+     same dark-mode color, so without the --line border the field melts
+     into the sheet */
+  border: 1px solid var(--line);
   background: var(--input-bg);
   color: var(--ink);
   font-size: 16px;
