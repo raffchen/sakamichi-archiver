@@ -193,7 +193,9 @@ export function createRowSelection(opts: RowSelectionOpts) {
      is unreachable on-device) — compare against tools/measure-fling.mjs,
      which reads Chrome's native fling the same way */
   const TRACE =
-    typeof location !== 'undefined' && new URLSearchParams(location.search).has('flingtrace')
+    import.meta.env.DEV &&
+    typeof location !== 'undefined' &&
+    new URLSearchParams(location.search).has('flingtrace')
   let traceSc = 0
   let traceSc0 = 0
   let traceV0 = 0

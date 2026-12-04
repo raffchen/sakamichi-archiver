@@ -23,15 +23,15 @@ at baseline — M13 added the Playwright/axe suite.
 | High impact (H) | 7 | 8 |
 | Contrast (C) | 0 | 1 |
 | Medium (M) | 12 | 13 |
-| Low / polish (L) | 3 | 9 |
+| Low / polish (L) | 4 | 9 |
 
 Partially addressed so far: **H3** (only the arrow-key scoping landed; the
 touch/zoom UI was tried and reverted), **C1** (the fill/ink split landed; the
 header gradient and login gate keep their official white text by choice),
 **L1** (the kebab now meets the 24px target; the other small targets remain).
 
-**Next up:** L5 — the debug fling overlay ships in production. M12 is parked at
-your request.
+**Next up:** L6 — raw upstream blog HTML, links and autoplaying audio. M12 is
+parked at your request.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
@@ -586,9 +586,14 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   sees the undo toast, and verifies the progress strip returns from `2/2` to
   `0/2`; all 19 browser tests pass.
 
-### [ ] L5 — Debug overlay ships in production
+### [x] L5 — Debug overlay ships in production
 - **Where:** `Blog.svelte`, `BlogMember.svelte` (`?flingtrace` trace box).
-- **Fix:** gate on `import.meta.env.DEV` (or remove before release).
+- **Done:** `rowSelection`'s `TRACE` flag is now `import.meta.env.DEV &&
+  ?flingtrace`; the trace overlay is unreachable in a production build (and
+  Vite can dead-code the flag). The dev-only tuning overlay remains available
+  with `?flingtrace` during `npm run dev`.
+- **Verified:** `svelte-check` 0/0 and the **279 Vitest / 19 Playwright**
+  tests still pass.
 
 ### [ ] L6 — Raw upstream blog HTML, unnormalised links, autoplaying audio
 - **Where:** `BlogPost.svelte` (`{@html normalizeBlogContent(...)}`),
@@ -644,6 +649,8 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 - `title` is only a pointer hover extra (L3). Any state or count it explains
   needs visible text or hidden text/`aria-describedby` too; don't add new
   title-only meaning.
+- `?flingtrace` is a dev-only tuning overlay (L5): its `TRACE` flag must stay
+  behind `import.meta.env.DEV`, or the debug box returns to production.
 - Bulk read actions use `lib/confirm` + `ConfirmSheet` and `lib/undo` (L4),
   never native `confirm()`. Undo restores a `BlogReadSnapshot` exactly and
   emits the `restore` sync op; keep both halves in sync when changing the
