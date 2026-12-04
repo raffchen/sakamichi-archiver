@@ -439,8 +439,8 @@
     text-decoration: underline;
   }
   .row-filter:focus-visible {
-    outline: 2px solid var(--ink);
-    outline-offset: 2px;
+    outline: 2px solid var(--focus-ring);
+    outline-offset: var(--focus-ring-offset);
     border-radius: 3px;
   }
   .chart {

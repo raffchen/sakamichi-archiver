@@ -23,16 +23,14 @@ at baseline — M13 added the Playwright/axe suite.
 | High impact (H) | 7 | 8 |
 | Contrast (C) | 0 | 1 |
 | Medium (M) | 12 | 13 |
-| Low / polish (L) | 0 | 9 |
+| Low / polish (L) | 1 | 9 |
 
 Partially addressed so far: **H3** (only the arrow-key scoping landed; the
 touch/zoom UI was tried and reverted), **C1** (the fill/ink split landed; the
 header gradient and login gate keep their official white text by choice),
-**L1** (the kebab now meets the 24px target; the other small targets remain),
-plus **L2** (the screen plane, the row checkbox and the voice controls have
-designed focus styles; the rest still rely on UA defaults).
+**L1** (the kebab now meets the 24px target; the other small targets remain).
 
-**Next up:** L2 — focus styling relies on UA defaults. M12 is parked at your
+**Next up:** L3 — information carried only by `title`. M12 is parked at your
 request.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
@@ -505,7 +503,8 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   gallery, search, blog directory/member/post, filter sheet, info sheet,
   login gate and media lightbox. A second suite covers keyboard/focus paths:
   skip link, typing-opens-search, login trap + Esc exit, info trap/restore,
-  lightbox trap/restore/inert, and row-checkbox focusability.
+  lightbox trap/restore/inert, row-checkbox focusability and a focus-ring
+  visibility check across chrome, the login gate and the lightbox.
   Contrast scans exclude only the documented C1 brand-chrome exceptions
   (`.head`, login card, count badges/pills, selected site pill). The run
   found and fixed three real issues: the search section/sub-label opacity
@@ -514,7 +513,7 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   The root `Taskfile.yml` exposes `task test`, `task check`, `task test:a11y`
   and `task verify`; `test:a11y` installs Chromium on first use and builds a
   static bundle without `build-index.mjs`.
-- **Verified:** 17 Playwright browser tests pass (11 axe scans + 6
+- **Verified:** 18 Playwright browser tests pass (11 axe scans + 7
   keyboard/focus), 277 Vitest tests pass, `svelte-check` is 0/0, and
   `vite build` succeeds.
 
@@ -532,12 +531,24 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   target; the volume track is 4px. Consider 44px for primary header actions
   on touch.
 
-### [~] L2 — Focus styling relies on UA defaults
+### [x] L2 — Focus styling relies on UA defaults
 - **Where:** `app.css` — `.screen`, the row checkbox and the voice
-  slider/toggle have designed rings; everything else gets the browser ring,
-  which is low-contrast over the gradient headers and the lightbox.
-- **Fix:** one global `:focus-visible` token (color, width, offset) applied to
-  buttons/links/inputs, with an overlay-appropriate variant.
+  slider/toggle had designed rings; everything else got the browser ring,
+  which was low-contrast over the gradient headers and the lightbox.
+- **Done:** `:root` now defines `--focus-ring`, `--focus-ring-offset` and the
+  overlay pair (`--focus-ring-overlay` + `--focus-ring-overlay-shadow`). One
+  low-specificity `:focus-visible` rule covers links, buttons, inputs,
+  selects, textareas, summaries and tab stops; the screen plane keeps its
+  inset ring. Coloured headers, the login gate and the lightbox use the
+  white-plus-dark overlay ring so it survives both pale pink and deep
+  purple/blue backgrounds. Existing bespoke rings were switched to the
+  tokens, the filter search no longer suppresses its outline, and the login
+  input got an explicit overlay ring. The lightbox dialog root keeps
+  `outline: none` because it is a full-screen context, not a control.
+- **Verified:** a Playwright test focuses the skip link, header control,
+  login input and a lightbox control and asserts a non-none outline of at
+  least 2px (plus the overlay shadow); all 18 browser tests pass, along with
+  277 Vitest tests and svelte-check 0/0.
 
 ### [ ] L3 — Information carried only by `title`
 - **Where:** locked tabs, unread badge counts, `rd-progress`, "no graduated
@@ -603,6 +614,10 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   that tab stop is the keyboard path into selection, don't hide it.
 - The message kebab is at least 24px tall (L1); keep that target when
   restyling the who-row.
+- Focus styling goes through the `--focus-ring*` tokens (L2). Use the global
+  `:focus-visible` rule for ordinary controls; headers, the login gate and
+  the lightbox need the two-tone overlay ring. Don't reintroduce
+  `outline: none` without a visible replacement.
 - Post images are wrapper buttons with position labels; keep them focusable
   (and keep the image-only-link interception, which prevents dead-host navs).
 - Search bars open on typing, not focus (H7). Keep the IME guards and the

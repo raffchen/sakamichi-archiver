@@ -114,6 +114,11 @@
   input:focus {
     border-color: #fff;
   }
+  input:focus-visible {
+    outline: 2px solid var(--focus-ring-overlay);
+    outline-offset: var(--focus-ring-offset);
+    box-shadow: var(--focus-ring-overlay-shadow);
+  }
   button {
     font-size: 14px;
     padding: 9px 16px;
@@ -153,8 +158,9 @@
     opacity: 0.85;
   }
   .browse:focus-visible {
-    outline: 2px solid #fff;
-    outline-offset: 2px;
+    outline: 2px solid var(--focus-ring-overlay);
+    outline-offset: var(--focus-ring-offset);
+    box-shadow: var(--focus-ring-overlay-shadow);
     border-radius: 3px;
   }
   /* beat the global .sheet .note (muted gray reads badly on the gradient) */

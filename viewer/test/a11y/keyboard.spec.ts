@@ -94,3 +94,54 @@ test('row checkboxes remain keyboard focusable', async ({ page }) => {
   await check.focus()
   await expect(check).toBeFocused()
 })
+
+async function activeRing(page: Page) {
+  return page.evaluate(() => {
+    const el = document.activeElement as HTMLElement | null
+    if (!el) return null
+    const s = getComputedStyle(el)
+    return {
+      tag: el.tagName,
+      cls: String(el.className).slice(0, 40),
+      style: s.outlineStyle,
+      width: parseFloat(s.outlineWidth),
+      shadow: s.boxShadow,
+    }
+  })
+}
+
+test('focus rings are visible on chrome, dialogs and the lightbox', async ({ page }) => {
+  await open(page, '/#/talk/nogizaka46')
+  await page.locator('.cell').first().waitFor()
+
+  await page.keyboard.press('Tab') // skip link
+  let ring = await activeRing(page)
+  expect(ring?.style).not.toBe('none')
+  expect(ring?.width).toBeGreaterThanOrEqual(2)
+
+  await page.keyboard.press('Tab') // theme toggle in the coloured header
+  ring = await activeRing(page)
+  expect(ring?.style).not.toBe('none')
+  expect(ring?.width).toBeGreaterThanOrEqual(2)
+
+  // Login input uses the overlay ring (white + dark halo) on the gate.
+  await mockBackend(page, { authRequired: true })
+  await page.reload()
+  await page.locator('#login-pw').waitFor()
+  ring = await activeRing(page)
+  expect(ring?.style).not.toBe('none')
+  expect(ring?.width).toBeGreaterThanOrEqual(2)
+  expect(ring?.shadow).not.toBe('none')
+
+  // A lightbox control gets the light-on-dark ring after Tab.
+  await mockBackend(page)
+  await page.goto('/#/thread/test-member')
+  await page.reload()
+  await page.locator('.msg').first().waitFor()
+  await page.locator('.shot-btn').first().click()
+  await page.locator('.lb').waitFor()
+  await page.keyboard.press('Tab')
+  ring = await activeRing(page)
+  expect(ring?.style).not.toBe('none')
+  expect(ring?.width).toBeGreaterThanOrEqual(2)
+})

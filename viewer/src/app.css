@@ -53,6 +53,12 @@
   --sb-thumb-strong: rgba(0, 0, 0, 0.4);
   /* inactive tab-bar icons + 11.5px labels — 4.84:1 on --bar */
   --tab-ink: #6d6d73;
+  /* keyboard focus (L2): ink on every light/dark surface; overlays get a
+     two-tone ring so it survives both pale and deep site headers */
+  --focus-ring: var(--ink);
+  --focus-ring-offset: 2px;
+  --focus-ring-overlay: #ffffff;
+  --focus-ring-overlay-shadow: 0 0 0 4px #1c1c1e;
   color-scheme: light;
 }
 /* tablets: the centered phone column reads as waste at that scale (430px on
@@ -201,6 +207,19 @@ button {
 img {
   display: block;
 }
+/* one keyboard ring for everything that doesn't have a more specific one.
+   :where() keeps the specificity at 0 so component rules can refine the
+   colour/offset (the screen plane is inset, the row checkbox reveals, …). */
+:where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+/* coloured headers, the login gate and the lightbox can be pale or dark; a
+   white inner ring plus a dark outer halo keeps one of them visible on both */
+:where(.head, .sheet.login, .lb) :where(a, button, input, select, textarea, [tabindex]:not([tabindex='-1'])):focus-visible {
+  outline-color: var(--focus-ring-overlay);
+  box-shadow: var(--focus-ring-overlay-shadow);
+}
 /* visually hidden but still announced (live status, text labels) */
 .sr-only {
   position: absolute;
@@ -232,8 +251,8 @@ img {
 }
 .skip-link:focus {
   transform: translate(-50%, 0);
-  outline: 2px solid var(--head-fg);
-  outline-offset: 2px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }
 
 /* ---------- phone shell */
@@ -441,7 +460,7 @@ img {
    three site themes (the sakura/hinata accents don't), and the inset offset
    keeps the ring inside the window clip. */
 .screen:focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
 /* the phone column: white page, centered, and positioned so popovers and
@@ -593,8 +612,8 @@ img {
   color: var(--ink);
 }
 .logout:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
   border-radius: 3px;
 }
 .logout:disabled {
@@ -934,12 +953,12 @@ img {
    marker (the slider is only a few px wide). --ink, not the accent: it clears
    3:1 on the bubble in every theme. */
 .vol-slider:focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
 }
 .vol-toggle:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
   border-radius: 6px;
 }
 .vol-slider::-webkit-slider-thumb {
@@ -1786,10 +1805,10 @@ img {
   opacity: 1;
 }
 .bfs-search-input:focus {
-  outline: none;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
   background: var(--raise);
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 .bfs-search-clear {
   position: absolute;
@@ -2518,8 +2537,8 @@ a.row-text,
    is the link's whole content */
 .blog-post .bp-img-btn:focus-visible,
 .blog-post a[data-bp-img]:focus-visible img {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }
 .blog-post a[data-bp-img] {
   cursor: zoom-in;
@@ -2797,8 +2816,8 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
 .blog-post-row .row-check:focus-visible {
   opacity: 1;
   pointer-events: auto;
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }
 /* a selected row wears an accent ring and a faint accent wash */
 .blog-post-row.sel {
