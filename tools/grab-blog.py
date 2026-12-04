@@ -235,13 +235,24 @@ def load_members(site_key: str, site: dict, gens: dict) -> dict[str, dict]:
             continue  # relay accounts, not real members
         display = relay_name or jp_names.get(uuid) or m.get("name") or uuid
         if site_key == "hinatazaka46" and uuid == "00":
-            # group account (日向坂46) = the mascot's blog, ポカ 公式ブログ —
-            # archived like a member; its diary API id is "000", not "00"
+            # group account (日向坂46) = the mascot's blog, ポカ 公式ブログ
+            # (https://www.hinatazaka46.com/s/official/diary/member/list
+            # ?ima=0000&ct=000) — archived like a member; its diary API id
+            # is "000", not "00"
             m["name"] = display = "ポカ"
         # the official portrait for the chip mirror: the JSONP/scrape cover all
         # sites; hinatazaka's member source IS the official JSONP (image_src)
         img = (official.get(uuid) or {}).get("img") or saku_imgs.get(uuid) \
             or (m.get("image_src") if site_key == "hinatazaka46" else None)
+        if site_key == "hinatazaka46" and uuid == "00":
+            # the JSONP's image_src for the group account is a 400x320 logo;
+            # the mascot's real square portrait lives on the same CDN under
+            # its own path. The site's ポカ page is an SPA that 404s to plain
+            # fetches, so the URL (found once via the browser) is pinned here
+            # — the size in the filename is manipulable like every other
+            # hinata image, and the standard bump serves the full 774x774
+            img = ("https://cdn.hinatazaka46.com/images/14/488/"
+                   "e31f813b44fc08051c4c8bbfeec17/400_320_102400.jpg")
         out[norm_name(m.get("name") or "")] = {
             "uuid": uuid, "blog_id": m.get("id"), "group_id": m.get("group_id"),
             "name": m.get("name"), "display": display, "img": img,
