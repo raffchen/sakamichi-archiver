@@ -27,6 +27,7 @@
      #/thread/<member>/<id> scrolls here on load, and media messages open
      straight into the lightbox */
   let menuOpen = $state(false)
+  let kebab = $state<HTMLButtonElement>()
   let copied = $state(false)
   const copyLink = async () => {
     const url = `${location.origin}${location.pathname}#/thread/${encodeURIComponent(member.slug)}/${m.id}`
@@ -38,7 +39,10 @@
     }
     setTimeout(() => {
       copied = false
-      menuOpen = false
+      if (menuOpen) {
+        menuOpen = false
+        kebab?.focus({ preventScroll: true })
+      }
     }, 900)
   }
 </script>
@@ -55,13 +59,26 @@
           class="kebab"
           aria-label="message menu"
           aria-expanded={menuOpen}
+          aria-controls="msg-menu-{m.id}"
+          bind:this={kebab}
+          onkeydown={(e) => {
+            if (e.key === 'Escape' && menuOpen) menuOpen = false
+          }}
           onclick={() => (menuOpen = !menuOpen)}
         >
           <i>{@html icon('kebab')}</i>
         </button>
         {#if menuOpen}
-          <div class="menu" transition:fade={{ duration: 90 }}>
-            <button onclick={copyLink}>
+          <div class="menu" id="msg-menu-{m.id}" role="group" aria-label="message actions" transition:fade={{ duration: 90 }}>
+            <button
+              onclick={copyLink}
+              onkeydown={(e) => {
+                if (e.key === 'Escape') {
+                  menuOpen = false
+                  kebab?.focus({ preventScroll: true })
+                }
+              }}
+            >
               <i>{@html icon(copied ? 'check' : 'link')}</i>
               {copied ? 'copied!' : 'copy link'}
             </button>

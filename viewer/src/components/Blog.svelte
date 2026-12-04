@@ -334,6 +334,7 @@
   }
 
   let menuOpen = $state(false)
+  let sortBtn = $state<HTMLButtonElement>()
   let sheetOpen = $state(false)
   /* closing the filter sheet hands focus back to the ⚙ trigger — the sheet
      is modal, so the keyboard user is stranded behind its backdrop unless
@@ -352,6 +353,7 @@
       markBlogHashReplace() // a sort flip is a view adjustment — Back skips it
     }
     menuOpen = false
+    sortBtn?.focus({ preventScroll: true })
   }
   /* typing is the gesture that opens the blog search (focus-nav pulled the
      field out from under Tab); the IME guards live in lib/searchField.ts */
@@ -367,12 +369,16 @@
 </script>
 
 <svelte:window
-  onkeydown={(e) =>
-    e.key === 'Escape' &&
-    ((menuOpen = false),
-    closeSheet(),
-    feedSel.closeCtx(),
-    feedSel.clearSel())}
+  onkeydown={(e) => {
+    if (e.key !== 'Escape') return
+    /* a disclosure menu unmounts its items; hand focus back to the trigger
+       before closing so the keyboard user isn't dropped on <body> */
+    if (menuOpen) sortBtn?.focus({ preventScroll: true })
+    menuOpen = false
+    closeSheet()
+    feedSel.closeCtx()
+    feedSel.clearSel()
+  }}
 />
 
 {#if ui.blogPost != null && ui.blogMember}
@@ -382,7 +388,14 @@
 {:else}
   <header class="head">
     <h1 class="title-left blog-title">Blogs</h1>
-    <button class="ic" aria-label="sort" onclick={() => (menuOpen = !menuOpen)}>
+    <button
+      class="ic"
+      aria-label="sort"
+      aria-expanded={menuOpen}
+      aria-controls="blog-sort-menu"
+      bind:this={sortBtn}
+      onclick={() => (menuOpen = !menuOpen)}
+    >
       {@html icon('sort')}
     </button>
     <!-- the ⚙ opens the filter sheet (per-generation accordions of member
@@ -407,10 +420,15 @@
       {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
     </button>
     {#if menuOpen}
-      <button class="menu-backdrop" aria-label="close menu" onclick={() => (menuOpen = false)}></button>
-      <div class="blog-sort-menu" role="menu">
+      <button
+        class="menu-backdrop"
+        aria-label="close menu"
+        tabindex="-1"
+        onclick={() => (menuOpen = false)}
+      ></button>
+      <div class="blog-sort-menu" id="blog-sort-menu" role="group" aria-label="sort posts">
         {#each sortOptions as o (o.id)}
-          <button role="menuitem" class:on={ui.blogSort === o.id} onclick={() => pickSort(o.id)}>
+          <button class:on={ui.blogSort === o.id} onclick={() => pickSort(o.id)}>
             <span>{o.label}</span>
             {#if ui.blogSort === o.id}{@html icon('check')}{/if}
           </button>
@@ -681,14 +699,15 @@
   {@const pt = tokParts(feedSel.ctx.token)}
   <div
     class="row-ctx"
-    role="menu"
+    role="group"
+    aria-label="post actions"
     style:left="{feedSel.ctx.x}px"
     style:top="{feedSel.ctx.y}px"
   >
-    <button role="menuitem" onclick={feedCtxMark}>
+    <button onclick={feedCtxMark}>
       <span>{isBlogRead(pt.key, pt.id) ? 'Mark unread' : 'Mark read'}</span>
     </button>
-    <button role="menuitem" onclick={feedCtxSelect}>
+    <button onclick={feedCtxSelect}>
       <span>Select</span>
     </button>
   </div>

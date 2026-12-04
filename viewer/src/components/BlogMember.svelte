@@ -46,6 +46,7 @@
     { id: 'oldest', label: 'Oldest first' },
   ]
   let menuOpen = $state(false)
+  let sortBtn = $state<HTMLButtonElement>()
   function pickSort(id: MemberSort) {
     if (id !== ui.blogMemberSort) {
       ui.blogMemberSort = id
@@ -53,6 +54,7 @@
       markBlogHashReplace() // a sort flip is a view adjustment — Back skips it
     }
     menuOpen = false
+    sortBtn?.focus({ preventScroll: true })
   }
   /* the row links carry THIS list's context (sort + page) in the post URL,
      so the post's prev/next chain and back target derive from the address */
@@ -203,6 +205,7 @@
 <svelte:window
   onkeydown={(e) => {
     if (e.key !== 'Escape') return
+    if (menuOpen) sortBtn?.focus({ preventScroll: true })
     menuOpen = false
     selState.closeCtx()
     selState.clearSel() // Esc leaves selection mode, like every mail app
@@ -218,14 +221,31 @@
   <h1>
     <a class="head-name" href={`#/blog/${encodeURIComponent(key)}`}>{memberName}</a>
   </h1>
-  <button class="ic" aria-label="sort" onclick={() => (menuOpen = !menuOpen)}>
+  <button
+    class="ic"
+    aria-label="sort"
+    aria-expanded={menuOpen}
+    aria-controls="blog-member-sort-menu"
+    bind:this={sortBtn}
+    onclick={() => (menuOpen = !menuOpen)}
+  >
     {@html icon('sort')}
   </button>
   {#if menuOpen}
-    <button class="menu-backdrop" aria-label="close menu" onclick={() => (menuOpen = false)}></button>
-    <div class="blog-sort-menu" role="menu">
+    <button
+      class="menu-backdrop"
+      aria-label="close menu"
+      tabindex="-1"
+      onclick={() => (menuOpen = false)}
+    ></button>
+    <div
+      class="blog-sort-menu"
+      id="blog-member-sort-menu"
+      role="group"
+      aria-label="sort posts"
+    >
       {#each sortOptions as o (o.id)}
-        <button role="menuitem" class:on={ui.blogMemberSort === o.id} onclick={() => pickSort(o.id)}>
+        <button class:on={ui.blogMemberSort === o.id} onclick={() => pickSort(o.id)}>
           <span>{o.label}</span>
           {#if ui.blogMemberSort === o.id}{@html icon('check')}{/if}
         </button>
@@ -371,14 +391,15 @@
   <!-- desktop right-click menu: flip one post without entering selection -->
   <div
     class="row-ctx"
-    role="menu"
+    role="group"
+    aria-label="post actions"
     style:left="{selState.ctx.x}px"
     style:top="{selState.ctx.y}px"
   >
-    <button role="menuitem" onclick={ctxMark}>
+    <button onclick={ctxMark}>
       <span>{isBlogRead(key, Number(selState.ctx.token)) ? 'Mark unread' : 'Mark read'}</span>
     </button>
-    <button role="menuitem" onclick={ctxSelect}>
+    <button onclick={ctxSelect}>
       <span>Select</span>
     </button>
   </div>

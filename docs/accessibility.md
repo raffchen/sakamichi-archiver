@@ -22,7 +22,7 @@ checks against the built bundle. No automated a11y tooling was in the repo
 |---|---|---|
 | High impact (H) | 7 | 8 |
 | Contrast (C) | 0 | 1 |
-| Medium (M) | 6 | 13 |
+| Medium (M) | 7 | 13 |
 | Low / polish (L) | 0 | 9 |
 
 Partially addressed so far: **H3** (only the arrow-key scoping landed; the
@@ -32,7 +32,7 @@ header gradient and login gate keep their official white text by choice),
 the row checkbox and the voice controls have designed focus styles; the rest
 still rely on UA defaults).
 
-**Next up:** M7 — sort/menu popovers use `role="menu"` without menu behaviour.
+**Next up:** M8 — dialog behaviour is inconsistent; login has no exit path.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
@@ -361,15 +361,25 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   toggles; the filter-sheet buttons have no aria-label, read "Hide graduates
   1" / "Hide relay 5", and keep `aria-pressed`.
 
-### [ ] M7 — Sort/menu popovers use `role="menu"` without menu behaviour
+### [x] M7 — Sort/menu popovers use `role="menu"` without menu behaviour
 - **Where:** `Blog.svelte`, `BlogMember.svelte` sort menus; `Message.svelte`
   kebab menu.
-- **Problem:** `role="menu"`/`menuitem` promises arrow-key navigation, a
-  roving tabindex, and focus placement — none exist. The sort triggers also
-  lack `aria-haspopup`/`aria-expanded` (the kebab sets `aria-expanded`).
-- **Fix:** either implement the menu keyboard pattern (focus first item, arrows,
-  Esc returns focus) or drop the menu roles and treat them as plain button
-  groups.
+- **Problem:** `role="menu"`/`menuitem` promised arrow-key navigation, a
+  roving tabindex and focus placement — none existed. The sort triggers also
+  lacked `aria-haspopup`/`aria-expanded` (the kebab had `aria-expanded`).
+- **Done (plain button groups, the simpler branch):** the sort popovers and
+  the feed/member right-click menus dropped `menu`/`menuitem` for named
+  `role="group"`s. The sort triggers expose `aria-expanded`/`aria-controls`,
+  the full-screen backdrop leaves the tab order (`tabindex="-1"`), and Esc or
+  picking an item returns focus to the trigger. The message kebab gains
+  `aria-controls`, a named group and Esc/focus return (it never had a menu
+  role). The context menus are pointer-only; the selection bar remains the
+  keyboard path to the same actions.
+- **Verified:** Blog sort: closed→open exposes the group, Esc and item-pick
+  both land focus back on the sort button; BlogMember does the same and its
+  backdrop is `tabindex="-1"`; the message popover is
+  `role="group" aria-label="message actions"` with `aria-controls`; a grep
+  finds no `role="menu"`/`menuitem` left.
 
 ### [ ] M8 — Dialog behaviour is inconsistent; login has no exit path
 - **Where:** `InfoSheet.svelte`, `Login.svelte`, `BlogFilterSheet.svelte`.
@@ -519,6 +529,9 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 - Count numerals and the selected site pill's label are deliberately white
   on the official fills (brand exception); don't "fix" them to dark without
   asking — non-count foregrounds use `--on-accent`.
+- Sort and context popovers are plain named button groups, not menus (M7);
+  triggers expose `aria-expanded`/`aria-controls` and Esc/pick restores
+  trigger focus. The backdrop is pointer-only (`tabindex="-1"`).
 - The info-sheet chart filter is a native button in the site cell (M6); the
   row click is only a pointer convenience. Bulk toggles use their visible
   label as the accessible name.
