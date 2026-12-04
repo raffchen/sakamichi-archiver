@@ -82,6 +82,11 @@ function safeEqStr(a, b) {
   return crypto.timingSafeEqual(ha, hb)
 }
 
+/* A4: single URL-path segment → filesystem-name guard: no separators, no
+   bare dot/dot-dot. Used anywhere a decoded segment feeds path.join or a
+   directory scan (the /api/blog/<key> route and blogThumbFallback). */
+const safeSegment = (s) => (s && !/[/\\]|^\.{1,2}$/.test(s) ? s : null)
+
 const parseCookies = (req) => {
   const out = {}
   for (const part of (req.headers.cookie || '').split(';')) {
@@ -1498,14 +1503,20 @@ const app = http.createServer(async (req, res) => {
     try {
       const parts = q.url.split('?')[0].split('/').map(decodeURIComponent)
       if (parts[1] !== 'thumbs' || parts[2] !== 'blog' || !parts[3] || !parts[4]) return next2()
-      const stem = parts[4].replace(/\.jpg$/i, '')
-      if (!stem || stem.includes('..')) return next2()
+      /* A4: BOTH segments are filesystem names — parts[3] (member dir) goes
+         straight into path.join + readdirSync, so a decoded '../..' (or any
+         encoded-traversal variant) would walk out of the archive. Stem is
+         equality-matched (can't traverse by itself) but gets the same
+         guard for defense in depth. */
+      const seg = safeSegment(parts[3])
+      const stem = safeSegment(parts[4].replace(/\.jpg$/i, ''))
+      if (!seg || !stem || stem.includes('..')) return next2()
       const face = stem.match(/^_(single|talk)(\.\d+)?$/)   // cache-busted face crop
       const fold = (w) => w.normalize('NFKC').replace(/\uFA11/g, '\u5D0E')
       for (const { root, site } of blogRoots(MEDIA)) {
-        const dir = fs.existsSync(path.join(root, parts[3]))
-          ? parts[3]
-          : fs.readdirSync(root).find((d) => fold(d) === fold(parts[3]))
+        const dir = fs.existsSync(path.join(root, seg))
+          ? seg
+          : fs.readdirSync(root).find((d) => fold(d) === fold(seg))
         if (!dir) continue
         let hit = null
         try {
@@ -1586,8 +1597,7 @@ const app = http.createServer(async (req, res) => {
   }
 
   if (p.startsWith('/api/blog/')) {
-    const safe = (s) => (s && !/[/\\]|^\.{1,2}$/.test(s) ? s : null)
-    const key = safe(decodeURIComponent(p.split('/')[3] ?? ''))
+    const key = safeSegment(decodeURIComponent(p.split('/')[3] ?? ''))
     if (!key) return sendJson(res, 404, { error: 'no such blog' })
     // 川﨑/崎: U+FA11 has no NFKC decomposition in V8, so fold it manually —
     // some keyboards/URL bars hand back the plain 崎 form
