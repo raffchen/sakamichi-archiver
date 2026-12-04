@@ -111,25 +111,18 @@
   const genKeyOf = (gen: number | null) => (gen === null ? 'other' : String(gen))
   const genHidden = (gen: number | null) => siteGens.has(genKeyOf(gen))
   const memberHidden = (b: BlogMemberInfo) => (b.key ? siteMembers.has(b.key) : false)
-  /* how many of the section's members the CURRENT state leaves visible */
-  const visibleIn = (s: Section) =>
-    s.members.filter((b) => !genHidden(s.gen) && !memberHidden(b)).length
-  const partialOf = (s: Section) => {
-    const shown = visibleIn(s)
-    return shown > 0 && shown < s.members.length
-  }
 
-  /* per-generation open state — undefined falls back to the default
-     (partial = expanded, what's excluded should be visible without a
-     click; uniform = collapsed, the summary + check carry the state).
-     Keyed "<site>:<gen>" — 期生 labels repeat across sites, and the sheet
-     stays open through a site switch. */
+  /* per-generation open state — undefined falls back to collapsed (the
+     summary + check carry the state; nothing auto-expands on open, not
+     even partially-filtered generations). Keyed "<site>:<gen>" — 期生
+     labels repeat across sites, and the sheet stays open through a site
+     switch. */
   let genOpen = $state<Record<string, boolean>>({})
   const genOpenKey = (s: Section) => `${ui.site}:${genKeyOf(s.gen)}`
-  const isOpen = (s: Section, partial: boolean) => genOpen[genOpenKey(s)] ?? partial
-  function toggleOpen(s: Section, partial: boolean) {
+  const isOpen = (s: Section) => genOpen[genOpenKey(s)] ?? false
+  function toggleOpen(s: Section) {
     const next = { ...genOpen }
-    next[genOpenKey(s)] = !isOpen(s, partial)
+    next[genOpenKey(s)] = !isOpen(s)
     genOpen = next
   }
 
@@ -267,13 +260,6 @@
   }
 
   function toggleTargets(grad: boolean) {
-    /* pin every section's open state to an explicit value first: applying
-       or lifting the bulk hide flips generations between uniform and
-       partial, and the partial default would otherwise pop collapsed
-       accordions open — a Hide/Show click must not rearrange the sheet */
-    const pinned = { ...genOpen }
-    for (const s of sections) pinned[genOpenKey(s)] = isOpen(s, partialOf(s))
-    genOpen = pinned
     if (allApplied(grad)) liftTargets(grad)
     else applyTargets(grad)
   }
@@ -314,9 +300,8 @@
   function setSearch(v: string) {
     search = v
   }
-  /* expand/collapse every section — written as explicit pins so the
-     partial/uniform defaults can't fight the choice. Disabled while
-     searching: the query drives the open state then. */
+  /* expand/collapse every section. Disabled while searching: the query
+     drives the open state then. */
   function setAllOpen(open: boolean) {
     const next: Record<string, boolean> = {}
     for (const s of sections) next[genOpenKey(s)] = open
@@ -467,13 +452,13 @@
       {#if matched.length}
         {@const shown = matched.filter((b) => !genHidden(s.gen) && !memberHidden(b)).length}
         {@const partial = shown > 0 && shown < matched.length}
-        {@const open = searching ? true : isOpen(s, partial)}
+        {@const open = searching ? true : isOpen(s)}
         <section class="bfs-gen">
           <header class="bfs-gen-head">
             <button
               class="bfs-gen-title"
               aria-expanded={open}
-              onclick={() => toggleOpen(s, partial)}
+              onclick={() => toggleOpen(s)}
             >
               <span class="chev" class:closed={!open}>{@html icon('chevron')}</span>
               <span class="lbl" lang="ja">{s.label}</span>
