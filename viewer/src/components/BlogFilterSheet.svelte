@@ -114,14 +114,41 @@
   /* tri-state header: all visible → hide the whole generation (and drop any
      stale per-member keys); anything else → show everything (the standard
      partial-click-goes-to-checked rule). Gen and member keys never both
-     carry the same generation. */
-  function clickGen(s: Section) {
-    const allVisible = visibleIn(s) === s.members.length
+     carry the same generation. While searching the header describes the
+     MATCHED subset and acts on exactly those chips — hiding matched
+     members writes their member keys (a whole-gen hide would hide the
+     unmatched too), showing them expands a whole-gen hide into per-member
+     keys for whoever stays hidden, exactly like picking a chip out. */
+  function clickGen(s: Section, scope: BlogMemberInfo[]) {
     const gens = new Set(siteGens)
     const members = new Set(siteMembers)
-    for (const b of s.members) if (b.key) members.delete(b.key)
-    if (allVisible) gens.add(genKeyOf(s.gen))
-    else gens.delete(genKeyOf(s.gen))
+    const genKey = genKeyOf(s.gen)
+    if (!searching) {
+      const allVisible = scope.every((b) => !genHidden(s.gen) && !memberHidden(b))
+      for (const b of s.members) if (b.key) members.delete(b.key)
+      if (allVisible) gens.add(genKey)
+      else gens.delete(genKey)
+    } else if (scope.every((b) => !genHidden(s.gen) && !memberHidden(b))) {
+      /* all matched visible → hide just them (their gen may already be
+         wholly hidden, in which case there is nothing to write) */
+      for (const b of scope) if (b.key && !genHidden(s.gen)) members.add(b.key)
+      /* a generation hidden one chip at a time normalizes back to the
+         whole-gen hide (the state never carries both forms for one gen) */
+      for (const sec of sections) {
+        if (!sec.members.length || !sec.members.every((m) => !m.key || members.has(m.key)))
+          continue
+        for (const m of sec.members) if (m.key) members.delete(m.key)
+        gens.add(genKeyOf(sec.gen))
+      }
+    } else {
+      /* some/all matched hidden → show them; if their generation is hidden
+         whole, expand it into per-member keys so only they come back */
+      if (gens.has(genKey)) {
+        gens.delete(genKey)
+        for (const m of s.members) if (m.key && !scope.includes(m)) members.add(m.key)
+      }
+      for (const b of scope) if (b.key) members.delete(b.key)
+    }
     commit({ gens, members })
   }
 
@@ -219,6 +246,32 @@
     else applyTargets(grad)
   }
 
+  /* member search — a view-only filter over the chip grid: it narrows what
+     the sheet shows but never touches the selection state or the URL. A
+     fresh sheet (it unmounts on close) starts from the full list. */
+  let search = $state('')
+  const normalizeQuery = (v: string) =>
+    v.toLowerCase().replace(/[\s\u3000]+/g, '')
+  /* Japanese name, romanized spelling and the generation label are all
+     searchable — "yoda", "与田", "4" all find the same member */
+  const memberMatches = (b: BlogMemberInfo, q: string, label: string) =>
+    !q || normalizeQuery(`${b.name}${b.roman ?? ''}${label}`).includes(q)
+  const query = $derived(normalizeQuery(search))
+  const searching = $derived(query.length > 0)
+  /* matched members per section; a section with none drops out of the sheet
+     entirely, matching ones show only their matched chips */
+  const matchedIn = (s: Section) =>
+    searching ? s.members.filter((b) => memberMatches(b, query, s.label)) : s.members
+  /* across the whole roster, for the status line and the empty state —
+     summed over the sections so each member is matched with its own gen
+     label (the label is searchable too: "4" finds everyone in 4期生) */
+  const matchedTotal = $derived(
+    searching ? sections.reduce((n, s) => n + matchedIn(s).length, 0) : roster.length,
+  )
+  function setSearch(v: string) {
+    search = v
+  }
+
   /* the sheet's summary: members the current state leaves visible, over the
      site's whole roster */
   const shownTotal = $derived(
@@ -259,6 +312,46 @@
       </p>
     {/if}
 
+    <!-- member search — a view-only filter over the chip grid: matching
+         generations open on their own, ones with no match drop out, and
+         clearing restores the exact selection; the header check acts only
+         on the matched chips while a query is active -->
+    <div class="bfs-search">
+      <div class="bfs-search-field">
+        <span class="ic">{@html icon('search')}</span>
+        <!-- svelte-ignore a11y_autofocus -->
+        <input
+          class="bfs-search-input"
+          type="text"
+          placeholder="メンバーを検索 / search"
+          aria-label="search members"
+          autocomplete="off"
+          spellcheck="false"
+          bind:value={search}
+          onkeydown={(e) => {
+            /* Esc clears the search first; stopPropagation keeps the sheet's
+               window-level Esc (close) out of the way while a query shows */
+            if (e.key === 'Escape' && search) {
+              e.stopPropagation()
+              setSearch('')
+            }
+          }}
+        />
+        {#if search}
+          <button class="bfs-search-clear" aria-label="clear search" onclick={() => setSearch('')}>
+            ×
+          </button>
+        {/if}
+      </div>
+      {#if searching}
+        <p class="bfs-search-status" aria-live="polite">
+          {matchedTotal === 0
+            ? '該当なし / no members match'
+            : `${matchedTotal} 人が該当 / ${matchedTotal === 1 ? '1 member matches' : `${matchedTotal} members match`}`}
+        </p>
+      {/if}
+    </div>
+
     <!-- bulk-select toggles, side by side: on marks the site's graduated
          (or relay) members unselected — the same hide_m= state a
          hand-picked chip writes — off un-hides them; the accent fill is
@@ -288,61 +381,74 @@
          and Reset stay pinned; the accordions scroll under them -->
     <div class="bfs-scroll">
     {#each sections as s (s.label)}
-      {@const shown = visibleIn(s)}
-      {@const partial = partialOf(s)}
-      {@const open = isOpen(s, partial)}
-      <section class="bfs-gen">
-        <header class="bfs-gen-head">
-          <button
-            class="bfs-gen-title"
-            aria-expanded={open}
-            onclick={() => toggleOpen(s, partial)}
-          >
-            <span class="chev" class:closed={!open}>{@html icon('chevron-down')}</span>
-            <span class="lbl">{s.label}</span>
-            <span class="cnt">{shown}/{s.members.length}</span>
-          </button>
-          <button
-            class="bfs-row bfs-gen-check"
-            role="checkbox"
-            aria-checked={partial ? 'mixed' : shown > 0}
-            class:on={shown === s.members.length}
-            class:off={shown === 0}
-            class:mixed={partial}
-            title={partial ? 'some hidden — tap to show all' : ''}
-            onclick={() => clickGen(s)}
-          >
-            {@html icon(partial ? 'minus' : 'check')}
-          </button>
-        </header>
-        {#if open}
-          <div class="bfs-chips">
-            {#each s.members as b (b.uuid)}
-              {@const chipHidden = genHidden(s.gen) || memberHidden(b)}
-              <button
-                class="bfs-chip"
-                class:off={chipHidden}
-                class:empty={!b.count}
-                title={b.count ? '' : 'not archived yet'}
-                onclick={() => clickMember(s, b)}
-              >
-                {#if b.home}
-                  <img src={b.home} loading="lazy" alt={b.name} />
-                {:else if b.thumb}
-                  <img src={b.thumb} loading="lazy" alt={b.name} />
-                {:else}
-                  <div class="ph"></div>
-                {/if}
-                <span class="nm">
-                    {b.name}{#if b.graduated}<span class="grad">(卒)</span>{/if}
-                  </span>
-                {#if b.roman}<span class="sub">{b.roman}</span>{/if}
-              </button>
-            {/each}
-          </div>
-        {/if}
-      </section>
+      {@const matched = matchedIn(s)}
+      {#if matched.length}
+        {@const shown = matched.filter((b) => !genHidden(s.gen) && !memberHidden(b)).length}
+        {@const partial = shown > 0 && shown < matched.length}
+        {@const open = searching ? true : isOpen(s, partial)}
+        <section class="bfs-gen">
+          <header class="bfs-gen-head">
+            <button
+              class="bfs-gen-title"
+              aria-expanded={open}
+              onclick={() => toggleOpen(s, partial)}
+            >
+              <span class="chev" class:closed={!open}>{@html icon('chevron-down')}</span>
+              <span class="lbl">{s.label}</span>
+              <span class="cnt">{shown}/{matched.length}</span>
+            </button>
+            <button
+              class="bfs-row bfs-gen-check"
+              role="checkbox"
+              aria-checked={partial ? 'mixed' : shown > 0}
+              class:on={shown === matched.length}
+              class:off={shown === 0}
+              class:mixed={partial}
+              title={partial ? 'some hidden — tap to show all' : ''}
+              onclick={() => clickGen(s, matched)}
+            >
+              {@html icon(partial ? 'minus' : 'check')}
+            </button>
+          </header>
+          {#if open}
+            <div class="bfs-chips">
+              {#each matched as b (b.uuid)}
+                {@const chipHidden = genHidden(s.gen) || memberHidden(b)}
+                <button
+                  class="bfs-chip"
+                  class:off={chipHidden}
+                  class:empty={!b.count}
+                  title={b.count ? '' : 'not archived yet'}
+                  onclick={() => clickMember(s, b)}
+                >
+                  {#if b.home}
+                    <img src={b.home} loading="lazy" alt={b.name} />
+                  {:else if b.thumb}
+                    <img src={b.thumb} loading="lazy" alt={b.name} />
+                  {:else}
+                    <div class="ph"></div>
+                  {/if}
+                  <span class="nm">
+                      {b.name}{#if b.graduated}<span class="grad">(卒)</span>{/if}
+                    </span>
+                  {#if b.roman}<span class="sub">{b.roman}</span>{/if}
+                </button>
+              {/each}
+            </div>
+          {/if}
+        </section>
+      {/if}
     {/each}
+
+    {#if searching && matchedTotal === 0}
+      <div class="bfs-search-empty">
+        <span class="q">「{search.trim()}」に該当するメンバーはいません</span>
+        <span class="hint">
+          ローマ字でも検索できます — "yoda", "kubo" — 期生の数字 ("4") でも
+        </span>
+        <button class="bfs-search-empty-clear" onclick={() => setSearch('')}>Clear search</button>
+      </div>
+    {/if}
     </div>
 
     <!-- clears this site's filters AND its saved default (Reset means

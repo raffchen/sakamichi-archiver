@@ -1595,6 +1595,109 @@ body:has(.sheet.login) .sheet {
   text-align: center;
   padding: 10px 0 0;
 }
+/* member search — a view-only filter over the chip grid: it narrows what
+   the sheet shows but never touches the selection state or the URL. The
+   pill field is the search screens' rounded-input language at sheet
+   scale; 16px input text keeps iOS from zoom-jumping on focus */
+.bfs-search {
+  flex: none;
+  margin: 8px 0 0;
+}
+.bfs-search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.bfs-search-field .ic {
+  position: absolute;
+  left: 12px;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.bfs-search-field .ic :global(svg),
+.bfs-search-field .ic svg {
+  width: 15px;
+  height: 15px;
+}
+.bfs-search-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 44px 0 34px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: var(--input-bg);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1;
+  font-family: inherit;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.bfs-search-input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.bfs-search-input:focus {
+  outline: none;
+  background: var(--raise);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.bfs-search-clear {
+  position: absolute;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--pill-ink);
+  font-size: 18px;
+  line-height: 1;
+}
+.bfs-search-clear:active {
+  background: var(--press);
+}
+/* live match count under the field; collapses away when not searching */
+.bfs-search-status {
+  margin: 0;
+  padding: 6px 2px 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+/* the query found nobody: an empty state in place of the accordions */
+.bfs-search-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 36px 24px;
+  text-align: center;
+}
+.bfs-search-empty .q {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.bfs-search-empty .hint {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.bfs-search-empty-clear {
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+}
+
 /* the graduated/relay toggles — the feed strip's "Mark all read" pill
    language: neutral pill = off, accent fill = on (the buttons bulk-write
    the same member hides the chips write; Reset clears both) */
