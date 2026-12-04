@@ -56,3 +56,6 @@ logs/chrome-blog-profile/
 
 # routed EN index translations (off-box Gemma backfill — docs/search-db.md)
 translations/
+
+# agent skills
+.agents/
