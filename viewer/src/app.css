@@ -1718,6 +1718,7 @@ body:has(.sheet.login) .sheet {
 .bfs-chip .nm {
   color: var(--ink);
   font-size: 11px;
+  font-weight: 600; /* the blog card's name weight — reads through the sheet's zoom */
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
