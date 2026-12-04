@@ -657,43 +657,34 @@ for (const { root: blogsRoot, siteHint } of legacyBlogRoots) {
     }
   }
 }
-/* the ⚙ filter sheet's member chips want a face, in this order: the Talk
-   tab's current-single artwork (members[].home) — the blog roster carries
-   the official display name ("苗字 名前") and _member.json names the talk
-   side the same way, so a site+name join covers it; the directory key joins
-   the slug for members whose blog dir was keyed by slug. Members without a
-   talk subscription (graduated, unsubscribed — the messages tree never
-   carries them all) take the official-portrait mirror grab-blog syncs to
-   blogs/<key>/single; the latest post's thumb is the last resort. */
-const talkFaces = new Map()
-for (const m of members) {
-  talkFaces.set(`${m.site ?? ''}/${m.name}`, m.home)
-  talkFaces.set(`${m.site ?? ''}/${m.slug}`, m.home)
-}
+/* the ⚙ filter sheet's member chips use the official-portrait mirror
+   grab-blog syncs to blogs/<key>/single — every roster member has one now
+   (relay/ops accounts carry the official none.png placeholder), so the
+   chip face no longer borrows the Talk tab's current-single artwork.
+   Joins: the roster's display name, the blog dir key (a relay's roster
+   name 6期生 differs from its dir 6期生リレー), and the uuid for members
+   whose blog dir was keyed by slug. The latest post's thumb stays as the
+   last resort for a member the mirror scan somehow missed. */
 for (const b of blogMembers) {
   const dirKey = blogUuidFaces.get(`${b.site}/${b.uuid}`)
-  const talk = talkFaces.get(`${b.site}/${b.name}`) ?? talkFaces.get(`${b.site}/${b.key}`)
-  if (talk && b.key) {
-    /* chips ship the square thumb of the talk art too — the /media original
-       (the Talk grid's own file) is far too heavy for a 56px circle */
-    const input = path.join(MEDIA, ...talk.replace(/\/media\//, '').split('/').map(decodeURIComponent))
-    const v = faceVersion(input)
-    const out = path.join(BLOG_THUMBS, b.key, `_talk.${v}.jpg`)
-    pruneFaceVariants(path.join(BLOG_THUMBS, b.key), `_talk.${v}.jpg`)
-    if (fs.existsSync(input) && !fs.existsSync(out)) {
-      fs.mkdirSync(path.join(BLOG_THUMBS, b.key), { recursive: true })
-      thumbJobs.push({ out, input, video: false, square: true, top: true })
-    }
-    if (fs.existsSync(out) || fs.existsSync(input)) b.home = `/thumbs/blog/${enc(b.key)}/_talk.${v}.jpg`
-    else b.home = talk
-  } else {
-    b.home = talk
-      ?? (dirKey ? blogFaces.get(`${b.site}/${normKey(dirKey)}`) : null)
-      ?? blogFaces.get(`${b.site}/${normKey(b.name)}`)
-      ?? blogFaces.get(`${b.site}/${normKey(b.key)}`)
-      ?? b.thumb
-  }
+  b.home =
+    (dirKey ? blogFaces.get(`${b.site}/${normKey(dirKey)}`) : null)
+    ?? blogFaces.get(`${b.site}/${normKey(b.name)}`)
+    ?? blogFaces.get(`${b.site}/${normKey(b.key)}`)
+    ?? b.thumb
 }
+/* sweep the legacy _talk face crops — no index entry references them
+   anymore, and their dirs can outlive the mirror scan's per-dir prune */
+try {
+  for (const d of fs.readdirSync(BLOG_THUMBS)) {
+    const dir = path.join(BLOG_THUMBS, d)
+    for (const f of fs.readdirSync(dir)) {
+      if (/^_talk\.\d+\.jpg$/.test(f)) {
+        try { fs.unlinkSync(path.join(dir, f)) } catch {}
+      }
+    }
+  }
+} catch {}
 
 const siteOrder = Object.keys(sites)
 /* members sort by kana reading when we have it — Intl.Collator('ja') can't
