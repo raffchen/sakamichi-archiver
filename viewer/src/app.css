@@ -1153,26 +1153,6 @@ img {
   width: 21px;
   height: 21px;
 }
-/* picture zoom toggle: the single-pointer alternative to double-tap/pinch.
-   Only rendered when the fitted image is smaller than its natural size. */
-.lb-top .zi {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  color: #fff;
-  border-radius: 50%;
-  flex: none;
-}
-.lb-top .zi svg {
-  width: 21px;
-  height: 21px;
-}
-.lb-top .zi:hover,
-.lb-top .zi:focus-visible {
-  background: rgba(255, 255, 255, 0.12);
-}
 .lb-top .x {
   /* same chip shape + hover as the download button next to it */
   display: inline-flex;
@@ -1260,59 +1240,76 @@ img {
   width: 88%;
   margin: 0 auto;
 }
-/* side nav: a visible round arrow button pinned to the vertical center of
-   the viewport, on every pointer type — on touch a swipe is no longer the
-   only way to step. It sits above the media; the header and caption keep
-   their z-index, and the button's vertical center never reaches the video
-   controls at the bottom edge. */
-.lb-arrow {
+/* side nav: an invisible click zone hugs each screen edge; the chevron chip
+   rides on it, pinned to the vertical center of the viewport and ignores the
+   caption height. Header, caption and the media itself sit above the zones
+   so the close button and video controls stay clickable. */
+.lb-nav {
+  position: fixed;
+  top: calc(50% - 50px);
+  width: 96px;
+  height: 100px;
+  /* above the media: video controls live at the bottom edge, the buttons at
+     the vertical center don't cover them */
+  z-index: 3;
+  border: 0;
+  background: none;
+}
+.lb-nav.l {
+  left: 0;
+}
+.lb-nav.r {
+  right: 0;
+}
+/* the visible chevron: a small bare arrow pinned to the screen edge — no
+   circle, nothing blurring the media underneath. Hovering the click zone
+   lights it up with the same faint round fill the header's ✕/download
+   buttons get. Transparent to clicks (.lb-nav under it does the work). */
+.lb-glyph {
   position: fixed;
   top: 50%;
   transform: translateY(-50%);
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   display: grid;
   place-items: center;
+  font-size: 0;
   z-index: 3;
+  pointer-events: none;
   color: #fff;
+  opacity: 0.65;
   border-radius: 50%;
-  /* a faint scrim keeps the white chevron readable on bright photos */
-  background: rgba(8, 10, 16, 0.32);
-  opacity: 0.85;
   transition: opacity 0.15s, background 0.15s;
 }
-.lb-arrow svg {
+.lb-glyph svg {
   width: 22px;
   height: 22px;
   filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.7));
 }
-.lb-arrow.l {
-  left: 8px;
+.lb-glyph.l {
+  left: 6px;
 }
-.lb-arrow.r {
-  right: 8px;
+.lb-glyph.r {
+  right: 6px;
 }
-.lb-arrow:hover,
-.lb-arrow:focus-visible {
+/* hovering anywhere in the click zone: full brightness + the round fill,
+   matching .lb-top .dl:hover / .lb-top .x:hover */
+.lb-nav.l:hover ~ .lb-glyph.l,
+.lb-nav.r:hover ~ .lb-glyph.r {
   opacity: 1;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.12);
 }
-/* clamped end: still focusable so a step never drops focus to <body>, but
-   dimmed and a no-op (step() clamps) */
-.lb-arrow.off {
-  opacity: 0.25;
-}
-.lb-arrow.off:hover,
-.lb-arrow.off:focus-visible {
-  background: rgba(8, 10, 16, 0.32);
-}
-/* fine pointers keep the edge-strip convenience: the whole side is clickable,
-   not just the 44px chip */
-@media (hover: hover) and (pointer: fine) {
-  .lb-arrow::before {
-    content: '';
-    position: absolute;
-    inset: -28px -34px;
+/* touch devices navigate purely by swipe (Lightbox.svelte), so the whole
+   arrow apparatus is display:none — the chips (which smeared the photo) AND
+   their invisible click zones, so a stray tap near the edge can no longer
+   jump items mid-swipe. Deliberately keyed on the POINTER only, not the
+   aspect ratio: a desktop with a vertical monitor is portrait-shaped but
+   mouse-driven, and must keep its buttons. Keyboard navigation is
+   unaffected everywhere. */
+@media (pointer: coarse) {
+  .lb-glyph,
+  .lb-nav {
+    display: none;
   }
 }
 .lb-top,

@@ -544,9 +544,7 @@
     ].filter((el) => el.getClientRects().length > 0)
   }
 
-  /* Tab stays inside the dialog. While a picture is zoomed the arrows pan it
-     — the keyboard counterpart of the drag — instead of stepping; stepping
-     stays on the arrow buttons. */
+  /* Tab stays inside the dialog. */
   function onDialogKey(e: KeyboardEvent) {
     /* a fading-out viewer (lightbox.open already false) must not trap focus */
     if (!lightbox.open) return
@@ -571,30 +569,6 @@
       }
       return
     }
-
-    if (scale <= 1 || e.ctrlKey || e.metaKey || e.altKey) return
-    const target = e.target as Element | null
-    if (
-      target &&
-      typeof target.closest === 'function' &&
-      target.closest('input, textarea, select, video, audio')
-    )
-      return
-    const stepPx = 60
-    const dx = e.key === 'ArrowLeft' ? -stepPx : e.key === 'ArrowRight' ? stepPx : 0
-    const dy = e.key === 'ArrowUp' ? -stepPx : e.key === 'ArrowDown' ? stepPx : 0
-    if (!dx && !dy) return
-    e.preventDefault()
-    e.stopPropagation() // don't also step the carousel via keynav
-    if (dx) zx = clampZ(zx + dx, dw, bodyW)
-    if (dy) zy = clampZ(zy + dy, dh, bodyH)
-  }
-
-  /* single-pointer alternative to double-tap/pinch: one button toggles the
-     fitted view and ~2× fit (never past the natural size) */
-  function toggleZoom() {
-    if (scale > 1) animateZoom(zoomOut)
-    else if (shrunk) animateZoom(() => zoomAt(0.5, 0.5, Math.min(2, sNat)))
   }
 
   /* download keeps the archive filename (<message-id>_<published-at>.<ext>) */
@@ -630,16 +604,6 @@
   <div class="lb-top">
     <span>{lightbox.i + 1} / {n}</span>
     {#if m}<span>{fmtFull(m.at)}</span> · <span>{m.type}</span>{/if}
-    {#if m?.type === 'picture' && shrunk}
-      <button
-        class="zi"
-        aria-label={scale > 1 ? '縮小 / zoom out' : '拡大 / zoom in'}
-        title={scale > 1 ? 'zoom out' : 'zoom in'}
-        onclick={toggleZoom}
-      >
-        {@html icon(scale > 1 ? 'zoom-out' : 'zoom-in')}
-      </button>
-    {/if}
     {#if m?.file || m?.thumb}
       <a class="dl" href={m.file ?? m.thumb!} download={fileName(m)} aria-label="download" title="download">{@html icon('download')}</a>
     {/if}
@@ -735,29 +699,20 @@
         {/each}
       </div>
       {#if n > 1}
-        <!-- visible buttons on every pointer type — swipe is no longer the
-             only way to step on touch, and they double as the keyboard/AT
-             path. Render both at the ends and mark the clamped one
-             aria-disabled: removing a focused next button used to drop
-             focus to <body> mid-step. -->
-        <button
-          class="lb-arrow l"
-          class:off={lightbox.i === 0}
-          aria-label="previous"
-          aria-disabled={lightbox.i === 0}
-          onclick={() => step(-1)}
-        >
-          {@html icon('back')}
-        </button>
-        <button
-          class="lb-arrow r"
-          class:off={lightbox.i === n - 1}
-          aria-label="next"
-          aria-disabled={lightbox.i === n - 1}
-          onclick={() => step(1)}
-        >
-          {@html icon('forward')}
-        </button>
+        <!-- click zones are full-height screen halves (see .lb-nav); the visible
+             chevrons are separate so they can sit above the media, pinned to the
+             viewport center instead of riding on the caption height.
+             Clamped stepping means an end has no further item — hide that chip.
+             On touch/portrait screens both are display:none (CSS below): swipe
+             is the only navigation there. -->
+        {#if lightbox.i > 0}
+          <button class="lb-nav l" aria-label="previous" onclick={() => step(-1)}></button>
+          <span class="lb-glyph l" aria-hidden="true">{@html icon('back')}</span>
+        {/if}
+        {#if lightbox.i < n - 1}
+          <button class="lb-nav r" aria-label="next" onclick={() => step(1)}></button>
+          <span class="lb-glyph r" aria-hidden="true">{@html icon('forward')}</span>
+        {/if}
       {/if}
     {/if}
   </div>

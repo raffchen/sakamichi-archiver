@@ -20,15 +20,16 @@ checks against the built bundle. No automated a11y tooling was in the repo
 
 | Group | Done | Total |
 |---|---|---|
-| High impact (H) | 3 | 8 |
+| High impact (H) | 2 | 8 |
 | Contrast (C) | 0 | 1 |
 | Medium (M) | 0 | 13 |
 | Low / polish (L) | 0 | 9 |
 
-Partially addressed so far: **M3** (the view's scroll plane is now
+Partially addressed so far: **H3** (only the arrow-key scoping landed; the
+touch/zoom UI was tried and reverted), **M3** (the view's scroll plane is now
 `role="main"`) and **M9** (lightbox slide changes are announced), plus
-**L2** (the screen plane and the lightbox controls have designed focus
-styles; the rest still rely on UA defaults).
+**L2** (the screen plane has a designed focus style; the rest still rely on
+UA defaults).
 
 **Next up:** H4 — voice volume keyboard/touch access.
 
@@ -68,32 +69,30 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   `restoreLightboxFocus` returns focus to the captured opener (or the view's
   scroll plane when the opener is gone) — run from the App effect, so it
   happens at close time rather than when the fade-out eventually ends.
-- **Verified:** open → focus on the dialog, background inert; Tab wraps
-  zoom → arrows; Esc/✕ close → inert removed, focus back on the media button;
+- **Verified:** open → focus on the dialog, background inert; Tab wraps at
+  both ends; Esc/✕ close → inert removed, focus back on the media button;
   deep-linked `#/media/...` load → close lands on the thread's `.screen`.
 
-### [x] H3 — Lightbox navigation is swipe-only on touch; arrows are hijacked
-- **Where:** `app.css` (`.lb-arrow`, old `.lb-nav`/`.lb-glyph` rules),
-  `lib/actions.ts` `keynav`, `Lightbox.svelte`, `lib/icons.ts`.
-- **Problem:** on any coarse pointer the only way to step items was a swipe —
+### [~] H3 — Lightbox navigation is swipe-only on touch; arrows are hijacked
+- **Where:** `lib/actions.ts` `keynav`, `Lightbox.svelte`, `app.css`.
+- **Problem:** on any coarse pointer the only way to step items is a swipe —
   no buttons for users who can't perform the gesture. `keynav` also
   `preventDefault`ed arrows globally, so a focused video/audio control and
   the carousel both reacted; it even swallowed caret movement in text fields
   (Login).
-- **Done:** 44 px visible prev/next chips on every pointer type; both stay
-  rendered (clamped end is `aria-disabled` and dimmed) so stepping never
-  drops focus. `keynav` leaves arrows to focused form/media controls and
-  modifier chords, and only `preventDefault`s when it acts. Pictures get a
-  top-bar zoom toggle (fit ↔ ~2×, never past natural) and arrow-key panning
-  while zoomed, so pinch / double-tap / drag are no longer the only paths.
-- **Verified:** down/up arrow chips render at 320–620 px widths; Tab order
-  includes them; stepping updates counter + live status; zoom toggle
-  (`拡大`/`縮小`) zooms, arrows pan while zoomed, `fit` transform returns;
-  ArrowRight on a focused `<video>` does **not** step, while the arrow button
-  does.
-- **Remaining (tracked as L9):** panning a zoomed photo is drag or keyboard
-  only; a single-pointer, path-free pan (strict WCAG 2.5.1 for that gesture)
-  is not implemented.
+- **Done (keyboard scoping only):** `keynav` leaves arrows to a focused
+  form/media control and modifier chords, and only `preventDefault`s when it
+  acts. The desktop edge chevrons stay exactly as they were; H2's status
+  region announces slide changes.
+- **Tried and reverted (`2933e69`):** always-visible 44 px arrow chips on
+  every pointer type plus a top-bar zoom toggle. They overlapped the photo
+  and hurt the normal viewing experience — both were removed so the image
+  stays unobstructed.
+- **Remaining:** touch users still navigate by swipe only (no tappable
+  stepping), and zoom / pan have no non-gesture alternative (see L9).
+- **Verified:** ArrowRight on a focused `<video>` does not step; arrows still
+  step at fit; desktop chevrons are unchanged; Tab trap / focus restore from
+  H2 still work with them.
 
 ### [ ] H4 — Voice volume is unreachable without a mouse; mute missing on touch
 - **Where:** `app.css` `.vol-pop` / `.vol-wrap` rules, `VoiceMsg.svelte`.
@@ -350,14 +349,14 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 - **Fix:** same treatment as H1 (`tabindex="0"` + focus ring) when long
   captions overflow.
 
-### [ ] L9 — Panning a zoomed photo has no path-free pointer alternative
-- **Where:** `Lightbox.svelte` (`zoomDown`/`zoomMove` drag pan, `onTouchMove`
-  `pan` mode).
-- **Problem:** zooming has a button now (H3), but panning a zoomed picture is
-  still a drag (path-based) or arrow keys (keyboard). Strict WCAG 2.5.1 wants
-  single-pointer, path-free access to every gesture-operated function.
-- **Fix:** e.g. tap-to-recenter on the clicked point while zoomed (keeping
-  zoom-out on the top-bar button / double-tap), or explicit pan chips.
+### [ ] L9 — Zoom/pan have no path-free pointer alternative
+- **Where:** `Lightbox.svelte` (`zoomDown`/`zoomMove` drag + click,
+  `onTouchMove` `pan`/`pinch`, `noteTap` double-tap).
+- **Problem:** zooming (double-tap / pinch / click) and panning (drag) are all
+  gesture-only now that the H3 zoom button was dropped. Strict WCAG 2.5.1
+  wants single-pointer, path-free access to every gesture-operated function.
+- **Fix:** a zoom control that does not cover the photo (e.g. a top-bar
+  action, or a control outside the image box) plus tap-to-recenter panning.
 
 ---
 
