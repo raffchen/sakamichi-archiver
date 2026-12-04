@@ -23,6 +23,7 @@
    manual pan + fling, click swallowing) is the machinery tuned across
    the fling/Firefox-for-Android commits — port it VERBATIM when touching
    it, and re-verify on the emulator (runbook §8). */
+import { prefersReducedMotion } from './motion.svelte'
 
 export type RowSelectionOpts = {
   /* the scrolling .screen element (bind:this) — the brush's edge
@@ -412,7 +413,8 @@ export function createRowSelection(opts: RowSelectionOpts) {
       /* release a pan with the finger's velocity — the fling keeps the
          manual pan feeling native */
       if (isGecko && wasPan) {
-        if (Math.abs(v) > 0.08) {
+        /* reduced motion keeps the direct pan but drops the inertial fling */
+        if (!prefersReducedMotion() && Math.abs(v) > 0.08) {
           flingV = Math.max(-FLING_MAX_V, Math.min(FLING_MAX_V, v))
           flingT = 0
           const screen = screenEl()

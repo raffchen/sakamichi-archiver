@@ -25,6 +25,7 @@
     ui,
   } from '../lib/store.svelte'
   import { fade, slide } from 'svelte/transition'
+  import { motionDuration } from '../lib/motion.svelte'
   import { icon } from '../lib/icons'
 
   let { archive, onclose }: { archive: Archive; onclose: () => void } = $props()
@@ -336,7 +337,7 @@
 <div
   class="sheet bfs"
   role="presentation"
-  transition:fade={{ duration: 120 }}
+  transition:fade={{ duration: motionDuration(120) }}
   onclick={onclose}
   use:keynav={{ onEsc: onclose }}
 >
@@ -348,7 +349,7 @@
     tabindex="0"
     bind:this={card}
     use:autoFocus
-    transition:slide={{ duration: 200 }}
+    transition:slide={{ duration: motionDuration(200) }}
     onclick={(e) => e.stopPropagation()}
     onkeydown={trapTab}
   >

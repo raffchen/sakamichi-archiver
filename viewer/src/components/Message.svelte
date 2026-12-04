@@ -4,6 +4,7 @@
   import { fmtStamp } from '../lib/format'
   import { clickOutside } from '../lib/actions'
   import { announce } from '../lib/announce.svelte'
+  import { motionDuration } from '../lib/motion.svelte'
   import { icon } from '../lib/icons'
   import VoiceMsg from './VoiceMsg.svelte'
 
@@ -78,7 +79,7 @@
           <i>{@html icon('kebab')}</i>
         </button>
         {#if menuOpen}
-          <div class="menu" id="msg-menu-{m.id}" role="group" aria-label="message actions" transition:fade={{ duration: 90 }}>
+          <div class="menu" id="msg-menu-{m.id}" role="group" aria-label="message actions" transition:fade={{ duration: motionDuration(90) }}>
             <button
               onclick={copyLink}
               onkeydown={(e) => {

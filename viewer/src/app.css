@@ -2902,3 +2902,21 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
 .col.selmode .blog-post-row.range:not(.sel) {
   background: color-mix(in srgb, var(--accent) 12%, var(--bubble));
 }
+
+/* ---------- reduced motion ---------- */
+/* Collapse CSS transitions/keyframes and any smooth scroll for users who ask
+   the OS to reduce motion. Svelte transition directives are JS-driven, so the
+   components pass motionDuration() to them and the Lightbox/Thread skip their
+   own timed animations (lib/motion.svelte.ts). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

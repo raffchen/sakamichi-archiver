@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Archive, Member, Msg } from './types'
 
@@ -59,6 +59,10 @@ beforeEach(async () => {
   vi.resetModules()
   localStorage.clear()
   store = await import('./store.svelte')
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
 })
 
 describe('navigation state', () => {
@@ -516,7 +520,7 @@ describe('theme (dark mode preference)', () => {
     expect(localStorage.getItem('sakamichi-viewer:theme')).toBe('dark')
     store.toggleTheme()
     expect(store.ui.theme).toBe('light')
-    expect(localStorage.getItem('sakamichi-viewer:theme')).toBeNull() // light = no key
+    expect(localStorage.getItem('sakamichi-viewer:theme')).toBe('light') // explicit choice
   })
 
   it('setTheme accepts explicit values', () => {
@@ -524,7 +528,7 @@ describe('theme (dark mode preference)', () => {
     expect(store.ui.theme).toBe('dark')
     store.setTheme('light')
     expect(store.ui.theme).toBe('light')
-    expect(localStorage.getItem('sakamichi-viewer:theme')).toBeNull()
+    expect(localStorage.getItem('sakamichi-viewer:theme')).toBe('light')
   })
 
   it('restores the dark preference on load', async () => {
@@ -534,8 +538,39 @@ describe('theme (dark mode preference)', () => {
     expect(store.ui.theme).toBe('dark')
   })
 
-  it('anything but "dark" falls back to light', async () => {
+  it('anything but dark/light follows the OS fallback', async () => {
     localStorage.setItem('sakamichi-viewer:theme', 'DARK') // exact-match check
+    vi.resetModules()
+    store = await import('./store.svelte')
+    expect(store.ui.theme).toBe('light')
+  })
+
+  it('defaults to the OS colour scheme when nothing is saved', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((q: string) => ({
+        matches: q.includes('prefers-color-scheme: dark'),
+        media: q,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    )
+    vi.resetModules()
+    store = await import('./store.svelte')
+    expect(store.ui.theme).toBe('dark')
+  })
+
+  it('keeps an explicit light choice under a dark OS', async () => {
+    localStorage.setItem('sakamichi-viewer:theme', 'light')
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((q: string) => ({
+        matches: q.includes('prefers-color-scheme: dark'),
+        media: q,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    )
     vi.resetModules()
     store = await import('./store.svelte')
     expect(store.ui.theme).toBe('light')

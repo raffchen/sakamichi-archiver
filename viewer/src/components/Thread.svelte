@@ -6,6 +6,7 @@
   import { dayKey, fmtDayLabel } from '../lib/format'
   import { disp } from '../lib/display'
   import { sentinel, screenFocus } from '../lib/actions'
+  import { motionDuration, prefersReducedMotion } from '../lib/motion.svelte'
   import { icon } from '../lib/icons'
   import Message from './Message.svelte'
   import Scrollbar from './Scrollbar.svelte'
@@ -73,7 +74,7 @@
     showJump = el.scrollHeight - el.scrollTop - el.clientHeight > 160
   }
   function jumpToBottom() {
-    el?.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+    el?.scrollTo({ top: el.scrollHeight, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   }
 
   onMount(async () => {
@@ -172,7 +173,7 @@
       aria-label="jump to newest message"
       title="jump to newest"
       onclick={jumpToBottom}
-      transition:fade={{ duration: 120 }}
+      transition:fade={{ duration: motionDuration(120) }}
     >
       <i>{@html icon('chevron-down')}</i>
     </button>

@@ -4,6 +4,7 @@
   import { openBlog } from '../lib/store.svelte'
   import { icon } from '../lib/icons'
   import { fade, slide } from 'svelte/transition'
+  import { motionDuration } from '../lib/motion.svelte'
 
   let input = $state<HTMLInputElement | undefined>()
   let pw = $state('')
@@ -31,14 +32,14 @@
      Entry is instant (out-only transitions): an animated reveal would show
      the member directory through the backdrop for the first frames. -->
 <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-<div class="sheet login" role="presentation" out:fade={{ duration: 120 }}>
+<div class="sheet login" role="presentation" out:fade={{ duration: motionDuration(120) }}>
   <div
     class="card"
     role="dialog"
     aria-modal="true"
     aria-labelledby="login-title"
     tabindex="0"
-    out:slide={{ duration: 200 }}
+    out:slide={{ duration: motionDuration(200) }}
     use:dialog={{ onClose: browseBlog, focus: 'none' }}
   >
     <span class="lock" aria-hidden="true">{@html icon('lock')}</span>

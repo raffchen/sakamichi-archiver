@@ -14,6 +14,7 @@
   import { blogPanel, blogMonth, stackedChart } from '../lib/blogStats'
   import { talkPanel, rosterGroups, memberPulse, TYPE_EMOJI } from '../lib/talkStats'
   import { ui } from '../lib/store.svelte'
+  import { motionDuration } from '../lib/motion.svelte'
   import { fade, slide } from 'svelte/transition'
   import { cubicOut } from 'svelte/easing'
 
@@ -99,7 +100,7 @@
      better in a chip-sized box than a joined ' · ' run */
   /* svelte's slide animates height only; the chip detail is wider than the
      header, so it also needs the horizontal axis — slide both at once */
-  function slideChip(node: HTMLElement, { duration = 180 }: { duration?: number } = {}) {
+  function slideChip(node: HTMLElement, { duration = motionDuration(180) }: { duration?: number } = {}) {
     const s = getComputedStyle(node)
     const w = node.offsetWidth
     const h = node.offsetHeight
@@ -143,7 +144,7 @@
 <div
   class="sheet"
   role="presentation"
-  transition:fade={{ duration: 120 }}
+  transition:fade={{ duration: motionDuration(120) }}
   onclick={onclose}
 >
   <div
@@ -152,7 +153,7 @@
     aria-modal="true"
     aria-label={blog ? 'blog archive info' : 'archive info'}
     tabindex="0"
-    transition:slide={{ duration: 200 }}
+    transition:slide={{ duration: motionDuration(200) }}
     onclick={(e) => e.stopPropagation()}
     use:dialog={{ onClose: onclose }}
   >

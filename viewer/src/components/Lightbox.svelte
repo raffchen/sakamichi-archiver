@@ -3,6 +3,7 @@
   import { onMount } from 'svelte'
   import { keynav, noPageZoom } from '../lib/actions'
   import { closeLightbox, claimMedia, releaseMedia, lightbox, stepLightbox } from '../lib/store.svelte'
+  import { motionDuration, prefersReducedMotion } from '../lib/motion.svelte'
   import { fmtFull } from '../lib/format'
   import { icon } from '../lib/icons'
   import { loadVolume, saveVolume, loadPosition, savePosition, clearPosition } from '../lib/mediaPersist'
@@ -47,6 +48,12 @@
   }
 
   function beginSettle(target: number) {
+    if (prefersReducedMotion()) {
+      /* no carousel animation: park the track and flip the index now */
+      dragPx = target
+      flip()
+      return
+    }
     settling = true
     dragPx = target
     setTimeout(flip, 280)
@@ -349,6 +356,11 @@
   let zoomAnim = $state(false)
   let zoomAnimTimer: ReturnType<typeof setTimeout> | undefined
   function animateZoom(fn: () => void) {
+    if (prefersReducedMotion()) {
+      zoomAnim = false
+      fn()
+      return
+    }
     zoomAnim = true
     fn()
     clearTimeout(zoomAnimTimer)
@@ -589,7 +601,7 @@
   aria-label="Media viewer"
   tabindex="-1"
   bind:this={lbEl}
-  transition:fade={{ duration: 130 }}
+  transition:fade={{ duration: motionDuration(130) }}
   use:keynav={{ onLeft: () => step(-1), onRight: () => step(1), onEsc: closeLightbox }}
   use:noPageZoom
   onclick={onBackdrop}

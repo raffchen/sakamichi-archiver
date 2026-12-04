@@ -31,12 +31,21 @@ export type MemberSort = 'latest' | 'oldest'
 export type Theme = 'light' | 'dark'
 const THEME_KEY = 'sakamichi-viewer:theme'
 
+/* first run follows the OS; once the user picks a side, that choice wins
+   (including an explicit light under a dark OS) */
+function osDark(): boolean {
+  return typeof matchMedia === 'function' &&
+    matchMedia('(prefers-color-scheme: dark)').matches
+}
+
 function loadTheme(): Theme {
   try {
-    return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'
+    const saved = localStorage.getItem(THEME_KEY)
+    if (saved === 'dark' || saved === 'light') return saved
   } catch {
-    return 'light'
+    /* private mode — fall through to the OS preference */
   }
+  return osDark() ? 'dark' : 'light'
 }
 
 /* posts per member-list page. Read by the pager and the member list's
@@ -201,8 +210,9 @@ export function applyBlogFiltersFor(
 export function setTheme(t: Theme) {
   ui.theme = t
   try {
-    if (t === 'dark') localStorage.setItem(THEME_KEY, 'dark')
-    else localStorage.removeItem(THEME_KEY) // light is the default — no key
+    /* persist both sides: with no key, the next load would follow the OS
+       again and an explicit light choice under a dark OS would be lost */
+    localStorage.setItem(THEME_KEY, t)
   } catch {
     /* private mode — the toggle just won't survive reloads */
   }

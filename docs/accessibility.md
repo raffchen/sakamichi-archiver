@@ -22,7 +22,7 @@ checks against the built bundle. No automated a11y tooling was in the repo
 |---|---|---|
 | High impact (H) | 7 | 8 |
 | Contrast (C) | 0 | 1 |
-| Medium (M) | 10 | 13 |
+| Medium (M) | 11 | 13 |
 | Low / polish (L) | 0 | 9 |
 
 Partially addressed so far: **H3** (only the arrow-key scoping landed; the
@@ -31,7 +31,7 @@ header gradient and login gate keep their official white text by choice),
 plus **L2** (the screen plane, the row checkbox and the voice controls have
 designed focus styles; the rest still rely on UA defaults).
 
-**Next up:** M11 — no reduced-motion or colour-scheme preferences.
+**Next up:** M12 — the custom scrollbar replaces the native one and is pointer-only.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
@@ -461,13 +461,26 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   Search section labels English with Japanese snippets tagged. Tests and
   svelte-check pass.
 
-### [ ] M11 — No reduced-motion or colour-scheme preferences
-- **Where:** `app.css`, `lib/store.svelte.ts` theme load.
-- **Problem:** no `prefers-reduced-motion` (slide/fade transitions,
-  spring/flick carousel, `scrollTo({behavior:'smooth'})`); the theme defaults
-  to light regardless of the OS setting.
-- **Fix:** motion media query that collapses transitions and smooth scroll;
-  use `prefers-color-scheme` for the first-run default.
+### [x] M11 — No reduced-motion or colour-scheme preferences
+- **Where:** `app.css`, `lib/store.svelte.ts` theme load, `index.html`.
+- **Problem:** there was no `prefers-reduced-motion` handling (slide/fade
+  transitions, the Lightbox carousel settle/zoom, the Gecko fling,
+  `scrollTo({behavior:'smooth'})`), and the theme defaulted to light
+  regardless of the OS setting.
+- **Done:** a `prefers-reduced-motion: reduce` block collapses CSS
+  transitions/keyframes and smooth scrolling. `lib/motion.svelte.ts` exposes
+  the live preference to Svelte: every `fade`/`slide` duration goes through
+  `motionDuration()`, the Lightbox settles and zooms instantly, the thread's
+  jump-to-newest uses `auto`, and the Gecko inertial fling is skipped (direct
+  panning stays).
+  Theme precedence is now saved choice → OS preference → light. `setTheme()`
+  persists both sides, so an explicit light choice under a dark OS survives a
+  reload; the `index.html` pre-paint script applies the same rule.
+- **Verified (headless Chrome, emulated dark + reduced motion):** a fresh
+  profile opens dark; Scrollbar transition computes to ~0s; toggling to light
+  stores `light` and a reload under the dark OS stays light. Unit tests cover
+  the motion media query/listener and OS/saved theme precedence; 277 tests
+  pass and svelte-check is clean.
 
 ### [ ] M12 — Custom scrollbar replaces the native one and is pointer-only
 - **Where:** `Scrollbar.svelte`, `app.css` `.screen` (`scrollbar-width:none`,
@@ -589,6 +602,14 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   generation labels (`N期生`, `その他`), `(卒)`, the Japanese date format and
   Japanese content. Keep those tagged `lang="ja"` — don't drop the tags when
   moving text around.
+- Reduced motion is handled in both places (M11): CSS collapses transitions/
+  keyframes, and JS-driven Svelte/lightbox motion goes through
+  `lib/motion.svelte.ts` (`motionDuration()`/`prefersReducedMotion()`). Don't
+  add a new timed transition without the helper.
+- Theme precedence is saved choice → OS `prefers-color-scheme` → light;
+  `setTheme()` persists both values and the `index.html` pre-paint script
+  mirrors the rule, so an explicit light choice survives a dark OS. Keep them
+  in sync if the storage format changes.
 - Status announcements are split (M9): `lib/announce.svelte.ts` is the one
   global polite region for routes and actions; screens keep their own
   loading/search status next to the content. Keep route announcements off the
