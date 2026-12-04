@@ -375,6 +375,15 @@ img {
 .screen::-webkit-scrollbar {
   display: none;
 }
+/* the scroll plane is the app's Tab stop and receives focus when a view
+   mounts (lib/actions.ts screenFocus) — keep the focus marker visible.
+   --ink rather than the accent: it clears 3:1 on the desk background in all
+   three site themes (the sakura/hinata accents don't), and the inset offset
+   keeps the ring inside the window clip. */
+.screen:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
 /* the phone column: white page, centered, and positioned so popovers and
    pills anchor to it exactly like they did when the frame was the column.
    flow-root keeps children's margins inside the white box (margins used to

@@ -30,6 +30,7 @@
   } from '../lib/blogRead.svelte'
   import { createRowSelection } from '../lib/rowSelection.svelte'
   import { icon } from '../lib/icons'
+  import { screenFocus } from '../lib/actions'
   import { onDestroy } from 'svelte'
   import Scrollbar from './Scrollbar.svelte'
   import BlogFilterSheet from './BlogFilterSheet.svelte'
@@ -478,7 +479,8 @@
     </div>
   {/if}
 
-  <div class="screen" bind:this={dirScreen}>
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <div class="screen" role="main" tabindex="0" use:screenFocus bind:this={dirScreen}>
     {#if feedSel.traceEnabled}
       <div
         style="position:fixed;top:8px;left:50%;translate:-50% 0;z-index:999;background:#000c;color:#5f5;font:12px/1.5 monospace;padding:6px 10px;white-space:pre;pointer-events:none;border-radius:4px"

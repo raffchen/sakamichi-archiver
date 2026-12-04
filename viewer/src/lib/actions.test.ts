@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { clickOutside, keynav, sentinel } from './actions'
+import { armScreenFocus, clickOutside, keynav, screenFocus, sentinel } from './actions'
 
 /* Svelte's ActionReturn is `void | { update?, destroy? }`; tests always want
    the object half. */
@@ -78,6 +78,41 @@ describe('sentinel', () => {
     const action = ret(sentinel(node, { onLoad: vi.fn() }))
     action.destroy?.()
     expect(IO.instances[0].disconnected).toBe(true)
+  })
+})
+
+describe('screenFocus', () => {
+  const mountPlane = () => {
+    const node = document.createElement('div')
+    node.tabIndex = 0
+    document.body.appendChild(node)
+    return node
+  }
+
+  it('leaves focus on the body before the app arms it (fresh page load)', async () => {
+    /* a fresh module instance — the arming below is one-way and this case
+       must run against an unarmed copy whatever the test order */
+    vi.resetModules()
+    const fresh = await import('./actions')
+    const node = mountPlane()
+    const spy = vi.spyOn(node, 'focus')
+
+    fresh.screenFocus(node)
+
+    expect(spy).not.toHaveBeenCalled()
+    node.remove()
+  })
+
+  it('focuses the mounted scroll plane without scrolling it once armed', () => {
+    armScreenFocus()
+    const node = mountPlane()
+    const spy = vi.spyOn(node, 'focus')
+
+    screenFocus(node)
+
+    expect(spy).toHaveBeenCalledWith({ preventScroll: true })
+    expect(document.activeElement).toBe(node)
+    node.remove()
   })
 })
 

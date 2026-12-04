@@ -4,6 +4,7 @@
   import { fmtDur, fmtMediaStamp, fmtMonth } from '../lib/format'
   import { disp } from '../lib/display'
   import { icon } from '../lib/icons'
+  import { screenFocus } from '../lib/actions'
   import VoicePlayer from './VoicePlayer.svelte'
   import Scrollbar from './Scrollbar.svelte'
 
@@ -95,7 +96,8 @@
   {/each}
 </div>
 
-<div class="screen" bind:this={screenEl}>
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<div class="screen" role="main" tabindex="0" use:screenFocus bind:this={screenEl}>
   <div class="col">
     <Scrollbar />
   {#if !sorted.length}

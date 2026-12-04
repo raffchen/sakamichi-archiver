@@ -22,6 +22,7 @@
     READ_PCT,
   } from '../lib/blogRead.svelte'
   import { icon } from '../lib/icons'
+  import { screenFocus } from '../lib/actions'
   import Scrollbar from './Scrollbar.svelte'
 
   let { archive }: { archive: Archive } = $props()
@@ -218,7 +219,8 @@
   <div class="bp-progress-fill" style:width={`${isRead ? 100 : (barPct ?? 0)}%`}></div>
 </div>
 
-<div class="screen" bind:this={screen}>
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<div class="screen" role="main" tabindex="0" use:screenFocus bind:this={screen}>
   <div class="col blog-post">
     <Scrollbar />
   {#if error}

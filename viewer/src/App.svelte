@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import {
     closeLightbox,
     consumeBlogHashReplace,
@@ -27,6 +27,7 @@
   import Login from './components/Login.svelte'
   import { auth, checkAuth } from './lib/auth.svelte'
   import { initReadSync } from './lib/readSync.svelte'
+  import { armScreenFocus, screenFocus } from './lib/actions'
   import { disp } from './lib/display'
 
   /* the archive lives in the store so an in-place swap (no page reload) can
@@ -327,6 +328,12 @@
 
   onMount(() => {
     parseHash()
+    /* arm view-focus only after the initial route's remount has flushed:
+       a deep-linked thread/blog post mounts on load, and focusing it there
+       would paint the focus ring before the user touched anything. From
+       then on every in-app view change moves focus into the new screen's
+       scroll plane (lib/actions.ts screenFocus). */
+    void tick().then(armScreenFocus)
     /* ask once whether the login gate (VIEWER_PASSWORD) is on, then start
        the reader-state sync (blog read/unread + talk seen markers) for
        authed sessions — anon on a gated deploy stays browser-local */
@@ -424,7 +431,8 @@
   {:else if ui.view === 'blog'}
     <Blog {archive} />
   {:else}
-    <div class="screen">
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <div class="screen" role="main" tabindex="0" use:screenFocus>
       <div class="col">
         <div class="muted-note">メンバーが見つかりません / member not found</div>
       </div>

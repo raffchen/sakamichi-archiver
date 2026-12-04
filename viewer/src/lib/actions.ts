@@ -26,6 +26,29 @@ export const sentinel: Action<HTMLDivElement, { onLoad?: () => void; enabled?: b
   }
 }
 
+/* armed once App's initial route has parsed and flushed (App.svelte
+   onMount): page loads keep the browser's own focus, in-app view changes
+   move it into the new screen */
+let screenFocusArmed = false
+
+/** Move focus into a view's scroll plane when it mounts. The app's screens
+    are inner scroll planes (.screen { overflow-y: auto }) while the document
+    itself never scrolls, so after an in-app navigation focus fell back to
+    <body> and the arrow / PageUp / PageDown keys scrolled nothing until the
+    user tabbed into a control. Focusing the plane makes it the keyboard
+    scroll target straight away; preventScroll leaves the view's own
+    positioning (thread → newest, list → top) untouched. Screens carry
+    role="main" + tabindex="0" in the markup so the stop is announced and
+    Tab-reachable even without this action. */
+export const screenFocus: Action<HTMLElement> = (node) => {
+  if (screenFocusArmed) node.focus({ preventScroll: true })
+}
+
+/** Start moving focus into newly mounted screens (App.svelte onMount). */
+export const armScreenFocus = () => {
+  screenFocusArmed = true
+}
+
 /** Calls onOutside on pointerdown outside the node (message menus). */
 export const clickOutside: Action<HTMLElement, () => void> = (node, onOutside) => {
   let cb = onOutside

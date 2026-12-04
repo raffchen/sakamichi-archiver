@@ -5,7 +5,7 @@
   import { markSeen, openGallery, openMemberSearch, seenAt, showLightbox, toggleTheme, ui, ensureFullTexts } from '../lib/store.svelte'
   import { dayKey, fmtDayLabel } from '../lib/format'
   import { disp } from '../lib/display'
-  import { sentinel } from '../lib/actions'
+  import { sentinel, screenFocus } from '../lib/actions'
   import { icon } from '../lib/icons'
   import Message from './Message.svelte'
   import Scrollbar from './Scrollbar.svelte'
@@ -143,7 +143,8 @@
   </button>
 </header>
 
-<div class="screen" bind:this={el} onscroll={onScroll}>
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<div class="screen" role="main" tabindex="0" use:screenFocus bind:this={el} onscroll={onScroll}>
   <div class="col">
     <Scrollbar />
     <div class="thread">
