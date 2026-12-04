@@ -22,7 +22,7 @@ checks against the built bundle. No automated a11y tooling was in the repo
 |---|---|---|
 | High impact (H) | 7 | 8 |
 | Contrast (C) | 0 | 1 |
-| Medium (M) | 0 | 13 |
+| Medium (M) | 1 | 13 |
 | Low / polish (L) | 0 | 9 |
 
 Partially addressed so far: **H3** (only the arrow-key scoping landed; the
@@ -33,7 +33,7 @@ slide changes are announced), plus **L2** (the screen plane, the row checkbox
 and the voice controls have designed focus styles; the rest still rely on UA
 defaults).
 
-**Next up:** M1 — no state semantics; active tab bar state is colour-only.
+**Next up:** M2 — locked tabs are unexplained and unreachable.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
@@ -242,16 +242,23 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
 ## Medium
 
-### [ ] M1 — No state semantics; active tab bar state is colour-only
+### [x] M1 — No state semantics; active tab bar state is colour-only
 - **Where:** `TabBar.svelte`, `Home.svelte` + `Blog.svelte` site pills,
   `Gallery.svelte` `.tabs-row`, `BlogFilterSheet.svelte` bulk toggles.
-  Only `BlogPager.svelte` uses `aria-current`.
-- **Problem:** active/locked/selected state is a CSS class; AT can't tell what
-  is current. The bottom tab bar marks the active tab with colour alone
+  Only `BlogPager.svelte` used `aria-current`.
+- **Problem:** active/locked/selected state was a CSS class; AT couldn't tell
+  what was current. The bottom tab bar marked the active tab with colour alone
   (`.tabs-row` at least draws an underline).
-- **Fix:** `aria-current="page"` on tab-like nav, `aria-pressed` on toggles,
-  `role="tab"`/`aria-selected` if adopting a tab pattern, plus a non-colour
-  marker on the tab bar.
+- **Done:** the active Talk/Blog tab now carries `aria-current="page"` and a
+  26px bar on the tab bar's top edge as a non-colour marker. Site pills on
+  Home and Blog expose `aria-pressed` inside a named `role="group"`; the
+  gallery media filters, the selected gallery voice row and the filter
+  sheet's bulk toggles do the same. `BlogPager` already had `aria-current`.
+  The sort popovers stay as-is — their `role="menu"` pattern is M7.
+- **Verified:** computed DOM — home `Talk` current with a 3px marker, active
+  site pressed; gallery `All` pressed, clicking `Voice` then a row makes only
+  that row `aria-pressed="true"`; the filter sheet's `Hide graduates` flips
+  `false → true` and hides the targets. No visual regressions in the tab bar.
 
 ### [ ] M2 — Locked tabs are unexplained and unreachable
 - **Where:** `TabBar.svelte` + `app.css` `.tabs button.locked`.
@@ -460,7 +467,9 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 - Count numerals and the selected site pill's label are deliberately white
   on the official fills (brand exception); don't "fix" them to dark without
   asking — non-count foregrounds use `--on-accent`.
-- `BlogPager` exposes `aria-current="page"` and disabled bounds.
+- `BlogPager` exposes `aria-current="page"` and disabled bounds; the bottom
+  tabs (M1) do the same plus a shape marker, and site/filter/media toggles
+  expose `aria-pressed` — keep state out of colour-only styling.
 - Decorative visuals are hidden correctly: `.sb` scrollbar,
   `.bp-progress`, play/mute glyphs, `::before` accents.
 - Every overlay has an Esc path (`keynav`), and the lightbox/pager/headers

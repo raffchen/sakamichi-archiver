@@ -40,6 +40,7 @@
   {#each tabs as t (t.id)}
     <button
       class:on={(t.id === 'talk' && onTalk()) || (t.id === 'blog' && onBlog())}
+      aria-current={(t.id === 'talk' && onTalk()) || (t.id === 'blog' && onBlog()) ? 'page' : undefined}
       class:locked={t.locked}
       disabled={t.locked}
       title={t.url ?? (t.locked ? (t.lockedTitle ?? 'not part of the archive') : '')}

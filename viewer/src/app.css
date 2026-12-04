@@ -1437,6 +1437,19 @@ img {
 .tabs button.on {
   color: var(--accent-ink);
 }
+/* M1: the active tab also gets a non-colour marker — a short bar on the
+   nav's top edge, so "current" is not conveyed by hue alone */
+.tabs button.on::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 26px;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--accent-ink);
+}
 /* hover feedback only where there is something to open */
 .tabs button:not(.locked):hover {
   color: var(--accent-ink);

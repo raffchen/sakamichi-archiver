@@ -423,10 +423,11 @@
     <BlogFilterSheet {archive} onclose={closeSheet} />
   {/if}
 
-  <div class="sites">
+  <div class="sites" role="group" aria-label="sites">
     {#each siteKeys as k (k)}
       <button
         class:on={k === ui.site}
+        aria-pressed={k === ui.site}
         onclick={() => ((ui.site = k), (ui.blogFeedPage = 1))}
       >
         {archive.sites[k]?.name ?? k}

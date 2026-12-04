@@ -90,7 +90,13 @@
 
 <div class="tabs-row">
   {#each tabs as t (t.id)}
-    <button class:on={filter === t.id} onclick={() => (filter = t.id)} aria-label={t.label} title={t.label}>
+    <button
+      class:on={filter === t.id}
+      aria-pressed={filter === t.id}
+      onclick={() => (filter = t.id)}
+      aria-label={t.label}
+      title={t.label}
+    >
       <i>{@html icon(t.ic)}</i>
     </button>
   {/each}
@@ -105,7 +111,7 @@
   {:else if filter === 'voice'}
     <div class="vlist">
       {#each sorted as m (m.id)}
-        <button class="vrow" class:on={selId === m.id} onclick={() => (selId = m.id)}>
+        <button class="vrow" class:on={selId === m.id} aria-pressed={selId === m.id} onclick={() => (selId = m.id)}>
           <span class="vava">
             <img src={member.avatar ?? member.home ?? ''} alt="" loading="lazy" />
             {#if m.at > lastSeen}<span class="vdot"></span>{/if}

@@ -417,6 +417,7 @@
       <button
         class="bfs-apply"
         class:on={allApplied(true)}
+        aria-pressed={allApplied(true)}
         disabled={!targetKeys(true).length}
         aria-label="Hide graduated members"
         title={!targetKeys(true).length ? 'no graduated members here' : ''}
@@ -427,6 +428,7 @@
       <button
         class="bfs-apply"
         class:on={allApplied(false)}
+        aria-pressed={allApplied(false)}
         disabled={!targetKeys(false).length}
         aria-label="Hide relay blogs"
         title={!targetKeys(false).length ? 'no relay blogs here' : ''}
