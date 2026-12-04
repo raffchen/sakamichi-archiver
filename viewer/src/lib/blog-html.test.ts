@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { normalizeBlogContent } from './blog-html'
+import { normalizeBlogContent, sanitizeBlogContent } from './blog-html'
 
 /* Blog bodies arrive in several shapes from the official API (even within one
    member's archive). normalizeBlogContent must turn every <br>-separated run
@@ -169,6 +170,68 @@ describe('normalizeBlogContent', () => {
     for (const s of samples) {
       expect(normalizeBlogContent(normalizeBlogContent(s))).toBe(normalizeBlogContent(s))
     }
+  })
+})
+
+describe('sanitizeBlogContent', () => {
+  it('drops active markup, event handlers and form controls', () => {
+    expect(sanitizeBlogContent('<div onclick="alert(1)">x</div>')).toBe('<div>x</div>')
+    expect(sanitizeBlogContent('<img src="x.jpg" onerror="alert(1)">')).toBe('<img src="x.jpg">')
+    expect(sanitizeBlogContent('<svg onload="alert(1)"><circle></circle></svg><div>ok</div>')).toBe('<div>ok</div>')
+    expect(sanitizeBlogContent('<iframe src="https://evil.example"></iframe><div>ok</div>')).toBe('<div>ok</div>')
+    expect(sanitizeBlogContent('<form action="https://evil"><input name="pw">hello</form>')).toBe('hello')
+  })
+
+  it('drops script/style contents rather than rendering them as text', () => {
+    const out = sanitizeBlogContent('<script>alert(1)</script><style>body{display:none}</style><div>safe</div>')
+    expect(out).toBe('<div>safe</div>')
+    expect(out).not.toContain('display:none')
+  })
+
+  it('keeps the normal blog formatting and safe inline styles', () => {
+    const html =
+      '<div dir="auto"><span style="color:#4285f4;font-weight:bold">青</span>' +
+      '<img src="x.jpg" alt="写真" style="width: 844px;"></div>'
+    expect(sanitizeBlogContent(html)).toBe(
+      '<div dir="auto"><span style="color: #4285f4; font-weight: bold">青</span>' +
+        '<img src="x.jpg" alt="写真" style="width: 844px"></div>'
+    )
+  })
+
+  it('strips positioning, overlays and URL-loading declarations from inline styles', () => {
+    const out = sanitizeBlogContent(
+      '<div style="position:fixed;inset:0;z-index:99;background:url(https://tracker.example/x);color:#000;margin:1px;width:10px">x</div>'
+    )
+    expect(out).toContain('color: #000')
+    expect(out).toContain('margin: 1px')
+    expect(out).toContain('width: 10px')
+    expect(out).not.toMatch(/position|inset|z-index|background|tracker/)
+  })
+
+  it('removes javascript: links and keeps their label', () => {
+    expect(sanitizeBlogContent('<a href="javascript:alert(1)">click</a>')).toBe('<a>click</a>')
+    expect(sanitizeBlogContent('<a href="data:text/html,evil">click</a>')).toBe('<a>click</a>')
+  })
+
+  it('normalises external links and leaves internal links in place', () => {
+    const external = sanitizeBlogContent(
+      '<a href="https://example.com/post" target="_top" rel="opener">read</a>'
+    )
+    expect(external).toContain('target="_blank"')
+    expect(external).toContain('rel="noopener noreferrer"')
+    expect(external).toContain('referrerpolicy="no-referrer"')
+    expect(external).not.toContain('rel="opener"')
+
+    expect(sanitizeBlogContent('<a href="/blog/1" target="_blank" rel="opener">read</a>')).toBe(
+      '<a href="/blog/1">read</a>'
+    )
+  })
+
+  it('is idempotent', () => {
+    const once = sanitizeBlogContent(
+      '<div style="position:fixed;color:#000;width:10px" onclick="x"><a href="https://example.com">x</a></div>'
+    )
+    expect(sanitizeBlogContent(once)).toBe(once)
   })
 })
 

@@ -13,7 +13,7 @@
   } from '../lib/store.svelte'
   import { blogHash } from '../lib/blog-hash'
   import { fmtFull } from '../lib/format'
-  import { normalizeBlogContent } from '../lib/blog-html'
+  import { normalizeBlogContent, sanitizeBlogContent } from '../lib/blog-html'
   import {
     blogProgress,
     isBlogRead,
@@ -276,7 +276,7 @@
   {:else}
     <h2 class="bp-title" lang="ja">{entry.title || '(Untitled)'}</h2>
     <div class="bp-date">{fmtFull(entry.at)}</div>
-    <div bind:this={body} lang="ja">{@html normalizeBlogContent(entry.content ?? '')}</div>
+    <div bind:this={body} lang="ja">{@html sanitizeBlogContent(normalizeBlogContent(entry.content ?? ''))}</div>
     <div class="bp-end">— end —</div>
     {#if nav && (nav.prev || nav.next)}
       <nav class="bp-nav" aria-label="post navigation">

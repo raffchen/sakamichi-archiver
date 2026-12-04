@@ -23,15 +23,15 @@ at baseline — M13 added the Playwright/axe suite.
 | High impact (H) | 7 | 8 |
 | Contrast (C) | 0 | 1 |
 | Medium (M) | 12 | 13 |
-| Low / polish (L) | 4 | 9 |
+| Low / polish (L) | 5 | 9 |
 
 Partially addressed so far: **H3** (only the arrow-key scoping landed; the
 touch/zoom UI was tried and reverted), **C1** (the fill/ink split landed; the
 header gradient and login gate keep their official white text by choice),
 **L1** (the kebab now meets the 24px target; the other small targets remain).
 
-**Next up:** L6 — raw upstream blog HTML, links and autoplaying audio. M12 is
-parked at your request.
+**Next up:** L7 — the viewer has no `<noscript>` fallback. M12 is parked at
+your request.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
@@ -479,7 +479,7 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 - **Verified (headless Chrome, emulated dark + reduced motion):** a fresh
   profile opens dark; Scrollbar transition computes to ~0s; toggling to light
   stores `light` and a reload under the dark OS stays light. Unit tests cover
-  the motion media query/listener and OS/saved theme precedence; 279 tests
+  the motion media query/listener and OS/saved theme precedence; 286 tests
   pass and svelte-check is clean.
 
 ### [ ] M12 — Custom scrollbar replaces the native one and is pointer-only
@@ -513,8 +513,8 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   The root `Taskfile.yml` exposes `task test`, `task check`, `task test:a11y`
   and `task verify`; `test:a11y` installs Chromium on first use and builds a
   static bundle without `build-index.mjs`.
-- **Verified:** 19 Playwright browser tests pass (11 axe scans, 7
-  keyboard/focus regressions and the L4 confirmation/undo flow), 279 Vitest tests pass, `svelte-check` is 0/0, and
+- **Verified:** 20 Playwright browser tests pass (11 axe scans, 7
+  keyboard/focus regressions and the L4/L6 interaction flows), 286 Vitest tests pass, `svelte-check` is 0/0, and
   `vite build` succeeds.
 
 ---
@@ -548,7 +548,7 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 - **Verified:** a Playwright test focuses the skip link, header control,
   login input and a lightbox control and asserts a non-none outline of at
   least 2px (plus the overlay shadow); all 18 browser tests pass, along with
-  279 Vitest tests and svelte-check 0/0.
+  286 Vitest tests and svelte-check 0/0.
 
 ### [x] L3 — Information carried only by `title`
 - **Where:** locked tabs, unread badge counts, `rd-progress`, "no graduated
@@ -568,7 +568,7 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
     already shows its split visibly, and play/volume/download titles already
     duplicate an `aria-label`.
   Titles remain as pointer hover extras, never as the only carrier.
-- **Verified:** `svelte-check` 0/0, 279 Vitest tests and 19 Playwright
+- **Verified:** `svelte-check` 0/0, 286 Vitest tests and 20 Playwright
   browser tests pass (axe scans still clean).
 
 ### [x] L4 — Blocking `confirm()` for "Mark all read"
@@ -584,26 +584,35 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   other signed-in devices.
 - **Verified:** the Playwright L4 test opens the sheet, cancels, confirms,
   sees the undo toast, and verifies the progress strip returns from `2/2` to
-  `0/2`; all 19 browser tests pass.
+  `0/2`; all 20 browser tests pass.
 
 ### [x] L5 — Debug overlay ships in production
 - **Where:** `Blog.svelte`, `BlogMember.svelte` (`?flingtrace` trace box).
 - **Done:** `rowSelection`'s `TRACE` flag is now `import.meta.env.DEV &&
-  ?flingtrace`; the trace overlay is unreachable in a production build (and
-  Vite can dead-code the flag). The dev-only tuning overlay remains available
-  with `?flingtrace` during `npm run dev`.
-- **Verified:** `svelte-check` 0/0 and the **279 Vitest / 19 Playwright**
+  ?flingtrace`; the trace overlay is unreachable in a production build. The
+  dev-only tuning overlay remains available with `?flingtrace` during
+  `npm run dev`.
+- **Verified:** `svelte-check` 0/0 and the **286 Vitest / 20 Playwright**
   tests still pass.
 
-### [ ] L6 — Raw upstream blog HTML, unnormalised links, autoplaying audio
+### [x] L6 — Raw upstream blog HTML, unnormalised links, autoplaying audio
 - **Where:** `BlogPost.svelte` (`{@html normalizeBlogContent(...)}`),
   `blog-html.ts`, `Message.svelte`/`Lightbox.svelte` media `autoplay`.
-- **Problem:** archived third-party HTML is injected unsanitised (security /
-  embedded-markup vector); upstream `<a>`s keep their own target/rel; and
-  opening a video/voice item starts audio immediately (WCAG 1.4.2).
-- **Fix:** sanitise/allowlist on render, normalise external links
-  (`target`/`rel`), and don't autoplay with sound (muted until a gesture, or
-  explicit play).
+- **Done:** `BlogPost` now renders
+  `sanitizeBlogContent(normalizeBlogContent(...))`. A DOMPurify allowlist
+  keeps the blog's formatting tags and safe inline styles but drops scripts,
+  style elements, iframes/objects/embeds, forms and form controls, SVG/MathML,
+  event handlers, `data-*`, `position`/`inset`/`z-index`/URL-bearing CSS and
+  unsafe URL schemes. External links are rewritten to `target="_blank"` with
+  `rel="noopener noreferrer"` and `referrerpolicy="no-referrer"`; internal
+  links lose any upstream target/rel.
+- **Autoplay:** deliberately unchanged, as requested — opening a voice/video
+  item is already an explicit navigation/gesture, so the existing app media
+  autoplay stays. This is an accepted product exception to the original
+  WCAG 1.4.2 note.
+- **Verified:** 7 sanitizer tests (event handlers, script/style, forms,
+  URL schemes, style pruning, link normalisation, idempotence), now **286
+  Vitest** tests; the 20 Playwright tests and `svelte-check` 0/0 pass.
 
 ### [ ] L7 — No `<noscript>`
 - **Where:** `viewer/index.html`.
@@ -651,6 +660,11 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   title-only meaning.
 - `?flingtrace` is a dev-only tuning overlay (L5): its `TRACE` flag must stay
   behind `import.meta.env.DEV`, or the debug box returns to production.
+- Every raw archived blog body goes through `sanitizeBlogContent` (L6);
+  never feed `normalizeBlogContent` or upstream content straight into
+  `{@html}`. The allowlist intentionally excludes active embeds/forms and
+  prunes positioning/URL CSS; autoplay in the app's own media viewer is the
+  documented exception.
 - Bulk read actions use `lib/confirm` + `ConfirmSheet` and `lib/undo` (L4),
   never native `confirm()`. Undo restores a `BlogReadSnapshot` exactly and
   emits the `restore` sync op; keep both halves in sync when changing the

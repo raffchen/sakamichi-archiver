@@ -1,3 +1,5 @@
+import DOMPurify from 'dompurify'
+
 /* Blog bodies are stored verbatim from the official app's API (grab-blog.py
    doesn't rewrite HTML) and come in three shapes — even within one member's
    archive, so this is detected per post:
@@ -20,6 +22,117 @@ const INLINE = new Set([
   'I', 'KBD', 'MARK', 'Q', 'RB', 'RP', 'RT', 'S', 'SAMP', 'SMALL', 'SPAN',
   'STRONG', 'SUB', 'SUP', 'TIME', 'U', 'WBR',
 ])
+
+/* The archived HTML is third-party content. normalizeBlogContent only fixes
+   layout, so keep rendering behind a strict allowlist: no active embeds,
+   event handlers, forms, style elements or URL-bearing presentational CSS.
+   The original text colours/margins (and the normalizer's cleanup) still
+   survive through the small style-property allowlist below. */
+const ALLOWED_TAGS = [
+  'A', 'ABBR', 'ARTICLE', 'ASIDE', 'B', 'BDI', 'BDO', 'BLOCKQUOTE', 'BR',
+  'CAPTION', 'CENTER', 'CITE', 'CODE', 'COL', 'COLGROUP', 'DD', 'DEL',
+  'DETAILS', 'DFN', 'DIV', 'DL', 'DT', 'EM', 'FIGCAPTION', 'FIGURE', 'FONT',
+  'FOOTER', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'HEADER', 'HR', 'I', 'IMG',
+  'INS', 'KBD', 'LI', 'MAIN', 'MARK', 'NAV', 'OL', 'P', 'PRE', 'Q', 'RP',
+  'RT', 'RUBY', 'S', 'SAMP', 'SECTION', 'SMALL', 'SPAN', 'STRIKE', 'STRONG',
+  'SUB', 'SUMMARY', 'SUP', 'TABLE', 'TBODY', 'TD', 'TFOOT', 'TH', 'THEAD',
+  'TIME', 'TR', 'U', 'UL', 'VAR', 'WBR',
+].map((tag) => tag.toLowerCase())
+
+const ALLOWED_ATTR = [
+  'href', 'src', 'alt', 'title', 'width', 'height', 'style', 'dir', 'lang',
+  'target', 'rel', 'referrerpolicy', 'loading', 'decoding', 'colspan',
+  'rowspan', 'scope', 'start', 'value', 'datetime', 'cite', 'open', 'type',
+  'align', 'valign', 'border', 'cellpadding', 'cellspacing',
+]
+
+/* CSS properties that cannot take the post out of its reading column or load
+   a remote URL. position/inset/z-index/transform/background shorthand etc.
+   are deliberately absent; `background-color` is safe. */
+const SAFE_STYLE_PROPS = new Set([
+  'color', 'background-color', 'font', 'font-family', 'font-size',
+  'font-style', 'font-variant', 'font-weight', 'line-height', 'letter-spacing',
+  'word-spacing', 'text-align', 'text-decoration', 'text-decoration-color',
+  'text-decoration-line', 'text-decoration-style', 'text-indent',
+  'text-transform', 'white-space', 'word-break', 'word-wrap', 'overflow-wrap',
+  'vertical-align', 'direction', 'unicode-bidi', 'width', 'height', 'max-width',
+  'min-width', 'max-height', 'min-height', 'margin', 'margin-top',
+  'margin-right', 'margin-bottom', 'margin-left', 'padding', 'padding-top',
+  'padding-right', 'padding-bottom', 'padding-left', 'border', 'border-top',
+  'border-right', 'border-bottom', 'border-left', 'border-color',
+  'border-style', 'border-width', 'border-radius', 'border-collapse',
+  'border-spacing', 'display', 'float', 'clear', 'box-sizing',
+  '-webkit-text-size-adjust', 'text-size-adjust', '-webkit-text-fill-color',
+])
+
+const UNSAFE_STYLE_VALUE = /url\s*\(|expression\s*\(|javascript\s*:|@import|behavior\s*:|-moz-binding/i
+const BASE_HREF = typeof location !== 'undefined' ? location.href : 'http://localhost/'
+
+function cleanStyle(el: Element) {
+  const style = el.getAttribute('style')
+  if (!style) return
+  const kept: string[] = []
+  for (const declaration of style.split(';')) {
+    const colon = declaration.indexOf(':')
+    if (colon < 1) continue
+    const prop = declaration.slice(0, colon).trim().toLowerCase()
+    const value = declaration.slice(colon + 1).trim()
+    if (!value || !SAFE_STYLE_PROPS.has(prop) || UNSAFE_STYLE_VALUE.test(value)) continue
+    kept.push(`${prop}: ${value}`)
+  }
+  if (kept.length) el.setAttribute('style', kept.join('; '))
+  else el.removeAttribute('style')
+}
+
+function normalizeAnchor(a: Element) {
+  const href = a.getAttribute('href')
+  a.removeAttribute('referrerpolicy')
+  if (!href || /^\s*(?:javascript|vbscript|data):/i.test(href)) {
+    if (href) a.removeAttribute('href')
+    a.removeAttribute('target')
+    a.removeAttribute('rel')
+    return
+  }
+  let url: URL
+  try {
+    url = new URL(href, BASE_HREF)
+  } catch {
+    a.removeAttribute('target')
+    a.removeAttribute('rel')
+    return
+  }
+  const external =
+    (url.protocol === 'http:' || url.protocol === 'https:') &&
+    url.origin !== new URL(BASE_HREF).origin
+  if (external) {
+    a.setAttribute('target', '_blank')
+    a.setAttribute('rel', 'noopener noreferrer')
+    a.setAttribute('referrerpolicy', 'no-referrer')
+  } else {
+    a.removeAttribute('target')
+    a.removeAttribute('rel')
+  }
+}
+
+const purifier = DOMPurify(window)
+purifier.addHook('afterSanitizeAttributes', (node) => {
+  if (!(node instanceof Element)) return
+  cleanStyle(node)
+  if (node.tagName === 'A') normalizeAnchor(node)
+})
+
+/** sanitize archived blog markup before it reaches {@html} */
+export function sanitizeBlogContent(html: string): string {
+  if (!html) return html
+  return purifier.sanitize(html, {
+    ALLOWED_TAGS,
+    ALLOWED_ATTR,
+    FORBID_CONTENTS: ['script', 'style', 'iframe', 'object', 'embed', 'template', 'svg', 'math'],
+    ALLOW_DATA_ATTR: false,
+    ALLOW_ARIA_ATTR: true,
+    ALLOW_UNKNOWN_PROTOCOLS: false,
+  }) as string
+}
 
 const isElem = (n: Node): n is Element => n.nodeType === 1
 const isBr = (n: Node) => isElem(n) && (n as Element).tagName === 'BR'
