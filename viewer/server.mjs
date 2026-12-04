@@ -140,9 +140,34 @@ function needsAuth(p, qp) {
    produce that header, and no legitimate client posts without it. */
 const wantsJson = (req) => /^application\/json\b/i.test(String(req.headers['content-type'] || ''))
 
+/* A6: behind the reverse proxy every connection arrives from the docker
+   bridge gateway — ONE shared socket IP — so throttling on it would let one
+   person's typos lock out every user at once. When the connection comes
+   from a private (proxy/LAN) address, key on the RIGHTMOST
+   X-Forwarded-For hop instead: the proxy appends the real client last, so
+   a client-supplied prefix can't spoof it. Direct connections from public
+   addresses keep the socket IP (their XFF is ignorable garbage). */
+const isPrivateIp = (ip) =>
+  ip === '::1' ||
+  /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip) ||
+  (/^::ffff:/.test(ip) && isPrivateIp(ip.slice(7)))
+const clientIp = (req) => {
+  const sock = String(req.socket.remoteAddress || '?').replace(/^::ffff:/, '')
+  if (!isPrivateIp(sock)) return sock
+  const xff = String(req.headers['x-forwarded-for'] || '')
+  const last = xff.split(',').map((s) => s.trim()).filter(Boolean).pop()
+  return last || sock
+}
+
 /* naive per-IP throttle on failed logins: escalating lockout, in-memory
-   (resets on restart — the goal is slowing brute force, not forensics) */
+   (resets on restart — the goal is slowing brute force, not forensics).
+   A6: the old curve (1.5 s steps capped at 12 s) still allowed ~300
+   guesses/hour — this one doubles from 3 s to a 5-minute cap, holding an
+   IP to ~12 guesses in the first minute, then minutes per attempt. One
+   typo still doesn't lock anyone out (the window opens at the 2nd fail). */
 const loginFails = new Map() // ip → { n, until }
+const loginBackoffMs = (n) =>
+  n < 2 ? 0 : Math.min(1500 * Math.pow(2, n - 1), 300000)
 const loginThrottled = (ip) => {
   const rec = loginFails.get(ip)
   return rec && rec.until > Date.now() ? rec.until : 0
@@ -151,8 +176,7 @@ const loginFailed = (ip) => {
   if (loginFails.size > 500)
     for (const [k, v] of loginFails) if (v.until < Date.now()) loginFails.delete(k)
   const n = (loginFails.get(ip)?.n ?? 0) + 1
-  // one typo shouldn't lock anyone out — the window opens at the 2nd failure
-  loginFails.set(ip, { n, until: n >= 2 ? Date.now() + Math.min(n - 1, 8) * 1500 : 0 })
+  loginFails.set(ip, { n, until: Date.now() + loginBackoffMs(n) })
 }
 
 /* kuromoji, lazy: only the reading-snippet fallback needs token positions,
@@ -895,7 +919,7 @@ const app = http.createServer(async (req, res) => {
   if (p === '/api/login' && req.method === 'POST') {
     if (!wantsJson(req)) return sendJson(res, 415, { error: 'content-type must be application/json' })
     if (!AUTH_SECRET) return sendJson(res, 400, { error: 'auth disabled (VIEWER_PASSWORD not set)' })
-    const ip = req.socket.remoteAddress || '?'
+    const ip = clientIp(req)
     const throttledUntil = loginThrottled(ip)
     if (throttledUntil) {
       audit(`login throttled from ${ip}`)
