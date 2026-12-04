@@ -459,21 +459,30 @@ def _last_group_profile(content: str, group: str) -> str:
     profiles newest-first, so its first entry under the group header is the
     last one from their time in the group. The tabber label varies
     ("Profile Image=" / "Profile Images=")."""
+    # two layouts: a <tabber> labeled "Profile Image(s)=" (group sections as
+    # ";Sakurazaka46" lines), or plain headings "==Gallery== / === Nogizaka46
+    # === / <gallery>" (北川 悠理's page has no tabber at all)
     m = re.search(r"Profile Image[s]?=(.*?)(?=$)", content, re.S)
-    if not m:
-        return ""
-    seg = m.group(1)[:max(m.end(1), 0)]
-    cut = seg.find("|-|")   # next tabber tab
-    if cut > 0:
-        seg = seg[:cut]
-    gm = re.search(rf";\s*{group}\s*$", seg, re.M)
-    if gm:
-        rest = seg[gm.end():]
-        nxt = re.search(r"\n;\s*\w", rest)
-        if nxt:
-            rest = rest[:nxt.start()]
+    if m:
+        seg = m.group(1)[:max(m.end(1), 0)]
+        cut = seg.find("|-|")   # next tabber tab
+        if cut > 0:
+            seg = seg[:cut]
+        gm = re.search(rf";\s*{group}\s*$", seg, re.M)
+        if gm:
+            rest = seg[gm.end():]
+            nxt = re.search(r"\n;\s*\w", rest)
+            if nxt:
+                rest = rest[:nxt.start()]
+        else:
+            rest = seg   # pre-transfer graduates: no group section, first gallery
     else:
-        rest = seg   # pre-transfer graduates: no group section, first gallery
+        hm = re.search(rf"={2,4}\s*{group}\s*={2,4}", content)
+        if hm:
+            rest = content[hm.end():]
+        else:
+            g = re.search(r"=+\s*Gallery\s*=+", content)
+            rest = content[g.end():] if g else content
     fm = re.search(r"^\s*([^\n|]+?\.(?:jpe?g|png|gif|webp))\s*\|", rest, re.M | re.I)
     return fm.group(1).strip().replace(" ", "_") if fm else ""
 
