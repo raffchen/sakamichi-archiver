@@ -69,6 +69,16 @@ export const clickOutside: Action<HTMLElement, () => void> = (node, onOutside) =
   }
 }
 
+/** Arrows that belong to a focused form/media control (video seek bar, range
+    input, text caret) — a dialog shortcut must not steal them. */
+function ownsArrowKeys(target: EventTarget | null): boolean {
+  const el = target as Element | null
+  if (!el || typeof el.closest !== 'function') return false
+  return !!el.closest(
+    'input, textarea, select, video, audio, [contenteditable=""], [contenteditable="true"]',
+  )
+}
+
 /** Global keyboard shortcuts (lightbox): ← → Esc. */
 export const keynav: Action<HTMLElement, { onLeft?: () => void; onRight?: () => void; onEsc?: () => void }> = (
   _node,
@@ -76,10 +86,18 @@ export const keynav: Action<HTMLElement, { onLeft?: () => void; onRight?: () => 
 ) => {
   let h = handlers ?? {}
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') h.onEsc?.()
-    else if (e.key === 'ArrowLeft') h.onLeft?.()
-    else if (e.key === 'ArrowRight') h.onRight?.()
-    else return
+    if (e.key === 'Escape') {
+      if (!h.onEsc) return
+      h.onEsc()
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      /* leave browser/OS chords alone, and let a control that owns the
+         arrows keep them (a prevented arrow would break caret movement in
+         a text field and seeking in a video) */
+      if (e.ctrlKey || e.metaKey || e.altKey || ownsArrowKeys(e.target)) return
+      const fn = e.key === 'ArrowLeft' ? h.onLeft : h.onRight
+      if (!fn) return
+      fn()
+    } else return
     e.preventDefault()
   }
   window.addEventListener('keydown', onKey)

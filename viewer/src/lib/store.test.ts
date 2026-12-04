@@ -672,3 +672,51 @@ describe('saved ⚙ defaults', () => {
     expect(store.activeFiltersFor('hinatazaka46')).toBe(1)
   })
 })
+
+describe('lightbox focus restore (modal close)', () => {
+  it('returns focus to the opener while it is still connected', () => {
+    const btn = document.createElement('button')
+    document.body.appendChild(btn)
+    btn.focus()
+
+    store.showLightbox([], 0, 'teresa-ikeda')
+    store.restoreLightboxFocus() // what App's inert effect cleanup calls
+
+    expect(document.activeElement).toBe(btn)
+    btn.remove()
+  })
+
+  it('keeps the original opener when the viewer is re-targeted while open', () => {
+    const btn = document.createElement('button')
+    const other = document.createElement('button')
+    document.body.append(btn, other)
+    btn.focus()
+    store.showLightbox([], 0, 'teresa-ikeda')
+
+    other.focus() // focus sits inside the dialog in the real flow
+    store.showLightbox([], 1, 'teresa-ikeda') // e.g. history → another media URL
+    store.restoreLightboxFocus()
+
+    expect(document.activeElement).toBe(btn)
+    btn.remove()
+    other.remove()
+  })
+
+  it('falls back to the screen scroll plane when the opener is gone', () => {
+    const screen = document.createElement('div')
+    screen.className = 'screen'
+    screen.tabIndex = 0
+    const btn = document.createElement('button')
+    screen.appendChild(btn)
+    document.body.appendChild(screen)
+    btn.focus()
+
+    const blog = ['a.jpg']
+    store.showBlogLightbox(blog, 0, '2026-11-12T02:57:00Z', 'post title')
+    btn.remove() // e.g. the route changed under the viewer
+    store.restoreLightboxFocus()
+
+    expect(document.activeElement).toBe(screen)
+    screen.remove()
+  })
+})

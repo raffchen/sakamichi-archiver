@@ -10,6 +10,7 @@
     lightbox,
     memberSettingKey,
     markBlogHashReplace,
+    restoreLightboxFocus,
     searchBarContext,
     showLightbox,
     ui,
@@ -94,6 +95,23 @@
       who = 'Messages'
     }
     document.title = `${who} — 坂道 Message アーカイブ`
+  })
+
+  /* the media viewer is a modal: while it is open the whole app behind it
+     (headers, tab bar, thread/blog) is inert — nothing can be clicked, tabbed
+     to or read behind the dialog. On close the attribute goes and focus
+     returns to the opener (the media button) or, when that is gone, to the
+     view's scroll plane. Living here, not in Lightbox, keeps the cleanup off
+     the component's fade-out: focus returns at close time, not 130 ms later
+     when the outro happens to finish. */
+  $effect(() => {
+    if (!lightbox.open) return
+    const behind = document.querySelector<HTMLElement>('.phone')
+    behind?.setAttribute('inert', '')
+    return () => {
+      behind?.removeAttribute('inert')
+      restoreLightboxFocus()
+    }
   })
 
   /* hash <-> state: Back, reload and deep links all work. The URL names the

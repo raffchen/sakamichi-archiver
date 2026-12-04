@@ -66,6 +66,9 @@ export const icons: Record<string, string> = {
   filter: `<svg ${S} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 4.5h15.6l-6.3 7.4v6.6l-3 2v-8.6z"/></svg>`,
   /* magnifier (member-scoped search: thread header, blog-scope entries) */
   search: `<svg ${S} fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="6.2"/><path d="m15.6 15.6 4.6 4.6"/></svg>`,
+  /* lightbox zoom controls — the magnifier above plus a sign */
+  'zoom-in': `<svg ${S} fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="6.2"/><path d="m15.6 15.6 4.6 4.6"/><path d="M11 8.4v5.2M8.4 11h5.2"/></svg>`,
+  'zoom-out': `<svg ${S} fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="6.2"/><path d="m15.6 15.6 4.6 4.6"/><path d="M8.4 11h5.2"/></svg>`,
 
 }
 

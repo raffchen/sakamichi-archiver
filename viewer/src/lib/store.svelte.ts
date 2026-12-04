@@ -406,7 +406,16 @@ export function pauseActiveMedia() {
   if (activeEl) activeEl.pause()
 }
 
+/* the element focus returns to when the media viewer closes. Captured at
+   open time: the viewer is a modal, so by the time it closes the opener has
+   been blurred (the app behind it is inert) and may have been unmounted. */
+let lightboxOpener: HTMLElement | null = null
+
 export function showLightbox(items: Msg[], index: number, slug: string) {
+  /* keep the original opener when the viewer is re-targeted while already
+     open (history navigation between #/media routes): focus is inside the
+     dialog then, and restoring to it would drop focus when it unmounts */
+  if (!lightbox.open) lightboxOpener = (document.activeElement as HTMLElement | null) ?? null
   lightbox.items = items
   lightbox.i = index
   lightbox.memberSlug = slug
@@ -418,6 +427,17 @@ export function showLightbox(items: Msg[], index: number, slug: string) {
 export function closeLightbox() {
   lightbox.open = false
 }
+/* Return focus after the viewer closes: the opener when it still exists,
+   otherwise the view's scroll plane (a deep link opened it, or the route
+   changed under it) so keyboard scrolling keeps working. */
+export function restoreLightboxFocus() {
+  const back =
+    lightboxOpener?.isConnected && lightboxOpener !== document.body
+      ? lightboxOpener
+      : document.querySelector<HTMLElement>('.screen')
+  lightboxOpener = null
+  back?.focus({ preventScroll: true })
+}
 export function stepLightbox(d: number) {
   /* clamp instead of wrap — the ends of the media list are hard stops */
   lightbox.i = Math.min(Math.max(lightbox.i + d, 0), lightbox.items.length - 1)
@@ -426,6 +446,7 @@ export function stepLightbox(d: number) {
 /* blog post images reuse the same viewer as message media — synthetic
    picture items, no deep-link (the post itself owns the address) */
 export function showBlogLightbox(srcs: string[], index: number, at: string, caption: string | null) {
+  if (!lightbox.open) lightboxOpener = (document.activeElement as HTMLElement | null) ?? null
   lightbox.items = srcs.map((src, n) => ({
     id: -1 - n,
     type: 'picture',

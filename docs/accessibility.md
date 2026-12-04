@@ -20,16 +20,17 @@ checks against the built bundle. No automated a11y tooling was in the repo
 
 | Group | Done | Total |
 |---|---|---|
-| High impact (H) | 1 | 8 |
+| High impact (H) | 3 | 8 |
 | Contrast (C) | 0 | 1 |
 | Medium (M) | 0 | 13 |
-| Low / polish (L) | 0 | 8 |
+| Low / polish (L) | 0 | 9 |
 
-Partially addressed by the H1 work: **M3** (the view's scroll plane is now
-`role="main"`) and **L2** (the plane has a designed focus ring; other
-controls still rely on UA defaults).
+Partially addressed so far: **M3** (the view's scroll plane is now
+`role="main"`) and **M9** (lightbox slide changes are announced), plus
+**L2** (the screen plane and the lightbox controls have designed focus
+styles; the rest still rely on UA defaults).
 
-**Next up:** H2 — Lightbox dialog semantics + focus management.
+**Next up:** H4 — voice volume keyboard/touch access.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
@@ -53,26 +54,46 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   new screen; plane scrolls while the document does not; thread still opens
   at its newest message; SearchScreen's autofocused input still wins.
 
-### [ ] H2 — Lightbox has no dialog semantics or focus management
-- **Where:** `components/Lightbox.svelte` (root `.lb` div), `app.css` `.lb`.
+### [x] H2 — Lightbox has no dialog semantics or focus management
+- **Where:** `components/Lightbox.svelte` (root `.lb` div), `app.css` `.lb`,
+  `App.svelte`, `lib/store.svelte.ts`.
 - **Problem:** rendered as a bare `<div>` — no `role="dialog"`, no
   `aria-modal`, no initial focus, no focus trap, no focus restore on close.
-  Tab walks the thread and tab bar behind the overlay. Closing a deep-linked
-  lightbox leaves focus on `<body>`, so keyboard scrolling stops again.
-- **Fix:** dialog role + label, initial focus (close button), trap, restore
-  to the opener / scroll plane on close. `BlogFilterSheet.svelte` already has
-  the working pattern (`autoFocus` + `trapTab`); extract/share it.
+  Tab walked the thread and tab bar behind the overlay. Closing a deep-linked
+  lightbox left focus on `<body>`, so keyboard scrolling stopped again.
+- **Done:** the root is `role="dialog" aria-modal="true"` with a label and
+  `tabindex="-1"`; it takes focus on mount; `onDialogKey` traps Tab (wraps at
+  both ends); slide changes are announced through a polite `role="status"`
+  region. App puts `.phone` `inert` while the viewer is open and
+  `restoreLightboxFocus` returns focus to the captured opener (or the view's
+  scroll plane when the opener is gone) — run from the App effect, so it
+  happens at close time rather than when the fade-out eventually ends.
+- **Verified:** open → focus on the dialog, background inert; Tab wraps
+  zoom → arrows; Esc/✕ close → inert removed, focus back on the media button;
+  deep-linked `#/media/...` load → close lands on the thread's `.screen`.
 
-### [ ] H3 — Lightbox navigation is swipe-only on touch; arrows are hijacked
-- **Where:** `app.css` `@media (pointer: coarse)` hides `.lb-nav`/`.lb-glyph`;
-  `lib/actions.ts` `keynav` binds ArrowLeft/Right on `window`.
-- **Problem:** on any coarse pointer the only way to step items is a swipe —
+### [x] H3 — Lightbox navigation is swipe-only on touch; arrows are hijacked
+- **Where:** `app.css` (`.lb-arrow`, old `.lb-nav`/`.lb-glyph` rules),
+  `lib/actions.ts` `keynav`, `Lightbox.svelte`, `lib/icons.ts`.
+- **Problem:** on any coarse pointer the only way to step items was a swipe —
   no buttons for users who can't perform the gesture. `keynav` also
-  `preventDefault`s arrows globally, so when a video/audio control has focus
-  the carousel and the native control both react.
-- **Fix:** keep visible prev/next buttons on touch (small, edge-safe chips);
-  scope the arrow handler to when the lightbox (not a media control) owns
-  focus; expose zoom as buttons instead of drag/double-tap only.
+  `preventDefault`ed arrows globally, so a focused video/audio control and
+  the carousel both reacted; it even swallowed caret movement in text fields
+  (Login).
+- **Done:** 44 px visible prev/next chips on every pointer type; both stay
+  rendered (clamped end is `aria-disabled` and dimmed) so stepping never
+  drops focus. `keynav` leaves arrows to focused form/media controls and
+  modifier chords, and only `preventDefault`s when it acts. Pictures get a
+  top-bar zoom toggle (fit ↔ ~2×, never past natural) and arrow-key panning
+  while zoomed, so pinch / double-tap / drag are no longer the only paths.
+- **Verified:** down/up arrow chips render at 320–620 px widths; Tab order
+  includes them; stepping updates counter + live status; zoom toggle
+  (`拡大`/`縮小`) zooms, arrows pan while zoomed, `fit` transform returns;
+  ArrowRight on a focused `<video>` does **not** step, while the arrow button
+  does.
+- **Remaining (tracked as L9):** panning a zoomed photo is drag or keyboard
+  only; a single-pointer, path-free pan (strict WCAG 2.5.1 for that gesture)
+  is not implemented.
 
 ### [ ] H4 — Voice volume is unreachable without a mouse; mute missing on touch
 - **Where:** `app.css` `.vol-pop` / `.vol-wrap` rules, `VoiceMsg.svelte`.
@@ -230,11 +251,13 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   background), `role="alert"`/`aria-describedby` for the error, a visible
   close, and a logout action.
 
-### [ ] M9 — Status changes are silent
+### [~] M9 — Status changes are silent
 - **Where:** loading notes (`読み込み中…`), "copied!", search result counts,
   "Mark all read" progress, SPA view changes.
 - **Problem:** only the filter sheet uses `aria-live`; `document.title`
   updates don't announce a view change.
+- **Done (partial):** the lightbox announces its item on every slide change
+  (`role="status"`); the rest is unchanged.
 - **Fix:** `role="status"`/`aria-live` for async results, `aria-busy` where
   useful, and a route-change announcement (or focus already lands on the
   screen now — verify with a screen reader).
@@ -327,6 +350,15 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 - **Fix:** same treatment as H1 (`tabindex="0"` + focus ring) when long
   captions overflow.
 
+### [ ] L9 — Panning a zoomed photo has no path-free pointer alternative
+- **Where:** `Lightbox.svelte` (`zoomDown`/`zoomMove` drag pan, `onTouchMove`
+  `pan` mode).
+- **Problem:** zooming has a button now (H3), but panning a zoomed picture is
+  still a drag (path-based) or arrow keys (keyboard). Strict WCAG 2.5.1 wants
+  single-pointer, path-free access to every gesture-operated function.
+- **Fix:** e.g. tap-to-recenter on the clicked point while zoomed (keeping
+  zoom-out on the top-bar button / double-tap), or explicit pan chips.
+
 ---
 
 ## Known good — don't regress
@@ -335,6 +367,10 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   ctrl/middle-click and context menus work.
 - `BlogFilterSheet` is the reference dialog: `aria-modal`, initial focus, Tab
   trap, `aria-live` counts, `aria-checked` tri-state chips.
+- `Lightbox` is now a proper modal too: `role="dialog"` + label, focus in,
+  Tab trap, inert background, focus restored to the opener, live slide status.
+- `keynav` leaves arrows to focused form/media controls and only
+  `preventDefault`s keys it handles (keep it that way when reusing it).
 - `BlogPager` exposes `aria-current="page"` and disabled bounds.
 - Decorative visuals are hidden correctly: `.sb` scrollbar,
   `.bp-progress`, play/mute glyphs, `::before` accents.

@@ -195,6 +195,38 @@ describe('keynav', () => {
     expect(h.onEsc).not.toHaveBeenCalled()
   })
 
+  it('leaves arrows to a focused form/media control', () => {
+    const h: Handlers = { onLeft: vi.fn(), onRight: vi.fn() }
+    actions.push(ret(keynav(document.createElement('div'), h)))
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    input.focus()
+    const ev = new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })
+    const prevented = vi.spyOn(ev, 'preventDefault')
+    input.dispatchEvent(ev)
+    expect(h.onLeft).not.toHaveBeenCalled()
+    expect(prevented).not.toHaveBeenCalled()
+    input.remove()
+  })
+
+  it('does not prevent arrows when no arrow handler is registered', () => {
+    /* the login / info sheets pass onEsc only — their text fields keep
+       their caret keys */
+    actions.push(ret(keynav(document.createElement('div'), { onEsc: vi.fn() })))
+    expect(press('ArrowRight')).not.toHaveBeenCalled()
+    expect(press('ArrowLeft')).not.toHaveBeenCalled()
+  })
+
+  it('passes browser chords through (ctrl/meta/alt + arrow)', () => {
+    const h: Handlers = { onLeft: vi.fn() }
+    actions.push(ret(keynav(document.createElement('div'), h)))
+    const ev = new KeyboardEvent('keydown', { key: 'ArrowLeft', ctrlKey: true, bubbles: true })
+    const prevented = vi.spyOn(ev, 'preventDefault')
+    window.dispatchEvent(ev)
+    expect(h.onLeft).not.toHaveBeenCalled()
+    expect(prevented).not.toHaveBeenCalled()
+  })
+
   it('update() swaps handlers and destroy() removes the window listener', () => {
     const a: Handlers = { onEsc: vi.fn() }
     const b: Handlers = { onEsc: vi.fn() }
