@@ -53,6 +53,10 @@ BLOG_SECS=$(to_secs "$BLOG_INTERVAL")
 FULL_SECS=$(to_secs "$INTERVAL")
 PROBE_SECS=0
 [ -n "$PROBE_INTERVAL" ] && PROBE_SECS=$(to_secs "$PROBE_INTERVAL")
+# grab-media is the paid Message grabber — it only knows the sites a session
+# cookie exists for (nogi/saku today). SYNC_SITES may name more (hinata: blogs
+# + portraits only), so the media branch below is gated on this list.
+MEDIA_SITES=" $(python grab-media.py --list-sites 2>/dev/null) "
 last_blog=0   # epoch of the last blog pass; 0 = due immediately on start
 last_full=0   # epoch of the last full round; 0 = due immediately on start
 last_probe=0  # epoch of the last probe round (only meaningful when PROBE_SECS > 0)
@@ -89,14 +93,19 @@ while :; do
     for site in $SITES; do
       echo "[syncer] === $site $(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
       t0=$(date +%s)
-      if # shellcheck disable=SC2086  # FLAGS is intentionally word-split
-        python grab-media.py --site "$site" --subscribed $FLAGS
-      then
-        kuma up "$site OK" $(( ($(date +%s) - t0) * 1000 ))
+      if case " $MEDIA_SITES " in *" $site "*) true ;; *) false ;; esac; then
+        if # shellcheck disable=SC2086  # FLAGS is intentionally word-split
+          python grab-media.py --site "$site" --subscribed $FLAGS
+        then
+          kuma up "$site OK" $(( ($(date +%s) - t0) * 1000 ))
+        else
+          rc=$?
+          echo "[syncer] $site: sync FAILED rc=$rc (see log above)"
+          kuma down "$site sync failed (exit $rc)"
+        fi
       else
-        rc=$?
-        echo "[syncer] $site: sync FAILED rc=$rc (see log above)"
-        kuma down "$site sync failed (exit $rc)"
+        echo "[syncer] $site: no Message session (grab-media skips it) — blogs + portraits only"
+        kuma up "$site OK (blogs/portraits)" $(( ($(date +%s) - t0) * 1000 ))
       fi
       # blogs ride along only when their interval is due. grab-media refreshes
       # the API token as a side effect, so the blog grab inherits a fresh one;
@@ -121,6 +130,9 @@ while :; do
     for site in $SITES; do
       echo "[syncer] --- probe $site $(date -u '+%Y-%m-%dT%H:%M:%SZ') ==="
       t0=$(date +%s)
+      if case " $MEDIA_SITES " in *" $site "*) false ;; *) true ;; esac; then
+        continue   # no Message session: nothing to probe, and the full round
+      fi
       if python grab-media.py --site "$site" --subscribed --probe; then
         kuma up "$site probe OK" $(( ($(date +%s) - t0) * 1000 ))
       else

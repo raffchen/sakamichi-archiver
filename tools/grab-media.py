@@ -64,7 +64,10 @@ SITES = {
 # tokens are fetched from desktop Chrome over CDP (see tools/capture-refresh.py
 # for how the long-lived refresh token is harvested once after login)
 sys.path.insert(0, str(Path(__file__).parent))
-import cdp as cdp_mod
+try:
+    import cdp as cdp_mod
+except Exception:
+    cdp_mod = None   # --list-sites (entrypoint boot) must work without CDP
 
 MEDIA_TYPES = {"picture", "video", "audio", "voice"}
 
@@ -506,6 +509,10 @@ def process_member(member: dict, token: str, site: dict, full_history: bool,
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", choices=sorted(SITES), default="nogizaka46")
+    ap.add_argument("--list-sites", action="store_true",
+                    help="print the supported site keys, one per line, and exit "
+                         "(entrypoint uses this to know which SYNC_SITES entries "
+                         "have a Message session to sync)")
     ap.add_argument("--member-id", type=int)
     ap.add_argument("--member", type=str, help="name substring")
     ap.add_argument("--subscribed", action="store_true",
@@ -520,6 +527,9 @@ def main():
     ap.add_argument("--from", dest="from_date", default="2024-01-01T00:00:00Z",
                     help="start date for full history walk")
     args = ap.parse_args()
+    if args.list_sites:
+        print("\n".join(sorted(SITES)))
+        return
 
     site = SITES[args.site]
     token = get_token(site) or refresh_token_via_api(site) or refresh_token_via_cdp(site)
