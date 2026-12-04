@@ -335,25 +335,74 @@ def download_images(member_dir: Path, eid: str, content: str,
     return content, saved, thumb_local
 
 
+def _image_size(data: bytes) -> tuple[int, int] | None:
+    """(w, h) straight from the image header — JPEG SOF0/2 markers or the
+    PNG IHDR; no decoder dependency."""
+    if data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) > 24:
+        return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+    if data[:2] != b"\xff\xd8":
+        return None
+    i = 2
+    while i + 9 < len(data):
+        if data[i] != 0xFF:
+            i += 1
+            continue
+        marker = data[i + 1]
+        if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+            return int.from_bytes(data[i + 7:i + 9], "big"), int.from_bytes(data[i + 5:i + 7], "big")
+        if 0xD8 <= marker <= 0xD9 or marker == 0x01:
+            i += 2
+            continue
+        i += 2 + int.from_bytes(data[i + 2:i + 4], "big")
+    return None
+
+
 def grab_single(site_key: str, key: str, url: str | None) -> bool:
     """mirror the member's official portrait under blogs/<key>/single — the ⚙
     chip's face for members the messages tree can't cover (no subscription,
-    graduated). Same-name dedup like grab-media's download, so a sync only
-    downloads when the portrait actually changed. False = skipped/unchanged."""
+    graduated). False = skipped/unchanged.
+
+    Dedup is by the upstream file name recorded in _source.json — the stored
+    file's name can't serve (saku/hinata portraits get their <w>_<h> prefix
+    rewritten to the SERVED image's real size, which the CDN decides at
+    request time; hinata's 800x1360 request comes back 640x640)."""
     if not url:
         return False
     base = url.split("?")[0].rsplit("/", 1)[-1]
     if not base:
         return False
-    dest = BLOGS / site_key / "blogs" / key / "single" / base
-    if dest.exists():
-        return False
+    dest_dir = BLOGS / site_key / "blogs" / key / "single"
+    marker = dest_dir / "_source.json"
     try:
-        data = fetch(url)
-        dest.parent.mkdir(parents=True, exist_ok=True)
+        if json.loads(marker.read_text()) == base and dest_dir.exists() \
+                and any(f.suffix.lower() in (".jpg", ".jpeg", ".png", ".gif", ".webp")
+                        for f in dest_dir.iterdir()):
+            return False
+    except (OSError, ValueError):
+        pass
+    try:
+        # the sakura/hinata CDNs size their images in the filename (400_320 =
+        # listing thumb) — the same path serves the full-size portrait under
+        # a bigger <w>_<h> (~8x the pixels, what the chips downscale from)
+        fetch_url = url.split("?")[0]
+        if re.fullmatch(r"\d+_\d+_102400\.jpg", base):
+            fetch_url = re.sub(r"/\d+_\d+_102400\.jpg$", "/800_1360_102400.jpg", fetch_url)
+        data = fetch(fetch_url)
+        # name by what actually landed: the image header carries the real
+        # dimensions (the CDN may ignore the requested size entirely)
+        size = _image_size(data)
+        name = base if not size else re.sub(r"^\d+_\d+_", f"{size[0]}_{size[1]}_", base)
+        dest = dest_dir / name
+        dest_dir.mkdir(parents=True, exist_ok=True)
         tmp = dest.with_suffix(dest.suffix + ".tmp")
         tmp.write_bytes(data)
         tmp.replace(dest)
+        atomic_write(marker, json.dumps(base))
+        # the variant filename changes with every size upgrade — drop whatever
+        # an older sync left so the dir holds exactly one portrait (+ marker)
+        for old in dest_dir.iterdir():
+            if old != dest and old.is_file() and not old.name.startswith("_"):
+                old.unlink()
         return True
     except Exception as e:
         print(f"    single: {base}: {e}")
