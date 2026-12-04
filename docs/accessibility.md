@@ -1,0 +1,345 @@
+# Accessibility & usability tracker
+
+Tracked list of concerns found in a code-level review of the viewer
+(`viewer/src`). Not a WCAG conformance claim — a working backlog, ordered by
+impact. Each item records where the problem lives, why it matters, and the
+shape of the fix.
+
+**How to use:** tick an item in the same commit that fixes it (add the short
+commit hash). Keep the wording of unticked items stable so future commits can
+reference the IDs. File references are by component/rule name; exact line
+numbers drift as items land.
+
+**Baseline:** audited against commit `c07f873` (before the first fix).
+**Method:** static review of components, `app.css`, `index.html`,
+`lib/actions.ts` and the blog-HTML pipeline, plus targeted headless-Chrome
+checks against the built bundle. No automated a11y tooling was in the repo
+(see M13).
+
+## Status
+
+| Group | Done | Total |
+|---|---|---|
+| High impact (H) | 1 | 8 |
+| Contrast (C) | 0 | 1 |
+| Medium (M) | 0 | 13 |
+| Low / polish (L) | 0 | 8 |
+
+Partially addressed by the H1 work: **M3** (the view's scroll plane is now
+`role="main"`) and **L2** (the plane has a designed focus ring; other
+controls still rely on UA defaults).
+
+**Next up:** H2 — Lightbox dialog semantics + focus management.
+
+Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
+
+---
+
+## High impact
+
+### [x] H1 — The main scroll area is not keyboard reachable
+- **Where:** `app.css` `.screen` (the scroll plane), `App.svelte` view switch,
+  all screen components.
+- **Problem:** `.phone` is `overflow:hidden`, so the document never scrolls;
+  each view scrolls its own inner `.screen`. Nothing focused it, so after an
+  in-app navigation focus fell back to `<body>` and arrows / PageUp /
+  PageDown / Space scrolled nothing until the user tabbed into a control.
+- **Fixed in `9075353`:** every `.screen` is `role="main" tabindex="0"` and
+  `screenFocus` (`lib/actions.ts`) focuses it on mount with `preventScroll`.
+  Arming happens after App's initial route flush so page loads don't steal
+  focus or paint a ring. `.screen:focus-visible` gets a 2px inset `--ink`
+  outline (3:1 on the desk in every site theme).
+- **Verified:** fresh load → focus `body`; member click / Back → focus on the
+  new screen; plane scrolls while the document does not; thread still opens
+  at its newest message; SearchScreen's autofocused input still wins.
+
+### [ ] H2 — Lightbox has no dialog semantics or focus management
+- **Where:** `components/Lightbox.svelte` (root `.lb` div), `app.css` `.lb`.
+- **Problem:** rendered as a bare `<div>` — no `role="dialog"`, no
+  `aria-modal`, no initial focus, no focus trap, no focus restore on close.
+  Tab walks the thread and tab bar behind the overlay. Closing a deep-linked
+  lightbox leaves focus on `<body>`, so keyboard scrolling stops again.
+- **Fix:** dialog role + label, initial focus (close button), trap, restore
+  to the opener / scroll plane on close. `BlogFilterSheet.svelte` already has
+  the working pattern (`autoFocus` + `trapTab`); extract/share it.
+
+### [ ] H3 — Lightbox navigation is swipe-only on touch; arrows are hijacked
+- **Where:** `app.css` `@media (pointer: coarse)` hides `.lb-nav`/`.lb-glyph`;
+  `lib/actions.ts` `keynav` binds ArrowLeft/Right on `window`.
+- **Problem:** on any coarse pointer the only way to step items is a swipe —
+  no buttons for users who can't perform the gesture. `keynav` also
+  `preventDefault`s arrows globally, so when a video/audio control has focus
+  the carousel and the native control both react.
+- **Fix:** keep visible prev/next buttons on touch (small, edge-safe chips);
+  scope the arrow handler to when the lightbox (not a media control) owns
+  focus; expose zoom as buttons instead of drag/double-tap only.
+
+### [ ] H4 — Voice volume is unreachable without a mouse; mute missing on touch
+- **Where:** `app.css` `.vol-pop` / `.vol-wrap` rules, `VoiceMsg.svelte`.
+- **Problem:** `.vol-pop` is hidden with `visibility:hidden` until
+  `.vol-wrap:hover` — a hidden element is not focusable, so the slider never
+  enters the tab order. On coarse pointers `.vol-wrap` is `display:none`,
+  which also removes the mute button on phones.
+- **Fix:** reveal on `:focus-within` as well as hover; keep a touch-visible
+  control (mute button at minimum, volume accessible another way).
+
+### [ ] H5 — Focusable but invisible blog row checkboxes
+- **Where:** `app.css` `.blog-post-row .row-check`; used by `Blog.svelte`,
+  `BlogMember.svelte`.
+- **Problem:** `opacity:0; pointer-events:none` keeps the checkbox focusable:
+  25 invisible tab stops per page, and the `:focus-visible` ring is painted
+  at opacity 0 too.
+- **Fix:** `visibility:hidden` (or remove from tab order) until selection
+  mode/hover reveals them; keep the visible focus ring once shown.
+
+### [ ] H6 — Blog post images only open the lightbox via pointer
+- **Where:** `components/BlogPost.svelte` image-tap effect (`addEventListener`
+  on `<img>`).
+- **Problem:** images aren't focusable and aren't wrapped in a button/link, so
+  keyboard and screen-reader users cannot open post images at all.
+- **Fix:** wrap rendered post images in a real `<button>`/`<a>` (or add
+  `tabindex=0` + role/button semantics + key handling) and give each an
+  accessible name (title/index).
+
+### [ ] H7 — Search fields navigate the app on focus
+- **Where:** `Home.svelte`, `Blog.svelte`, `BlogMember.svelte` search inputs
+  (`onfocus` switch to the search view).
+- **Problem:** tabbing to the field teleports the user to another screen and
+  unmounts the field under focus — unpredictable Tab order, especially for
+  keyboard/AT users.
+- **Fix:** trigger the transition on click/Enter or a dedicated search button,
+  not on focus; or keep the field mounted and navigate only once a query is
+  submitted.
+
+### [ ] H8 — Search inputs trigger iOS page zoom on focus
+- **Where:** `app.css` `.searchbar input` (14.5px).
+- **Problem:** iOS Safari zooms the page when focusing an input below 16px.
+  The login and filter-sheet inputs are deliberately 16px for this reason.
+- **Fix:** 16px minimum for the search inputs (or a media-query bump).
+
+---
+
+## Contrast
+
+### [ ] C1 — Sakurazaka/hinata accent + chrome tokens fail AA in the light theme
+- **Where:** `app.css` tokens (`--accent`, `--section`, `--tab-ink`,
+  `--pill-ink`) and the places that use them as text (`.cell .nm`,
+  `.blog-card .nm`, `.bp-title`, `.tabs button.on`, `.tabs-row button.on`,
+  unread badges, `rd-chip`), plus white on the header gradients.
+- **Measurements (computed from the baseline tokens):**
+
+  | Usage | Ratio | Needs |
+  |---|---|---|
+  | `--section`/`--accent` text on white — sakurazaka `#de8fa9` | 2.44 | 4.5 |
+  | same — hinatazaka `#5bb2e5` | 2.35 | 4.5 |
+  | inactive tab bar `--tab-ink #b4b4b9` on `--bar` | 1.95 | 4.5 |
+  | inactive tab bar, dark theme | 3.70 | 4.5 |
+  | inactive site pill `#7c7c82` on `#f1f1f4` | 3.68 | 4.5 |
+  | white on sakura header gradient (`#e8aabc` → `#d37c95`) | 1.93–2.96 | 3.0 (large) |
+  | white on hinata header gradient (`#7cc2ee` → `#45a0d8`) | 1.94–2.89 | 3.0 (large) |
+  | white on unread badge / `rd-chip` (`--accent`) | 2.35–2.44 | 4.5 |
+  | nogizaka accent `#9c2fb5` on white | 6.02 | 4.5 ✓ |
+
+  Dark theme passes; this is a light-theme problem.
+- **Fix:** split "accent fill" from "accent ink" (darker text variants for
+  the light theme), retune `--tab-ink`/`--pill-ink`, and either darken the
+  header gradients or give header text/icon a scrim/ink treatment.
+
+---
+
+## Medium
+
+### [ ] M1 — No state semantics; active tab bar state is colour-only
+- **Where:** `TabBar.svelte`, `Home.svelte` + `Blog.svelte` site pills,
+  `Gallery.svelte` `.tabs-row`, `BlogFilterSheet.svelte` bulk toggles.
+  Only `BlogPager.svelte` uses `aria-current`.
+- **Problem:** active/locked/selected state is a CSS class; AT can't tell what
+  is current. The bottom tab bar marks the active tab with colour alone
+  (`.tabs-row` at least draws an underline).
+- **Fix:** `aria-current="page"` on tab-like nav, `aria-pressed` on toggles,
+  `role="tab"`/`aria-selected` if adopting a tab pattern, plus a non-colour
+  marker on the tab bar.
+
+### [ ] M2 — Locked tabs are unexplained and unreachable
+- **Where:** `TabBar.svelte` + `app.css` `.tabs button.locked`.
+- **Problem:** `disabled` plus `pointer-events:none`: the `title` explanation
+  can't be hovered and disabled buttons are skipped by keyboard/AT. "News" is
+  permanently dead; "Info" only explains "login to view the talk archive"
+  via title.
+- **Fix:** keep the tab focusable with `aria-disabled`, announce the reason
+  (visible or `aria-describedby`), and drop the permanently dead entry or
+  replace it with something real.
+
+### [~] M3 — No skip link; landmark and heading semantics are thin
+- **Where:** `App.svelte` + all screens. **Partially fixed by H1:** each view's
+  scroll plane is now `role="main"`.
+- **Open:** no skip-to-content link; `<nav class="tabs">` is unlabeled;
+  deep screens use `<span class="title-left">` instead of `<h1>` (Thread,
+  Gallery, Search), so heading navigation is broken there.
+- **Fix:** skip link, `aria-label` on the tab bar nav, real `h1` per screen
+  (or a consistent heading structure), verify heading order.
+
+### [ ] M4 — Vague or duplicated accessible names
+- **Where:** `Gallery.svelte` tiles ("開く / open", "play voice message"),
+  `Message.svelte` ("open photo", "play video"), blog card images
+  (`alt={b.name}` duplicates the adjacent visible name), `Lightbox.svelte`
+  (all media `alt=""`).
+- **Problem:** gallery tiles are indistinguishable by name; duplicate alt
+  text repeats the name; media content has no textual fallback.
+- **Fix:** include type/date/member in tile names, make card avatars `alt=""`
+  (adjacent text names them), and give lightbox media at least a type/caption
+  fallback.
+
+### [ ] M5 — `aria-label` on role-less elements is ignored
+- **Where:** `<span class="rd-dot" aria-label="unread">` in `Blog.svelte`,
+  `BlogMember.svelte`, `SearchScreen.svelte`; `<div class="chart"
+  aria-label="posts per year">` in `InfoSheet.svelte`.
+- **Problem:** a generic element has no role for the label to name; AT drops
+  it. There is no `.sr-only`/visually-hidden utility in the app yet.
+- **Fix:** add a visually-hidden utility, use real text for read/unread
+  state, and give the chart a role (img/group) with a text summary.
+
+### [ ] M6 — Non-keyboard interactive elements in the info sheet
+- **Where:** `InfoSheet.svelte` — chart-filter `<tr onclick>`, and the
+  filter-sheet bulk toggles (`aria-label="Hide graduated members"` vs visible
+  "Hide graduates", no `aria-pressed`).
+- **Problem:** the chart site filter is click-only; the bulk toggles expose
+  no pressed state, and the accessible name doesn't contain the visible label
+  (voice control mismatch).
+- **Fix:** make the filter rows real buttons (or add keyboard handling and
+  roles); `aria-pressed`; align accessible and visible labels.
+
+### [ ] M7 — Sort/menu popovers use `role="menu"` without menu behaviour
+- **Where:** `Blog.svelte`, `BlogMember.svelte` sort menus; `Message.svelte`
+  kebab menu.
+- **Problem:** `role="menu"`/`menuitem` promises arrow-key navigation, a
+  roving tabindex, and focus placement — none exist. The sort triggers also
+  lack `aria-haspopup`/`aria-expanded` (the kebab sets `aria-expanded`).
+- **Fix:** either implement the menu keyboard pattern (focus first item, arrows,
+  Esc returns focus) or drop the menu roles and treat them as plain button
+  groups.
+
+### [ ] M8 — Dialog behaviour is inconsistent; login has no exit path
+- **Where:** `InfoSheet.svelte`, `Login.svelte`, `BlogFilterSheet.svelte`.
+- **Problem:** `InfoSheet` and `Login` declare `aria-modal="true"` but don't
+  trap focus (`BlogFilterSheet` does). `Login` deliberately leaves the tab bar
+  clickable behind the modal — contradictory. The login password field is
+  labelled by placeholder only, the error is a plain `<p>` (not announced),
+  there is no visible dismiss control, and there is no logout anywhere.
+- **Fix:** one shared dialog primitive (focus in, trap, restore, inert
+  background), `role="alert"`/`aria-describedby` for the error, a visible
+  close, and a logout action.
+
+### [ ] M9 — Status changes are silent
+- **Where:** loading notes (`読み込み中…`), "copied!", search result counts,
+  "Mark all read" progress, SPA view changes.
+- **Problem:** only the filter sheet uses `aria-live`; `document.title`
+  updates don't announce a view change.
+- **Fix:** `role="status"`/`aria-live` for async results, `aria-busy` where
+  useful, and a route-change announcement (or focus already lands on the
+  screen now — verify with a screen reader).
+
+### [ ] M10 — Language tagging doesn't match the UI
+- **Where:** `index.html` (`lang="ja"`), mixed English chrome.
+- **Problem:** most navigation/chrome strings are English ("Talk", "Online",
+  "Mark all read", "copy link", "Showing 1-25 of 812"), so AT pronounces them
+  with a Japanese voice.
+- **Fix:** `lang="en"` on English-only regions (or make the document `en` and
+  tag Japanese content), consistently across screens.
+
+### [ ] M11 — No reduced-motion or colour-scheme preferences
+- **Where:** `app.css`, `lib/store.svelte.ts` theme load.
+- **Problem:** no `prefers-reduced-motion` (slide/fade transitions,
+  spring/flick carousel, `scrollTo({behavior:'smooth'})`); the theme defaults
+  to light regardless of the OS setting.
+- **Fix:** motion media query that collapses transitions and smooth scroll;
+  use `prefers-color-scheme` for the first-run default.
+
+### [ ] M12 — Custom scrollbar replaces the native one and is pointer-only
+- **Where:** `Scrollbar.svelte`, `app.css` `.screen` (`scrollbar-width:none`,
+  `::-webkit-scrollbar`).
+- **Problem:** the rail is decorative (`aria-hidden`, correct) but only shows
+  on hover/scroll and only drags; users lose a persistent position cue and
+  can't click a track; the touch affordance is a 5px thumb.
+- **Fix:** consider keeping a thin native scrollbar on hover-capable devices,
+  or make the custom rail discoverable (visible while scrolling, track click,
+  larger thumb) — and document the trade-off.
+
+### [ ] M13 — No automated accessibility checks in CI
+- **Where:** `viewer/package.json` scripts, test setup.
+- **Problem:** `svelte-check` catches some template warnings, but nothing
+  runs axe/Lighthouse and there are no component-level a11y tests.
+- **Fix:** add axe-core (e.g. in a smoke test against the built bundle) and/or
+  Lighthouse CI, plus keep `npm run check` warning-free (it is today).
+
+---
+
+## Low / polish
+
+### [ ] L1 — Small pointer targets
+- **Where:** `app.css` — kebab ≈27×19px (`.msg .kebab`), `.vol-toggle` 26px,
+  header `.ic` 34px, volume slider track 4px, gallery filter buttons.
+- **Note:** all are ≥24px (WCAG 2.5.8 AA) except the kebab height; none reach
+  the 44px comfort target.
+- **Fix:** enlarge the kebab to ≥24px tall; consider 44px for primary header
+  actions on touch.
+
+### [~] L2 — Focus styling relies on UA defaults
+- **Where:** `app.css` — only `.row-check:focus-visible` and (new)
+  `.screen:focus-visible` are designed; everything else gets the browser ring,
+  which is low-contrast over the gradient headers and the lightbox.
+- **Fix:** one global `:focus-visible` token (color, width, offset) applied to
+  buttons/links/inputs, with an overlay-appropriate variant.
+
+### [ ] L3 — Information carried only by `title`
+- **Where:** locked tabs, unread badge counts, `rd-progress`, "no graduated
+  members here", volume/play titles.
+- **Problem:** tooltips don't exist on touch and are inconsistently announced.
+- **Fix:** visible text where it matters, otherwise `aria-label` /
+  `aria-describedby` with visually-hidden text.
+
+### [ ] L4 — Blocking `confirm()` for "Mark all read"
+- **Where:** `BlogMember.svelte` (`confirm(...)`); the feed's mark-all has no
+  confirmation.
+- **Fix:** an in-app confirmation (sheet/dialog) or undo, consistent with the
+  rest of the UI.
+
+### [ ] L5 — Debug overlay ships in production
+- **Where:** `Blog.svelte`, `BlogMember.svelte` (`?flingtrace` trace box).
+- **Fix:** gate on `import.meta.env.DEV` (or remove before release).
+
+### [ ] L6 — Raw upstream blog HTML, unnormalised links, autoplaying audio
+- **Where:** `BlogPost.svelte` (`{@html normalizeBlogContent(...)}`),
+  `blog-html.ts`, `Message.svelte`/`Lightbox.svelte` media `autoplay`.
+- **Problem:** archived third-party HTML is injected unsanitised (security /
+  embedded-markup vector); upstream `<a>`s keep their own target/rel; and
+  opening a video/voice item starts audio immediately (WCAG 1.4.2).
+- **Fix:** sanitise/allowlist on render, normalise external links
+  (`target`/`rel`), and don't autoplay with sound (muted until a gesture, or
+  explicit play).
+
+### [ ] L7 — No `<noscript>`
+- **Where:** `viewer/index.html`.
+- **Fix:** a short fallback explaining the viewer needs JavaScript.
+
+### [ ] L8 — Lightbox caption is another non-focusable scroll container
+- **Where:** `app.css` `.lb-cap` (`max-height:32dvh; overflow-y:auto`).
+- **Fix:** same treatment as H1 (`tabindex="0"` + focus ring) when long
+  captions overflow.
+
+---
+
+## Known good — don't regress
+
+- List rows and back targets are real `<a href>` / button elements, so
+  ctrl/middle-click and context menus work.
+- `BlogFilterSheet` is the reference dialog: `aria-modal`, initial focus, Tab
+  trap, `aria-live` counts, `aria-checked` tri-state chips.
+- `BlogPager` exposes `aria-current="page"` and disabled bounds.
+- Decorative visuals are hidden correctly: `.sb` scrollbar,
+  `.bp-progress`, play/mute glyphs, `::before` accents.
+- Every overlay has an Esc path (`keynav`), and the lightbox/pager/headers
+  ship bilingual labels for icon-only controls.
+- `svelte-check` is a zero-warning gate today; keep it there when adding
+  deliberate `tabindex`/click scaffolding (use `svelte-ignore` with a reason
+  in the surrounding comment).
