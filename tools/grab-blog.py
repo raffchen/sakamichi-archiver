@@ -357,7 +357,7 @@ def _image_size(data: bytes) -> tuple[int, int] | None:
     return None
 
 
-def grab_single(site_key: str, key: str, url: str | None) -> bool:
+def grab_single(site_key: str, key: str, url: str | None, name: str | None = None) -> bool:
     """mirror the member's official portrait under blogs/<key>/single — the ⚙
     chip's face for members the messages tree can't cover (no subscription,
     graduated). False = skipped/unchanged.
@@ -368,7 +368,9 @@ def grab_single(site_key: str, key: str, url: str | None) -> bool:
     request time; hinata's 800x1360 request comes back 640x640)."""
     if not url:
         return False
-    base = url.split("?")[0].rsplit("/", 1)[-1]
+    # third-party URLs don't end in a usable file name (fandom's .../revision/
+    # latest) — the caller names the file from the source page's image field
+    base = name or url.split("?")[0].rsplit("/", 1)[-1]
     if not base:
         return False
     dest_dir = BLOGS / site_key / "blogs" / key / "single"
@@ -409,6 +411,72 @@ def grab_single(site_key: str, key: str, url: str | None) -> bool:
         return False
 
 
+WIKI_API = "https://akb48.fandom.com/api.php"
+# the fan wiki covers every sakamichi group; keyed per site for future gaps
+WIKI_PAGES = {"sakurazaka46": "Sakurazaka46 Members"}
+
+
+def wiki_member_index(site_key: str) -> dict[str, dict]:
+    """romaji wiki page title -> {jp, img} for every member the fan wiki's
+    roster page lists (graduated included). One crawl, cached to
+    logs/wiki-members-<site>.json — a steady-state sync never touches the
+    wiki again unless the cache is deleted."""
+    cache = LOGS / f"wiki-members-{site_key}.json"
+    if cache.exists():
+        try:
+            return json.loads(cache.read_text())
+        except ValueError:
+            pass
+    page = WIKI_PAGES.get(site_key)
+    if not page:
+        return {}
+    try:
+        wikitext = fetch_json(f"{WIKI_API}?action=parse&page={urllib.parse.quote(page)}"
+                              "&format=json&prop=wikitext")["parse"]["wikitext"]["*"]
+    except Exception as e:
+        print(f"  [wiki] roster page unavailable: {e}")
+        return {}
+    # the roster lines ("Members (n): ...", "Now Graduated ...", "Still part
+    # of ...") name only members — other wiki links live elsewhere
+    titles: list[str] = []
+    for line in wikitext.split("\n"):
+        if not re.search(r"Members? \(\d+\):|Now Graduated|Still part of", line):
+            continue
+        for m in re.finditer(r"\[\[([^\]|#]+)(?:\|[^\]]*)?\]\]", line):
+            t = m.group(1).strip()
+            if t and t not in titles and not re.fullmatch(r"Sakurazaka46|Keyakizaka46|Sakamichi Kenshusei", t):
+                titles.append(t)
+    # batch the member pages: the infobox jpname maps romaji back to the
+    # kanji name the blog roster uses
+    out: dict[str, dict] = {}
+    for i in range(0, len(titles), 10):
+        batch = titles[i:i + 10]
+        try:
+            j = fetch_json(f"{WIKI_API}?action=query&format=json&formatversion=2&prop=revisions"
+                           f"&rvprop=content&rvslots=main&titles={urllib.parse.quote('|'.join(batch))}")
+        except Exception as e:
+            print(f"  [wiki] batch unavailable: {e}")
+            continue
+        for page_j in j.get("query", {}).get("pages", []):
+            title = page_j.get("title", "")
+            content = ""
+            for rev in page_j.get("revisions", []):
+                slots = rev.get("slots", {})
+                main = slots.get("main", {})
+                content = main.get("content", main.get("*", ""))
+            m = re.search(r"\|\s*jpname\s*=\s*([^\n]+)", content)
+            if not m:
+                continue
+            jp = re.sub(r"\{\{kana\|([^|}]+)\|[^}]*\}\}", r"\1", m.group(1)).strip()
+            img_m = re.search(r"\|\s*image\s*=\s*([^\n|]+)", content)
+            out[title] = {"jp": jp, "img": img_m.group(1).strip().replace(" ", "_") if img_m else ""}
+        time.sleep(SLEEP)
+    if out:
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps(out, ensure_ascii=False, indent=1))
+    return out
+
+
 def sync_singles(site_key: str, members: dict[str, dict]) -> int:
     """portrait pass over the whole member list — skipped members included,
     their future chips still want a face. Runs on every blog sync; the dedup
@@ -419,6 +487,28 @@ def sync_singles(site_key: str, members: dict[str, dict]) -> int:
         if grab_single(site_key, key, info.get("img")):
             got += 1
             time.sleep(SLEEP)
+    # official sources don't cover everyone (sakurazaka's artist page drops
+    # graduated members; 増本 綺良 isn't on it at all) — the fan wiki fills
+    # the gaps, matched back to the roster through the infobox's jpname
+    missing = [i for i in members.values() if not i.get("img")]
+    if missing:
+        wiki = wiki_member_index(site_key)
+        by_jp = {norm_name(v["jp"]): romaji for romaji, v in wiki.items() if v.get("jp")}
+        for info in missing:
+            romaji = by_jp.get(norm_name(info["display"]))
+            if not romaji:
+                continue
+            try:
+                j = fetch_json(f"{WIKI_API}?action=query&format=json&formatversion=2"
+                               f"&prop=pageimages&piprop=original&titles={urllib.parse.quote(romaji)}")
+                src = j.get("query", {}).get("pages", [{}])[0].get("original", {}).get("source")
+            except Exception as e:
+                print(f"    wiki: {romaji}: {e}")
+                src = None
+            if src and grab_single(site_key, info["display"].replace(" ", "_"), src,
+                                   name=wiki[romaji].get("img") or None):
+                got += 1
+                time.sleep(SLEEP)
     return got
 
 
