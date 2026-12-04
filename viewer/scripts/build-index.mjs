@@ -193,7 +193,7 @@ async function pool(items, workers, fn) {
   await Promise.all(Array.from({ length: workers }, run))
 }
 
-function ffmpegTo(out, input, video, square) {
+function ffmpegTo(out, input, video, square, top) {
   const args = ['-hide_banner', '-loglevel', 'error', '-y']
   if (video) args.push('-i', input, '-frames:v', '1')
   else args.push('-i', input)
@@ -203,7 +203,11 @@ function ffmpegTo(out, input, video, square) {
   args.push(
     '-vf',
     square
-      ? `scale=${THUMB_W}:${THUMB_W}:force_original_aspect_ratio=increase,crop=${THUMB_W}:${THUMB_W}`
+      ? top
+        /* portraits: faces sit in the top ~40% — bias the square crop to
+           the top edge instead of the default center */
+        ? `scale=${THUMB_W}:${THUMB_W}:force_original_aspect_ratio=increase,crop=${THUMB_W}:${THUMB_W}:0:0`
+        : `scale=${THUMB_W}:${THUMB_W}:force_original_aspect_ratio=increase,crop=${THUMB_W}:${THUMB_W}`
       : `scale=${THUMB_W}:-2`,
     '-q:v',
     '3',
@@ -620,6 +624,7 @@ for (const { root: blogsRoot, siteHint } of legacyBlogRoots) {
         input: path.join(blogsRoot, key, 'single', single),
         video: false,
         square: true,
+        top: true,
       })
     }
   }
@@ -647,7 +652,7 @@ for (const b of blogMembers) {
     const out = path.join(BLOG_THUMBS, b.key, '_talk.jpg')
     if (fs.existsSync(input) && !fs.existsSync(out)) {
       fs.mkdirSync(path.join(BLOG_THUMBS, b.key), { recursive: true })
-      thumbJobs.push({ out, input, video: false, square: true })
+      thumbJobs.push({ out, input, video: false, square: true, top: true })
     }
     if (fs.existsSync(out) || fs.existsSync(input)) b.home = `/thumbs/blog/${enc(b.key)}/_talk.jpg`
     else b.home = talk
@@ -692,7 +697,7 @@ if (makeThumbs && thumbJobs.length) {
     const todo = forceThumbs ? thumbJobs : thumbJobs.filter((j) => !fs.existsSync(j.out))
     fs.mkdirSync(THUMBS, { recursive: true })
     const t0 = Date.now()
-    await pool(todo, 4, async (j) => ffmpegTo(j.out, j.input, j.video, j.square))
+    await pool(todo, 4, async (j) => ffmpegTo(j.out, j.input, j.video, j.square, j.top))
     thumbNote = `${todo.length} new / ${thumbJobs.length} total (${((Date.now() - t0) / 1000).toFixed(1)}s)`
   }
 }
