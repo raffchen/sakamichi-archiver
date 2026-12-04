@@ -690,6 +690,7 @@ for (const b of blogMembers) {
     b.home = talk
       ?? (dirKey ? blogFaces.get(`${b.site}/${normKey(dirKey)}`) : null)
       ?? blogFaces.get(`${b.site}/${normKey(b.name)}`)
+      ?? blogFaces.get(`${b.site}/${normKey(b.key)}`)
       ?? b.thumb
   }
 }

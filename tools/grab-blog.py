@@ -137,7 +137,9 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) sakamichi-archive
 
 
 def fetch(url: str, headers: dict | None = None, timeout: int = 30) -> bytes:
-    req = urllib.request.Request(url, headers=headers or UA)
+    # callers pass per-request extras (Accept overrides) — the UA always rides
+    # along; replacing it entirely gets 403'd by the official sites
+    req = urllib.request.Request(url, headers={**UA, **(headers or {})})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read()
 
@@ -244,6 +246,12 @@ def load_members(site_key: str, site: dict, gens: dict) -> dict[str, dict]:
         # sites; hinatazaka's member source IS the official JSONP (image_src)
         img = (official.get(uuid) or {}).get("img") or saku_imgs.get(uuid) \
             or (m.get("image_src") if site_key == "hinatazaka46" else None)
+        if not img and site_key == "nogizaka46":
+            # relay/ops accounts (期生リレー, 運営スタッフ, 研究生) have no
+            # portrait anywhere — the official blog list shows them this
+            # placeholder icon, so the chips match the official site instead
+            # of inheriting the newest post's thumbnail
+            img = "https://www.nogizaka46.com/files/46/assets/img/blog/none.png"
         if site_key == "hinatazaka46" and uuid == "00":
             # the JSONP's image_src for the group account is a 400x320 logo;
             # the mascot's real square portrait lives on the same CDN under
@@ -569,14 +577,21 @@ def sync_singles(site_key: str, members: dict[str, dict]) -> int:
                 name = json.loads(state_file.read_text()).get("member")
             except (OSError, ValueError):
                 continue
-            if name and norm_name(name) not in roster_norms and name.replace(" ", "_") not in extra:
-                extra[name.replace(" ", "_")] = {"display": name, "img": None}
+            if name and norm_name(name) not in roster_norms and d.name not in extra:
+                # nogi's relay/ops accounts carry no portrait — the official
+                # blog list shows them the none.png placeholder icon; use it
+                # so their chips match the official site instead of
+                # inheriting the newest post's thumbnail
+                extra[d.name] = {"display": name, "key": d.name, "img": (
+                    "https://www.nogizaka46.com/files/46/assets/img/blog/none.png"
+                    if site_key == "nogizaka46" else None)}
         if extra:
             print(f"  [singles] +{len(extra)} archived member(s) not in the roster")
     members = {**members, **extra}
     got = 0
     for info in members.values():
-        key = info["display"].replace(" ", "_")
+        # extras carry their blog dir's key (roster members key off display)
+        key = info.get("key") or info["display"].replace(" ", "_")
         if grab_single(site_key, key, info.get("img")):
             got += 1
             time.sleep(SLEEP)
@@ -621,7 +636,7 @@ def sync_singles(site_key: str, members: dict[str, dict]) -> int:
         # gallery's last group profile when the two differ (the _source marker
         # holds the infobox file name exactly when the wiki sourced it)
         for info in members.values():
-            key = info["display"].replace(" ", "_")
+            key = info.get("key") or info["display"].replace(" ", "_")
             romaji = by_jp.get(norm_name(info["display"]))
             wiki_e = wiki.get(romaji) if romaji else None
             if not wiki_e or not wiki_e.get("group_img"):
