@@ -215,25 +215,28 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
     worst light surface, the bubble), hinata `#0f6ea6` (4.97), nogizaka
     unchanged `#9c2fb5`. The dark theme keeps the bright accents; nogizaka's
     dark ink is a lighter orchid `#c77de0` (6.21:1).
-  - `--on-accent` is the foreground for accent/badge FILLS: `#1c1c1e` on the
-    two pastel sites, white on nogizaka (6.1–7.3:1 on the fills). Applied to
-    count/site badges, the active site pill, jump-to-newest, `% read` chips,
-    the current pager number, primary selection/filter buttons, the voice
-    play icon, the selected-row check and the search `SIM` chip.
+  - `--on-accent` is the foreground for the non-count accent/badge FILLS:
+    `#1c1c1e` on the two pastel sites, white on nogizaka (6.1–7.3:1 on the
+    fills). Applied to jump-to-newest, `% read` chips, the current pager
+    number, primary selection/filter buttons, the voice play icon, the
+    selected-row check and the search `SIM` chip. **Count numerals** (site
+    selector, home avatar and blog-card unread counts) and the selected site
+    pill's label keep the official white by request.
   - Inactive chrome: `--tab-ink` `#6d6d73` light / `#8e8e96` dark,
     `--pill-ink` `#6b6b71` (4.7–5.0:1).
 - **Still open (deliberate, brand fidelity):** white title/icons on the
   sakura/hinata header gradients (1.9–3.0:1), white text on the login gate's
-  official solid (2.44:1), and the selected site pill's white label (2.44:1 —
-  the selector is part of the site chrome, like the header; the inactive
-  labels keep the darker AA ink). Dark-ink variants were mocked and rejected
-  in favour of the official app look; closing the header/login/pill needs
-  dark ink or a scrim. Nogizaka's header/badge already pass.
+  official solid (2.44:1), the selected site pill's white label (2.44:1) and
+  the white count numerals on the pale badges (2.3–2.6:1). Dark variants were
+  mocked and rejected in favour of the official app look; closing these needs
+  dark ink or a scrim. The inactive site labels keep the darker AA ink.
+  Nogizaka's header/badge already pass.
 - **Verified:** computed colours from the built bundle for all three sites in
   both themes — accent text 4.69–6.02 on white/card/bubble surfaces; dark ink
-  on the pastel fills 6.1–7.3; inactive tabs 4.84/4.98; inactive site pills
-  4.70 (the selected pill's white label is an exception, above); the official
-  fill tokens unchanged. Screenshots in both themes.
+  non-count foregrounds on the pastel fills 6.1–7.3; inactive tabs 4.84/4.98;
+  inactive site pills 4.70 (the selected label and count numerals are the
+  white exceptions above); the official fill tokens unchanged. Screenshots in
+  both themes.
 
 ---
 
@@ -454,6 +457,9 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 - The site accent FILLS are the official app colours — don't darken
   `--site-*`/`--accent`/`--badge` for contrast. Darken text via
   `--accent-ink` and switch foregrounds via `--on-accent` (C1).
+- Count numerals and the selected site pill's label are deliberately white
+  on the official fills (brand exception); don't "fix" them to dark without
+  asking — non-count foregrounds use `--on-accent`.
 - `BlogPager` exposes `aria-current="page"` and disabled bounds.
 - Decorative visuals are hidden correctly: `.sb` scrollbar,
   `.bp-progress`, play/mute glyphs, `::before` accents.

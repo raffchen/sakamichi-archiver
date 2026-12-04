@@ -339,7 +339,7 @@ img {
   height: 17px;
   border-radius: 9px;
   background: var(--badge);
-  color: var(--on-accent);
+  color: #fff;
   font-size: 11px;
   font-weight: 700;
   display: grid;
@@ -382,15 +382,12 @@ img {
 }
 .site-badge.badge-nogizaka46 {
   background: var(--badge-nogizaka46);
-  color: #fff;
 }
 .site-badge.badge-sakurazaka46 {
   background: var(--badge-sakurazaka46);
-  color: #1c1c1e;
 }
 .site-badge.badge-hinatazaka46 {
   background: var(--badge-hinatazaka46);
-  color: #1c1c1e;
 }
 
 /* ---------- scroll area ----------
@@ -538,7 +535,7 @@ img {
   height: 22px;
   border-radius: 11px;
   background: var(--badge);
-  color: var(--on-accent);
+  color: #fff;
   font-size: 12px;
   font-weight: 700;
   display: grid;
@@ -2630,7 +2627,10 @@ a.row-text,
   padding: 2px 6px;
   border-radius: 999px;
   background: var(--accent);
-  color: var(--on-accent);
+  /* count numerals stay the official white on the accent fill (brand
+     surface exception, like the header) — non-count foregrounds use
+     --on-accent */
+  color: #fff;
   font-size: 10.5px;
   font-weight: 700;
   text-align: center;
