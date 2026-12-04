@@ -39,7 +39,10 @@
     mtype?: string | null
     site?: string | null
     avatar?: string | null
-    snippet: string
+    /* A2: structured snippet — {s, hit} parts rendered as text + <mark>
+       below; the server sends no HTML, so indexed text can't inject markup.
+       Same shape localParts produces for the client-side scan. */
+    parts: { s: string; hit?: boolean }[]
     score?: number   // omitted on reranked EN results — logits have no honest % form
   }
   type SearchReply = { available: boolean; exact: Hit[]; related: Hit[]; took_ms: number }
@@ -304,8 +307,8 @@
       {#if h.type === 'blog' && h.title}
         <span class="t" lang="ja">{h.title}</span>
       {/if}
-      <span class="t" lang="ja"><!-- safe: server-controlled snippet over stripped plain text -->
-        {@html h.snippet}
+      <span class="t" lang="ja">
+        {#each h.parts as p}{#if p.hit}<mark>{p.s}</mark>{:else}{p.s}{/if}{/each}
       </span>
       {#if related && h.score != null}
         <span class="sim">{Math.round(Math.max(0, Math.min(1, h.score)) * 100)}%</span>

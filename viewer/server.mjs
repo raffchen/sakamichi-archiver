@@ -711,6 +711,36 @@ const readIndexJson = () => {
   }
 }
 
+/* A2: search snippets are transported as structured {s, hit} parts, not
+   pre-built HTML — the client renders the <mark> itself, so indexed text
+   (blog bodies carry entity-decoded <...>, titles/messages are verbatim)
+   can never inject markup. windowParts builds a ±context window around the
+   first (case-insensitive) needle occurrence; markParts parses SQLite
+   snippet() output (<mark> tags) — a literal '<mark>' in the source text
+   reads as a marker, which costs at most a spurious highlight. */
+const windowParts = (window, needle, lead, tail) => {
+  const parts = []
+  const li = window.toLowerCase().indexOf(needle.toLowerCase())
+  if (li < 0) return [{ s: window }]
+  if (li > 0) parts.push({ s: window.slice(0, li) })
+  parts.push({ s: window.slice(li, li + needle.length), hit: true })
+  if (li + needle.length < window.length) parts.push({ s: window.slice(li + needle.length) })
+  if (lead) parts.unshift({ s: '…' })
+  if (tail) parts.push({ s: '…' })
+  return parts
+}
+
+const markParts = (marked) => {
+  const parts = []
+  let hit = false
+  for (const seg of marked.split(/(<\/\/mark>)/)) {
+    if (seg === '<mark>') hit = true
+    else if (seg === '</mark>') hit = false
+    else if (seg) parts.push(hit ? { s: seg, hit: true } : { s: seg })
+  }
+  return parts
+}
+
 function sendJson(res, status, body, cache = 'no-store') {
   res.writeHead(status, {
     'Content-Type': 'application/json',
@@ -1030,7 +1060,13 @@ const app = http.createServer(async (req, res) => {
       /* When the best match lives in the reading column (kana query vs kanji
          text), snippet(-1) happily shows the kana reading dump — replace it
          with a plain window over the real text so cards never show readings. */
-      const realSnippet = (snip, baseText) => {
+      /* A2: snippets leave the server as structured {s, hit} parts, never
+         pre-built HTML — the client renders <mark> itself (SearchScreen), so
+         no text segment can inject markup. Matters because blog bodies carry
+         entity-decoded <...> after stripHtml, and titles/messages are stored
+         verbatim. The FTS snippet() column (which emits <mark> tags) is used
+         only as a probe for the matched word. */
+      const realParts = (snip, baseText) => {
         const m = /<mark>([\s\S]*?)<\/mark>/.exec(snip)
         /* reading-column match (or no mark at all): find the kanji surface
            word whose kuromoji reading contains the query and mark IT
@@ -1043,26 +1079,23 @@ const app = http.createServer(async (req, res) => {
                 const surface = tok.surface_form
                 const i = baseText.indexOf(surface)
                 const start = Math.max(0, i - 30)
-                return (
-                  (start > 0 ? '…' : '') +
-                  baseText.slice(start, i + Math.max(surface.length, 60)).replace(surface, () => `<mark>${surface}</mark>`) +
-                  (i + Math.max(surface.length, 60) < baseText.length ? '…' : '')
-                )
+                const end = i + Math.max(surface.length, 60)
+                return windowParts(baseText.slice(start, end), surface, start > 0, end < baseText.length)
               }
             }
           }
-          if (!m) return snip
+          if (!m) return markParts(snip)
         }
         const hit = m[1]
         const needle = [raw, normalized].find((n) => baseText.toLowerCase().includes(n.toLowerCase())) ?? null
-        if (!needle) return baseText.slice(0, 100) + (baseText.length > 100 ? '…' : '')
+        if (!needle) {
+          const w = baseText.slice(0, 100)
+          return [{ s: w + (baseText.length > 100 ? '…' : '') }]
+        }
         const i = baseText.toLowerCase().indexOf(needle.toLowerCase())
         const start = Math.max(0, i - 30)
-        return (
-          (start > 0 ? '…' : '') +
-          baseText.slice(start, i + Math.max(needle.length, 60)).replace(needle, () => `<mark>${needle}</mark>`) +
-          (i + Math.max(needle.length, 60) < baseText.length ? '…' : '')
-        )
+        const end = i + Math.max(needle.length, 60)
+        return windowParts(baseText.slice(start, end), needle, start > 0, end < baseText.length)
       }
       if (cps.length >= 3) {
         // trigram phrase == exact substring; quotes doubled for FTS safety.
@@ -1074,7 +1107,7 @@ const app = http.createServer(async (req, res) => {
           .prepare(
             `SELECT p.member_key AS "key", p.site, p.post_id AS id, p.title, p.member_name AS member,
                     p.at, p.body, bm25(posts_fts, 10.0, 10.0, 1.0) AS score,
-                    snippet(posts_fts, -1, '<mark>', '</mark>', '…', 16) AS snippet
+                    snippet(posts_fts, -1, '<mark>', '</mark>', '…', 16) AS fts_snip
              FROM posts_fts JOIN posts p ON p.rowid = posts_fts.rowid
              WHERE posts_fts MATCH ?${memberWhere} ORDER BY score LIMIT ?`,
           )
@@ -1083,9 +1116,8 @@ const app = http.createServer(async (req, res) => {
             ...(memberKey ? [memberKey] : []),
             limit,
           )
-          for (const r of posts) {
-            r.snippet = realSnippet(r.snippet, `${r.title ?? ''} ${r.body ?? ''}`)
-            results.push({ type: 'blog', ...r })
+          for (const { fts_snip, ...row } of posts) {
+            results.push({ type: 'blog', ...row, parts: realParts(fts_snip, `${row.title ?? ''} ${row.body ?? ''}`) })
           }
         }
         if (scope !== 'blog') {
@@ -1120,7 +1152,7 @@ const app = http.createServer(async (req, res) => {
               site: mem?.site ?? null,
               avatar: mem?.avatar ?? null,
               score: r.score,
-              snippet: realSnippet(r.snippet, text),
+              parts: realParts(r.snippet, text),
             })
           }
         }
@@ -1139,15 +1171,14 @@ const app = http.createServer(async (req, res) => {
             const hay = r.title.includes(raw) ? r.title : r.body
             const i = hay.indexOf(raw)
             const start = Math.max(0, i - 30)
+            const end = i + raw.length + 60
             results.push({
               type: 'blog',
               ...r,
               score: 0,
-              snippet: i < 0
-                ? (r.reading ?? '').slice(0, 60)
-                : (start > 0 ? '…' : '') +
-                  hay.slice(start, i + raw.length + 60).replace(raw, () => `<mark>${raw}</mark>`) +
-                  (i + raw.length + 60 < hay.length ? '…' : ''),
+              parts: i < 0
+                ? [{ s: (r.reading ?? '').slice(0, 60) }]
+                : windowParts(hay.slice(start, end), raw, start > 0, end < hay.length),
             })
           }
         }
@@ -1176,11 +1207,9 @@ const app = http.createServer(async (req, res) => {
               site: mem?.site ?? null,
               avatar: mem?.avatar ?? null,
               score: 0,
-              snippet: i < 0
-                ? text.slice(0, 80) + (text.length > 80 ? '…' : '')
-                : (start > 0 ? '…' : '') +
-                  text.slice(start, i + raw.length + 60).replace(raw, () => `<mark>${raw}</mark>`) +
-                  (i + raw.length + 60 < text.length ? '…' : ''),
+              parts: i < 0
+                ? [{ s: text.slice(0, 80) + (text.length > 80 ? '…' : '') }]
+                : windowParts(text.slice(start, i + raw.length + 60), raw, start > 0, i + raw.length + 60 < text.length),
             })
           }
         }
@@ -1291,7 +1320,7 @@ const app = http.createServer(async (req, res) => {
                 // reranked scores are relevance logits — no honest % form, so
                 // they're omitted and the client hides the similarity badge
                 score: reranked ? undefined : c.score,
-                snippet: (c.body ?? '').slice(0, 120) + ((c.body ?? '').length > 120 ? '…' : ''),
+                parts: [{ s: (c.body ?? '').slice(0, 120) + ((c.body ?? '').length > 120 ? '…' : '') }],
               })
               blogAdded++
             }
@@ -1357,7 +1386,7 @@ const app = http.createServer(async (req, res) => {
                   site: mem?.site ?? null,
                   avatar: mem?.avatar ?? null,
                   score: cos,
-                  snippet: (m.text ?? '').slice(0, 120) + ((m.text ?? '').length > 120 ? '…' : ''),
+                  parts: [{ s: (m.text ?? '').slice(0, 120) + ((m.text ?? '').length > 120 ? '…' : '') }],
                 })
               }
               candMsg.sort((a, b) => b.score - a.score)
