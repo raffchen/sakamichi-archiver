@@ -282,11 +282,15 @@
      fresh sheet (it unmounts on close) starts from the full list. */
   let search = $state('')
   /* NFKC folds full-width latin (ＹＯＤＡ) and digits (４) onto their ascii
-     forms, on both sides of the match; lowercase + strip every space
-     (regular and full-width) so spacing never matters */
+     forms, on both sides of the match; the katakana range then shifts down
+     to hiragana (ヨダ → よだ), so either kana style finds a member whose
+     reading is stored the other way. Runs after NFKC, which folds
+     half-width katakana (ﾖﾀﾞ) into the full-width range first. Lowercase
+     + strip every space (regular and full-width) so spacing never matters. */
   const normalizeQuery = (v: string) =>
     v
       .normalize('NFKC')
+      .replace(/[\u30a1-\u30f6]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60))
       .toLowerCase()
       .replace(/[\s\u3000]+/g, '')
   /* the kana reading (blog-generations.json — the sort key), the Japanese
