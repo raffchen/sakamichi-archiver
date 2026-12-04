@@ -471,7 +471,8 @@ def wiki_member_index(site_key: str) -> dict[str, dict]:
             m = re.search(r"\|\s*jpname\s*=\s*([^\n]+)", content)
             if not m:
                 continue
-            jp = re.sub(r"\{\{kana\|([^|}]+)\|[^}]*\}\}", r"\1", m.group(1)).strip()
+            # fandom writes the reading template as {{kana|…}} or {{Kana|…}}
+            jp = re.sub(r"\{\{[Kk]ana\|([^|}]+)\|[^}]*\}\}", r"\1", m.group(1)).strip()
             img_m = re.search(r"\|\s*image\s*=\s*([^\n|]+)", content)
             out[title] = {"jp": jp, "img": img_m.group(1).strip().replace(" ", "_") if img_m else ""}
         time.sleep(SLEEP)
