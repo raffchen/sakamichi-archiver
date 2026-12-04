@@ -530,9 +530,6 @@
   {#if !(ui.blogSort === 'latest' || ui.blogSort === 'oldest') && dirStats.total > 0}
     <div class="blog-count blog-progress-strip">
       {dirStats.read}/{dirStats.total} read
-      {#if dirStats.total - dirStats.read > 0}
-        · {dirStats.total - dirStats.read} unread
-      {/if}
     </div>
   {/if}
 
@@ -549,7 +546,6 @@
     <div class="blog-count blog-count-strip">
       <span>Showing {feedStart}-{feedEnd} of {latestTotal} blogs</span>
       <span class="rd-progress" title="{dirStats.read} of {dirStats.total} read">
-        {#if dirStats.total - dirStats.read > 0}{dirStats.total - dirStats.read} unread ·{/if}
         {dirStats.read}/{dirStats.total} read
       </span>
       {#if dirStats.total - dirStats.read > 0}

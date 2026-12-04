@@ -254,7 +254,7 @@
   <div class="blog-count blog-count-strip">
     <span>Showing {countStart}-{countEnd} of {total} blogs</span>
     <span class="rd-progress" title="{readCount} of {total} read">
-      {#if unreadCount > 0}{unreadCount} unread ·{/if} {readCount}/{total} read
+      {readCount}/{total} read
     </span>
     {#if unreadCount > 0}
       <!-- the two actions sit together as ONE flex child: the strip is
