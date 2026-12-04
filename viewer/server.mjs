@@ -1407,9 +1407,12 @@ const app = http.createServer(async (req, res) => {
         if (!dir) continue
         let hit = null
         try {
-          hit = fs
-            .readdirSync(path.join(root, dir, 'blog', 'files'))
-            .find((f) => f.slice(0, f.lastIndexOf('.')) === stem)
+          hit = stem === '_single'
+            ? /* the chip-face thumb: original lives under single/, not files/ */
+              fs.readdirSync(path.join(root, dir, 'single'))[0] ?? null
+            : fs
+                .readdirSync(path.join(root, dir, 'blog', 'files'))
+                .find((f) => f.slice(0, f.lastIndexOf('.')) === stem)
         } catch {}
         if (hit) {
           s.writeHead(302, { Location: blogMedia(site, dir, `files/${hit}`) })

@@ -603,14 +603,25 @@ blogStats.busiestDay = busiest
    normalization (half/full-width kana, 﨑/崎, spaces, case) — the uuid join
    only covers archived members, whose _blogs.json carries member_uuid. */
 for (const { root: blogsRoot, siteHint } of legacyBlogRoots) {
-  const sitePrefix = siteHint ? `${siteHint}/blogs/` : ''
   let keys = []
   try { keys = fs.readdirSync(blogsRoot) } catch { continue }
   for (const key of keys) {
     const single = newestAsset(path.join(blogsRoot, key, 'single'))
     if (!single) continue
-    const face = `/media/${enc(`${sitePrefix}${key}/single/${single}`)}`
+    /* chips are 56px circles — ship the square /thumbs crop (same
+       thumbnailer as the blog cards), not the multi-hundred-KB original */
+    const face = `/thumbs/blog/${enc(key)}/_single.jpg`
     blogFaces.set(`${siteHint ?? ''}/${normKey(key)}`, face)
+    const out = path.join(BLOG_THUMBS, key, '_single.jpg')
+    if (!fs.existsSync(out)) {
+      fs.mkdirSync(path.join(BLOG_THUMBS, key), { recursive: true })
+      thumbJobs.push({
+        out,
+        input: path.join(blogsRoot, key, 'single', single),
+        video: false,
+        square: true,
+      })
+    }
   }
 }
 /* the ⚙ filter sheet's member chips want a face, in this order: the Talk
@@ -628,11 +639,24 @@ for (const m of members) {
 }
 for (const b of blogMembers) {
   const dirKey = blogUuidFaces.get(`${b.site}/${b.uuid}`)
-  b.home = talkFaces.get(`${b.site}/${b.name}`)
-    ?? talkFaces.get(`${b.site}/${b.key}`)
-    ?? (dirKey ? blogFaces.get(`${b.site}/${normKey(dirKey)}`) : null)
-    ?? blogFaces.get(`${b.site}/${normKey(b.name)}`)
-    ?? b.thumb
+  const talk = talkFaces.get(`${b.site}/${b.name}`) ?? talkFaces.get(`${b.site}/${b.key}`)
+  if (talk && b.key) {
+    /* chips ship the square thumb of the talk art too — the /media original
+       (the Talk grid's own file) is far too heavy for a 56px circle */
+    const input = path.join(MEDIA, ...talk.replace(/\/media\//, '').split('/').map(decodeURIComponent))
+    const out = path.join(BLOG_THUMBS, b.key, '_talk.jpg')
+    if (fs.existsSync(input) && !fs.existsSync(out)) {
+      fs.mkdirSync(path.join(BLOG_THUMBS, b.key), { recursive: true })
+      thumbJobs.push({ out, input, video: false, square: true })
+    }
+    if (fs.existsSync(out) || fs.existsSync(input)) b.home = `/thumbs/blog/${enc(b.key)}/_talk.jpg`
+    else b.home = talk
+  } else {
+    b.home = talk
+      ?? (dirKey ? blogFaces.get(`${b.site}/${normKey(dirKey)}`) : null)
+      ?? blogFaces.get(`${b.site}/${normKey(b.name)}`)
+      ?? b.thumb
+  }
 }
 
 const siteOrder = Object.keys(sites)
