@@ -716,6 +716,9 @@ img {
 .msg .kebab {
   color: var(--muted);
   padding: 0 4px;
+  min-height: 24px;
+  display: flex;
+  align-items: center;
   border-radius: 6px;
   line-height: 0;
 }

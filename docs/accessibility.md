@@ -28,10 +28,12 @@ at baseline — M13 added the Playwright/axe suite.
 Partially addressed so far: **H3** (only the arrow-key scoping landed; the
 touch/zoom UI was tried and reverted), **C1** (the fill/ink split landed; the
 header gradient and login gate keep their official white text by choice),
+**L1** (the kebab now meets the 24px target; the other small targets remain),
 plus **L2** (the screen plane, the row checkbox and the voice controls have
 designed focus styles; the rest still rely on UA defaults).
 
-**Next up:** L1 — small pointer targets. M12 is parked at your request.
+**Next up:** L2 — focus styling relies on UA defaults. M12 is parked at your
+request.
 
 Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
@@ -520,14 +522,15 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
 
 ## Low / polish
 
-### [ ] L1 — Small pointer targets
-- **Where:** `app.css` — kebab ≈27×19px (`.msg .kebab`), `.vol-toggle`
-  26px (now also the touch mute escape),
-  header `.ic` 34px, volume slider track 4px, gallery filter buttons.
-- **Note:** all are ≥24px (WCAG 2.5.8 AA) except the kebab height; none reach
-  the 44px comfort target.
-- **Fix:** enlarge the kebab to ≥24px tall; consider 44px for primary header
-  actions on touch.
+### [~] L1 — Small pointer targets
+- **Where:** `app.css` — kebab (`.msg .kebab`), `.vol-toggle` 26px (now also
+  the touch mute escape), header `.ic` 34px, volume slider track 4px, gallery
+  filter buttons.
+- **Done:** the kebab is now 27×24px (min-height 24px, icon vertically
+  centered), clearing the WCAG 2.5.8 AA 24px minimum.
+- **Remaining:** the other targets are ≥24px but none reach the 44px comfort
+  target; the volume track is 4px. Consider 44px for primary header actions
+  on touch.
 
 ### [~] L2 — Focus styling relies on UA defaults
 - **Where:** `app.css` — `.screen`, the row checkbox and the voice
@@ -598,6 +601,8 @@ Legend: `[ ]` open · `[~]` partially addressed · `[x]` done.
   only the speaker/mute escape (the level itself is the OS's job).
 - Row checkboxes stay keyboard focusable and reveal themselves on focus —
   that tab stop is the keyboard path into selection, don't hide it.
+- The message kebab is at least 24px tall (L1); keep that target when
+  restyling the who-row.
 - Post images are wrapper buttons with position labels; keep them focusable
   (and keep the image-only-link interception, which prevents dead-host navs).
 - Search bars open on typing, not focus (H7). Keep the IME guards and the
