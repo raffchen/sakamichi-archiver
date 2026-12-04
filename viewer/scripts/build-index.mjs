@@ -36,11 +36,14 @@ const TRANSLATIONS_EN = process.env.TRANSLATIONS_EN ?? ''
 const TRANSLATIONS_MSG = process.env.TRANSLATIONS_MSG ?? ''
 /* FuguMT filler (search-db.md §7.1): translate posts the file doesn't cover
    (new posts, edited fugumt rows) right here in the build — the DB's single
-   writer. Off with EN_FILLER=0. FILLER_MAX caps one build's translation work
-   (~200 posts ≈ 40 min): with no file present the corpus is 36k posts and an
-   uncapped filler would hang the boot build for days — the cap turns a
-   missing file into a gradual bootstrap instead. */
-const EN_FILLER = process.env.EN_FILLER !== '0'
+   writer. OPT-IN via EN_FILLER=1: local `npm run index`/`predev`/`build`
+   never translate (the boot build is minutes of CPU the local index doesn't
+   need — the archive DB on the server is already full), while the server
+   boot keeps it on via docker-compose's EN_FILLER=1. FILLER_MAX caps one
+   build's translation work (~200 posts ≈ 40 min): with no file present the
+   corpus is 36k posts and an uncapped filler would hang the boot build for
+   days — the cap turns a missing file into a gradual bootstrap instead. */
+const EN_FILLER = process.env.EN_FILLER === '1'
 const FILLER_MAX = 200
 /* commit filler work in chunks (by count and elapsed time) so a killed build
    keeps its finished translations instead of redoing the whole batch — a full
@@ -584,6 +587,20 @@ let busiest = null
 for (const [date, count] of blogBusiest)
   if (!busiest || count > busiest.count) busiest = { date, count }
 blogStats.busiestDay = busiest
+
+/* the ⚙ filter sheet's member chips want the Talk tab's face: a subscribed
+   member's current-single artwork (members[].home). The blog roster carries
+   the official display name ("苗字 名前") and _member.json names the talk
+   side the same way, so a site+name join covers it; the directory key joins
+   the slug for members whose blog dir was keyed by slug. Nobody else falls
+   back to their latest post's thumb (the directory card's own image). */
+const talkFaces = new Map()
+for (const m of members) {
+  talkFaces.set(`${m.site ?? ''}/${m.name}`, m.home)
+  talkFaces.set(`${m.site ?? ''}/${m.slug}`, m.home)
+}
+for (const b of blogMembers)
+  b.home = talkFaces.get(`${b.site}/${b.name}`) ?? talkFaces.get(`${b.site}/${b.key}`) ?? b.thumb
 
 const siteOrder = Object.keys(sites)
 /* members sort by kana reading when we have it — Intl.Collator('ja') can't

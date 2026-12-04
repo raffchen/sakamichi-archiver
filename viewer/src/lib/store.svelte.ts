@@ -113,6 +113,12 @@ export const ui = $state({
      to the URL as one hide=<gens> comma list. Same
      URL-backed lifecycle as blogGradHiddenSites above. */
   blogHiddenGens: filterPrefs.gens,
+  /* directory setting: individually hidden members (the ⚙ sheet, per site) —
+     "<site>:<key>" entries (blog directory keys), mirrored to the URL as one
+     hide_m=<keys> comma list. Same URL-backed lifecycle as the other ⚙
+     state: the sheet's applyBlogFiltersFor writes it, Reset clears it, and a
+     shared URL naming hide_m reconciles into it without touching storage. */
+  blogHiddenMembers: filterPrefs.members,
   /* light/dark surfaces (index.html applies it pre-paint; App keeps it in
      sync). The per-site header colors are theme-independent for now. */
   theme: loadTheme(),
@@ -138,10 +144,15 @@ export function consumeBlogHashReplace(): boolean {
   return v
 }
 
-/* the store's own two arrays ARE the saved defaults' shape (per-site keys),
-   so any user-intent change writes them straight through */
+/* the store's own arrays ARE the saved defaults' shape (per-site keys), so
+   any user-intent change writes them straight through */
 function persistFilterPrefs() {
-  saveFilterPrefs(ui.blogGradHiddenSites, ui.blogHiddenGens, ui.blogHiddenRelaySites)
+  saveFilterPrefs(
+    ui.blogGradHiddenSites,
+    ui.blogHiddenGens,
+    ui.blogHiddenRelaySites,
+    ui.blogHiddenMembers,
+  )
 }
 
 export function gradHiddenFor(site: string): boolean {
@@ -153,51 +164,24 @@ export function relayHiddenFor(site: string): boolean {
 }
 
 /* how many filters this site has on (graduated + relay toggles + hidden
-   gens) — the filter button's badge and Reset's disabled state. Persisted
-   defaults are invisible six months later, which is exactly when the count
-   matters. */
+   gens + hidden members) — the filter button's badge and Reset's disabled
+   state. Persisted defaults are invisible six months later, which is exactly
+   when the count matters. */
 export function activeFiltersFor(site: string): number {
   const gens = ui.blogHiddenGens.filter((k) => k.startsWith(site + ':')).length
-  return (gradHiddenFor(site) ? 1 : 0) + (relayHiddenFor(site) ? 1 : 0) + gens
+  const members = ui.blogHiddenMembers.filter((k) => k.startsWith(site + ':')).length
+  return (gradHiddenFor(site) ? 1 : 0) + (relayHiddenFor(site) ? 1 : 0) + gens + members
 }
 
 /* Reset: stop filtering this site for this user — clears the in-session
-   state AND its saved default, so the bare URL means "everything shown"
-   again and nothing re-seeds it later. Other sites' filters and defaults
-   are left alone (same per-site scoping as App.svelte's reconcileFilters).
-   replaceState: the address drops back to bare in place, so Back still
-   walks screens, not filter edits. */
+   state AND its saved default (applyBlogFiltersFor persists), so the bare
+   URL means "everything shown" again and nothing re-seeds it later. Other
+   sites' filters and defaults are left alone (same per-site scoping as
+   App.svelte's reconcileFilters). replaceState: the address drops back to
+   bare in place, so Back still walks screens, not filter edits. */
 export function resetFiltersFor(site: string) {
   if (!activeFiltersFor(site)) return
-  ui.blogGradHiddenSites = ui.blogGradHiddenSites.filter((s) => s !== site)
-  ui.blogHiddenRelaySites = ui.blogHiddenRelaySites.filter((s) => s !== site)
-  ui.blogHiddenGens = ui.blogHiddenGens.filter((k) => !k.startsWith(site + ':'))
-  persistFilterPrefs()
-  markBlogHashReplace()
-}
-
-export function setGradHiddenFor(site: string, v: boolean) {
-  const i = ui.blogGradHiddenSites.indexOf(site)
-  if (v && i < 0) ui.blogGradHiddenSites.push(site)
-  else if (!v && i >= 0) ui.blogGradHiddenSites.splice(i, 1)
-  markBlogHashReplace() // a filter toggle is a view adjustment — Back skips it
-  /* App's hash effect mirrors the toggle into the directory's URL
-     (grad=hidden) — that's the memory for the screen. Saving it here is the
-     DEFAULT for this site's next bare URL; a URL naming its own filters
-     still wins (parseHash reconciles without writing back). */
-  persistFilterPrefs()
-}
-
-export function setRelayHiddenFor(site: string, v: boolean) {
-  const i = ui.blogHiddenRelaySites.indexOf(site)
-  if (v && i < 0) ui.blogHiddenRelaySites.push(site)
-  else if (!v && i >= 0) ui.blogHiddenRelaySites.splice(i, 1)
-  markBlogHashReplace() // a filter toggle is a view adjustment — Back skips it
-  /* App's hash effect mirrors the toggle into the directory's URL
-     (relay=hidden) — that's the memory for the screen. Saving it here is the
-     DEFAULT for this site's next bare URL; a URL naming its own filters
-     still wins (parseHash reconciles without writing back). */
-  persistFilterPrefs()
+  applyBlogFiltersFor(site, { grad: false, relay: false, gens: [], members: [] })
 }
 
 /* the key for one generation of one site; "other" covers members with no
@@ -207,12 +191,45 @@ export function genSettingKey(site: string, gen: number | null): string {
   return `${site}:${gen ?? 'other'}`
 }
 
-export function toggleGenHidden(key: string) {
-  const i = ui.blogHiddenGens.indexOf(key)
-  if (i >= 0) ui.blogHiddenGens.splice(i, 1)
-  else ui.blogHiddenGens.push(key)
-  markBlogHashReplace() // a filter toggle is a view adjustment — Back skips it
-  persistFilterPrefs() // the new default for this site (URL side: hide=<gens>)
+/* the key for one individually-hidden member of one site ("<site>:<key>",
+   the blog directory key). blog-hash.ts's memberOfKey is the inverse for
+   the URL side. */
+export function memberSettingKey(site: string, key: string): string {
+  return `${site}:${key}`
+}
+
+/* one-shot apply for the ⚙ filter sheet: it computes the whole desired
+   state for THIS site (toggles + hidden gens + hidden members, already
+   normalized — a fully-hidden generation is carried by `gens`, never by
+   its members' keys) and hands it over; the store writes the arrays, marks
+   the URL replace (a filter edit is a view adjustment — Back skips it) and
+   persists the saved default. Reset runs the same function with everything
+   off. App's hash effect mirrors the state into the directory's URL
+   (grad=/relay=/hide=/hide_m=) — that's the memory for the screen; a URL
+   naming its own filters still wins (parseHash reconciles without writing
+   back). */
+export function applyBlogFiltersFor(
+  site: string,
+  f: { grad: boolean; relay: boolean; gens: (number | null)[]; members: string[] },
+) {
+  const gradSet = new Set(ui.blogGradHiddenSites)
+  if (f.grad) gradSet.add(site)
+  else gradSet.delete(site)
+  ui.blogGradHiddenSites = [...gradSet]
+  const relaySet = new Set(ui.blogHiddenRelaySites)
+  if (f.relay) relaySet.add(site)
+  else relaySet.delete(site)
+  ui.blogHiddenRelaySites = [...relaySet]
+  ui.blogHiddenGens = [
+    ...ui.blogHiddenGens.filter((k) => !k.startsWith(site + ':')),
+    ...f.gens.map((g) => genSettingKey(site, g)),
+  ]
+  ui.blogHiddenMembers = [
+    ...ui.blogHiddenMembers.filter((k) => !k.startsWith(site + ':')),
+    ...f.members.map((k) => memberSettingKey(site, k)),
+  ]
+  markBlogHashReplace()
+  persistFilterPrefs()
 }
 
 export function setTheme(t: Theme) {

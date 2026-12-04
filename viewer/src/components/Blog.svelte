@@ -11,11 +11,8 @@
     genSettingKey,
     gradHiddenFor,
     markBlogHashReplace,
+    memberSettingKey,
     relayHiddenFor,
-    resetFiltersFor,
-    setGradHiddenFor,
-    setRelayHiddenFor,
-    toggleGenHidden,
     toggleTheme,
     ui,
     type BlogSort,
@@ -37,6 +34,7 @@
   import { icon } from '../lib/icons'
   import { onDestroy } from 'svelte'
   import Scrollbar from './Scrollbar.svelte'
+  import BlogFilterSheet from './BlogFilterSheet.svelte'
   import BlogMember from './BlogMember.svelte'
   import BlogPager from './BlogPager.svelte'
   import BlogPost from './BlogPost.svelte'
@@ -45,45 +43,33 @@
   let { archive }: { archive: Archive } = $props()
 
   const siteKeys = $derived(Object.keys(archive.sites))
-  /* generation visibility (the ⚙ menu): every gen starts shown; unchecking one
-     removes its members from the directory (all sorts) and its posts from the
-     newest-posts feed. genByKey maps a directory/feed key -> gen_num so the
-     feed — which carries no gen of its own — can filter too. */
+  /* generation visibility (the ⚙ sheet): every gen starts shown; unchecking
+     one removes its members from the directory (all sorts) and its posts
+     from the newest-posts feed. genByKey maps a directory/feed key ->
+     gen_num so the feed — which carries no gen of its own — can filter too. */
   const genHidden = $derived(new Set(ui.blogHiddenGens))
   const genByKey = $derived(
     new Map((archive.blogs?.members ?? []).map((b) => [b.key, b.gen_num])),
   )
-  /* the gen rows for the current site's settings menu, oldest first, plus
-     その他 when any member has no generation (ポカ). A row with nothing to
-     show under the current settings (all its members graduated and the
-     graduated filter is on) is disabled — there'd be an empty section. */
-  const siteGenRows = $derived.by(() => {
-    const hasVisible = new Map<number | null, boolean>()
-    for (const b of archive.blogs?.members ?? []) {
-      if (b.site !== ui.site) continue
-      const gen = b.gen_num == null ? null : b.gen_num
-      if (gradHiddenFor(ui.site) && b.graduated) continue
-      hasVisible.set(gen, true)
-    }
-    const nums = new Set<number>()
-    let other = false
-    for (const b of archive.blogs?.members ?? [])
-      if (b.site === ui.site) {
-        if (b.gen_num == null) other = true
-        else nums.add(b.gen_num)
-      }
-    const rows = [...nums]
-      .sort((a, b) => a - b)
-      .map((n) => ({ gen: n as number | null, label: `${n}期生`, enabled: hasVisible.has(n) }))
-    if (other) rows.push({ gen: null, label: 'その他', enabled: hasVisible.has(null) })
-    return rows
-  })
+  /* individually hidden members (the ⚙ sheet), as bare directory keys for
+     THIS site — the sheet stores "<site>:<key>" entries */
+  const memberHidden = $derived(
+    new Set(
+      ui.blogHiddenMembers
+        .filter((k) => k.startsWith(ui.site + ':'))
+        .map((k) => k.slice(ui.site.length + 1)),
+    ),
+  )
+  /* the directory's members under the site's whole ⚙ state: global toggles,
+     whole-generation hides AND individually hidden members — exactly the
+     set every sort can show */
   const siteMembers = $derived(
     (archive.blogs?.members ?? [])
       .filter((b) => b.site === ui.site)
       .filter((b) => !(gradHiddenFor(ui.site) && b.graduated))
       .filter((b) => !(relayHiddenFor(ui.site) && b.relay))
-      .filter((b) => !genHidden.has(genSettingKey(ui.site, b.gen_num))),
+      .filter((b) => !genHidden.has(genSettingKey(ui.site, b.gen_num)))
+      .filter((b) => !memberHidden.has(b.key)),
   )
   /* every member key that's graduated — the newest-posts feed has no flag of
      its own, only the directory key, so it filters against this set */
@@ -95,11 +81,12 @@
   const relayKeys = $derived(
     new Set((archive.blogs?.members ?? []).filter((b) => b.relay).map((b) => b.key)),
   )
-  /* member keys hidden for THIS site (graduated toggle + gen checkboxes),
-     sent to /api/blog as ?exclude= — the feed is capped at 60 posts, and with
-     oldest-first the 60 oldest all come from the oldest generations, so
-     filtering only on the client would empty the list. Reading this derived
-     set in the fetch effect also re-fetches when the settings change. */
+  /* member keys hidden for THIS site (graduated toggle + relay toggle + gen
+     checkboxes + individually hidden members), sent to /api/blog as
+     ?exclude= — the feed is capped at 60 posts, and with oldest-first the
+     60 oldest all come from the oldest generations, so filtering only on
+     the client would empty the list. Reading this derived set in the fetch
+     effect also re-fetches when the settings change. */
   const hiddenFeedKeys = $derived.by(() => {
     const keys = new Set<string>()
     for (const b of archive.blogs?.members ?? []) {
@@ -107,7 +94,8 @@
       if (
         (gradHiddenFor(ui.site) && b.graduated) ||
         (relayHiddenFor(ui.site) && b.relay) ||
-        genHidden.has(genSettingKey(ui.site, b.gen_num))
+        genHidden.has(genSettingKey(ui.site, b.gen_num)) ||
+        memberHidden.has(b.key)
       )
         keys.add(b.key)
     }
@@ -229,6 +217,7 @@
       ? latest.filter((p) => {
           if (gradHiddenFor(ui.site) && graduatedKeys.has(p.key)) return false
           if (relayHiddenFor(ui.site) && relayKeys.has(p.key)) return false
+          if (memberHidden.has(p.key)) return false
           return !genHidden.has(genSettingKey(ui.site, genByKey.get(p.key) ?? null))
         })
       : latest,
@@ -359,7 +348,7 @@
   }
 
   let menuOpen = $state(false)
-  let settingsOpen = $state(false)
+  let sheetOpen = $state(false)
   function pickSort(id: SortId) {
     if (id !== ui.blogSort) {
       ui.blogSort = id
@@ -368,28 +357,18 @@
     }
     menuOpen = false
   }
-  function toggleGrad() {
-    setGradHiddenFor(ui.site, !gradHiddenFor(ui.site))
-  }
-  function toggleRelay() {
-    setRelayHiddenFor(ui.site, !relayHiddenFor(ui.site))
-  }
   /* how many filters the active site has on — the filter button's badge, the
-     Reset row's disabled state, and the Reset's own count. Saved defaults
+     sheet Reset's disabled state and its own count. Saved defaults
      are invisible once a reload brought them back, which is exactly when a
      count on the icon earns its keep. */
   const hiddenCount = $derived(activeFiltersFor(ui.site))
-  function resetFilters() {
-    resetFiltersFor(ui.site)
-    settingsOpen = false
-  }
 </script>
 
 <svelte:window
   onkeydown={(e) =>
     e.key === 'Escape' &&
     ((menuOpen = false),
-    (settingsOpen = false),
+    (sheetOpen = false),
     feedSel.closeCtx(),
     feedSel.clearSel())}
 />
@@ -401,15 +380,15 @@
 {:else}
   <header class="head">
     <span class="title-left blog-title">Blogs</span>
-    <button class="ic" aria-label="sort" onclick={() => ((menuOpen = !menuOpen), (settingsOpen = false))}>
+    <button class="ic" aria-label="sort" onclick={() => (menuOpen = !menuOpen)}>
       {@html icon('sort')}
     </button>
+    <!-- the ⚙ opens the filter sheet (graduated/relay toggles + per-generation
+         accordions of member chips) — no more settings dropdown -->
     <button
       class="ic"
-      aria-label={hiddenCount
-        ? `filters (${hiddenCount} on)`
-        : 'filters'}
-      onclick={() => ((settingsOpen = !settingsOpen), (menuOpen = false))}
+      aria-label={hiddenCount ? `filters (${hiddenCount} on)` : 'filters'}
+      onclick={() => (sheetOpen = true)}
     >
       {@html icon('filter')}
       {#if hiddenCount}
@@ -435,69 +414,11 @@
         {/each}
       </div>
     {/if}
-    {#if settingsOpen}
-      <button
-        class="menu-backdrop"
-        aria-label="close settings"
-        onclick={() => (settingsOpen = false)}
-      ></button>
-      <div class="blog-sort-menu" role="menu">
-        <button
-          class="setting-row"
-          role="menuitemcheckbox"
-          aria-checked={gradHiddenFor(ui.site)}
-          class:on={gradHiddenFor(ui.site)}
-          class:off={!gradHiddenFor(ui.site)}
-          onclick={toggleGrad}
-        >
-          <span>Hide graduated members</span>
-          {@html icon('check')}
-        </button>
-        <!-- the 期生リレー shared accounts (3期生/4期生/新4期生/5期生/6期生 on
-             nogizaka) — same per-site toggle semantics as the graduated row -->
-        <button
-          class="setting-row"
-          role="menuitemcheckbox"
-          aria-checked={relayHiddenFor(ui.site)}
-          class:on={relayHiddenFor(ui.site)}
-          class:off={!relayHiddenFor(ui.site)}
-          onclick={toggleRelay}
-        >
-          <span>Hide relay blogs</span>
-          {@html icon('check')}
-        </button>
-        {#each siteGenRows as r (r.label)}
-          {@const key = genSettingKey(ui.site, r.gen)}
-          {@const shown = !genHidden.has(key)}
-          <button
-            class="setting-row"
-            role="menuitemcheckbox"
-            aria-checked={shown}
-            class:on={shown}
-            class:off={!shown}
-            disabled={!r.enabled}
-            title={r.enabled ? '' : 'no members from this generation'}
-            onclick={() => toggleGenHidden(key)}
-          >
-            <span>Show {r.label}</span>
-            {@html icon('check')}
-          </button>
-        {/each}
-        <!-- clears this site's filters AND its saved default (Reset means
-             "stop filtering this site for me", so a reload stays clean) —
-             other sites keep theirs. Disabled when nothing is hidden. -->
-        <button
-          class="setting-row reset-row"
-          role="menuitem"
-          disabled={!hiddenCount}
-          title={hiddenCount ? '' : 'no filters on for this site'}
-          onclick={resetFilters}
-        >
-          <span>Reset filters{hiddenCount ? ` (${hiddenCount})` : ''}</span>
-        </button>
-      </div>
-    {/if}
   </header>
+
+  {#if sheetOpen}
+    <BlogFilterSheet {archive} onclose={() => (sheetOpen = false)} />
+  {/if}
 
   <div class="sites">
     {#each siteKeys as k (k)}

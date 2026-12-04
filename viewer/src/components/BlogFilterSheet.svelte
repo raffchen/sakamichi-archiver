@@ -1,0 +1,290 @@
+<script lang="ts">
+  /* The Blogs ⚙ filter sheet — a bottom sheet in the info-sheet language
+     (.sheet/.card), replacing the old settings dropdown now that filters
+     go down to individual members. Design: one collapsed-by-default
+     accordion per generation, each header a tri-state checkbox with a
+     "shown/total" summary; expanded, it's a chip grid of that generation's
+     members wearing the Talk tab's current-single artwork. Whole-generation
+     hides still ride hide=<gen>; member-level picks ride hide_m=<keys> —
+     the click handlers below normalize between the two, so the state never
+     carries both for the same generation (a gen hidden chip-by-chip
+     collapses back to hide=<gen>, and picking a chip out of a hidden gen
+     expands it into per-member keys). */
+  import type { Archive, BlogMemberInfo } from '../lib/types'
+  import { keynav } from '../lib/actions'
+  import {
+    activeFiltersFor,
+    applyBlogFiltersFor,
+    genSettingKey,
+    gradHiddenFor,
+    relayHiddenFor,
+    resetFiltersFor,
+    ui,
+  } from '../lib/store.svelte'
+  import { fade, slide } from 'svelte/transition'
+  import { icon } from '../lib/icons'
+
+  let { archive, onclose }: { archive: Archive; onclose: () => void } = $props()
+
+  /* eligible = survives the site's global toggles; gen/member hides are
+     separate state and only gate visibility. A member with no directory key
+     (not archived yet) can be toggled like any other — it just has no posts
+     to exclude — and renders with the placeholder block. */
+  const eligible = $derived(
+    (archive.blogs?.members ?? []).filter(
+      (b) =>
+        b.site === ui.site &&
+        !(gradHiddenFor(ui.site) && b.graduated) &&
+        !(relayHiddenFor(ui.site) && b.relay),
+    ),
+  )
+
+  /* one accordion per generation, oldest first + その他 last — a fixed
+     order (not the directory's ⇅ sort) so sections don't jump while
+     toggling inside the sheet */
+  type Section = { gen: number | null; label: string; members: BlogMemberInfo[] }
+  const sections = $derived.by(() => {
+    const byNum = new Map<number, BlogMemberInfo[]>()
+    const other: BlogMemberInfo[] = []
+    for (const b of eligible) {
+      if (b.gen_num == null) {
+        other.push(b)
+        continue
+      }
+      const arr = byNum.get(b.gen_num) ?? []
+      arr.push(b)
+      byNum.set(b.gen_num, arr)
+    }
+    const out: Section[] = [...byNum.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([n, members]) => ({ gen: n as number | null, label: `${n}期生`, members }))
+    if (other.length) out.push({ gen: null, label: 'その他', members: other })
+    return out
+  })
+
+  /* this site's current hidden state, as plain sets of URL-side values
+     (gen suffix strings: "4" / "other"; member keys) — the click handlers
+     clone, mutate and commit them */
+  const siteGens = $derived(
+    new Set(
+      ui.blogHiddenGens
+        .filter((k) => k.startsWith(ui.site + ':'))
+        .map((k) => k.slice(ui.site.length + 1)),
+    ),
+  )
+  const siteMembers = $derived(
+    new Set(
+      ui.blogHiddenMembers
+        .filter((k) => k.startsWith(ui.site + ':'))
+        .map((k) => k.slice(ui.site.length + 1)),
+    ),
+  )
+
+  const genKeyOf = (gen: number | null) => (gen === null ? 'other' : String(gen))
+  const genHidden = (gen: number | null) => siteGens.has(genKeyOf(gen))
+  const memberHidden = (b: BlogMemberInfo) => (b.key ? siteMembers.has(b.key) : false)
+  /* how many of the section's members the CURRENT state leaves visible */
+  const visibleIn = (s: Section) => s.members.filter((b) => !genHidden(s.gen) && !memberHidden(b)).length
+
+  /* collapsed = user-collapsed. Sections with a partial selection default
+     expanded (what's excluded should be visible without a click); uniform
+     ones default collapsed (the summary + check carry the state). */
+  let collapsed = $state(new Set<string>())
+  const isOpen = (s: Section, partial: boolean) =>
+    partial ? !collapsed.has(s.label) : collapsed.has(s.label)
+  function toggleOpen(s: Section, partial: boolean) {
+    const next = new Set(collapsed)
+    if (isOpen(s, partial)) next.add(s.label)
+    else next.delete(s.label)
+    collapsed = next
+  }
+
+  /* hand the whole desired state for this site to the store — it marks the
+     URL replace and persists the saved default */
+  function commit(f: { grad?: boolean; relay?: boolean; gens?: Set<string>; members?: Set<string> }) {
+    const gens = f.gens ?? siteGens
+    applyBlogFiltersFor(ui.site, {
+      grad: f.grad ?? gradHiddenFor(ui.site),
+      relay: f.relay ?? relayHiddenFor(ui.site),
+      gens: [...gens].map((k) => (k === 'other' ? null : Number(k))),
+      members: [...(f.members ?? siteMembers)],
+    })
+  }
+
+  /* tri-state header: all visible → hide the whole generation (and drop any
+     stale per-member keys); anything else → show everything (the standard
+     partial-click-goes-to-checked rule). Gen and member keys never both
+     carry the same generation. */
+  function clickGen(s: Section) {
+    const allVisible = visibleIn(s) === s.members.length
+    const gens = new Set(siteGens)
+    const members = new Set(siteMembers)
+    for (const b of s.members) if (b.key) members.delete(b.key)
+    if (allVisible) gens.add(genKeyOf(s.gen))
+    else gens.delete(genKeyOf(s.gen))
+    commit({ gens, members })
+  }
+
+  /* a chip toggles its own hidden key — unless its generation is hidden
+     whole, in which case picking one member out expands the gen hide into
+     per-member keys (everyone else stays hidden). A generation hidden one
+     chip at a time normalizes back to the whole-gen hide. */
+  function clickMember(s: Section, b: BlogMemberInfo) {
+    if (!b.key) return // not archived yet — nothing to hide
+    const gens = new Set(siteGens)
+    const members = new Set(siteMembers)
+    const genKey = genKeyOf(s.gen)
+    if (gens.has(genKey)) {
+      gens.delete(genKey)
+      for (const m of s.members) if (m.key && m.key !== b.key) members.add(m.key)
+    } else {
+      if (members.has(b.key)) members.delete(b.key)
+      else members.add(b.key)
+      if (s.members.every((m) => !m.key || members.has(m.key))) {
+        for (const m of s.members) if (m.key) members.delete(m.key)
+        gens.add(genKey)
+      }
+    }
+    commit({ gens, members })
+  }
+
+  function toggleGrad() {
+    commit({ grad: !gradHiddenFor(ui.site) })
+  }
+  function toggleRelay() {
+    commit({ relay: !relayHiddenFor(ui.site) })
+  }
+
+  /* the sheet's summary: members the current state leaves visible, over the
+     site's eligible (not globally-hidden) roster */
+  const shownTotal = $derived(
+    eligible.filter((b) => !b.key || (!genHidden(b.gen_num) && !memberHidden(b))).length,
+  )
+  const hiddenCount = $derived(activeFiltersFor(ui.site))
+</script>
+
+<!-- the backdrop closes on click; Esc covers the keyboard path (the host
+     view's Escape handler also closes it — both lead to onclose) -->
+<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+<div
+  class="sheet bfs"
+  role="presentation"
+  transition:fade={{ duration: 120 }}
+  onclick={onclose}
+  use:keynav={{ onEsc: onclose }}
+>
+  <div
+    class="card"
+    role="dialog"
+    aria-modal="true"
+    aria-label="blog filters"
+    tabindex="0"
+    transition:slide={{ duration: 200 }}
+    onclick={(e) => e.stopPropagation()}
+  >
+    <header class="bfs-head">
+      <h2>フィルター / filters</h2>
+      <span class="bfs-count">{shownTotal}/{eligible.length} shown</span>
+      <button class="bfs-done" onclick={onclose}>Done</button>
+    </header>
+
+    {#if !eligible.length}
+      <p class="bfs-note">
+        global filters hide every member —<br />turn a toggle back on below
+      </p>
+    {/if}
+
+    <button
+      class="bfs-row setting-row"
+      role="menuitemcheckbox"
+      aria-checked={gradHiddenFor(ui.site)}
+      class:on={gradHiddenFor(ui.site)}
+      class:off={!gradHiddenFor(ui.site)}
+      onclick={toggleGrad}
+    >
+      <span>Hide graduated members</span>
+      {@html icon('check')}
+    </button>
+    <!-- the 期生リレー shared accounts — same per-site toggle as the old menu -->
+    <button
+      class="bfs-row setting-row"
+      role="menuitemcheckbox"
+      aria-checked={relayHiddenFor(ui.site)}
+      class:on={relayHiddenFor(ui.site)}
+      class:off={!relayHiddenFor(ui.site)}
+      onclick={toggleRelay}
+    >
+      <span>Hide relay blogs</span>
+      {@html icon('check')}
+    </button>
+
+    {#each sections as s (s.label)}
+      {@const shown = visibleIn(s)}
+      {@const partial = shown > 0 && shown < s.members.length}
+      {@const open = isOpen(s, partial)}
+      <section class="bfs-gen">
+        <header class="bfs-gen-head">
+          <button
+            class="bfs-gen-title"
+            aria-expanded={open}
+            onclick={() => toggleOpen(s, partial)}
+          >
+            <span class="chev" class:closed={!open}>{@html icon('chevron-down')}</span>
+            <span class="lbl">{s.label}</span>
+            <span class="cnt">{shown}/{s.members.length}</span>
+          </button>
+          <button
+            class="bfs-row bfs-gen-check"
+            role="checkbox"
+            aria-checked={partial ? 'mixed' : shown > 0}
+            class:on={shown === s.members.length}
+            class:off={shown === 0}
+            class:mixed={partial}
+            title={partial ? 'some hidden — tap to show all' : ''}
+            onclick={() => clickGen(s)}
+          >
+            {@html icon(partial ? 'minus' : 'check')}
+          </button>
+        </header>
+        {#if open}
+          <div class="bfs-chips">
+            {#each s.members as b (b.uuid)}
+              {@const hidden = genHidden(s.gen) || memberHidden(b)}
+              <button
+                class="bfs-chip"
+                class:off={hidden}
+                class:empty={!b.count}
+                title={b.count ? '' : 'not archived yet'}
+                onclick={() => clickMember(s, b)}
+              >
+                {#if b.home}
+                  <img src={b.home} loading="lazy" alt={b.name} />
+                {:else if b.thumb}
+                  <img src={b.thumb} loading="lazy" alt={b.name} />
+                {:else}
+                  <div class="ph"></div>
+                {/if}
+                <span class="nm">{b.name}</span>
+              </button>
+            {/each}
+          </div>
+        {/if}
+      </section>
+    {/each}
+
+    <!-- clears this site's filters AND its saved default (Reset means
+         "stop filtering this site for me", so a reload stays clean) —
+         other sites keep theirs. Disabled when nothing is hidden. -->
+    <button
+      class="bfs-reset"
+      disabled={!hiddenCount}
+      title={hiddenCount ? '' : 'no filters on for this site'}
+      onclick={() => {
+        resetFiltersFor(ui.site)
+        onclose()
+      }}
+    >
+      Reset filters{hiddenCount ? ` (${hiddenCount})` : ''}
+    </button>
+  </div>
+</div>

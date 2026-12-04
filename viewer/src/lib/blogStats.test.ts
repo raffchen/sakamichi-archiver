@@ -18,6 +18,7 @@ const bm = (o: Partial<BlogMemberInfo>): BlogMemberInfo => ({
   first: null,
   last: null,
   thumb: null,
+  home: null,
   ...o,
 })
 

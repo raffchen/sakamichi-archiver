@@ -9,7 +9,8 @@ import { BLOG_SORT_IDS, type BlogPostFrom, type BlogSort, type MemberSort } from
    when it isn't the default, so params compose instead of multiplying route
    shapes. The ⚙ filters are content state wherever the feed context rides:
    one hide=<gens> comma list (a hidden generation per value; 'other' = the
-   gen-less section),
+   gen-less section), one hide_m=<keys> comma list for individually hidden
+   members (each key percent-encoded — they are directory names),
    grad=hidden for the graduated toggle and relay=hidden for the relay
    blogs (期生リレー), scoped to the site the URL names
    (directly, for the directory; via the post's member, for feed posts).
@@ -47,9 +48,10 @@ export type BlogRoute =
       gradHidden: boolean
       relayHidden: boolean
       hiddenGens: (number | null)[] // null = the gen-less その他 section
-      /* the URL spelled its filters out (hide=/grad=/relay=/legacy gen=
-         present) — as opposed to saying nothing at all, which is the user's
-         saved default rather than a statement that nothing is hidden */
+      hiddenMembers: string[] // individually hidden member keys
+      /* the URL spelled its filters out (hide=/hide_m=/grad=/relay=/legacy
+         gen= present) — as opposed to saying nothing at all, which is the
+         user's saved default rather than a statement that nothing is hidden */
       filtersNamed: boolean
       legacy: boolean
     }
@@ -64,6 +66,7 @@ export type BlogRoute =
       gradHidden: boolean
       relayHidden: boolean
       hiddenGens: (number | null)[]
+      hiddenMembers: string[]
       filtersNamed: boolean
       legacy: boolean
     }
@@ -83,6 +86,7 @@ export type BlogUrlState = {
   blogGradHiddenSites: string[] // sites whose ⚙ "hide graduated" is on
   blogHiddenRelaySites: string[] // sites whose ⚙ "hide relay blogs" is on
   blogHiddenGens: string[] // genSettingKey entries: "<site>:<gen>", gen null → "other"
+  blogHiddenMembers: string[] // memberSettingKey entries: "<site>:<key>"
   blogPostFrom: BlogPostFrom | null
 }
 
@@ -95,21 +99,31 @@ function posPage(v: string | null): number | null {
 
 /* the ⚙ filter params: hide=<gens> — one comma list, a hidden generation
    per value ('other' = the gen-less section), grad=hidden for the
-   graduated toggle. Absent = shown; junk values are ignored, duplicates
-   collapse. The old one-param-per-gen gen=<n> form still PARSES (links
-   shared before the rename) but is never emitted. Shared by the
-   directory route and the feed-context post URL. */
+   graduated toggle, hide_m=<keys> for individually hidden members. Absent
+   = shown; junk values are ignored, duplicates collapse. The old
+   one-param-per-gen gen=<n> form still PARSES (links shared before the
+   rename) but is never emitted. Shared by the directory route and the
+   feed-context post URL. */
 function qGens(qs: URLSearchParams): (number | null)[] {
   const parse = (v: string) => (v === 'other' ? null : /^\d+$/.test(v) ? Number(v) : undefined)
   const raw = qs.has('hide') ? (qs.get('hide') ?? '').split(',') : qs.getAll('gen')
   return [...new Set(raw.map(parse).filter((g): g is number | null => g !== undefined))]
 }
 
-/* did this URL name its ⚙ filters at all? hide=/grad= (or the pre-rename
-   gen= form) count; sort/p/post/from/member params don't — and the
-   member-list route is never a filter context, so it carries none. */
+/* hide_m=<keys>: one comma list of individually hidden directory keys.
+   URLSearchParams decodes the whole value, so entries come back plain; the
+   serializer percent-encodes each key individually (they carry spaces and
+   kanji), which is why a comma can never appear inside one (the syncer's
+   directory keys are file-safe names — no commas, no %). */
+function qMembers(qs: URLSearchParams): string[] {
+  return [...new Set((qs.get('hide_m') ?? '').split(',').filter(Boolean))]
+}
+
+/* did this URL name its ⚙ filters at all? hide=/hide_m=/grad= (or the
+   pre-rename gen= form) count; sort/p/post/from/member params don't — and
+   the member-list route is never a filter context, so it carries none. */
 function filtersNamed(qs: URLSearchParams): boolean {
-  return qs.has('hide') || qs.has('grad') || qs.has('relay') || qs.has('gen')
+  return qs.has('hide') || qs.has('hide_m') || qs.has('grad') || qs.has('relay') || qs.has('gen')
 }
 
 /* parse a #/blog hash into its route. isSite says whether a slug names a
@@ -143,6 +157,7 @@ export function parseBlogHash(hash: string, isSite: (key: string) => boolean): B
       gradHidden: qs.get('grad') === 'hidden',
       relayHidden: qs.get('relay') === 'hidden',
       hiddenGens: qGens(qs),
+      hiddenMembers: qMembers(qs),
       filtersNamed: filtersNamed(qs),
       legacy: legacySort != null || pi >= 0,
     }
@@ -171,6 +186,7 @@ export function parseBlogHash(hash: string, isSite: (key: string) => boolean): B
       gradHidden: false,
       relayHidden: false,
       hiddenGens: [],
+      hiddenMembers: [],
       filtersNamed: filtersNamed(qs),
       legacy: true,
     }
@@ -187,6 +203,7 @@ export function parseBlogHash(hash: string, isSite: (key: string) => boolean): B
       gradHidden: qs.get('grad') === 'hidden',
       relayHidden: qs.get('relay') === 'hidden',
       hiddenGens: qGens(qs),
+      hiddenMembers: qMembers(qs),
       filtersNamed: filtersNamed(qs),
       legacy: legacySort != null,
     }
@@ -218,10 +235,11 @@ function genOfKey(site: string, key: string): number | null | undefined {
   return /^\d+$/.test(v) ? Number(v) : undefined
 }
 
-/* the ⚙ filter params for a site (hide=<gens> comma list, then grad=hidden)
-   — shared by the directory URL and the feed-context post URL. Hidden gens
-   emit in a canonical order (numeric ascending, その他 last, deduped) so a
-   shared URL doesn't depend on toggle order. */
+/* the ⚙ filter params for a site (hide=<gens> comma list, then hide_m=<keys>,
+   then grad=hidden) — shared by the directory URL and the feed-context post
+   URL. Hidden gens emit in a canonical order (numeric ascending, その他 last,
+   deduped) and hidden members sorted, so a shared URL doesn't depend on
+   toggle order. */
 function filterParams(s: BlogUrlState): string[] {
   const vals: string[] = []
   const seen = new Set<string>()
@@ -235,8 +253,18 @@ function filterParams(s: BlogUrlState): string[] {
       vals.push(v)
     }
   }
+  /* only THIS site's member keys, deduped + sorted (byte order is fine —
+     the exact order just needs to be stable) */
+  const mem = [
+    ...new Set(
+      s.blogHiddenMembers
+        .map((k) => (k.startsWith(s.site + ':') ? k.slice(s.site.length + 1) : null))
+        .filter((k): k is string => k !== null),
+    ),
+  ].sort()
   const ps: string[] = []
   if (vals.length) ps.push(`hide=${vals.join(',')}`)
+  if (mem.length) ps.push(`hide_m=${mem.map(encodeURIComponent).join(',')}`)
   if (s.blogGradHiddenSites.includes(s.site)) ps.push('grad=hidden')
   if (s.blogHiddenRelaySites.includes(s.site)) ps.push('relay=hidden')
   return ps
@@ -255,7 +283,7 @@ function filterParams(s: BlogUrlState): string[] {
    the member list's sort and page, defaults omitted. */
 export function blogHash(s: BlogUrlState): string {
   if (!s.blogMember) {
-    /* param order matches the design doc's example: sort, gen…, grad, p */
+    /* param order matches the design doc's example: sort, gens, members, grad, p */
     const ps: string[] = []
     if (s.blogSort !== 'gen-asc') ps.push(`sort=${encodeURIComponent(s.blogSort)}`)
     ps.push(...filterParams(s))

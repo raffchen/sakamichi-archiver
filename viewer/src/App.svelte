@@ -8,6 +8,7 @@
     getMember,
     info,
     lightbox,
+    memberSettingKey,
     markBlogHashReplace,
     searchBarContext,
     showLightbox,
@@ -138,6 +139,7 @@
     gradHidden: boolean,
     relayHidden: boolean,
     hiddenGens: (number | null)[],
+    hiddenMembers: string[],
   ) {
     const gradSites = gradHidden
       ? [...new Set([...ui.blogGradHiddenSites, site])]
@@ -149,9 +151,14 @@
       ...ui.blogHiddenGens.filter((k) => !k.startsWith(site + ':')),
       ...hiddenGens.map((g) => genSettingKey(site, g)),
     ]
+    const memberKeys = [
+      ...ui.blogHiddenMembers.filter((k) => !k.startsWith(site + ':')),
+      ...hiddenMembers.map((k) => memberSettingKey(site, k)),
+    ]
     if (gradSites.join() !== ui.blogGradHiddenSites.join()) ui.blogGradHiddenSites = gradSites
     if (relaySites.join() !== ui.blogHiddenRelaySites.join()) ui.blogHiddenRelaySites = relaySites
     if (genKeys.join() !== ui.blogHiddenGens.join()) ui.blogHiddenGens = genKeys
+    if (memberKeys.join() !== ui.blogHiddenMembers.join()) ui.blogHiddenMembers = memberKeys
   }
 
   function parseHash() {
@@ -226,7 +233,13 @@
         ui.blogSort = route_.sort
         ui.blogFeedPage = route_.page
         if (route_.filtersNamed)
-          reconcileFilters(route_.site, route_.gradHidden, route_.relayHidden, route_.hiddenGens)
+          reconcileFilters(
+            route_.site,
+            route_.gradHidden,
+            route_.relayHidden,
+            route_.hiddenGens,
+            route_.hiddenMembers,
+          )
         /* the URL named no filters: that's this user's SAVED DEFAULT for the
            site, already loaded into the store by store.svelte.ts — so leave
            the state alone rather than clearing it, and let the address catch
@@ -265,11 +278,11 @@
           if (ui.blogPostFrom !== route_.from) ui.blogPostFrom = route_.from
           /* a deep link names the member — adopt their site so the theme
              and the ⚙ filter scope match. The ⚙ filters are content state
-             ONLY on the feed-context URL (hide=/grad=) — reconcile them
-             against the member's site, exactly like the directory branch.
-             The member/search forms carry no filter params and must not
-             touch the state: absent ≠ defaults there, the filters simply
-             aren't that URL's content. */
+             ONLY on the feed-context URL (hide=/hide_m=/grad=) — reconcile
+             them against the member's site, exactly like the directory
+             branch. The member/search forms carry no filter params and must
+             not touch the state: absent ≠ defaults there, the filters
+             simply aren't that URL's content. */
           const bm = route_.member ? archive.blogs?.members.find((b) => b.key === route_.member) : null
           if (bm?.site) {
             ui.site = bm.site
@@ -279,7 +292,13 @@
                  (replace-marked so the post's address gains the params
                  without pushing a second entry for the same screen) */
               if (route_.filtersNamed)
-                reconcileFilters(bm.site, route_.gradHidden, route_.relayHidden, route_.hiddenGens)
+                reconcileFilters(
+                  bm.site,
+                  route_.gradHidden,
+                  route_.relayHidden,
+                  route_.hiddenGens,
+                  route_.hiddenMembers,
+                )
               else markBlogHashReplace()
             }
           }

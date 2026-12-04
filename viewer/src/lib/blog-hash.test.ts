@@ -20,6 +20,7 @@ const base: BlogUrlState = {
   blogGradHiddenSites: [],
   blogHiddenRelaySites: [],
   blogHiddenGens: [],
+  blogHiddenMembers: [],
   blogPostFrom: null,
 }
 
@@ -33,6 +34,7 @@ describe('parseBlogHash — directory', () => {
       gradHidden: false,
       relayHidden: false,
       hiddenGens: [],
+      hiddenMembers: [],
       filtersNamed: false,
       legacy: false,
     })
@@ -73,6 +75,7 @@ describe('parseBlogHash — directory', () => {
       gradHidden: false,
       relayHidden: false,
       hiddenGens: [],
+      hiddenMembers: [],
       filtersNamed: false,
       legacy: true,
     })
@@ -129,6 +132,7 @@ describe('parseBlogHash — ⚙ filter params (directory only)', () => {
       gradHidden: false,
       relayHidden: true,
       hiddenGens: [],
+      hiddenMembers: [],
       filtersNamed: true,
       legacy: false,
     })
@@ -142,6 +146,35 @@ describe('parseBlogHash — ⚙ filter params (directory only)', () => {
     expect(
       parseBlogHash('#/blog/m1?sort=latest&relay=hidden&post=9&from=feed', isSite),
     ).toMatchObject({ kind: 'post', relayHidden: true, filtersNamed: true })
+  })
+
+  it('reads hide_m=<keys> for individually hidden members (per-key percent-encoded)', () => {
+    expect(parseBlogHash('#/blog/nogizaka46?hide_m=%E5%B1%B1%E5%B7%9D_%E5%AE%87%E8%A1%A3,m2', isSite)).toEqual({
+      kind: 'directory',
+      site: 'nogizaka46',
+      sort: 'gen-asc',
+      page: 1,
+      gradHidden: false,
+      relayHidden: false,
+      hiddenGens: [],
+      hiddenMembers: ['山川_宇衣', 'm2'],
+      filtersNamed: true,
+      legacy: false,
+  })
+    /* it rides the feed-context post URL too */
+    expect(
+      parseBlogHash('#/blog/m1?sort=latest&hide_m=m2&post=9&from=feed', isSite),
+    ).toMatchObject({ kind: 'post', hiddenMembers: ['m2'], filtersNamed: true })
+  })
+
+  it('duplicate hide_m values collapse; an empty list hides nobody', () => {
+    expect(parseBlogHash('#/blog/nogizaka46?hide_m=m1,m1', isSite)).toMatchObject({
+      hiddenMembers: ['m1'],
+    })
+    expect(parseBlogHash('#/blog/nogizaka46?hide_m=', isSite)).toMatchObject({
+      hiddenMembers: [],
+      filtersNamed: true,
+    })
   })
 
   it('junk hide values and non-hidden grad values are ignored', () => {
@@ -283,6 +316,7 @@ describe('parseBlogHash — member list and post', () => {
       gradHidden: false,
       relayHidden: false,
       hiddenGens: [],
+      hiddenMembers: [],
       filtersNamed: false,
       legacy: false,
     })
@@ -305,6 +339,7 @@ describe('parseBlogHash — member list and post', () => {
       gradHidden: true,
       relayHidden: false,
       hiddenGens: [4, null],
+      hiddenMembers: [],
       filtersNamed: true,
       legacy: false,
     })
@@ -342,6 +377,7 @@ describe('parseBlogHash — member list and post', () => {
       gradHidden: false,
       relayHidden: false,
       hiddenGens: [],
+      hiddenMembers: [],
       filtersNamed: false,
       legacy: true,
     })
@@ -406,6 +442,16 @@ describe('blogHash — serialization', () => {
         blogHiddenGens: ['nogizaka46:other', 'nogizaka46:5', 'nogizaka46:1', 'nogizaka46:5'],
       }),
     ).toBe('#/blog/nogizaka46?hide=1,5,other')
+  })
+
+  it('emits hide_m after the gens, each key percent-encoded, sorted + deduped', () => {
+    expect(
+      blogHash({ ...base, blogHiddenMembers: ['nogizaka46:m2', 'nogizaka46:山川_宇衣', 'nogizaka46:m2'] }),
+    ).toBe('#/blog/nogizaka46?hide_m=m2,' + encodeURIComponent('山川_宇衣'))
+    /* another site's keys never leak onto this URL */
+    expect(
+      blogHash({ ...base, site: 'sakurazaka46', blogHiddenMembers: ['nogizaka46:m2', 'sakurazaka46:m1'] }),
+    ).toBe('#/blog/sakurazaka46?hide_m=m1')
   })
 
   it('emits ?sort= and ?p= only when non-default', () => {
@@ -473,7 +519,8 @@ describe('blogHash — serialization', () => {
 const named = (s: BlogUrlState) =>
   s.blogGradHiddenSites.includes(s.site) ||
   s.blogHiddenRelaySites.includes(s.site) ||
-  s.blogHiddenGens.some((k) => k.startsWith(s.site + ':'))
+  s.blogHiddenGens.some((k) => k.startsWith(s.site + ':')) ||
+  s.blogHiddenMembers.some((k) => k.startsWith(s.site + ':'))
 
 describe('round-trips', () => {
   const states: BlogUrlState[] = [
@@ -502,6 +549,9 @@ describe('round-trips', () => {
           hiddenGens: s.blogHiddenGens
             .map((k) => (k.endsWith(':other') ? null : Number(k.split(':')[1])))
             .filter((g) => !Number.isNaN(g)),
+          hiddenMembers: s.blogHiddenMembers
+            .filter((k) => k.startsWith(s.site + ':'))
+            .map((k) => k.slice(s.site.length + 1)),
           filtersNamed: named(s),
           legacy: false,
         })
@@ -516,6 +566,7 @@ describe('round-trips', () => {
           gradHidden: false,
           relayHidden: false,
           hiddenGens: [],
+          hiddenMembers: [],
           filtersNamed: false, // the member-list form never carries filters
           legacy: false,
         })
@@ -554,6 +605,9 @@ describe('round-trips', () => {
         hiddenGens: s.blogHiddenGens.map((k) =>
           k.endsWith(':other') ? null : Number(k.split(':')[1]),
         ),
+        hiddenMembers: s.blogHiddenMembers
+          .filter((k) => k.startsWith(s.site + ':'))
+          .map((k) => k.slice(s.site.length + 1)),
         filtersNamed: named(s),
         legacy: false,
       })

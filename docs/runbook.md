@@ -95,8 +95,9 @@ new posts instead of the whole archive, which was ~10 min of ffmpeg per boot).
   a missing/empty file leaves the EN tables empty and search stays JA-only;
   a new or changed file triggers the EN sync on the next build (`trans_sig`
   gate). Posts the file doesn't cover (new posts, edited fugumt rows) are
-  translated in-build by the FuguMT filler (`EN_FILLER=0` disables; capped
-  at 200 posts/build). See `docs/search-db.md` §1/§5.7/§7.
+  translated in-build by the FuguMT filler (server-only: docker-compose sets
+  `EN_FILLER=1`; local builds never translate; capped at 200 posts/build).
+  See `docs/search-db.md` §1/§5.7/§7.
   Everything derivable; delete the DB and it rebuilds.
 - **Search API** `/api/search?q=&limit=&type=message|blog`: `exact` (FTS5,
   bm25, `<mark>` snippets) + `related` (cosine groups — blog cap 12 / message
@@ -368,13 +369,12 @@ adb -s emulator-5556 shell getprop sys.boot_completed
   `http://10.0.2.2:8080` from the guest. Dev mode works too: vite on
   5173 → `http://10.0.2.2:5173` — its `/api` proxy to the container (see
   vite.config.ts) exists for exactly this.
-- Dev-mode traps: `npm run dev` runs the `predev` index build, which can
-  spend many minutes in the FuguMT EN filler — start vite directly
-  (`node node_modules/vite/bin/vite.js`, the DB is already built) or set
-  `EN_FILLER=0` (note: MSYS env prefixes do not reliably cross the npm
-  layer). HMR restarts mid-request truncate proxied `/api` responses —
-  reload after edits; the fresh-load failures look like JSON.parse or
-  Content-Length errors in the page.
+- Dev-mode traps: `npm run dev` runs the `predev` index build — the FuguMT
+  EN filler no longer runs locally (it is server-only, `EN_FILLER=1` in
+  docker-compose), so `predev` is just the normal index build. HMR restarts
+  mid-request truncate proxied `/api` responses — reload after edits; the
+  fresh-load failures look like JSON.parse or Content-Length errors in the
+  page.
 - Stale adb entries are common after crashes: a listed device with no
   listener on its port is a phantom — `adb kill-server` + start clears
   it; if boot seems stuck, check `logs/emulator.log` and that only ONE

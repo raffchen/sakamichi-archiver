@@ -1535,6 +1535,219 @@ body:has(.sheet.login) .sheet {
   color: var(--accent);
   flex: none;
 }
+
+/* ---------- blog ⚙ filter sheet ----------
+   Bottom sheet in the info-sheet language (.sheet/.card do the anchoring,
+   zoom and 78dvh cap): a tri-state accordion per generation — headers carry
+   a shown/total summary and a checkbox that's off when the whole generation
+   is hidden, mixed (a dash) when only some members are; expanded, a chip
+   grid of that generation's members wearing the Talk tab's current-single
+   artwork. Per-member hides ride hide_m= in the URL; whole-generation ones
+   stay hide=<gen>. */
+.bfs .card {
+  display: flex;
+  flex-direction: column;
+}
+.bfs-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.bfs-head h2 {
+  margin: 0; /* .sheet h2's bottom margin is tuned for stacked text */
+  font-size: 17px;
+}
+.bfs-head .bfs-count {
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.bfs-done {
+  margin-left: auto;
+  flex: none;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  font-size: 13.5px;
+}
+.bfs-done:active {
+  transform: scale(0.96);
+}
+.bfs-note {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+  text-align: center;
+  padding: 10px 0 0;
+}
+/* the toggle rows: checkbox-look rows, check leading like the old menu's
+   setting-rows — reuse the same visual contract (on = accent, off = greyed
+   check so the row still reads as a checkbox) */
+.bfs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.bfs-row:active {
+  background: var(--bubble);
+}
+.bfs-row.setting-row span {
+  flex: 1;
+}
+.bfs-row.on {
+  color: var(--accent);
+  font-weight: 700;
+}
+.bfs-row.off svg {
+  color: var(--ink);
+  opacity: 0.25;
+}
+.bfs-row svg {
+  width: 15px;
+  height: 15px;
+  color: var(--accent);
+  flex: none;
+}
+.bfs-gen {
+  margin-top: 4px;
+}
+.bfs-gen-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.bfs-gen-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ink);
+  text-align: left;
+}
+.bfs-gen-title:active {
+  background: var(--bubble);
+}
+/* chevron-down points down while open; rotate -90° (→ right) when closed */
+.bfs-gen-title .chev {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+.bfs-gen-title .chev svg {
+  width: 14px;
+  height: 14px;
+}
+.bfs-gen-title .chev.closed {
+  transform: rotate(-90deg);
+}
+.bfs-gen-title .cnt {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.bfs-gen-check {
+  flex: none;
+  width: 34px;
+  justify-content: center;
+  padding: 8px 0;
+}
+/* partial state reads as a third state: accent dash, full color */
+.bfs-row.mixed svg {
+  color: var(--accent);
+}
+/* chips: the Talk grid's cell language at sheet scale — circular
+   current-single artwork, name under, placeholder block when the member
+   has no artwork at all */
+.bfs-chips {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 8px;
+  padding: 10px 6px 14px;
+}
+.bfs-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  text-align: center;
+}
+.bfs-chip img,
+.bfs-chip .ph {
+  width: 100%;
+  max-width: 64px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 18%;
+  background: var(--ava-bg);
+  display: block;
+}
+.bfs-chip .nm {
+  color: var(--ink);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+/* hidden chips go the .blog-card.empty route: dim + grayscale — the check
+   state lives in the headers, the chips show membership */
+.bfs-chip.off img,
+.bfs-chip.off .ph {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+.bfs-chip.off .nm {
+  color: var(--muted);
+}
+/* not archived yet: never clickable, always ghosted (directory-card parity) */
+.bfs-chip.empty {
+  cursor: default;
+}
+.bfs-chip.empty img,
+.bfs-chip.empty .ph {
+  opacity: 0.3;
+  filter: grayscale(1);
+}
+.bfs-chip.empty .nm {
+  color: var(--muted);
+}
+/* Reset is an action, not another checkbox: a hairline above separates the
+   accordion from the one that clears it all */
+.bfs-reset {
+  margin-top: 6px;
+  padding: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--ink);
+  text-align: center;
+}
+.bfs-reset:disabled {
+  color: var(--ink);
+  opacity: 0.35;
+  cursor: default;
+}
 .blog-directory {
   padding: 6px 14px 28px;
 }
