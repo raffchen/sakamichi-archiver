@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
   import {
+    blogFilter,
+    closeBlogFilterSheet,
     closeLightbox,
     consumeBlogHashReplace,
     genSettingKey,
@@ -19,6 +21,7 @@
   import { blogHash, parseBlogHash } from './lib/blog-hash'
   import Gallery from './components/Gallery.svelte'
   import Blog from './components/Blog.svelte'
+  import BlogFilterSheet from './components/BlogFilterSheet.svelte'
   import Home from './components/Home.svelte'
   import InfoSheet from './components/InfoSheet.svelte'
   import Lightbox from './components/Lightbox.svelte'
@@ -159,10 +162,12 @@
     if (label) announce(label)
   })
 
-  /* every overlay dialog (media viewer, info sheet, login gate) makes the
-     app behind it inert — nothing can be clicked, tabbed to or read behind
-     it. The dialogs themselves live OUTSIDE .phone (the blog filter sheet is
-     inside it and has its own trap/backdrop). */
+  /* every overlay dialog (media viewer, info sheet, login gate, blog filter
+     sheet) makes the app behind it inert — nothing can be clicked, tabbed to
+     or read behind it. The dialogs themselves live OUTSIDE .phone — D2 moved
+     the blog filter sheet out there too, so the tab bar and site switcher
+     can't be reached by a screen reader's virtual cursor while role="dialog"
+     aria-modal="true" is up. */
   $effect(() => {
     const behind = document.querySelector<HTMLElement>('.phone')
     if (!behind) return
@@ -170,7 +175,7 @@
        too, or a screen reader could jump into the background while a dialog
        is up */
     const skip = document.querySelector<HTMLElement>('.skip-link')
-    if (lightbox.open || info.open || loginOpen || confirmOpen) {
+    if (lightbox.open || info.open || loginOpen || confirmOpen || blogFilter.open) {
       behind.setAttribute('inert', '')
       skip?.setAttribute('inert', '')
     } else {
@@ -556,6 +561,11 @@
 {#if lightbox.open}
   <Lightbox />
 {/if}
+{#if blogFilter.open}
+  <!-- the ⚙ blog filter sheet: modal over the whole app (D2) — open state
+       and focus return to the ⚙ trigger live in the store / Blog.svelte -->
+  <BlogFilterSheet {archive} onclose={closeBlogFilterSheet} />
+{/if}
 {#if info.open}
   <!-- the sheet mirrors the side it was opened from: blog views get the
      blog-archive stats, every talk view the message one -->
@@ -567,7 +577,7 @@
        fetch opens it explicitly too). -->
   <Login />
 {/if}
-{#if !confirmOpen && !loginOpen && !info.open && !lightbox.open}
+{#if !confirmOpen && !loginOpen && !info.open && !lightbox.open && !blogFilter.open}
   <UndoToast />
 {/if}
 {#if confirmOpen}

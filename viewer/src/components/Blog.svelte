@@ -35,11 +35,11 @@
   import { announce } from '../lib/announce.svelte'
   import { askConfirm } from '../lib/confirm.svelte'
   import { showUndo } from '../lib/undo.svelte'
+  import { blogFilter, closeBlogFilterSheet, openBlogFilterSheet, restoreBlogFilterOpener } from '../lib/store.svelte'
   import { screenFocus } from '../lib/actions'
   import { enterOpensSearch, inputOpensSearch } from '../lib/searchField'
-  import { onDestroy } from 'svelte'
+  import { onDestroy, tick } from 'svelte'
   import Scrollbar from './Scrollbar.svelte'
-  import BlogFilterSheet from './BlogFilterSheet.svelte'
   import BlogMember from './BlogMember.svelte'
   import BlogPager from './BlogPager.svelte'
   import BlogPost from './BlogPost.svelte'
@@ -373,16 +373,30 @@
 
   let menuOpen = $state(false)
   let sortBtn = $state<HTMLButtonElement>()
-  let sheetOpen = $state(false)
-  /* closing the filter sheet hands focus back to the ⚙ trigger — the sheet
-     is modal, so the keyboard user is stranded behind its backdrop unless
-     the opener takes focus again. All close paths (Done, backdrop, Esc in
-     the sheet, the window-level Esc here) go through this. */
+  /* D2: the filter sheet mounts from App.svelte OUTSIDE .phone (like every
+     other dialog) so the app behind it inert-sets; open/close state lives in
+     the store. This effect returns focus to the ⚙ trigger after every close
+     path (Done, backdrop, Esc here or in the sheet) — the sheet is modal, so
+     the keyboard user would be stranded behind its backdrop otherwise. It
+     runs after App's inert effect lifts the .phone inert on the same state
+     change, so the trigger is focusable again by then. */
   let filterBtn = $state<HTMLElement>()
+  let sheetWasOpen = false
+  $effect(() => {
+    if (blogFilter.open) {
+      sheetWasOpen = true
+      return
+    }
+    if (!sheetWasOpen) return
+    sheetWasOpen = false
+    /* deferred past the effect flush: App's inert effect lifts .phone's
+       inert on this same state change, and the ⚙ trigger is only focusable
+       once that has run */
+    void tick().then(() => restoreBlogFilterOpener())
+  })
   function closeSheet() {
-    if (!sheetOpen) return
-    sheetOpen = false
-    filterBtn?.focus({ preventScroll: true })
+    if (!blogFilter.open) return
+    closeBlogFilterSheet()
   }
   function pickSort(id: SortId) {
     if (id !== ui.blogSort) {
@@ -442,7 +456,7 @@
       class="ic"
       aria-label={hiddenCount ? `filters (${hiddenCount} on)` : 'filters'}
       bind:this={filterBtn}
-      onclick={() => (sheetOpen = true)}
+      onclick={() => openBlogFilterSheet()}
     >
       {@html icon('filter')}
       {#if hiddenCount}
@@ -475,9 +489,6 @@
     {/if}
   </header>
 
-  {#if sheetOpen}
-    <BlogFilterSheet {archive} onclose={closeSheet} />
-  {/if}
 
   <div class="sites" role="group" aria-label="sites">
     {#each siteKeys as k (k)}

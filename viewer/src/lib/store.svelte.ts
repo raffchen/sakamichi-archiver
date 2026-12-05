@@ -234,6 +234,30 @@ export const lightbox = $state({
 
 export const info = $state({ open: false })
 
+/* D2: the ⚙ blog filter sheet renders OUTSIDE .phone next to the other
+   dialogs (InfoSheet, Lightbox, Login, Confirm), so App.svelte's inert
+   effect covers the whole app — header, content, sites row and the tab
+   bar — while role="dialog" aria-modal="true" is up. State lives here
+   (not in Blog.svelte) because the sheet and the ⚙ trigger mount from
+   different scopes; like the lightbox, closing returns focus to the
+   opener so the keyboard user isn't stranded behind its backdrop. */
+export const blogFilter = $state({ open: false })
+let blogFilterOpener: HTMLElement | null = null
+
+export function openBlogFilterSheet() {
+  if (!blogFilter.open) blogFilterOpener = (document.activeElement as HTMLElement | null) ?? null
+  blogFilter.open = true
+}
+
+export function closeBlogFilterSheet() {
+  blogFilter.open = false
+}
+
+export function restoreBlogFilterOpener() {
+  blogFilterOpener?.focus({ preventScroll: true })
+  blogFilterOpener = null
+}
+
 export function openMember(slug: string, focusId: number | null = null) {
   ui.view = 'thread'
   ui.slug = slug
