@@ -767,10 +767,33 @@ const pubFiles = sirv(PUB, {
   },
 })
 
-const readIndexJson = () => {
+/* C1: one mtime-gated cache for the disk index — the raw buffer, the parsed
+   object and a slug map. /api/version (a 30 s/tab poll), /api/member,
+   /api/index's slim pass and /api/search's message lookups all used to
+   readFileSync + JSON.parse the full index synchronously on the event loop
+   per request. Swapped wholesale on every mtime change, so a live rebuild
+   swaps it atomically (build-index writes tmp+rename). Unavailable (missing
+   or unreadable) means null for every caller — a truncated index.json can't
+   happen (atomic rename), so the callers don't distinguish the two. */
+const indexCache = { mtime: 0, raw: null, parsed: null, bySlug: null }
+const getIndex = () => {
+  let st = null
   try {
-    return fs.readFileSync(INDEX)
+    st = fs.statSync(INDEX)
   } catch {
+    return null
+  }
+  if (indexCache.mtime === st.mtimeMs && indexCache.parsed) return indexCache
+  try {
+    const raw = fs.readFileSync(INDEX)
+    const parsed = JSON.parse(raw)
+    indexCache.mtime = st.mtimeMs
+    indexCache.raw = raw
+    indexCache.parsed = parsed
+    indexCache.bySlug = new Map(parsed.members.map((m) => [m.slug, m]))
+    return indexCache
+  } catch (e) {
+    say(`! index.json unreadable (${e.message})`)
     return null
   }
 }
@@ -986,13 +1009,9 @@ const app = http.createServer(async (req, res) => {
   }
 
   if (p === '/api/version') {
-    const raw = readIndexJson()
-    if (!raw) return sendJson(res, 404, { error: 'no index yet' })
-    try {
-      return sendJson(res, 200, { generated_at: JSON.parse(raw).generated_at })
-    } catch {
-      return sendJson(res, 500, { error: 'index unreadable' })
-    }
+    const c = getIndex()
+    if (!c) return sendJson(res, 404, { error: 'no index yet' })
+    return sendJson(res, 200, { generated_at: c.parsed.generated_at })
   }
 
   if (p === '/api/sync/status') {
@@ -1011,8 +1030,8 @@ const app = http.createServer(async (req, res) => {
   }
 
   if (p === '/api/index') {
-    const raw = readIndexJson()
-    if (!raw) return sendJson(res, 404, { error: 'no index yet (build-index pending or failed)' })
+    const c = getIndex()
+    if (!c) return sendJson(res, 404, { error: 'no index yet (build-index pending or failed)' })
     // stage 4: clients get a SLIM index — message texts for all but the most
     // recent few are dropped (talk-list previews only need the last one; deep
     // history comes from /api/member/<slug> when a thread opens). Keeps the
@@ -1020,9 +1039,11 @@ const app = http.createServer(async (req, res) => {
     // source for /api/member). vite dev serves the raw file — dev keeps full
     // texts + the client-scan search fallback.
     try {
-      const st = fs.statSync(INDEX)
-      if (!slimCache.full || slimCache.mtime !== st.mtimeMs) {
-        const idx = JSON.parse(raw)
+      if (!slimCache.full || slimCache.mtime !== c.mtime) {
+        /* the slimming MUTATES the member objects (drops texts) — work on a
+           clone so the shared cache keeps the full data for /api/member and
+           search's display lookups (C1) */
+        const idx = structuredClone(c.parsed)
         let truncated = false
         for (const m of idx.members) {
           if (m.messages.length > SLIM_TEXT_KEEP) {
@@ -1055,23 +1076,18 @@ const app = http.createServer(async (req, res) => {
         'Content-Type': 'application/json',
         'Cache-Control': 'no-store',
       })
-      return res.end(raw)
+      return res.end(c.raw)
     }
   }
 
   // one member, full texts (stage 4): thread/gallery fetch this on open
   // when the slim index flagged textsTruncated
   if (p.startsWith('/api/member/')) {
-    const raw = readIndexJson()
-    if (!raw) return sendJson(res, 404, { error: 'no index yet (build-index pending or failed)' })
+    const c = getIndex()
+    if (!c) return sendJson(res, 404, { error: 'no index yet (build-index pending or failed)' })
     let slug = decodeURIComponent(p.slice('/api/member/'.length))
     slug = slug.replace(/\/$/, '')
-    let mem = null
-    try {
-      mem = JSON.parse(raw).members.find((m) => m.slug === slug) ?? null
-    } catch {
-      return sendJson(res, 500, { error: 'index unreadable' })
-    }
+    const mem = c.bySlug.get(slug) ?? null
     if (!mem) return sendJson(res, 404, { error: `unknown member: ${slug}` })
     return sendJson(res, 200, mem)
   }
@@ -1196,7 +1212,9 @@ const app = http.createServer(async (req, res) => {
           const memberWhere = memberKey ? ' AND m.slug = ?' : ''
           const msgs = db
           .prepare(
-            `SELECT m.slug, m.msg_id AS id, m.at, m.type, bm25(messages_fts, 10.0, 1.0) AS score,
+            /* C1: select the text here — the old code read the member's full
+               messages array out of index.json per query just to find it */
+            `SELECT m.slug, m.msg_id AS id, m.at, m.type, m.text, bm25(messages_fts, 10.0, 1.0) AS score,
                     snippet(messages_fts, 0, '<mark>', '</mark>', '…', 16) AS snippet
              FROM messages_fts JOIN messages m ON m.rowid = messages_fts.rowid
              WHERE messages_fts MATCH ?${memberWhere} ORDER BY score LIMIT ?`,
@@ -1206,13 +1224,11 @@ const app = http.createServer(async (req, res) => {
             ...(memberKey ? [memberKey] : []),
             limit,
           )
-          // slug → display name/site comes from the JSON index (search DB stays name-free)
-          const members = new Map(
-            (JSON.parse(readIndexJson() ?? '[]')?.members ?? []).map((m) => [m.slug, m]),
-          )
+          // slug → display name/site comes from the cached index (search DB stays name-free)
+          const members = getIndex()?.bySlug ?? new Map()
           for (const r of msgs) {
             const mem = members.get(r.slug)
-            const text = (mem?.messages ?? []).find((m) => m.id === r.id)?.text ?? ''
+            const text = r.text ?? ''
             results.push({
               type: 'message',
               slug: r.slug,
@@ -1257,15 +1273,13 @@ const app = http.createServer(async (req, res) => {
           const memberWhere = memberKey ? ' AND slug = ?' : ''
           const msgs = db
             .prepare(
-              `SELECT slug, msg_id AS id, at, type, reading FROM messages WHERE (instr(text, ?) > 0 OR instr(reading, ?) > 0)${memberWhere} LIMIT ?`,
+              `SELECT slug, msg_id AS id, at, type, text, reading FROM messages WHERE (instr(text, ?) > 0 OR instr(reading, ?) > 0)${memberWhere} LIMIT ?`,
             )
             .all(raw, normalized, ...(memberKey ? [memberKey] : []), limit)
-          const members = new Map(
-            (JSON.parse(readIndexJson() ?? '[]')?.members ?? []).map((m) => [m.slug, m]),
-          )
+          const members = getIndex()?.bySlug ?? new Map()
           for (const r of msgs) {
             const mem = members.get(r.slug)
-            const text = (mem?.messages ?? []).find((m) => m.id === r.id)?.text ?? ''
+            const text = r.text ?? ''
             const i = text.indexOf(raw)
             const start = Math.max(0, i - 30)
             results.push({
@@ -1313,9 +1327,7 @@ const app = http.createServer(async (req, res) => {
           const qbuf = Buffer.from(qv.buffer, qv.byteOffset, qv.byteLength)
           const dists = []
           try {
-            const members = new Map(
-              (JSON.parse(readIndexJson() ?? '[]')?.members ?? []).map((m) => [m.slug, m]),
-            )
+            const members = getIndex()?.bySlug ?? new Map()
             // scoped search needs a wider net: most of the nearest chunks can
             // belong to other members, even though only this member is shown.
             // ~280-char chunks (plus a title vector) roughly double the vector
