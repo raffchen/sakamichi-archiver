@@ -1,6 +1,7 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import sirv from 'sirv'
 import { spawn } from 'node:child_process'
+import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -111,7 +112,7 @@ export default defineConfig({
       '/api': {
         target: 'http://127.0.0.1:8080',
         changeOrigin: true,
-        agent: new (require('http').Agent)({ keepAlive: false, maxSockets: 16 }),
+        agent: new http.Agent({ keepAlive: false, maxSockets: 16 }),
       },
     },
     fs: { allow: ['..'] },
