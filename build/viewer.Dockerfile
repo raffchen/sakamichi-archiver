@@ -17,7 +17,11 @@ COPY . .
 # index.json is deliberately NOT built here: the media volume doesn't exist at
 # image build time. server.mjs builds the index on startup and re-indexes on
 # change. (vite still copies the empty public/ into dist/ — harmless.)
-RUN npx vite build
+# D4: drop devDependencies afterwards — playwright/vitest/jsdom/happy-dom/
+# typescript/vite/svelte are build-time only; the runtime needs sirv, sharp,
+# sqlite-vec, @huggingface/transformers, kuromoji, dompurify (all in
+# "dependencies"; the fontawesome CSS ships inside the vite bundle).
+RUN npx vite build && npm prune --omit=dev
 
 ENV PORT=8080 \
     MEDIA_DIR=/data/media
