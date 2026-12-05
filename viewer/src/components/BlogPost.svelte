@@ -147,8 +147,12 @@
     const inFeed = ui.blogPostFrom === 'feed'
     const site = archive.blogs?.members.find((b) => b.key === key)?.site
     /* the grad/relay filters grey members rather than remove them, so the
-       feed chain excludes only gen-hidden and member-hidden members (the
-       same mapping the feed list fetch uses) */
+       feed chain excludes gen-hidden AND individually hidden members — the
+       ⚙ sheet writes both into blogHiddenMembers ("Hide graduates"/
+       "Hide relay" bulk-write member hides with no state of their own),
+       and the feed list fetch already excludes both (hiddenFeedKeys in
+       Blog.svelte). Without the member half, prev/next walked into posts
+       the feed itself excluded (B2). */
     const exclude =
       inFeed && site
         ? (archive.blogs?.members ?? [])
@@ -156,7 +160,8 @@
               (b) =>
                 b.site === site &&
                 b.key &&
-                ui.blogHiddenGens.includes(genSettingKey(site, b.gen_num)),
+                (ui.blogHiddenGens.includes(genSettingKey(site, b.gen_num)) ||
+                  ui.blogHiddenMembers.includes(memberSettingKey(site, b.key))),
             )
             .map((b) => b.key as string)
         : []

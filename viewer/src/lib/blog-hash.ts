@@ -104,13 +104,17 @@ function qGens(qs: URLSearchParams): (number | null)[] {
   return [...new Set(raw.map(parse).filter((g): g is number | null => g !== undefined))]
 }
 
-/* hide_m=<keys>: one comma list of individually hidden directory keys.
-   URLSearchParams decodes the whole value, so entries come back plain; the
-   serializer percent-encodes each key individually (they carry spaces and
-   kanji), which is why a comma can never appear inside one (the syncer's
-   directory keys are file-safe names — no commas, no %). */
+/* hide_m=<keys>: one comma list of individually hidden directory keys —
+   BARE keys (site implied; the serializer strips the "<site>:" prefix it
+   stores internally before emitting). URLSearchParams decodes the whole
+   value, so entries come back plain; the serializer percent-encodes each
+   key individually (they carry spaces and kanji), which is why a comma can
+   never appear inside one (the syncer's directory keys are file-safe names
+   — no commas, no %, no colons). Entries that still carry a colon are
+   junk (someone pasted the state form): dropped, or reconcileFilters
+   would double-prefix them and the filters would silently stop matching. */
 function qMembers(qs: URLSearchParams): string[] {
-  return [...new Set((qs.get('hide_m') ?? '').split(',').filter(Boolean))]
+  return [...new Set((qs.get('hide_m') ?? '').split(',').filter((k) => k && !k.includes(':')))]
 }
 
 /* did this URL name its ⚙ filters at all? hide=/hide_m= (or the pre-rename

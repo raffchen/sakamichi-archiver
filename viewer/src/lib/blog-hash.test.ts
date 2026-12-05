@@ -161,6 +161,15 @@ describe('parseBlogHash — ⚙ filter params (directory only)', () => {
     })
   })
 
+  it('hide_m entries carrying a colon are junk (state-form keys) — dropped', () => {
+    /* the URL carries BARE keys (the serializer strips "<site>:" before
+       emitting); a pasted state-form entry would double-prefix in
+       reconcileFilters and silently stop matching anything */
+    expect(
+      parseBlogHash('#/blog/nogizaka46?hide_m=m1,nogizaka46:m2', isSite),
+    ).toMatchObject({ hiddenMembers: ['m1'] })
+  })
+
   it('junk hide values are ignored', () => {
     expect(parseBlogHash('#/blog/nogizaka46?hide=junk,3', isSite)).toMatchObject({
       hiddenGens: [3],
