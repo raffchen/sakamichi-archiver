@@ -183,8 +183,9 @@ export function createRowSelection(opts: RowSelectionOpts) {
   let panT = 0
   let panRefY = 0
   let panRefT = 0
-  let panPeakV = 0
-  let panLastT = 0
+  /* one windowed-velocity sample per move — the release reads the PEAK
+     over only the last PAN_WINDOW_MS of these (see gestureMove) */
+  let panSamples: { t: number; v: number }[] = []
   let flingV = 0
   let flingT = 0
   let flingRaf = 0
@@ -212,6 +213,7 @@ export function createRowSelection(opts: RowSelectionOpts) {
   const FLING_TAU0 = 360 // ms — τ at rest
   const FLING_TAU_V = 75 // ms per px/ms — τ grows with velocity
   const FLING_MAX_V = 8 // px/ms — cap for the release read
+  const PAN_WINDOW_MS = 150 // ms — the release velocity's look-back window
   function flingStep(t: number) {
     flingRaf = 0
     const dt = flingT ? Math.min(64, t - flingT) : 16
@@ -364,18 +366,22 @@ export function createRowSelection(opts: RowSelectionOpts) {
         panRefY = e.clientY
         panRefT = e.timeStamp
       }
-      /* the fling rides the PEAK windowed velocity, not the last span:
-         Chrome's tracker reads the stream's peak (~1.7x our tail read on
-         eased injections — measured via measure-fling), so tail-read
-         velocities made Firefox need a visibly harder flick for the same
-         carry. A pause > 250ms resets the peak — a stopped finger still
-         releases at zero. That reset only runs when a MOVE arrives: a
-         finger that pauses and lifts sends none, so gestureUp applies
-         the same age-out against the lift's own timestamp. */
-      if (e.timeStamp - panLastT > 250) panPeakV = 0
+      /* the fling rides the PEAK velocity over the RECENT window, not the
+         last span and not the gesture's all-time max: Chrome's tracker
+         reads the stream's peak (~1.7x our tail read on eased injections —
+         measured via measure-fling), so tail-read velocities made Firefox
+         need a visibly harder flick for the same carry — but an all-time
+         peak also rides a drag that EASES INTO a stop (moves keep
+         flowing, so no gap ever resets it) or hesitates for a moment,
+         and both throw the list on a gentle release. A flick's peak sits
+         inside the window, so the carry is unaffected. Samples older
+         than the window are pruned on each move; the lift applies the
+         same age-out in gestureUp (a finger that pauses and lifts sends
+         no move, so nothing would prune for it there). */
       const vInst = -(e.clientY - panRefY) / Math.max(1, e.timeStamp - panRefT)
-      if (Math.abs(vInst) > Math.abs(panPeakV)) panPeakV = vInst
-      panLastT = e.timeStamp
+      panSamples.push({ t: e.timeStamp, v: vInst })
+      while (panSamples.length > 1 && e.timeStamp - panSamples[0].t > PAN_WINDOW_MS)
+        panSamples.shift()
       return
     }
     if (dy > 0 && (screenEl()?.scrollTop ?? 0) <= 0) {
@@ -397,8 +403,7 @@ export function createRowSelection(opts: RowSelectionOpts) {
       panT = e.timeStamp
       panRefY = e.clientY
       panRefT = e.timeStamp
-      panPeakV = 0
-      panLastT = e.timeStamp
+      panSamples = []
       if (TRACE && screen) traceSc0 = screen.scrollTop
     } else {
       disarmGesture()
@@ -410,17 +415,16 @@ export function createRowSelection(opts: RowSelectionOpts) {
       endDrag()
     } else {
       const wasPan = panY != null
-      /* release velocity: the gesture's peak windowed read (see
-         gestureMove) — a finger that paused releases at ~0. The pause
-         reset lives in gestureMove, which only fires while the finger
-         MOVES: a finger that pauses and lifts sends no further move, so
-         the stale pre-pause peak would ride the release as a fling (the
-         "slow scroll, hold, release throws the list" bug). Age the peak
-         out here against the lift's own timestamp — same 250ms window as
-         the move-side reset. A lift within 250ms of the last move keeps
-         the peak: that is a genuine flick. */
-      const v =
-        wasPan && e.timeStamp - panLastT <= 250 ? panPeakV : 0
+      /* release velocity: the peak windowed read over the last
+         PAN_WINDOW_MS of the gesture (see gestureMove) — a finger that
+         paused, hesitated or eased into a stop has only slow samples in
+         that window, so it releases at ~0 (the "slow scroll, hold,
+         release throws the list" bug); only a genuine flick keeps its
+         carry. The window is applied against the lift's OWN timestamp
+         because a finger that pauses and lifts sends no further move —
+         the move-side pruning alone would leave stale fast samples in
+         the buffer. */
+      const v = wasPan ? releaseV(e.timeStamp) : 0
       disarmGesture()
       /* release a pan with the finger's velocity — the fling keeps the
          manual pan feeling native */
@@ -457,6 +461,18 @@ export function createRowSelection(opts: RowSelectionOpts) {
         el?.click()
       }
     }
+  }
+  /* the release read: max |v| among samples within PAN_WINDOW_MS of the
+     lift — samples arrive in time order, so scan back and stop at the
+     first one outside the window */
+  function releaseV(liftT: number): number {
+    let v = 0
+    for (let i = panSamples.length - 1; i >= 0; i--) {
+      const s = panSamples[i]
+      if (liftT - s.t > PAN_WINDOW_MS) break
+      if (Math.abs(s.v) > Math.abs(v)) v = s.v
+    }
+    return v
   }
   function touchBlock(ev: TouchEvent) {
     /* Gecko-gated: preventing touchmove marks the touch as page-consumed —
