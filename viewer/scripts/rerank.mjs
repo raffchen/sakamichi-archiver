@@ -9,7 +9,7 @@
    the model: v1 MRR flat), while whole-post bodies gain +35 % MRR overall
    (v1 +66 %, shortEn +66 %, member −0.04 with hits 7 → 11). Truncation is
    the tokenizer's 512-token window; MAX_CHARS is the belt. */
-import { AutoTokenizer, AutoModelForSequenceClassification } from '@huggingface/transformers'
+import { AutoTokenizer, AutoModelForSequenceClassification, env } from '@huggingface/transformers'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -21,6 +21,11 @@ const MAX_CHARS = 1500
 export async function buildReranker(log = () => {}) {
   try {
     const t0 = Date.now()
+    /* B6: set the cache dir HERE — this module shares the transformers env
+       singleton with embed.mjs, and it only worked when buildEmbedder ran
+       first (a rerank-only entry point would have downloaded into the
+       default ~/.cache). Same rule as embed.mjs. */
+    env.cacheDir = process.env.MODEL_DIR || path.join(VIEWER, 'model-cache')
     const tok = await AutoTokenizer.from_pretrained(RERANKER_ID)
     const model = await AutoModelForSequenceClassification.from_pretrained(RERANKER_ID, { dtype: 'q8' })
     log(`reranker: ${RERANKER_ID} (q8) ready — ${Date.now() - t0}ms`)
