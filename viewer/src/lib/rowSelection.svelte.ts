@@ -369,7 +369,9 @@ export function createRowSelection(opts: RowSelectionOpts) {
          eased injections — measured via measure-fling), so tail-read
          velocities made Firefox need a visibly harder flick for the same
          carry. A pause > 250ms resets the peak — a stopped finger still
-         releases at zero. */
+         releases at zero. That reset only runs when a MOVE arrives: a
+         finger that pauses and lifts sends none, so gestureUp applies
+         the same age-out against the lift's own timestamp. */
       if (e.timeStamp - panLastT > 250) panPeakV = 0
       const vInst = -(e.clientY - panRefY) / Math.max(1, e.timeStamp - panRefT)
       if (Math.abs(vInst) > Math.abs(panPeakV)) panPeakV = vInst
@@ -409,8 +411,16 @@ export function createRowSelection(opts: RowSelectionOpts) {
     } else {
       const wasPan = panY != null
       /* release velocity: the gesture's peak windowed read (see
-         gestureMove) — a finger that paused releases at ~0 */
-      const v = wasPan ? panPeakV : 0
+         gestureMove) — a finger that paused releases at ~0. The pause
+         reset lives in gestureMove, which only fires while the finger
+         MOVES: a finger that pauses and lifts sends no further move, so
+         the stale pre-pause peak would ride the release as a fling (the
+         "slow scroll, hold, release throws the list" bug). Age the peak
+         out here against the lift's own timestamp — same 250ms window as
+         the move-side reset. A lift within 250ms of the last move keeps
+         the peak: that is a genuine flick. */
+      const v =
+        wasPan && e.timeStamp - panLastT <= 250 ? panPeakV : 0
       disarmGesture()
       /* release a pan with the finger's velocity — the fling keeps the
          manual pan feeling native */
