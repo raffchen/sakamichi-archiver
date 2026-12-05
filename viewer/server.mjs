@@ -269,8 +269,16 @@ const SEMANTIC_LOG = process.env.SEMANTIC_LOG === '1'
 let feedDb = null
 const getFeedDb = () => {
   if (feedDb !== null) return feedDb
+  /* B3: the server listens before buildIndex() produces the DB, so on a
+     fresh volume an early /api/blog hit used to cache feedDb = false here
+     and every request took the file-scan path for the container's whole
+     lifetime. An ABSENT file is not a failure — return null uncached and
+     let the next request retry the open once the build lands. Only a
+     genuinely failed open (corrupt file, permissions) memoizes false —
+     hammering a broken DB per request would just thrash. */
+  if (!fs.existsSync(DB_PATH)) return null
   try {
-    feedDb = fs.existsSync(DB_PATH) ? new DatabaseSync(DB_PATH, { readOnly: true }) : false
+    feedDb = new DatabaseSync(DB_PATH, { readOnly: true })
   } catch (e) {
     say(`! feed DB unavailable (${e.message}) — /api/blog reads files`)
     feedDb = false
