@@ -28,8 +28,12 @@
      the way. Faded means not grabbable on every device too (see the
      .sb:not(.on) .sb-thumb rule) — on touch the thumb is therefore only a
      target while it is drawn, i.e. during and just after a flick, which is
-     what the longer idle buys. */
-  const coarse = matchMedia('(hover: none), (pointer: coarse)').matches
+     what the longer idle buys.
+     D3: matchMedia is guarded like motion.svelte/rowSelection/store do —
+     module scope runs in test/SSR environments where it's absent; the
+     fallback is the touch value, the safer idle. */
+  const coarse =
+    typeof matchMedia === 'function' && matchMedia('(hover: none), (pointer: coarse)').matches
   const IDLE = coarse ? 3200 : 1100
 
   function measure() {
