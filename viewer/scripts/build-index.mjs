@@ -108,8 +108,11 @@ const say = (...a) => !QUIET && console.log(...a)
 // helpers
 const enc = (p) => p.split('/').map(encodeURIComponent).join('/')
 /* grab-blog's norm_name: the mirror dirs' name key, mirrored here so the
-   roster joins back (roster names differ in kana width / 﨑 for some) */
-const normKey = (s) => s.replace(/_/g, ' ').replace(/﨑/g, '崎').replace(/ /g, '').toLowerCase()
+   roster joins back (roster names differ in kana width / 﨑 for some).
+   B4: null-safe — unarchived roster members carry key: null, and a face
+   lookup on them must fall through to the thumb instead of TypeError-ing
+   the whole build. */
+const normKey = (s) => (s ?? '').replace(/_/g, ' ').replace(/﨑/g, '崎').replace(/ /g, '').toLowerCase()
 
 function readJson(file) {
   try {
@@ -670,7 +673,7 @@ for (const b of blogMembers) {
   b.home =
     (dirKey ? blogFaces.get(`${b.site}/${normKey(dirKey)}`) : null)
     ?? blogFaces.get(`${b.site}/${normKey(b.name)}`)
-    ?? blogFaces.get(`${b.site}/${normKey(b.key)}`)
+    ?? (b.key ? blogFaces.get(`${b.site}/${normKey(b.key)}`) : null)
     ?? b.thumb
 }
 /* sweep the legacy _talk face crops — no index entry references them
