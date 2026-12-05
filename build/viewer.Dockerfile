@@ -26,6 +26,20 @@ RUN npx vite build && npm prune --omit=dev
 ENV PORT=8080 \
     MEDIA_DIR=/data/media
 
+# D4: run as non-root. State dirs are created + chowned at build time — a
+# FRESH named volume inherits the ownership of its image-side mountpoint on
+# first mount, so first boot works unprivileged. EXISTING volumes (deploys
+# onto a running stack) need a ONE-TIME chown before upgrading:
+#   docker run --rm -v <stack>_viewer-db:/v alpine chown -R 1000:1000 /v
+#   (same for _viewer-model, _viewer-thumbs, _secrets; media volumes are
+#   already node-owned via the syncer). Documented in docs/runbook.md.
+# /app/public must be writable too: server.mjs writes index.json (+ .tmp)
+# there at boot, and the thumbs volume mounts under it.
+RUN mkdir -p /data/db /data/model /data/logs /data/media \
+    && chown -R node:node /data /app/public
+
+USER node
+
 EXPOSE 8080
 VOLUME ["/data/media"]
 

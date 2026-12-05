@@ -87,6 +87,28 @@ outputs (`find /app/public/thumbs/blog -name _single.jpg -o -name _talk.jpg | xa
 rm -f` inside the viewer container, then restart it; the boot build re-encodes
 just those) before expecting a new look to show up.
 
+### 3.1 The viewer runs as uid 1000 (`node`) — one-time volume chown (D4)
+
+Since 2026-12 the viewer image runs as non-root (`USER node`, uid 1000).
+The image chowns its OWN state dirs (`/data`, `/app/public`) at build
+time, and a **fresh** named volume inherits that ownership on first mount
+— so a new install needs nothing. Volumes that already existed from the
+root era keep their old ownership and need a ONE-TIME fix before (or
+right after) the upgrade:
+
+```bash
+for V in viewer-db viewer-model viewer-thumbs secrets; do
+  docker run --rm -v sakamichiarchive_$V:/v alpine chown -R 1000:1000 /v
+done
+# media: bind-mounted from the host (MEDIA_HOST_DIR) — it must be
+# readable (and for fresh installs writable) by uid 1000; on OMV the
+# share is owned by raff (= uid 1000), so nothing to do there.
+```
+
+Symptom of skipping this: the boot build dies writing index.json or the
+DB (`EACCES`/`EPERM` in `docker logs`), the container stays up but
+health 404s `/api/version` ("no index yet").
+
 ## 4. Architecture quick facts
 
 - **Search index** (`viewer/scripts/db.mjs`, schema v7): `posts` + `messages`
