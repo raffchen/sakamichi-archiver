@@ -37,6 +37,15 @@ export const blogMedia = (site, key, rest) =>
     ? `/media/${site}/blogs/${encodeURIComponent(key)}/blog/${rest}`
     : `/media/blogs/${encodeURIComponent(key)}/blog/${rest}`
 
+/* the portrait mirror lives at blogs/<key>/single — a SIBLING of blog/, not
+   inside it (grab-blog syncs the official portraits there), so unlike
+   blogMedia there is no blog/ segment (B5: the thumb fallback's face-crop
+   recovery must redirect here, not to a guaranteed-404 blog/files/ URL). */
+export const blogMirrorUrl = (site, key, rest) =>
+  site
+    ? `/media/${site}/blogs/${encodeURIComponent(key)}/single/${rest}`
+    : `/media/blogs/${encodeURIComponent(key)}/single/${rest}`
+
 /* square card crops live under public/thumbs/blog/<key>/ (build-index
    generates them alongside the chat grid thumbs). build-index's thumbName()
    must stay in sync — files/<n>.<ext> -> <n>.jpg. */

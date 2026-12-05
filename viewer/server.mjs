@@ -38,6 +38,7 @@ import sirv from 'sirv'
 import {
   blogRoots,
   blogMedia,
+  blogMirrorUrl,
   blogThumb,
   blogLead,
   byAt,
@@ -1563,18 +1564,22 @@ const app = http.createServer(async (req, res) => {
         if (!dir) continue
         let hit = null
         try {
+          /* B5: the chip-face thumb's original lives under single/ (the
+             portrait mirror — a SIBLING of blog/, grab-blog's layout), not
+             files/, so it redirects through blogMirrorUrl; the dead
+             stem === '_single' branch is gone — the face regex above
+             already matches a versionless _single. Post-image thumbs
+             recover from blog/files and keep the blogMedia URL. */
           hit = face
-            ? /* the chip-face thumb: original lives under single/, not
-                 files/ — recover it whatever the cache-buster version */
-              fs.readdirSync(path.join(root, dir, 'single')).find((f) => !f.startsWith('_')) ?? null
-            : stem === '_single'
-              ? fs.readdirSync(path.join(root, dir, 'single'))[0] ?? null
+            ? fs.readdirSync(path.join(root, dir, 'single')).find((f) => !f.startsWith('_')) ?? null
             : fs
                 .readdirSync(path.join(root, dir, 'blog', 'files'))
                 .find((f) => f.slice(0, f.lastIndexOf('.')) === stem)
         } catch {}
         if (hit) {
-          s.writeHead(302, { Location: blogMedia(site, dir, `files/${hit}`) })
+          s.writeHead(302, {
+            Location: face ? blogMirrorUrl(site, dir, hit) : blogMedia(site, dir, `files/${hit}`),
+          })
           return s.end()
         }
       }
