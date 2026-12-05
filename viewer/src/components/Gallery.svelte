@@ -33,20 +33,26 @@
       .filter((m) => m.file && (filter === 'all' || m.type === filter)),
   )
 
+  /* C2: each grid cell used to run sorted.findIndex per render — O(N²)
+     (millions of iterations for a big member). The month builder walks
+     sorted in order anyway, so it carries each item's 1-based position;
+     the voice list uses the #each index directly. */
   const months = $derived.by(() => {
-    const out: { key: string; label: string; items: Msg[] }[] = []
+    const out: { key: string; label: string; items: { m: Msg; pos: number }[] }[] = []
+    let pos = 0
     for (const m of sorted) {
+      pos++
       const x = new Date(m.at)
       const key = `${x.getFullYear()}-${x.getMonth()}`
       const last = out.at(-1)
-      if (last && last.key === key) last.items.push(m)
-      else out.push({ key, label: fmtMonth(m.at), items: [m] })
+      if (last && last.key === key) last.items.push({ m, pos })
+      else out.push({ key, label: fmtMonth(m.at), items: [{ m, pos }] })
     }
     return out
   })
 
-  const open = (m: Msg) => {
-    const i = sorted.findIndex((x) => x.id === m.id)
+  const open = (m: Msg, at?: number) => {
+    const i = at ?? sorted.findIndex((x) => x.id === m.id)
     if (i >= 0) showLightbox(sorted, i, member.slug)
   }
 
@@ -111,8 +117,8 @@
     <p class="muted-note">No media{member.missing ? ` — ${member.missing} not archived` : ''}</p>
   {:else if filter === 'voice'}
     <div class="vlist">
-      {#each sorted as m (m.id)}
-        {@const pos = sorted.findIndex((x) => x.id === m.id) + 1}
+      {#each sorted as m, vi (m.id)}
+        {@const pos = vi + 1}
         <button
           class="vrow"
           class:on={selId === m.id}
@@ -139,13 +145,14 @@
     {#each months as mo (mo.key)}
       <h2 class="month">{mo.label}</h2>
       <div class="mgrid">
-        {#each mo.items as m (m.id)}
-          {@const pos = sorted.findIndex((x) => x.id === m.id) + 1}
+        {#each mo.items as it (it.m.id)}
+          {@const m = it.m}
+          {@const pos = it.pos}
           <figure>
             {#if m.type === 'voice'}
               <button
                 class="vthumb"
-                onclick={() => open(m)}
+                onclick={() => open(m, pos - 1)}
                 aria-label={`Play voice message ${pos} / ${sorted.length} — ${whoLabel} — ${fmtMediaStamp(m.at)}`}
               >
                 <i>{@html icon('voice')}</i>
@@ -153,7 +160,7 @@
             {:else if m.type === 'video'}
               <button
                 class="gbtn"
-                onclick={() => open(m)}
+                onclick={() => open(m, pos - 1)}
                 aria-label={`Play video ${pos} / ${sorted.length} — ${whoLabel} — ${fmtMediaStamp(m.at)}`}
               >
                 <img src={m.thumb ?? m.file ?? ''} alt="" loading="lazy" />
@@ -162,7 +169,7 @@
             {:else}
               <button
                 class="gbtn"
-                onclick={() => open(m)}
+                onclick={() => open(m, pos - 1)}
                 aria-label={`Open photo ${pos} / ${sorted.length} — ${whoLabel} — ${fmtMediaStamp(m.at)}`}
               >
                 <img src={m.thumb ?? m.file ?? ''} alt="" loading="lazy" />
