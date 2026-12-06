@@ -133,6 +133,14 @@ health 404s `/api/version` ("no index yet").
   → 115 ms for `nogizaka46` on prod (search-db.md E27). The migration rewrites
   the tables in place (rowids preserved, no re-embed) and takes ~2–4 min once
   per DB; readers stay on the old WAL snapshot until it commits.
+- **Search threads**: the search itself runs in `scripts/search-worker.mjs`
+  (one worker, `SEARCH_WORKERS=1`), so the HTTP thread only awaits a message and
+  readers never wait for a search — `/api/health` stays ~1 ms during a
+  4-searcher burst. Do **not** raise `SEARCH_WORKERS` without also capping
+  onnxruntime's intra-op threads: two workers measured 2–3× *slower* on
+  concurrent English searches because one rerank already uses every core
+  (search-db.md E28). `SEARCH_TIMEOUT_MS` (120 s) kills a hung worker
+  (SEARCH_WORKER_LOST → `available:false`), and the pool respawns on demand.
 - **Search gate**: one search computes at a time, identical queries share the
   running computation, answers are cached for 10 min, and a full queue is
   refused with `429` + `Retry-After` (the client shows "search is busy").
