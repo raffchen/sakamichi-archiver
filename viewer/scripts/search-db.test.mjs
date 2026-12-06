@@ -13,6 +13,7 @@ import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
 import { openSearchDb, SCHEMA_VERSION } from './db.mjs'
+import { EMBED_DIM, EN_DIM } from './embed.mjs'
 
 let tmp = null
 
@@ -284,5 +285,94 @@ describe('posts.content_html — schema v12', () => {
     expect(all(p, 'PRAGMA user_version')[0].user_version).toBe(SCHEMA_VERSION)
     expect(all(p, 'SELECT rowid, post_id FROM posts')).toEqual(before) // in place
     expect(row(p).content_html).toBe('<p>hello</p>')
+  })
+})
+
+describe('chunk→post join index — schema v13', () => {
+  /* The related section resolves every KNN hit through post_chunks by
+     vec_rowid, and the sync path selects/deletes chunk rows by post_rowid.
+     Only the UNIQUE(post_rowid, idx) autoindex existed, so each of the 450-800
+     resolves per query scanned the whole chunk table: 1.8 s per search on the
+     211k-row prod DB, 16 ms with this index. */
+  const stub = (dim) => ({ passage: async () => new Float32Array(dim), query: async () => new Float32Array(dim) })
+  const plan = (p, sql) => {
+    const d = new DatabaseSync(p, { readOnly: true })
+    try {
+      return d.prepare(`EXPLAIN QUERY PLAN ${sql}`).all().map((r) => r.detail).join(' | ')
+    } finally {
+      d.close()
+    }
+  }
+  const blog = () =>
+    new Map([
+      [
+        'member_a',
+        {
+          site: 'nogizaka46',
+          uuid: '1',
+          name: 'A',
+          src_mtime: 1000,
+          posts: [
+            { id: 1, title: 't1', at: '2026/11/01 10:00:00', body: 'hello world', content: null, thumb: null },
+            { id: 2, title: 't2', at: '2026/11/02 10:00:00', body: 'goodbye world', content: null, thumb: null },
+          ],
+        },
+      ],
+    ])
+
+  it('fresh DB: the vec_rowid lookup rides an index, not a table scan', async () => {
+    const p = newDb()
+    const db = await openSearchDb(p, noop, null, stub(EMBED_DIM))
+    await db.syncBlogPosts(blog())
+    db.close()
+
+    const names = all(p, 'PRAGMA index_list(post_chunks)').map((r) => r.name)
+    expect(names).toContain('post_chunks_vec_rowid')
+    const d = plan(p, 'SELECT p.rowid FROM post_chunks c JOIN posts p ON p.rowid = c.post_rowid WHERE c.vec_rowid = 1')
+    expect(d).toContain('USING INDEX post_chunks_vec_rowid')
+    expect(d).not.toContain('SCAN c')
+  })
+
+  it('resolving a chunk rowid still lands on the right post', async () => {
+    const p = newDb()
+    const db = await openSearchDb(p, noop, null, stub(EMBED_DIM))
+    await db.syncBlogPosts(blog())
+    db.close()
+
+    const rows = all(
+      p,
+      `SELECT c.vec_rowid, p.post_id FROM post_chunks c JOIN posts p ON p.rowid = c.post_rowid ORDER BY c.vec_rowid`,
+    )
+    expect(rows.length).toBeGreaterThan(1)
+    expect(new Set(rows.map((r) => r.post_id)).size).toBeGreaterThan(1) // both posts chunked
+    for (const r of rows) {
+      const hit = all(p, `SELECT p.post_id AS id FROM post_chunks c JOIN posts p ON p.rowid = c.post_rowid WHERE c.vec_rowid = ${r.vec_rowid}`)
+      expect(hit).toEqual([{ id: r.post_id }])
+    }
+  })
+
+  it('a v12 DB gets the index on the next open (the prod upgrade path)', async () => {
+    const p = newDb()
+    const db = await openSearchDb(p, noop, null, stub(EMBED_DIM))
+    await db.syncBlogPosts(blog())
+    db.close()
+
+    const raw = new DatabaseSync(p) // rewind to the v12 shape
+    raw.exec('DROP INDEX post_chunks_vec_rowid')
+    raw.exec('DROP INDEX post_chunks_en_vec_rowid')
+    raw.exec('PRAGMA user_version = 12')
+    const chunkRows = raw.prepare('SELECT id, vec_rowid, post_rowid FROM post_chunks ORDER BY id').all()
+    raw.close()
+
+    const migrated = await openSearchDb(p, noop, null, stub(EMBED_DIM), null, stub(EN_DIM))
+    migrated.close()
+
+    expect(all(p, 'PRAGMA user_version')[0].user_version).toBe(SCHEMA_VERSION)
+    expect(all(p, 'PRAGMA index_list(post_chunks)').map((r) => r.name)).toContain('post_chunks_vec_rowid')
+    /* derived rows are untouched: the index is a new structure, not a rebuild */
+    expect(all(p, 'SELECT id, vec_rowid, post_rowid FROM post_chunks ORDER BY id')).toEqual(chunkRows)
+    expect(plan(p, 'SELECT p.rowid FROM post_chunks c JOIN posts p ON p.rowid = c.post_rowid WHERE c.vec_rowid = 1')).toContain(
+      'post_chunks_vec_rowid',
+    )
   })
 })

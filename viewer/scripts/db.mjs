@@ -13,7 +13,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { EMBED_DIM, EMBED_MODEL, EN_DIM, EN_MODEL_ID } from './embed.mjs'
 
-export const SCHEMA_VERSION = 12
+export const SCHEMA_VERSION = 13
 
 /* identifies the *derived* search-DB shape: a change here (schema step, model,
    dim) means every vector must be rebuilt even when the media is unchanged —
@@ -106,6 +106,12 @@ CREATE TABLE IF NOT EXISTS post_chunks (
   md5        TEXT NOT NULL,
   UNIQUE (post_rowid, idx)
 );
+/* v13: the search's per-hit resolve joins this table by vec_rowid (450-800
+   hits per query), and nothing indexed that column — every lookup scanned all
+   211k rows. Measured on prod: resolving 450 KNN hits took 1785 ms, 16 ms
+   with this index (a site-scoped search: 1.19 s → 0.53 s wall). post_rowid is
+   already covered by the UNIQUE(post_rowid, idx) autoindex. */
+CREATE INDEX IF NOT EXISTS post_chunks_vec_rowid ON post_chunks(vec_rowid);
 CREATE VIRTUAL TABLE IF NOT EXISTS vec_posts USING vec0(embedding float[${EMBED_DIM}] distance_metric=cosine);
 CREATE VIRTUAL TABLE IF NOT EXISTS vec_messages USING vec0(embedding float[${EMBED_DIM}] distance_metric=cosine);`
 
@@ -148,6 +154,9 @@ CREATE TABLE IF NOT EXISTS post_chunks_en (
   md5        TEXT NOT NULL,
   UNIQUE (post_rowid, idx)
 );
+/* v13: same missing index on the EN side (405k rows, so the scan hurt ~2×):
+   the EN-routed related section resolved its KNN hits by full scan too. */
+CREATE INDEX IF NOT EXISTS post_chunks_en_vec_rowid ON post_chunks_en(vec_rowid);
 CREATE VIRTUAL TABLE IF NOT EXISTS vec_posts_en USING vec0(embedding float[${EN_DIM}] distance_metric=cosine);
 CREATE VIRTUAL TABLE IF NOT EXISTS vec_messages_en USING vec0(embedding float[${EN_DIM}] distance_metric=cosine);`
 
