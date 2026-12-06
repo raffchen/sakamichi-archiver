@@ -131,7 +131,10 @@ health 404s `/api/version` ("no index yet").
 - **`/api/index`** serves a slim index (texts truncated except the 5 newest
   messages per member); threads/gallery fetch `/api/member/<slug>` on demand.
   Dev mode (`vite`) serves the raw file — full texts + client-scan fallback.
-- **`/api/blog`** feed reads the DB (O(1)) with the file scan as fallback.
+- **`/api/blog`** feed reads the DB (indexed) with the file scan as fallback.
+  Post detail serves the archived HTML from `posts.content_html` (one indexed
+  row), guarded by `src_mtime`; a stale/NULL copy falls back to parsing the
+  member's `_blogs.json`. Blog list rows are cached per file (mtime+size).
 - **Syncer**: each `SYNC_INTERVAL` (30 min) runs, per site in `SYNC_SITES`,
   `grab-media.py --site <site> --subscribed` (messages; refreshes the API
   token). Blogs ride on their own schedule (`SYNC_BLOG_INTERVAL`, default

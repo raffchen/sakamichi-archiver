@@ -50,7 +50,7 @@
   over whole-post segments — ~2× E15's sentence-level estimate; see §8).
   New posts fill with server-side FuguMT (§7.1).
 
-## 1. Current stack (schema v10)
+## 1. Current stack (schema v12)
 
 - `viewer/scripts/db.mjs`: `posts` + `messages` mirrored from `media/`, FTS5
   **trigram** index, kuromoji `reading` columns, embeddings in sqlite-vec.
@@ -67,7 +67,17 @@
   backfilled from the index's member→site map (`openSearchDb`'s
   `memberSites`); `syncMessages` keeps it current and a re-open pass heals
   config re-attribution. The version bump only defeats `build_sig`'s skip —
-  no translations or embeddings are re-run.
+  no translations or embeddings are re-run. Schema v11 adds the feed's
+  indexes (`posts_at(at, post_id, member_key)`, `posts_site_at(site, at,
+  post_id, member_key)`) — `/api/blog` pages and `siteNeighbors`' rank were
+  full scans with a temp b-tree (44 ms / 73 ms per request) without them.
+  Schema v12 adds `posts.content_html` + `content_md5`: the archived HTML the
+  post-detail route serves, gated by its own digest so a markup/image edit
+  refreshes the render copy without invalidating `post_trans` (which keys off
+  `body_md5`). `posts.src_mtime` is the freshness stamp — the route serves the
+  DB copy only when the member file is not newer than the index — and
+  `build-index` gates the sync on a `blog_mtimes` fingerprint so a rewrite
+  that changes no content still advances the stamp (§2).
 - `viewer/scripts/embed.mjs`: local ONNX via transformers.js; model chosen by
   `EMBED_MODEL` (`granite` default, `e5`, `bge`). Pooling/prefixes are part of
   the contract (granite/bge = CLS, e5 = mean + `query:`/`passage:`).
@@ -80,7 +90,31 @@
   The related section routes by query script (§5.7): latin queries hit the EN
   index with EN cutoffs, CJK queries and all message search stay on JA.
 
-## 2. Measured storage (server, 2026-11)
+## 2. Measured storage (server)
+
+### 2026-12 (schema v12 — JA + routed EN + post HTML)
+
+| Component | Value |
+|---|---|
+| DB file | **2.68 GB** (2,679,783,424 B) |
+| `vec_posts` vectors (768 d JA) | 655 MB |
+| `vec_posts_en` vectors (384 d EN) | 614 MB |
+| `posts_fts_data` | 500 MB |
+| `posts` table | 443 MB — incl. 172 MB stripped `body`, **260 MB `content_html`** (v12) |
+| `posts_fts_content` | 165 MB |
+| `post_trans` (ja→en) | 106 MB |
+| `post_chunks_en` / `post_chunks` | 20 MB / 10 MB |
+| `vec_messages` / `vec_messages_en` | 6 MB / 5 MB |
+| Posts | 37,279 |
+| Archived HTML (`content_html`) | **259.8 MB UTF-8** (94 % of the `_blogs.json` bytes, avg 6.8 KB/post, largest 143 KB) |
+
+Storing the HTML a third time (the files, the stripped `body`, the FTS content
+copy) is deliberate: it turns the post-detail route into one indexed row read
+(0.03 ms typical, 0.2 ms for the largest post) instead of a 28 ms JSON parse
+per view. If size ever matters, `posts_fts` could move to external-content
+mode and reclaim ~165 MB.
+
+### 2026-11 (schema v6 — JA index only)
 
 | Metric | Value |
 |---|---|
