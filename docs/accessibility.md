@@ -28,7 +28,11 @@ the same IDs commit messages have always used.
   navigation focus lands on it instead of falling back to `<body>`.
 - List rows, back targets, and post images are real `<a href>` and
   `<button>` elements — ctrl/middle-click, context menus, Enter and Space all
-  behave natively (H6).
+  behave natively (H6). The same holds for everything that is navigation:
+  the back chevrons, the member cells, the blog pagers, the gallery tiles
+  and the two external tabs are links carrying the address they open, while
+  actions that change state on the current screen (toggles, mark-read,
+  media controls, dialogs) stay buttons.
 - Dialogs (lightbox, info sheet, login gate, filter sheet, confirm sheet)
   take focus, trap Tab, close on Esc, and restore focus to their opener; the
   app behind them is `inert` (H2, M8, L4).

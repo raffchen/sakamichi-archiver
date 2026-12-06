@@ -31,7 +31,20 @@
      blog views (the blog sheet is public) */
   const infoLocked = $derived(auth.required && !auth.authed && !onBlog())
 
-  const tabs = $derived([
+  /* the two external tabs (news / official) open a page outside the archive;
+     they render as real <a href target=_blank> links instead of buttons
+     calling window.open — the browser's own new-tab behaviour, status-bar
+     preview included. Everything else is in-app tab state. */
+  type Tab = {
+    id: string
+    label: string
+    ic: string
+    locked: boolean
+    lockedTitle?: string
+    url?: string
+  }
+
+  const tabs = $derived<Tab[]>([
     { id: 'talk', label: 'Talk', ic: 'talk', locked: false },
     { id: 'blog', label: 'Blog', ic: 'blog', locked: !hasBlogs, lockedTitle: 'no blog archive for this site' },
     { id: 'news', label: 'News', ic: 'news', locked: !newsTpl, url: newsTpl ? fillNewsMonth(newsTpl) : undefined, lockedTitle: 'no official news link for this site' },
@@ -40,27 +53,33 @@
   ])
 </script>
 
+{#snippet face(t: Tab)}
+  {@html icon(t.ic)}
+  <span>{t.label}</span>
+{/snippet}
+
 <nav class="tabs" aria-label="Sections">
   {#each tabs as t (t.id)}
-    <button
-      class:on={(t.id === 'talk' && onTalk()) || (t.id === 'blog' && onBlog())}
-      aria-current={(t.id === 'talk' && onTalk()) || (t.id === 'blog' && onBlog()) ? 'page' : undefined}
-      class:locked={t.locked}
-      aria-disabled={t.locked || undefined}
-      aria-describedby={t.locked ? `tab-locked-${t.id}` : undefined}
-      title={t.url ?? (t.locked ? (t.lockedTitle ?? 'not part of the archive') : '')}
-      onclick={() => {
-        if (t.locked) return
-        if (t.id === 'talk') goHome()
-        else if (t.id === 'blog') openBlogTab()
-        else if (t.id === 'news' && newsTpl) window.open(fillNewsMonth(newsTpl), '_blank', 'noopener')
-        else if (t.url) window.open(t.url, '_blank', 'noopener') // external site, archive stays put
-        else info.open = true
-      }}
-    >
-      {@html icon(t.ic)}
-      <span>{t.label}</span>
-    </button>
+    {#if t.url}
+      <a href={t.url} target="_blank" rel="noopener">{@render face(t)}</a>
+    {:else}
+      <button
+        class:on={(t.id === 'talk' && onTalk()) || (t.id === 'blog' && onBlog())}
+        aria-current={(t.id === 'talk' && onTalk()) || (t.id === 'blog' && onBlog()) ? 'page' : undefined}
+        class:locked={t.locked}
+        aria-disabled={t.locked || undefined}
+        aria-describedby={t.locked ? `tab-locked-${t.id}` : undefined}
+        title={t.locked ? (t.lockedTitle ?? 'not part of the archive') : ''}
+        onclick={() => {
+          if (t.locked) return
+          if (t.id === 'talk') goHome()
+          else if (t.id === 'blog') openBlogTab()
+          else info.open = true
+        }}
+      >
+        {@render face(t)}
+      </button>
+    {/if}
   {/each}
 </nav>
 <!-- reasons for the unavailable tabs; referenced by aria-describedby so a

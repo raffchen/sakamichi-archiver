@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Member, Msg } from '../lib/types'
   import { showLightbox, seen, ui, ensureFullTexts } from '../lib/store.svelte'
-  import { threadHref } from '../lib/back-href'
+  import { mediaHref, threadHref } from '../lib/back-href'
   import { fmtDur, fmtMediaStamp, fmtMonth } from '../lib/format'
   import { disp } from '../lib/display'
   import { icon } from '../lib/icons'
@@ -55,6 +55,18 @@
   const open = (m: Msg, at?: number) => {
     const i = at ?? sorted.findIndex((x) => x.id === m.id)
     if (i >= 0) showLightbox(sorted, i, member.slug)
+  }
+  /* the tiles are real <a href>s to the item's own #/media/<site>/<slug>?msg=
+   address, so middle-/ctrl-click and open-in-new-tab work. A plain click is
+   handled here instead of by the router on purpose: the list the viewer steps
+   through is the ACTIVE FILTER's (Photos/Videos/Voice — view state the address
+   doesn't carry), and the deep-link route resolves to every media item. The
+   guard is the row-selection one, reversed: modified clicks keep the browser's
+   navigation, a plain one drives the filtered list. */
+  const tileClick = (e: MouseEvent, m: Msg, at: number) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return
+    e.preventDefault()
+    open(m, at)
   }
 
   /* the official voice tab: a flat list (no month headers) with a bottom
@@ -153,30 +165,33 @@
           {@const pos = it.pos}
           <figure>
             {#if m.type === 'voice'}
-              <button
+              <a
                 class="vthumb"
-                onclick={() => open(m, pos - 1)}
+                href={mediaHref(ui, member.slug, m.id)}
+                onclick={(e) => tileClick(e, m, pos - 1)}
                 aria-label={`Play voice message ${pos} / ${sorted.length} — ${whoLabel} — ${fmtMediaStamp(m.at)}`}
               >
                 <i>{@html icon('voice')}</i>
-              </button>
+              </a>
             {:else if m.type === 'video'}
-              <button
+              <a
                 class="gbtn"
-                onclick={() => open(m, pos - 1)}
+                href={mediaHref(ui, member.slug, m.id)}
+                onclick={(e) => tileClick(e, m, pos - 1)}
                 aria-label={`Play video ${pos} / ${sorted.length} — ${whoLabel} — ${fmtMediaStamp(m.at)}`}
               >
                 <img src={m.thumb ?? m.file ?? ''} alt="" loading="lazy" />
                 <span class="vplay" aria-hidden="true"><i>{@html icon('play')}</i></span>
-              </button>
+              </a>
             {:else}
-              <button
+              <a
                 class="gbtn"
-                onclick={() => open(m, pos - 1)}
+                href={mediaHref(ui, member.slug, m.id)}
+                onclick={(e) => tileClick(e, m, pos - 1)}
                 aria-label={`Open photo ${pos} / ${sorted.length} — ${whoLabel} — ${fmtMediaStamp(m.at)}`}
               >
                 <img src={m.thumb ?? m.file ?? ''} alt="" loading="lazy" />
-              </button>
+              </a>
             {/if}
             {#if m.type === 'video' && m.silent}
               <span class="mut">{@html icon('mute')}</span>

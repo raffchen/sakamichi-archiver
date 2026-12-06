@@ -1160,6 +1160,12 @@ img {
   background: var(--ph);
   aspect-ratio: 1;
 }
+.mgrid .gbtn {
+  /* a real <a>: the UA's inline box would leave the tile short of the figure */
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 .mgrid .gbtn img {
   width: 100%;
   height: 100%;
@@ -1496,7 +1502,8 @@ img {
   border-top: 1px solid var(--line);
   padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
 }
-.tabs button {
+.tabs button,
+.tabs a {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -1530,7 +1537,8 @@ img {
   background: var(--accent-ink);
 }
 /* hover feedback only where there is something to open */
-.tabs button:not(.locked):hover {
+.tabs button:not(.locked):hover,
+.tabs a:hover {
   color: var(--accent-ink);
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   border-radius: 10px;
@@ -2227,6 +2235,8 @@ a.row-thumb,
 a.row-text,
 a.pg-btn,
 a.pg-num,
+a.gbtn,
+a.vthumb,
 .blog-post-row .nm {
   color: inherit;
   text-decoration: none;

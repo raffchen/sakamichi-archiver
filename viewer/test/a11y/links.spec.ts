@@ -140,3 +140,34 @@ test('the blog pager links from page to page', async ({ page }) => {
   await page.goBack()
   await expect(page).toHaveURL(/#\/blog\/nogizaka46\/test-member$/)
 })
+
+/* gallery tiles: an address for the item, plain click keeps the filtered
+   list the viewer steps through (the filter isn't part of the address) */
+test('the gallery tiles link to their media and keep the filtered viewer', async ({ page }) => {
+  await mockBackend(page)
+  await page.goto('/#/talk/nogizaka46/test-member/gallery')
+
+  const tile = page.locator('a.gbtn').first()
+  await expect(tile).toHaveAttribute('href', '#/media/nogizaka46/test-member?msg=2')
+  await tile.click()
+  // the viewer opened at the item the tile named, and took the address (the
+  // same push the programmatic open did) — closing pops it back to the gallery
+  await expect(page.locator('.lb')).toBeVisible()
+  await expect(page).toHaveURL(/#\/media\/nogizaka46\/test-member\?msg=2$/)
+  await page.locator('.lb .x').click()
+  await expect(page).toHaveURL(/#\/talk\/nogizaka46\/test-member\/gallery$/)
+})
+
+test('the external tabs are plain links in a new tab', async ({ page }) => {
+  await mockBackend(page)
+  await page.goto('/#/talk/nogizaka46')
+
+  const nav = page.locator('nav.tabs')
+  await expect(nav.locator('a')).toHaveCount(2)
+  await expect(nav.locator('a[href^="https://www.nogizaka46.com/"]')).toHaveCount(2)
+  await expect(nav.locator('a').first()).toHaveAttribute('target', '_blank')
+  await expect(nav.locator('a').first()).toHaveAttribute('rel', 'noopener')
+  // the in-app tabs stay buttons
+  await expect(nav.getByRole('button', { name: 'Talk', exact: true })).toHaveCount(1)
+  await expect(nav.getByRole('button', { name: 'Info', exact: true })).toHaveCount(1)
+})
