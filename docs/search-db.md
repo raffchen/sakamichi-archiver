@@ -2,8 +2,8 @@
 
 > Design/decision/tracker doc for the semantic-search stack. Numbers here are
 > measured unless marked *(est.)*. Hardware context: experiments ran on an RTX
-> 3090 (24 GB) unless noted; the production server is CPU-only (SSE4.2, no
-> AVX), so big models must run off-box.
+> 3090 (24 GB) unless noted; the production server is a 6C/12T Zen 3+ vCPU
+> (AVX2/FMA, no AVX-512) with 17.5 GiB RAM, so big models must run off-box.
 
 ## 0. Status / current decision
 
@@ -94,9 +94,26 @@
 | `post_chunks` table | 9.4 MB |
 | `vec_messages` | 3.0 MB (837 messages) |
 
-Server hardware: **QEMU Virtual CPU, 12 cores, 18 GB RAM, SSE4.2 only — no
-AVX/AVX2/FMA**. ONNX inference here is 3–10× slower than a modern CPU; this is
-the dominant constraint on any re-index / translation job.
+Server hardware: **QEMU/KVM guest on an AMD Ryzen 5 6600H (Zen 3+, 6C/12T) with
+host CPU passthrough — 12 vCPU, 17.5 GiB RAM, no container CPU/memory limits**.
+ISA: AVX/AVX2/FMA/F16C are present *and executable* (a compiled probe runs
+`vfmadd132ps`/`vpaddd` on ymm); **AVX-512 is masked** (`vmulps %zmm` → SIGILL).
+CPU steal is ~0.1 %, so the box isn't starved.
+
+ONNX inference here is **serialized, not ISA-limited**: bge-small-en q8 measures
+~50 vectors/s sequentially and ~44–55 vectors/s at 4–8-way concurrency, i.e. the
+12 vCPUs buy nothing and the limit is single-inference latency + memory
+bandwidth. That — not the instruction set — is the dominant constraint on any
+re-index / translation job.
+
+> **Hardware-claim correction (2026-12).** Earlier revisions of this doc called
+> the server "QEMU Virtual CPU … SSE4.2 only — no AVX/AVX2/FMA". That is not
+> this box: it reports the host Ryzen 5 6600H and executes AVX2/FMA. Either the
+> VM shape changed after the line was written (the `qemu64` CPU model masks
+> AVX) or the line was carried over from a different machine. Numbers measured
+> before the change are directional only — the same caveat §5.4 already applies
+> to E1–E3. The throughput figures in E17/E20 and the eval in E16 were measured
+> in-container on the current box.
 
 ### Separate-index cost *(est.)*
 
@@ -377,6 +394,7 @@ some of it later.
 | E23 | **Message EN index** | the full message corpus through the posts’ filler machinery (schema v9): FuguMT q8 in-container, whole-message bge-small vectors, routed message search; verified with live API checks | 1,080/1,080 text-bearing messages translated (6 boot-failures were all single-character texts —「ん」「♡」「む」— now excluded from targets; 3 capped boots × ~3.5 min boot build). EN `takoyaki` → target message rank 1 (cos 0.777), EN thank-you query → 7 relevant hits, JA/blog paths unregressed. Messages are 401-gated (private), so verification ran with an authenticated cookie |
 | E21 | **Cross-lingual query probe** | 16 EN-anchored v3 queries (baseline ≥ 0.15) hand-translated into ko/zh/th/ru/es/id, every variant run against BOTH live indexes (KNN 4000, chunk-MRR); harness + query set in the research dir, not committed | today's routing is broken for foreign scripts: ko/th/ru/id queries land on the EN index and score **0.000–0.019** — pure noise. As-is on the JA index (granite is multilingual) they reach 0.146–0.261 for free. Hand-translation ceilings: EN-target 0.578 vs JA-target 0.722 — but the hand JA translations are domain-aware, an oracle |
 | E22 | **Real-MT query translation** | the same 96 foreign queries run through nllb-200-distilled-600M (q8, in-container, ~4.4 s/translation on server CPU) into both targets, then scored like E21 | **translate → EN wins decisively**: nllb→EN beats nllb→JA for every language (ko 0.407/0.284, zh 0.301/0.262, th 0.356/0.236, ru 0.555/0.307, es 0.667/0.407, id 0.603/0.470) — nllb's Japanese is weak (バルコン, 靴子) while its EN output lands in the register bge likes, sometimes *above* the original EN queries (0.555–0.667 vs baseline 0.578). And the EN target flows through the existing reranker/cutoff pipeline. Decision: query-side translation routes to EN; granite cross-lingual on the JA index is the zero-cost fallback when translation is unavailable |
+| E24 | **Server ISA + ONNX threading audit** | in-container on the production box: `/proc/cpuinfo`, `lscpu`, a compiled probe (`vfmadd132ps`/`vpaddd` on ymm, `vmulps %zmm`), CPU-steal sampling, then bge-small-en q8 throughput sequential vs 4/8-way concurrency | the doc's "SSE4.2 only" claim was **wrong**: the KVM guest gets the host CPU passed through (AMD Ryzen 5 6600H, Zen 3+, 6C/12T) and **AVX2/FMA execute**; only **AVX-512 faults**. 12 vCPU / 17.5 GiB confirmed, no container limits, steal ~0.1 %. bge-small q8 = 49–56 vec/s sequential and 44–55 at 4–8-way ⇒ **inference is serialized, not ISA-limited** (§2). All prior in-container throughput numbers (E17/E20) stand; only their stated cause changes |
 ## 7. Open items / next steps
 
 ### Settled (evidence in §5–§8)
