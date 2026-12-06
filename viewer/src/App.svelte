@@ -55,6 +55,13 @@
      left in history, so Back walks past it). Set by parseHash, consumed by
      the effect. */
   let blogLegacy = $state(false)
+  /* the CURRENT history entry isn't a route this app knows: a retired shape,
+     a hand-edited address, or a site/member that doesn't resolve. parseHash
+     fell through to the home fallback, and the effect replaces the dead
+     address with the canonical home one — pushing would leave it in history,
+     and Back would land on it and re-push forever. Set by parseHash, consumed
+     by the effect up front (so the media branch can't leak it into a push). */
+  let hashUnrecognized = $state(false)
 
   /* the login gate covers every talk view; blog views (both blog searches,
      directory-wide and per-member) are public. A message lightbox is gated. */
@@ -252,6 +259,7 @@
   function parseHash() {
     mediaWasPushed = false
     blogLegacy = false
+    hashUnrecognized = false
     const parts = location.hash.replace(/^#\/?/, '').split('/')
     const section = parts[0] || 'talk'
     /* the four talk-side shapes (talk/thread/gallery/media) are parsed as a
@@ -412,6 +420,10 @@
         ui.blogMember = null
       }
     } else {
+      /* not a route we know (or a member/site that doesn't resolve): the
+         address is dead, so the effect replaces it with the canonical home
+         one instead of pushing */
+      hashUnrecognized = true
       ui.view = 'home'
       ui.slug = null
       ui.focusId = null
@@ -452,9 +464,13 @@
   $effect(() => {
     if (!routed) return
     const want = ui.view === 'blog' ? blogHash(ui) : ui.view === 'search' ? searchHash() : talkUrl()
-    /* consume the one-shot replace mark (set by sort/filter toggles) up
-       front — whatever branch runs, it must not leak into a later push */
+    /* consume the one-shot replace marks up front — whatever branch runs,
+       they must not leak into a later push. The unrecognized mark matters
+       here because the media branch below can return before the rewrite
+       branch reads it. */
     const replaceNext = consumeBlogHashReplace()
+    const unrecognized = hashUnrecognized
+    hashUnrecognized = false
     if (location.hash === want) return
     /* push vs replace: navigation (open post, change page, switch
        member/site — the pager's bind:page included) PUSHES, so browser Back
@@ -481,11 +497,11 @@
       history.replaceState(null, '', want)
       return
     }
-    /* in-place rewrites: a legacy-form blog URL parsed into state (a
-       redirect — pushing would leave the old link in history, and Back
-       would land on it forever), or a sort/filter view adjustment (Back
-       must skip it) */
-    if (replaceNext || blogLegacy) {
+    /* in-place rewrites: a dead address the router didn't recognize, a
+       retired-path blog URL, or a sort/filter view adjustment. A redirect,
+       not a push: pushing would leave the old link in history, and Back
+       would land on it forever. */
+    if (replaceNext || blogLegacy || unrecognized) {
       blogLegacy = false
       history.replaceState(null, '', want)
       return
