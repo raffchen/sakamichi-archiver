@@ -49,13 +49,13 @@ test('home has no axe violations', async ({ page }) => {
 })
 
 test('thread has no axe violations', async ({ page }) => {
-  await open(page, '/#/thread/test-member')
+  await open(page, '/#/talk/nogizaka46/test-member')
   await page.locator('.msg').first().waitFor()
   await scan(page, 'thread')
 })
 
 test('gallery has no axe violations', async ({ page }) => {
-  await open(page, '/#/gallery/test-member')
+  await open(page, '/#/talk/nogizaka46/test-member/gallery')
   await page.locator('.gbtn').first().waitFor()
   await scan(page, 'gallery')
 })
@@ -108,7 +108,7 @@ test('login gate has no axe violations', async ({ page }) => {
 })
 
 test('media lightbox has no axe violations', async ({ page }) => {
-  await open(page, '/#/thread/test-member')
+  await open(page, '/#/talk/nogizaka46/test-member')
   await page.locator('.msg').first().waitFor()
   await page.locator('.shot-btn').first().click()
   await page.locator('.lb').waitFor()

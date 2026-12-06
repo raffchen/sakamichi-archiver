@@ -22,7 +22,7 @@ test('a long lightbox caption becomes a keyboard scroll target', async ({ page }
   await page.route('**/index.json', (route) => route.fulfill({ json: longArchive }))
   await page.route('**/api/index', (route) => route.fulfill({ json: longArchive }))
 
-  await page.goto('/#/thread/test-member')
+  await page.goto('/#/talk/nogizaka46/test-member')
   await page.locator('.msg').first().waitFor()
   await page.locator('.shot-btn').first().click()
 

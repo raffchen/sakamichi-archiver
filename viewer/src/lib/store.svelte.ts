@@ -459,7 +459,8 @@ export function showLightbox(items: Msg[], index: number, slug: string) {
   lightbox.kind = 'message'
   lightbox.open = true
   /* the URL follows via App.svelte's hash effect: an open lightbox is its
-     own #/media/<slug>/<id> route, whatever screen it was opened from */
+     own #/media/<site>/<slug>?msg=<id> route, whatever screen it was opened
+     from */
 }
 export function closeLightbox() {
   lightbox.open = false

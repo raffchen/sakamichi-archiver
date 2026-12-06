@@ -1,51 +1,77 @@
 /* Talk tab URL forms — the inverse of blog-hash.ts for the talk side:
      site directory   #/talk/<site>
-     thread           #/thread/<slug>[/<msg-id>]
-     gallery          #/gallery/<slug>
-     lightbox         #/media/<slug>/<msg-id>   (the message viewer's overlay)
-   The search routes (#/search, #/member-search/<slug>, …) are addressable but
-   not parsed here — App.svelte dispatches those, and the blog side owns
-   lib/blog-hash.ts.
+     thread           #/talk/<site>/<member>            (+ ?msg=<id>)
+     gallery          #/talk/<site>/<member>/gallery
+     lightbox         #/media/<site>/<member>?msg=<id>  (the message viewer)
+   The site is the second segment on every route — the URL is the theme source,
+   so a deep link doesn't need the member lookup to know which group it is.
+   Here the member segment follows it; App still resolves the member against
+   archive.members (a slug only means something in the archive) and corrects a
+   disagreeing address in place: the member's site wins.
 
-   The site is deliberately absent from the member routes: a site key and a
-   member slug never collide (site keys are ASCII, slugs are 日本語), and the
-   deep-link site is adopted from the archive lookup in App.parseHash. A site
-   segment on these routes is a separate, later change (§3 of
-   docs/site-url-standardization.md) — when it lands, this module's builder
-   and parser change together and the round-trip tests below pin the contract.
+   The message id is a QUERY param (matching blog-hash's ?post=): path names the
+   screen, query names the item in it. That removes the old numeric-tail
+   heuristic — no route ends in a silently-consumed id — and lets the thread's
+   one-shot scroll target be stripped after Thread consumes it.
 
-   Keeping the shapes here (not inline in App.svelte) is what makes them
-   unit-testable: blog-hash.ts already has this treatment, and the talk router
-   is the half with no tests. */
+   Retired shapes (#/thread/<slug>, #/gallery/<slug>, #/media/<slug>/<id>,
+   #/talk/<member> without a site) don't parse: App treats them as dead
+   addresses and replaces them with the canonical home one. */
 
 export type TalkRoute =
-  | { kind: 'home'; site: string | null }
-  | { kind: 'thread'; slug: string | null; focus: number | null }
-  | { kind: 'gallery'; slug: string | null }
-  | { kind: 'media'; slug: string | null; focus: number | null }
+  | { kind: 'home'; site: string | null; stale: boolean }
+  | {
+      kind: 'thread'
+      site: string | null
+      member: string | null
+      focus: number | null
+      stale: boolean
+    }
+  | { kind: 'gallery'; site: string | null; member: string | null; stale: boolean }
+  | {
+      kind: 'media'
+      site: string | null
+      member: string | null
+      focus: number | null
+      stale: boolean
+    }
 
-/* the sections this module owns — anything else returns null so App can fall
-   through to its blog/search dispatchers */
-const SECTIONS = new Set(['talk', 'thread', 'gallery', 'media'])
+/* "5" → 5; absent, 0, negatives and junk → null (no scroll target) */
+function posMsg(v: string | null): number | null {
+  if (v == null || !/^\d+$/.test(v)) return null
+  const n = Number(v)
+  return n >= 1 ? n : null
+}
 
 /* parse a talk-side hash. Returns null for a section this module doesn't own
-   (blog/search/unknown), so the caller keeps its own routing chain. Archive
-   knowledge stays OUT of here: App resolves the slug against
-   archive.members and validates the site key against archive.sites. */
+   (blog/search), so App keeps its own dispatchers. `stale` means the address
+   has leftovers this grammar doesn't use (a trailing slash, a junk segment, or
+   a retired path tail): the route is usable, but App should rewrite the
+   address in place rather than push a second entry for the same screen. */
 export function parseTalkHash(hash: string): TalkRoute | null {
-  const parts = hash.replace(/^#\/?/, '').split('/')
-  /* a bare #/ or # reads as the talk directory (the pre-URL-state default) */
+  const qi = hash.indexOf('?')
+  const parts = (qi >= 0 ? hash.slice(0, qi) : hash).replace(/^#\/?/, '').split('/')
+  const qs = new URLSearchParams(qi >= 0 ? hash.slice(qi + 1) : '')
   const section = parts[0] || 'talk'
-  if (!SECTIONS.has(section)) return null
-  const slug = parts[1] ? decodeURIComponent(parts[1]) : null
-  /* in-place-scroll / lightbox item: the id lives in the path for now. Junk
-     becomes NaN rather than failing the parse — App's lookup degrades it to
-     "no lightbox, plain thread", preserving the pre-extraction behavior. */
-  const focus = parts[2] ? Number(parts[2]) : null
-  if (section === 'talk') return { kind: 'home', site: slug }
-  if (section === 'thread') return { kind: 'thread', slug, focus }
-  if (section === 'gallery') return { kind: 'gallery', slug }
-  return { kind: 'media', slug, focus }
+  if (section !== 'talk' && section !== 'media') return null
+  const site = parts[1] ? decodeURIComponent(parts[1]) : null
+  const member = parts[2] ? decodeURIComponent(parts[2]) : null
+  const focus = posMsg(qs.get('msg'))
+
+  if (section === 'media') {
+    /* the overlay owns the address while it is up; focus is its item id */
+    return { kind: 'media', site, member, focus, stale: parts.length > 3 }
+  }
+  if (!member) {
+    /* #/talk or #/talk/<site>; a stray tail (trailing slash) is stale */
+    return { kind: 'home', site, stale: parts.length > 2 }
+  }
+  if (parts[3] === 'gallery') {
+    return { kind: 'gallery', site, member, stale: parts.length > 4 }
+  }
+  /* #/talk/<site>/<member> with any other 4th segment: keep the thread and
+     let App rewrite the tail away */
+  return { kind: 'thread', site, member, focus, stale: parts.length > 3 }
 }
 
 /* the state talkHash serializes — the talk-side subset of ui plus the open
@@ -60,19 +86,23 @@ export type TalkUrlState = {
 }
 
 /* one message's deep link — the form Message.svelte copies and the search
-   hits link to. Focus is truthy-tested on purpose: the pre-extraction
-   template emitted the segment only for a real id (NaN, junk, is falsy). */
-export function threadHash(slug: string, focus: number | null = null): string {
-  return `#/thread/${encodeURIComponent(slug)}${focus ? '/' + focus : ''}`
+   hits link to. Focus is truthy-tested: no id, no param. */
+export function threadHash(site: string, slug: string, focus: number | null = null): string {
+  return `#/talk/${encodeURIComponent(site)}/${encodeURIComponent(slug)}${focus ? `?msg=${focus}` : ''}`
 }
 
 /* serialize the talk side of the current state. The inverse of
-   parseTalkHash for every state the app actually produces (slug-less thread
-   states exist only transiently — the branch mirrors the old template). */
+   parseTalkHash for every state the app produces; a memberless thread/gallery
+   state (transient, the app never settles on one) serializes as the site
+   directory it is indistinguishable from. The media overlay only takes the
+   address when it knows its opener member — otherwise the screen behind it is
+   the honest address. */
 export function talkHash(s: TalkUrlState): string {
-  if (s.media) return `#/media/${encodeURIComponent(s.media.slug ?? '')}/${s.media.id}`
-  if (s.view === 'home') return `#/talk/${encodeURIComponent(s.site)}`
-  if (s.view === 'gallery')
-    return `#/gallery${s.slug ? '/' + encodeURIComponent(s.slug) : ''}`
-  return s.slug ? threadHash(s.slug, s.focus) : `#/thread${s.focus ? '/' + s.focus : ''}`
+  const site = encodeURIComponent(s.site)
+  if (s.media?.slug) return `#/media/${site}/${encodeURIComponent(s.media.slug)}?msg=${s.media.id}`
+  if (s.view === 'home' || !s.slug) return `#/talk/${site}`
+  if (s.view === 'gallery') return `#/talk/${site}/${encodeURIComponent(s.slug)}/gallery`
+  return s.focus
+    ? `#/talk/${site}/${encodeURIComponent(s.slug)}?msg=${s.focus}`
+    : `#/talk/${site}/${encodeURIComponent(s.slug)}`
 }

@@ -172,7 +172,7 @@
           blogPostFrom: ui.searchScope === 'blog-member' ? 'blog-member-search' : 'blog-search',
         })
       : h.slug
-        ? threadHash(h.slug, Number(h.id))
+        ? threadHash(h.site ?? ui.site, h.slug, Number(h.id))
         : undefined
 
   const goBack = () => {
@@ -271,7 +271,7 @@
   {:else if localHits.length}
     <p class="muted-note">{localHits.length}{localHits.length >= 300 ? '+' : ''} results</p>
     {#each localHits as h (`${h.m.slug}-${h.msg.id}`)}
-      <a class="hit" href={threadHash(h.m.slug, h.msg.id)}>
+      <a class="hit" href={threadHash(h.m.site ?? ui.site, h.m.slug, h.msg.id)}>
         <img class="ava" src={h.m.avatar ?? h.m.home ?? ''} alt="" loading="lazy" />
         <span>
           <span class="m"><span lang={h.m.roman ? undefined : 'ja'}>{h.m.roman ?? h.m.name}</span> · {fmtFull(h.msg.at)} · {h.msg.type}</span>

@@ -76,11 +76,17 @@ Hash routes, so Back / reload / pasting a link all work:
 ```
 #/                                 → rewritten to #/talk/nogizaka46
 #/talk/<site-key>                  Talk list for a site (e.g. #/talk/nogizaka46)
-#/thread/<member-slug>             chat thread (opens at the newest message)
-#/thread/<member-slug>/<msg-id>    jump to one message (deep link / search hit)
-#/media/<member-slug>/<msg-id>     the open lightbox is itself a route — every
+#/talk/<site-key>/<member-slug>    chat thread (opens at the newest message) — the
+                                   site in the address drives the theme, so a shared
+                                   thread link lands in the right group
+#/talk/<site-key>/<member-slug>?msg=<msg-id>
+                                   jump to one message (deep link / search hit); the
+                                   app strips ?msg= in place after scrolling there
+#/media/<site-key>/<member-slug>?msg=<msg-id>
+                                   the open lightbox is itself a route — every
                                    photo/video/voice is deep-linkable
-#/gallery/<member-slug>            that member's media
+#/talk/<site-key>/<member-slug>/gallery
+                                   that member's media
 #/search/<site-key>                message search for a site — search is site-scoped, so
                                    every search route names its site (the server filters
                                    /api/search with ?site=)

@@ -56,13 +56,13 @@
      left in history, so Back walks past it). Set by parseHash, consumed by
      the effect. */
   let blogLegacy = $state(false)
-  /* the CURRENT history entry isn't a route this app knows: a retired shape,
-     a hand-edited address, or a site/member that doesn't resolve. parseHash
-     fell through to the home fallback, and the effect replaces the dead
-     address with the canonical home one — pushing would leave it in history,
-     and Back would land on it and re-push forever. Set by parseHash, consumed
-     by the effect up front (so the media branch can't leak it into a push). */
-  let hashUnrecognized = $state(false)
+  /* the CURRENT history entry is not the canonical address for this state: an
+     unknown route (the home fallback), a stale tail on a recognized one, or a
+     member/site disagreement the archive resolved. parseHash sets it and the
+     effect rewrites the address in place — pushing would leave the dead link
+     in history, and Back would land on it and re-push forever. Consumed by the
+     effect up front (so the media branch can't leak it into a push). */
+  let hashStale = $state(false)
 
   /* the login gate covers every talk view; blog views (both blog searches,
      directory-wide and per-member) are public. A message lightbox is gated. */
@@ -260,53 +260,74 @@
   function parseHash() {
     mediaWasPushed = false
     blogLegacy = false
-    hashUnrecognized = false
+    hashStale = false
     const parts = location.hash.replace(/^#\/?/, '').split('/')
     const section = parts[0] || 'talk'
-    /* the four talk-side shapes (talk/thread/gallery/media) are parsed as a
-       unit; null means this section belongs to the blog/search dispatchers
-       below */
+    /* the talk-side shapes (site directory, thread, gallery, media overlay)
+       are parsed as a unit; null means this section belongs to the blog/search
+       dispatchers below */
     const talk = parseTalkHash(location.hash)
     /* the search screens: every route names its site, so the URL is the theme
        source too (no member lookup needed below) */
     const search = parseSearchHash(location.hash)
-    /* the member slug for the talk-side archive lookup (the site is adopted
-       from the resolved member there; the search routes take both from the
-       address instead) */
-    const slug = parts[1] ? decodeURIComponent(parts[1]) : null
-    const hit = slug ? archive.members.find((m) => m.slug === slug) : null
-    if (hit?.site) ui.site = hit.site
     /* Back/Forward or an edited URL: leaving the media route closes the
        lightbox — its state is part of the address, not independent of it.
        Blog-image lightboxes don't write the URL, so ANY hash change means the
        user navigated — close them too */
     if (lightbox.open && (lightbox.kind !== 'message' || section !== 'media')) closeLightbox()
-    if (talk?.kind === 'thread' && hit) {
-      ui.view = 'thread'
-      ui.slug = talk.slug
-      ui.focusId = talk.focus
-    } else if (talk?.kind === 'media' && hit) {
-      /* pasted/refreshed link: the thread mounts behind the viewer, scrolled
-         to the message; a text id (or a stale one) degrades to that scroll */
-      ui.view = 'thread'
-      ui.slug = talk.slug
-      ui.focusId = talk.focus
-      const msg = talk.focus != null ? hit.messages.find((m) => m.id === talk.focus) : null
-      if (msg?.file && talk.slug) {
-        const media = hit.messages.filter((m) => m.file)
-        showLightbox(media, media.findIndex((x) => x.id === talk.focus), talk.slug)
-      } else {
-        closeLightbox()
-      }
-    } else if (talk?.kind === 'home' && archive.sites[talk.site ?? '']) {
-      ui.site = talk.site!
+
+    /* any address that doesn't resolve becomes home, rewritten in place by the
+       effect (no dead entry left in history) */
+    const deadAddress = () => {
+      hashStale = true
       ui.view = 'home'
       ui.slug = null
       ui.focusId = null
-    } else if (talk?.kind === 'gallery' && hit) {
-      ui.view = 'gallery'
-      ui.slug = slug
-      ui.focusId = null   // the lightbox is addressed by #/media now
+      ui.blogMember = null
+      ui.blogPost = null
+    }
+
+    if (talk && archive.sites[talk.site ?? '']) {
+      if (talk.stale) hashStale = true
+      ui.site = talk.site!
+      const member = 'member' in talk ? talk.member : null
+      const hit = member ? archive.members.find((m) => m.slug === member) : null
+      /* the member names its site: a disagreeing address is adopted from the
+         archive and rewritten in place — the member wins, the URL's site is a
+         hint (and the theme must follow the data, not a stale link) */
+      if (hit?.site && hit.site !== talk.site) {
+        hashStale = true
+        ui.site = hit.site
+      }
+      if (talk.kind === 'home') {
+        ui.view = 'home'
+        ui.slug = null
+        ui.focusId = null
+      } else if (hit && member) {
+        if (talk.kind === 'gallery') {
+          ui.view = 'gallery'
+          ui.slug = member
+          ui.focusId = null // the lightbox is its own route
+        } else {
+          ui.view = 'thread'
+          ui.slug = member
+          ui.focusId = talk.focus
+          if (talk.kind === 'media') {
+            /* pasted/refreshed link: the thread mounts behind the viewer,
+               scrolled to the message; a stale id degrades to that scroll */
+            const msg =
+              talk.focus != null ? hit.messages.find((m) => m.id === talk.focus) : null
+            if (msg?.file) {
+              const media = hit.messages.filter((m) => m.file)
+              showLightbox(media, media.findIndex((x) => x.id === talk.focus), member)
+            } else {
+              closeLightbox()
+            }
+          }
+        }
+      } else {
+        deadAddress()
+      }
     } else if (section === 'blog') {
       ui.view = 'blog'
       /* parity with openBlog(): a hash navigation into the blog tab (these
@@ -420,15 +441,7 @@
         ui.blogMember = null
       }
     } else {
-      /* not a route we know (or a member/site that doesn't resolve): the
-         address is dead, so the effect replaces it with the canonical home
-         one instead of pushing */
-      hashUnrecognized = true
-      ui.view = 'home'
-      ui.slug = null
-      ui.focusId = null
-      ui.blogMember = null
-      ui.blogPost = null
+      deadAddress()
     }
   }
 
@@ -467,12 +480,12 @@
     if (!routed) return
     const want = ui.view === 'blog' ? blogHash(ui) : ui.view === 'search' ? searchUrl() : talkUrl()
     /* consume the one-shot replace marks up front — whatever branch runs,
-       they must not leak into a later push. The unrecognized mark matters
-       here because the media branch below can return before the rewrite
-       branch reads it. */
+       they must not leak into a later push. The stale mark matters here
+       because the media branch below can return before the rewrite branch
+       reads it. */
     const replaceNext = consumeBlogHashReplace()
-    const unrecognized = hashUnrecognized
-    hashUnrecognized = false
+    const stale = hashStale
+    hashStale = false
     if (location.hash === want) return
     /* push vs replace: navigation (open post, change page, switch
        member/site — the pager's bind:page included) PUSHES, so browser Back
@@ -499,21 +512,25 @@
       history.replaceState(null, '', want)
       return
     }
-    /* in-place rewrites: a dead address the router didn't recognize, a
-       retired-path blog URL, or a sort/filter view adjustment. A redirect,
-       not a push: pushing would leave the old link in history, and Back
-       would land on it forever. */
-    if (replaceNext || blogLegacy || unrecognized) {
+    /* in-place rewrites: a dead address, a stale tail on a recognized one, a
+       member/site disagreement, a retired-path blog URL, or a sort/filter view
+       adjustment. A redirect, not a push: pushing would leave the old link in
+       history, and Back would land on it forever. */
+    if (replaceNext || blogLegacy || stale) {
       blogLegacy = false
       history.replaceState(null, '', want)
       return
     }
-    if (!lightbox.open && !location.hash.startsWith('#/blog/') && /\/\d+$/.test(location.hash))
+    /* the one-shot ?msg= scroll target: Thread consumed ui.focusId, so the
+       canonical address no longer carries msg — strip it in place instead of
+       pushing a duplicate entry for the same screen. (The media overlay's
+       ?msg= is its identity, handled by the branch above.) */
+    if (!lightbox.open && /[?&]msg=/.test(location.hash) && !/[?&]msg=/.test(want)) {
       history.replaceState(null, '', want)
-    else {
-      history.pushState(null, '', want)
-      if (/^#\/media\//.test(want)) mediaWasPushed = true // opening the viewer — remember so close can pop
+      return
     }
+    history.pushState(null, '', want)
+    if (/^#\/media\//.test(want)) mediaWasPushed = true // opening the viewer — remember so close can pop
   })
 
   /* blogHash lives in lib/blog-hash.ts — it serializes exactly the fields

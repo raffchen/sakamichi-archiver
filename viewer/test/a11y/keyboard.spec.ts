@@ -70,7 +70,7 @@ test('info sheet traps focus and restores the opener', async ({ page }) => {
 })
 
 test('lightbox traps focus, restores the opener and makes the app inert', async ({ page }) => {
-  await open(page, '/#/thread/test-member')
+  await open(page, '/#/talk/nogizaka46/test-member')
   await page.locator('.msg').first().waitFor()
   const shot = page.locator('.shot-btn').first()
   await shot.click()
@@ -136,7 +136,7 @@ test('focus rings are visible on chrome, dialogs and the lightbox', async ({ pag
 
   // A lightbox control gets the light-on-dark ring after Tab.
   await mockBackend(page)
-  await page.goto('/#/thread/test-member')
+  await page.goto('/#/talk/nogizaka46/test-member')
   await page.reload()
   await page.locator('.msg').first().waitFor()
   await page.locator('.shot-btn').first().click()

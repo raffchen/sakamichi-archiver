@@ -20,7 +20,7 @@
   let shown = $state(PAGE)
   let el = $state<HTMLElement | undefined>()
   let boundary = $state('') // "new" divider position, snapshotted before we mark read
-  /* deep-link target: the message a shared #/thread/<slug>/<id> link points at.
+  /* deep-link target: the message a shared #/talk/<site>/<slug>?msg=<id> link points at.
      ui.focusId is consumed on mount (and stripped from the URL), so snapshot it
      here — the highlight stays for as long as this thread is open */
   let linked = $state<number | null>(null)

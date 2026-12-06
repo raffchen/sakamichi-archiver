@@ -24,7 +24,7 @@
     /* romanized name for accessible labels (the visible name can be Japanese) */
     whoLabel?: string
     onOpenMedia: (m: Msg) => void
-    /* true when this row is the target of a shared #/thread/<slug>/<id> link */
+    /* true when this row is the target of a shared #/talk/<site>/<slug>?msg=<id> link */
     linked?: boolean
     /* the displayed member name is Japanese (nogi uses the romanized name) */
     whoLang?: 'ja'
@@ -33,13 +33,13 @@
   const style = $derived(m.ratio ? `aspect-ratio:${m.ratio};` : '')
 
   /* the ··· menu (official-app parity): copy a deep link to this message —
-     #/thread/<member>/<id> scrolls here on load, and media messages open
-     straight into the lightbox */
+     #/talk/<site>/<member>?msg=<id> scrolls here on load, and media messages
+     open straight into the lightbox */
   let menuOpen = $state(false)
   let kebab = $state<HTMLButtonElement>()
   let copied = $state(false)
   const copyLink = async () => {
-    const url = `${location.origin}${location.pathname}${threadHash(member.slug, m.id)}`
+    const url = `${location.origin}${location.pathname}${threadHash(member.site ?? 'nogizaka46', member.slug, m.id)}`
     try {
       await navigator.clipboard.writeText(url)
       copied = true
