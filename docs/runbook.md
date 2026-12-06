@@ -128,6 +128,11 @@ health 404s `/api/version` ("no index yet").
   bm25, `<mark>` snippets) + `related` (cosine groups — blog cap 12 / message
   cap 8 unscoped, full 20 scoped; array order blog-group then messages;
   deduped vs exact). `SEMANTIC_LOG=1` logs score distributions.
+- **Vector index**: `vec_posts`/`vec_posts_en` carry a vec0 **partition key**
+  on `site` (schema v14), so a site-scoped KNN scans one site's vectors — 424 ms
+  → 115 ms for `nogizaka46` on prod (search-db.md E27). The migration rewrites
+  the tables in place (rowids preserved, no re-embed) and takes ~2–4 min once
+  per DB; readers stay on the old WAL snapshot until it commits.
 - **Search gate**: one search computes at a time, identical queries share the
   running computation, answers are cached for 10 min, and a full queue is
   refused with `429` + `Retry-After` (the client shows "search is busy").
