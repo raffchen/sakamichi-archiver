@@ -1522,12 +1522,14 @@ img {
   fill: none;
   stroke-width: 2.1;
 }
-.tabs button.on {
+.tabs button.on,
+.tabs a.on {
   color: var(--accent-ink);
 }
 /* M1: the active tab also gets a non-colour marker — a short bar on the
    nav's top edge, so "current" is not conveyed by hue alone */
-.tabs button.on::before {
+.tabs button.on::before,
+.tabs a.on::before {
   content: '';
   position: absolute;
   top: -6px;

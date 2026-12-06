@@ -185,6 +185,16 @@ test('the tab bar links talk and blog, and never disables a tab', async ({ page 
 
   const blog = nav.getByRole('link', { name: 'Blog', exact: true })
   await expect(blog).toHaveAttribute('href', '#/blog/nogizaka46')
+
+  // the current tab is still marked: accent ink plus the non-colour bar (M1)
+  const talk = nav.getByRole('link', { name: 'Talk', exact: true })
+  const [onInk, offInk, marker] = await Promise.all([
+    talk.evaluate((el) => getComputedStyle(el).color),
+    blog.evaluate((el) => getComputedStyle(el).color),
+    talk.evaluate((el) => getComputedStyle(el, '::before').content),
+  ])
+  expect(onInk).not.toBe(offInk)
+  expect(marker).toBe('""')
   await expect(nav.getByRole('link', { name: 'Talk', exact: true })).toHaveAttribute(
     'href',
     '#/talk/nogizaka46',
