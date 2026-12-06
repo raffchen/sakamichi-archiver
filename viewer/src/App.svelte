@@ -335,24 +335,50 @@
          the same way the programmatic open did */
       ui.searchScope = 'message'
       /* #/blog/<site>?sort=&p= = site directory (sorts + cross-member feed),
-         #/blog/<key>?sort=&p= = member list, #/blog/<key>?…&post=<id> =
-         single post — see lib/blog-hash.ts for the shapes. Bare URLs are the
-         defaults; the sort/page are set EXPLICITLY either way, so a bare URL
-         arriving via hashchange (edited URL / same-document link) resets a
-         non-default sort and page — and the state change is what drives the
-         hash effect. A retired path segment parses as the bare screen and is
-         rewritten to this form in place (route_.legacy). */
-      const route_ = parseBlogHash(location.hash, (k) => !!archive.sites[k])
+         #/blog/<site>/<key>?sort=&p= = member list,
+         #/blog/<site>/<key>?…&post=<id> = single post — see lib/blog-hash.ts
+         for the shapes. The URL owns the site; a bare #/blog (no site
+         segment) adopts the current one and is rewritten in place. An
+         unknown site, or a member key that resolves to nothing, is a dead
+         address. Bare URLs are the defaults; the sort/page are set
+         EXPLICITLY either way, so a bare URL arriving via hashchange
+         (edited URL / same-document link) resets a non-default sort and
+         page — and the state change is what drives the hash effect. A
+         retired path segment parses as the nearest screen and is rewritten
+         in place (route_.legacy). */
+      const route_ = parseBlogHash(location.hash)
       blogLegacy = route_.legacy
-      if (route_.kind === 'directory') {
+      if (!route_.site) {
+        hashStale = true // bare #/blog: keep the current site, fix the address
+      } else if (!archive.sites[route_.site]) {
+        deadAddress()
+        return
+      } else {
         ui.site = route_.site
+      }
+      /* the member key is archive state; a key that resolves to nothing is a
+         dead address, and a member whose site disagrees with the URL corrects
+         the URL (the member wins, exactly like the talk routes) */
+      const bm =
+        route_.kind === 'directory'
+          ? null
+          : (archive.blogs?.members.find((b) => b.key === route_.member) ?? null)
+      if (route_.kind !== 'directory' && !bm) {
+        deadAddress()
+        return
+      }
+      if (bm?.site && bm.site !== ui.site) {
+        ui.site = bm.site
+        hashStale = true
+      }
+      if (route_.kind === 'directory') {
         ui.blogMember = null
         ui.blogPost = null
         ui.blogPage = 1
         ui.blogSort = route_.sort
         ui.blogFeedPage = route_.page
         if (route_.filtersNamed)
-          reconcileFilters(route_.site, route_.hiddenGens, route_.hiddenMembers)
+          reconcileFilters(ui.site, route_.hiddenGens, route_.hiddenMembers)
         /* the URL named no filters: that's this user's SAVED DEFAULT for the
            site, already loaded into the store by store.svelte.ts — so leave
            the state alone rather than clearing it, and let the address catch
@@ -362,25 +388,13 @@
            and whatever is on screen is spelled out in the URL. */
         else markBlogHashReplace()
       } else {
-        /* member list (#/blog/<key>?sort=&p=) or post detail
-           (#/blog/<key>?…&post=<id>) — the post URL embeds the listing it
-           was opened FROM (from=feed | from=blog-search |
-           from=blog-member-search | absent = the member's list), so its
-           prev/next and the in-app back target derive from the address
-           alone. No origin snapshot needed: the URL carries everything. */
+        /* member list or post detail — the post URL embeds the listing it was
+           opened FROM (from=feed | from=blog-search | from=blog-member-search
+           | absent = the member's list), so its prev/next and the in-app back
+           target derive from the address alone. No origin snapshot needed:
+           the URL carries everything. */
         ui.blogMemberSort = route_.sort
         ui.blogMember = route_.member
-        /* a deep link names the member — adopt their site so the theme and
-           the ⚙ filter scope match, list URL or post URL alike (a refreshed
-           #/blog/<key> carries no site of its own, and without this it stays
-           the session's/default site — nogizaka on a fresh load). The ⚙
-           filters are content state ONLY on the feed-context post URL
-           (hide=/hide_m=) — reconcile them against the member's site,
-           exactly like the directory branch. The member/search forms carry
-           no filter params and must not touch the state: absent ≠ defaults
-           there, the filters simply aren't that URL's content. */
-        const bm = route_.member ? archive.blogs?.members.find((b) => b.key === route_.member) : null
-        if (bm?.site) ui.site = bm.site
         if (route_.kind === 'post') {
           ui.blogPost = route_.post
           if (route_.from === 'feed') {
@@ -400,18 +414,18 @@
              and an unconditional assignment would retrigger BlogPost's
              fetch effect on the second, no-op parse. */
           if (ui.blogPostFrom !== route_.from) ui.blogPostFrom = route_.from
-          if (bm?.site && route_.from === 'feed') {
+          if (route_.from === 'feed') {
             /* same rule as the directory: name it and it's the truth,
                silent and it inherits the site's saved/in-session defaults
                (replace-marked so the post's address gains the params
                without pushing a second entry for the same screen) */
             if (route_.filtersNamed)
-              reconcileFilters(bm.site, route_.hiddenGens, route_.hiddenMembers)
+              reconcileFilters(ui.site, route_.hiddenGens, route_.hiddenMembers)
             else markBlogHashReplace()
           }
         } else {
           /* no p param = page 1 — set it explicitly so Back from
-             #/blog/<key>?p=2 to #/blog/<key> restores the first page */
+             #/blog/<site>/<key>?p=2 to the bare list restores page 1 */
           ui.blogPost = null
           ui.blogPage = route_.page
           if (ui.blogPostFrom !== null) ui.blogPostFrom = null

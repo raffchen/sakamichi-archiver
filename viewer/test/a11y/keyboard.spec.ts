@@ -89,7 +89,7 @@ test('lightbox traps focus, restores the opener and makes the app inert', async 
 })
 
 test('row checkboxes remain keyboard focusable', async ({ page }) => {
-  await open(page, '/#/blog/test-member')
+  await open(page, '/#/blog/nogizaka46/test-member')
   const check = page.locator('.row-check').first()
   await check.waitFor()
   await check.focus()

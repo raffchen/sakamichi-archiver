@@ -1,9 +1,18 @@
 import { BLOG_SORT_IDS, type BlogPostFrom, type BlogSort, type MemberSort } from './store.svelte'
 
-/* Blog tab URL forms — hash query params (docs/blog-feed-navigation.md §2):
+/* Blog tab URL forms — hash query params (docs/blog-feed-navigation.md §2).
+   Every route names its site (step 5 of docs/site-url-standardization.md):
      directory + cross-member feed:  #/blog/<site>?sort=<id>&hide=<gens>&hide_m=<keys>&p=<n>
-     member post list:               #/blog/<key>?sort=<id>&p=<n>
-     post detail:                    #/blog/<key>?…listing params…&post=<id>&from=<route>
+     member post list:               #/blog/<site>/<key>?sort=<id>&p=<n>
+     post detail:                    #/blog/<site>/<key>?…listing params…&post=<id>&from=<route>
+   The parser is purely structural — site is the second segment, member the
+   third — so it carries no archive knowledge (no isSite callback). App
+   validates the site against archive.sites, resolves the member key against
+   archive.blogs.members, and adopts the member's site when the URL disagrees
+   (the member wins). A site-less #/blog (or #/blog/<key> in the retired
+   member form) is therefore not a member route: #/blog parses as a directory
+   with site: null (App adopts its current site and rewrites), while a single
+   segment after #/blog parses as a site name and fails App's validation.
    Bare = defaults: the directory's gen-asc, the member list's latest, page 1,
    every generation and graduated member shown — a param is in the URL only
    when it isn't the default, so params compose instead of multiplying route
@@ -35,19 +44,20 @@ import { BLOG_SORT_IDS, type BlogPostFrom, type BlogSort, type MemberSort } from
    only stays bare when there's nothing to hide. Bare thus means "my
    defaults", not "nothing hidden"; an unfiltered view of a site you filter
    by default comes from the ⚙ menu's Reset, which clears the default as well.
-   Every path form is retired (#/blog/<site>/<sort>, /p/<n>,
-   #/blog/<key>/<sort>/<post>, /p/<n>): a leftover path segment is not
-   interpreted — the URL parses as the bare screen it names (directory or
-   member's list) with legacy: true, and App's hash effect rewrites that stale
-   address to the query form with replaceState. It has to be a redirect, not a
-   push: a push would leave the old link in history and Back would bounce off
-   it forever. A retired post URL therefore lands on the member's list — post
-   ids live only in ?post= now. */
+   Retired path forms (#/blog/<site>/<sort>, /p/<n>,
+   #/blog/<key>/<sort>/<post>): a leftover segment beyond the current grammar
+   is not interpreted — the URL parses as the nearest screen with legacy: true
+   and App's hash effect rewrites the stale address in place (replaceState; a
+   push would leave the old link in history and Back would bounce off it
+   forever). Post ids live only in ?post= now. Note that a retired *directory*
+   path form is structurally a member route (#/blog/<site>/<sort>), so it
+   lands on a member list whose key doesn't resolve — App's member lookup then
+   makes it a dead address (home). */
 
 export type BlogRoute =
   | {
       kind: 'directory'
-      site: string
+      site: string | null
       sort: BlogSort
       page: number
       hiddenGens: (number | null)[] // null = the gen-less その他 section
@@ -58,10 +68,18 @@ export type BlogRoute =
       filtersNamed: boolean
       legacy: boolean
     }
-  | { kind: 'member'; member: string | null; sort: MemberSort; page: number; legacy: boolean }
+  | {
+      kind: 'member'
+      site: string | null
+      member: string
+      sort: MemberSort
+      page: number
+      legacy: boolean
+    }
   | {
       kind: 'post'
-      member: string | null
+      site: string | null
+      member: string
       post: number
       sort: MemberSort
       page: number // the embedded listing page (the feed's when from=feed)
@@ -127,44 +145,42 @@ function filtersNamed(qs: URLSearchParams): boolean {
   return qs.has('hide') || qs.has('hide_m')
 }
 
-/* parse a #/blog hash into its route. isSite says whether a slug names a
-   site directory (archive knowledge — member keys are 日本語, site keys are
-   ASCII, so they can't collide). */
-export function parseBlogHash(hash: string, isSite: (key: string) => boolean): BlogRoute {
+/* parse a #/blog hash into its route — structure only, no archive knowledge.
+   #/blog/<site> is the directory, #/blog/<site>/<key> the member list, and
+   ?post= makes it a post. App validates the site and resolves the key. */
+export function parseBlogHash(hash: string): BlogRoute {
   const qi = hash.indexOf('?')
   const parts = (qi >= 0 ? hash.slice(0, qi) : hash).replace(/^#\/?/, '').split('/')
   const qs = new URLSearchParams(qi >= 0 ? hash.slice(qi + 1) : '')
-  const slug = parts[1] ? decodeURIComponent(parts[1]) : null
-  const segs = parts.slice(2)
+  const site = parts[1] ? decodeURIComponent(parts[1]) : null
+  const member = parts[2] ? decodeURIComponent(parts[2]) : null
 
-  /* directory: #/blog/<site>?sort=&p= — the only forms. Any leftover path
-     segment is from the retired #/blog/<site>/<sort> and /p/<n> forms: the
-     screen is the bare directory, and legacy: true gets the hash effect to
-     replace the stale address in place instead of pushing a second entry for
-     the same screen */
-  if (slug && isSite(slug)) {
+  /* directory: #/blog/<site>?sort=&p=&hide=&hide_m=. A bare #/blog has no
+     site (App adopts its current one and rewrites); a segment beyond the site
+     is a retired path form — legacy: true so the effect replaces the address
+     in place rather than pushing a second entry for the same screen */
+  if (!member) {
     const qSort = (BLOG_SORT_IDS as readonly string[]).includes(qs.get('sort') ?? '')
       ? (qs.get('sort') as BlogSort)
       : null
     const qPage = posPage(qs.get('p'))
     return {
       kind: 'directory',
-      site: slug,
+      site,
       sort: qSort ?? 'gen-asc',
       page: qPage ?? 1,
       hiddenGens: qGens(qs),
       hiddenMembers: qMembers(qs),
       filtersNamed: filtersNamed(qs),
-      legacy: segs.length > 0,
+      legacy: parts.length > 2,
     }
   }
 
-  /* member list / post: #/blog/<key>?sort=&p= (list) or
-     #/blog/<key>?…&post=<id> (detail). Path forms are retired: any leftover
-     segment parses as the bare member list (an old /<sort>/<id> post link
-     loses the post) and flags itself so the hash effect replaces the stale
-     address in place. Junk ?post= values fall back to the member list — that
-     form never existed to be shared. */
+  /* member list / post: #/blog/<site>/<key>?sort=&p= (list) or
+     #/blog/<site>/<key>?…&post=<id> (detail). A tail after the key is stale
+     (a retired /<sort>/<id> form) and is rewritten in place; junk ?post=
+     values fall back to the member list — that form never existed to be
+     shared. */
   const qSortRaw = qs.get('sort')
   const qSort = qSortRaw === 'oldest' || qSortRaw === 'latest' ? qSortRaw : null
   const sort = qSort ?? 'latest'
@@ -173,7 +189,8 @@ export function parseBlogHash(hash: string, isSite: (key: string) => boolean): B
     const f = qs.get('from')
     return {
       kind: 'post',
-      member: slug,
+      site,
+      member,
       post: Number(qPost),
       sort,
       page: posPage(qs.get('p')) ?? 1,
@@ -181,15 +198,16 @@ export function parseBlogHash(hash: string, isSite: (key: string) => boolean): B
       hiddenGens: qGens(qs),
       hiddenMembers: qMembers(qs),
       filtersNamed: filtersNamed(qs),
-      legacy: segs.length > 0,
+      legacy: parts.length > 3,
     }
   }
   return {
     kind: 'member',
-    member: slug,
+    site,
+    member,
     sort,
     page: posPage(qs.get('p')) ?? 1,
-    legacy: segs.length > 0,
+    legacy: parts.length > 3,
   }
 }
 
@@ -245,8 +263,8 @@ function filterParams(s: BlogUrlState): string[] {
 
 /* the member list's path — one source for the hand-built <a href>s (directory
    cards, list/post headers) and for blogHash's member forms */
-export function memberHash(key: string): string {
-  return `#/blog/${encodeURIComponent(key)}`
+export function memberHash(site: string, key: string): string {
+  return `#/blog/${encodeURIComponent(site)}/${encodeURIComponent(key)}`
 }
 
 /* serialize the blog tab's screen — the exact inverse of parseBlogHash.
@@ -269,7 +287,7 @@ export function blogHash(s: BlogUrlState): string {
     if (s.blogFeedPage > 1) ps.push(`p=${s.blogFeedPage}`)
     return `#/blog/${encodeURIComponent(s.site)}${ps.length ? '?' + ps.join('&') : ''}`
   }
-  const m = memberHash(s.blogMember)
+  const m = memberHash(s.site, s.blogMember)
   if (s.blogPost != null) {
     if (s.blogPostFrom === 'feed') {
       const ps = [`sort=${encodeURIComponent(s.blogSort)}`, ...filterParams(s)]

@@ -579,7 +579,7 @@
         class="blog-card"
         class:empty={!b.count}
         class:grad={b.graduated}
-        href={b.count && b.key ? memberHash(b.key) : undefined}
+        href={b.count && b.key ? memberHash(ui.site, b.key) : undefined}
         disabled={b.count ? undefined : true}
         title={b.count ? '' : 'not archived yet'}
       >

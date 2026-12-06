@@ -3,7 +3,7 @@ import { mockBackend } from './harness'
 
 test('member mark-all confirms in-app and can be undone', async ({ page }) => {
   await mockBackend(page)
-  await page.goto('/#/blog/test-member')
+  await page.goto('/#/blog/nogizaka46/test-member')
   const markAll = page.locator('.mark-all').filter({ hasText: 'Mark all read' })
   await markAll.waitFor()
 

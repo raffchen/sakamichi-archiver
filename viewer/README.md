@@ -99,23 +99,24 @@ Hash routes, so Back / reload / pasting a link all work:
                                    list) + grad=hidden for the ⚙ filters (shareable). A URL
                                    that names no filters means YOUR saved defaults for that
                                    site, and gets rewritten in place to spell them out
-#/blog/<member-key>                one member's blog post list (?sort=&p=)
-#/blog/<member-key>?…&post=<id>    one blog post (deep-linkable) — the URL embeds the
+#/blog/<site-key>/<member-key>     one member's blog post list (?sort=&p=)
+#/blog/<site-key>/<member-key>?…&post=<id>
+                                   one blog post (deep-linkable) — the URL embeds the
                                    listing it was opened from (sort/page/filters, plus
                                    from=feed / from=blog-search / from=blog-member-search),
                                    so the post footer's prev/next walk that listing and
                                    the in-app back button returns to it
 ```
 
-Retired path forms (`#/blog/<site>/<sort>`, `/p/<n>`, `#/blog/<key>/<sort>/<post-id>`)
-are no longer interpreted: they land on the bare screen the path names (the
-directory or the member's list) and the router rewrites the address to the query
-form in place, so an old link doesn't leave itself in history.
-
-Opening a blog deep link adopts that member's site theme (nogi purple /
-sakura pink) even if the rest of the UI was on the other site. Inside a blog
-post, tapping any image opens the same shared lightbox as message media
-(`←` `→` step, `Esc`/backdrop close, `1 / N` counter, download).
+Every blog deep link names its site, so the theme follows the address. A member
+key that resolves to a different site corrects the URL in place (the member
+wins); a key that resolves to nothing — including the retired site-less
+`#/blog/<member-key>` form — is a dead address and lands on home. Retired path
+segments (`#/blog/<site>/<sort>`, `/p/<n>`, `/<sort>/<post-id>`) are not
+interpreted: the router keeps the nearest screen and rewrites the address to
+the query form in place, so an old link doesn't leave itself in history.
+Inside a blog post, tapping any image opens the same shared lightbox as
+message media (`←` `→` step, `Esc`/backdrop close, `1 / N` counter, download).
 
 Inside a thread, click any photo/video to get the lightbox (`←` `→` step,
 `Esc` closes; swipe/drag on touch — the track follows the finger and

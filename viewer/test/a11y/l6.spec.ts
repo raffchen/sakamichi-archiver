@@ -18,7 +18,7 @@ test('blog post sanitises archived HTML and normalises links', async ({ page }) 
   await page.route('**/api/blog/test-member/1', (route) =>
     route.fulfill({ json: { entry, prev: null, next: null } }),
   )
-  await page.goto('/#/blog/test-member?post=1')
+  await page.goto('/#/blog/nogizaka46/test-member?post=1')
   await page.locator('.bp-title').waitFor()
 
   const body = page.locator('.blog-post div[lang="ja"]')

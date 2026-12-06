@@ -248,7 +248,7 @@
   <!-- the name links the member's list page 1 — real anchor, so middle-/
        ctrl-click opens the list in a new tab too -->
   <h1>
-    <a class="head-name" lang="ja" href={memberHash(key)}>{entry?.creator ?? ''}</a>
+    <a class="head-name" lang="ja" href={memberHash(ui.site, key)}>{entry?.creator ?? ''}</a>
   </h1>
   <!-- read/unread marking lives in the member list's long-press selection
        bar — the post header carries only the theme toggle -->

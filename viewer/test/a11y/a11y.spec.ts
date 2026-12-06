@@ -74,13 +74,13 @@ test('blog directory has no axe violations', async ({ page }) => {
 })
 
 test('blog member list has no axe violations', async ({ page }) => {
-  await open(page, '/#/blog/test-member')
+  await open(page, '/#/blog/nogizaka46/test-member')
   await page.locator('.blog-post-row').first().waitFor()
   await scan(page, 'blog member')
 })
 
 test('blog post has no axe violations', async ({ page }) => {
-  await open(page, '/#/blog/test-member?post=1')
+  await open(page, '/#/blog/nogizaka46/test-member?post=1')
   await page.locator('.bp-title').waitFor()
   await scan(page, 'blog post')
 })

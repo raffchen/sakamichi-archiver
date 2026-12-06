@@ -6,8 +6,6 @@ import { blogHash, parseBlogHash, type BlogUrlState } from './blog-hash'
    (#/blog/<site>?sort=&p=) round-trip; every retired path form parses as the
    bare screen it names, flagged for the hash effect's replaceState redirect. */
 
-const isSite = (k: string) => ['nogizaka46', 'sakurazaka46', 'hinatazaka46'].includes(k)
-
 const base: BlogUrlState = {
   site: 'nogizaka46',
   blogMember: null,
@@ -23,7 +21,7 @@ const base: BlogUrlState = {
 
 describe('parseBlogHash — directory', () => {
   it('bare site = defaults', () => {
-    expect(parseBlogHash('#/blog/nogizaka46', isSite)).toEqual({
+    expect(parseBlogHash('#/blog/nogizaka46')).toEqual({
       kind: 'directory',
       site: 'nogizaka46',
       sort: 'gen-asc',
@@ -36,57 +34,56 @@ describe('parseBlogHash — directory', () => {
   })
 
   it('reads ?sort= and ?p=', () => {
-    expect(parseBlogHash('#/blog/nogizaka46?sort=oldest&p=2', isSite)).toMatchObject({
+    expect(parseBlogHash('#/blog/nogizaka46?sort=oldest&p=2')).toMatchObject({
       kind: 'directory',
       sort: 'oldest',
       page: 2,
       legacy: false,
     })
-    expect(parseBlogHash('#/blog/nogizaka46?sort=name-desc', isSite)).toMatchObject({
+    expect(parseBlogHash('#/blog/nogizaka46?sort=name-desc')).toMatchObject({
       sort: 'name-desc',
       page: 1,
     })
-    expect(parseBlogHash('#/blog/nogizaka46?p=3', isSite)).toMatchObject({
+    expect(parseBlogHash('#/blog/nogizaka46?p=3')).toMatchObject({
       sort: 'gen-asc',
       page: 3,
     })
   })
 
   it('junk params fall back to the defaults', () => {
-    expect(parseBlogHash('#/blog/nogizaka46?sort=junk&p=abc', isSite)).toMatchObject({
+    expect(parseBlogHash('#/blog/nogizaka46?sort=junk&p=abc')).toMatchObject({
       sort: 'gen-asc',
       page: 1,
       legacy: false,
     })
-    expect(parseBlogHash('#/blog/nogizaka46?p=0', isSite)).toMatchObject({ page: 1 })
+    expect(parseBlogHash('#/blog/nogizaka46?p=0')).toMatchObject({ page: 1 })
   })
 
-  it('retired path forms parse as the bare directory (redirected in place)', () => {
-    /* #/blog/<site>/<sort> and /p/<n> are no longer interpreted: the link
-       still lands on the directory, and legacy: true has the hash effect
-       replace the stale address instead of pushing (a push would leave the
-       old link in history and Back would bounce off it forever). Junk
-       segments get the same cleanup. */
-    for (const h of [
-      '#/blog/nogizaka46/oldest/p/2',
-      '#/blog/nogizaka46/p/2',
-      '#/blog/nogizaka46/latest',
-      '#/blog/nogizaka46/gen-desc',
-      '#/blog/nogizaka46/junk',
-    ]) {
-      expect(parseBlogHash(h, isSite)).toEqual({
-        kind: 'directory',
+  it('retired directory path forms are member routes now (structurally)', () => {
+    /* #/blog/<site>/<sort> and #/blog/<site>/<key> are the same shape, and
+       the parser carries no archive knowledge to tell them apart: the third
+       segment is always the member key. App's member lookup turns these into
+       dead addresses (home) instead of directory links; a lingering tail is
+       still flagged for the in-place rewrite. */
+    const cases: [string, string, boolean][] = [
+      ['#/blog/nogizaka46/oldest/p/2', 'oldest', true],
+      ['#/blog/nogizaka46/p/2', 'p', true],
+      ['#/blog/nogizaka46/latest', 'latest', false],
+      ['#/blog/nogizaka46/gen-desc', 'gen-desc', false],
+      ['#/blog/nogizaka46/junk', 'junk', false],
+    ]
+    for (const [h, member, legacy] of cases) {
+      expect(parseBlogHash(h)).toEqual({
+        kind: 'member',
         site: 'nogizaka46',
-        sort: 'gen-asc',
+        member,
+        sort: 'latest',
         page: 1,
-        hiddenGens: [],
-        hiddenMembers: [],
-        filtersNamed: false,
-        legacy: true,
+        legacy,
       })
     }
     /* the query form carries the state itself — no redirect */
-    expect(parseBlogHash('#/blog/nogizaka46?sort=oldest&p=2', isSite)).toMatchObject({
+    expect(parseBlogHash('#/blog/nogizaka46?sort=oldest&p=2')).toMatchObject({
       sort: 'oldest',
       page: 2,
       legacy: false,
@@ -96,7 +93,7 @@ describe('parseBlogHash — directory', () => {
 
 describe('parseBlogHash — ⚙ filter params (directory only)', () => {
   it('reads hide=<gens> (comma list)', () => {
-    expect(parseBlogHash('#/blog/nogizaka46?sort=oldest&hide=4,5&p=2', isSite)).toEqual({
+    expect(parseBlogHash('#/blog/nogizaka46?sort=oldest&hide=4,5&p=2')).toEqual({
       kind: 'directory',
       site: 'nogizaka46',
       sort: 'oldest',
@@ -109,10 +106,10 @@ describe('parseBlogHash — ⚙ filter params (directory only)', () => {
   })
 
   it('hide=other maps to the gen-less section (null)', () => {
-    expect(parseBlogHash('#/blog/nogizaka46?hide=other', isSite)).toMatchObject({
+    expect(parseBlogHash('#/blog/nogizaka46?hide=other')).toMatchObject({
       hiddenGens: [null],
     })
-    expect(parseBlogHash('#/blog/nogizaka46?hide=1,other', isSite)).toMatchObject({
+    expect(parseBlogHash('#/blog/nogizaka46?hide=1,other')).toMatchObject({
       hiddenGens: [1, null],
     })
   })
@@ -124,19 +121,19 @@ describe('parseBlogHash — ⚙ filter params (directory only)', () => {
       ['?relay=hidden', [], false],
     ]
     for (const [q, hiddenGens, filtersNamed] of cases)
-      expect(parseBlogHash('#/blog/nogizaka46' + q, isSite)).toMatchObject({
+      expect(parseBlogHash('#/blog/nogizaka46' + q)).toMatchObject({
         kind: 'directory',
         hiddenGens,
         filtersNamed,
         legacy: false,
       })
     expect(
-      parseBlogHash('#/blog/m1?sort=latest&grad=hidden&relay=hidden&post=9&from=feed', isSite),
+      parseBlogHash('#/blog/nogizaka46/m1?sort=latest&grad=hidden&relay=hidden&post=9&from=feed'),
     ).toMatchObject({ kind: 'post', filtersNamed: false })
   })
 
   it('reads hide_m=<keys> for individually hidden members (per-key percent-encoded)', () => {
-    expect(parseBlogHash('#/blog/nogizaka46?hide_m=%E5%B1%B1%E5%B7%9D_%E5%AE%87%E8%A1%A3,m2', isSite)).toEqual({
+    expect(parseBlogHash('#/blog/nogizaka46?hide_m=%E5%B1%B1%E5%B7%9D_%E5%AE%87%E8%A1%A3,m2')).toEqual({
       kind: 'directory',
       site: 'nogizaka46',
       sort: 'gen-asc',
@@ -148,15 +145,15 @@ describe('parseBlogHash — ⚙ filter params (directory only)', () => {
   })
     /* it rides the feed-context post URL too */
     expect(
-      parseBlogHash('#/blog/m1?sort=latest&hide_m=m2&post=9&from=feed', isSite),
+      parseBlogHash('#/blog/nogizaka46/m1?sort=latest&hide_m=m2&post=9&from=feed'),
     ).toMatchObject({ kind: 'post', hiddenMembers: ['m2'], filtersNamed: true })
   })
 
   it('duplicate hide_m values collapse; an empty list hides nobody', () => {
-    expect(parseBlogHash('#/blog/nogizaka46?hide_m=m1,m1', isSite)).toMatchObject({
+    expect(parseBlogHash('#/blog/nogizaka46?hide_m=m1,m1')).toMatchObject({
       hiddenMembers: ['m1'],
     })
-    expect(parseBlogHash('#/blog/nogizaka46?hide_m=', isSite)).toMatchObject({
+    expect(parseBlogHash('#/blog/nogizaka46?hide_m=')).toMatchObject({
       hiddenMembers: [],
       filtersNamed: true,
     })
@@ -167,21 +164,21 @@ describe('parseBlogHash — ⚙ filter params (directory only)', () => {
        emitting); a pasted state-form entry would double-prefix in
        reconcileFilters and silently stop matching anything */
     expect(
-      parseBlogHash('#/blog/nogizaka46?hide_m=m1,nogizaka46:m2', isSite),
+      parseBlogHash('#/blog/nogizaka46?hide_m=m1,nogizaka46:m2'),
     ).toMatchObject({ hiddenMembers: ['m1'] })
   })
 
   it('junk hide values are ignored', () => {
-    expect(parseBlogHash('#/blog/nogizaka46?hide=junk,3', isSite)).toMatchObject({
+    expect(parseBlogHash('#/blog/nogizaka46?hide=junk,3')).toMatchObject({
       hiddenGens: [3],
     })
   })
 
   it('duplicate hide values collapse; an empty list hides nothing', () => {
-    expect(parseBlogHash('#/blog/nogizaka46?hide=3,3', isSite)).toMatchObject({
+    expect(parseBlogHash('#/blog/nogizaka46?hide=3,3')).toMatchObject({
       hiddenGens: [3],
     })
-    expect(parseBlogHash('#/blog/nogizaka46?hide=', isSite)).toMatchObject({
+    expect(parseBlogHash('#/blog/nogizaka46?hide=')).toMatchObject({
       hiddenGens: [],
     })
   })
@@ -189,8 +186,9 @@ describe('parseBlogHash — ⚙ filter params (directory only)', () => {
   it('filter params on the member route are not a thing', () => {
     /* filters only ride the directory and the feed-context post URL —
        the member list has no ⚙ menu */
-    expect(parseBlogHash('#/blog/m1?hide=4&grad=hidden&relay=hidden', isSite)).toEqual({
+    expect(parseBlogHash('#/blog/nogizaka46/m1?hide=4&grad=hidden&relay=hidden')).toEqual({
       kind: 'member',
+      site: 'nogizaka46',
       member: 'm1',
       sort: 'latest',
       page: 1,
@@ -208,29 +206,28 @@ describe('parseBlogHash — filtersNamed (saved defaults vs an explicit URL)', (
     for (const h of [
       '#/blog/nogizaka46',
       '#/blog/nogizaka46?sort=oldest&p=3',
-      '#/blog/nogizaka46/oldest/p/2',
       '#/blog/nogizaka46?gen=4',
     ])
-      expect(parseBlogHash(h, isSite)).toMatchObject({ kind: 'directory', filtersNamed: false })
+      expect(parseBlogHash(h)).toMatchObject({ kind: 'directory', filtersNamed: false })
   })
 
   it('an empty hide= IS named — "nothing hidden" stated on purpose, not inherited', () => {
-    expect(parseBlogHash('#/blog/nogizaka46?hide=', isSite)).toMatchObject({
+    expect(parseBlogHash('#/blog/nogizaka46?hide=')).toMatchObject({
       hiddenGens: [],
       filtersNamed: true,
     })
     for (const h of ['?hide=3', '?hide_m=m1'])
-      expect(parseBlogHash('#/blog/nogizaka46' + h, isSite)).toMatchObject({ filtersNamed: true })
+      expect(parseBlogHash('#/blog/nogizaka46' + h)).toMatchObject({ filtersNamed: true })
   })
 
   it('feed-context posts carry the flag with the filters; member-form ones never do', () => {
     expect(
-      parseBlogHash('#/blog/m1?sort=latest&post=9&from=feed', isSite),
+      parseBlogHash('#/blog/nogizaka46/m1?sort=latest&post=9&from=feed'),
     ).toMatchObject({ kind: 'post', from: 'feed', filtersNamed: false })
     expect(
-      parseBlogHash('#/blog/m1?sort=latest&hide=3&post=9&from=feed', isSite),
+      parseBlogHash('#/blog/nogizaka46/m1?sort=latest&hide=3&post=9&from=feed'),
     ).toMatchObject({ kind: 'post', from: 'feed', filtersNamed: true })
-    expect(parseBlogHash('#/blog/m1?sort=oldest&p=2&post=9', isSite)).toMatchObject({
+    expect(parseBlogHash('#/blog/nogizaka46/m1?sort=oldest&p=2&post=9')).toMatchObject({
       kind: 'post',
       filtersNamed: false,
     })
@@ -239,14 +236,15 @@ describe('parseBlogHash — filtersNamed (saved defaults vs an explicit URL)', (
   it('the member-list route stays silent about filters whatever the query says', () => {
     /* no field to carry it: #/blog/<key> has no ⚙ menu, so its ?hide= is
        junk rather than a filter statement (App never reconciles here) */
-    expect(parseBlogHash('#/blog/m1?hide=4&grad=hidden', isSite)).not.toHaveProperty('filtersNamed')
+    expect(parseBlogHash('#/blog/nogizaka46/m1?hide=4&grad=hidden')).not.toHaveProperty('filtersNamed')
   })
 })
 
 describe('parseBlogHash — member list and post', () => {
   it('bare key = latest, page 1', () => {
-    expect(parseBlogHash('#/blog/煤_藤原_42', isSite)).toEqual({
+    expect(parseBlogHash('#/blog/nogizaka46/煤_藤原_42')).toEqual({
       kind: 'member',
+      site: 'nogizaka46',
       member: '煤_藤原_42',
       sort: 'latest',
       page: 1,
@@ -255,8 +253,9 @@ describe('parseBlogHash — member list and post', () => {
   })
 
   it('reads ?sort= and ?p=', () => {
-    expect(parseBlogHash('#/blog/煤_藤原_42?sort=oldest&p=3', isSite)).toEqual({
+    expect(parseBlogHash('#/blog/nogizaka46/煤_藤原_42?sort=oldest&p=3')).toEqual({
       kind: 'member',
+      site: 'nogizaka46',
       member: '煤_藤原_42',
       sort: 'oldest',
       page: 3,
@@ -269,14 +268,15 @@ describe('parseBlogHash — member list and post', () => {
        interpreted: the member's list is the screen, and legacy: true has the
        hash effect replace the stale address instead of pushing */
     for (const h of [
-      '#/blog/煤_藤原_42/oldest/p/2',
-      '#/blog/煤_藤原_42/p/2',
-      '#/blog/煤_藤原_42/oldest',
-      '#/blog/煤_藤原_42/oldest/123',
-      '#/blog/煤_藤原_42/123',
+      '#/blog/nogizaka46/煤_藤原_42/oldest/p/2',
+      '#/blog/nogizaka46/煤_藤原_42/p/2',
+      '#/blog/nogizaka46/煤_藤原_42/oldest',
+      '#/blog/nogizaka46/煤_藤原_42/oldest/123',
+      '#/blog/nogizaka46/煤_藤原_42/123',
     ]) {
-      expect(parseBlogHash(h, isSite)).toEqual({
+      expect(parseBlogHash(h)).toEqual({
         kind: 'member',
+        site: 'nogizaka46',
         member: '煤_藤原_42',
         sort: 'latest',
         page: 1,
@@ -287,8 +287,9 @@ describe('parseBlogHash — member list and post', () => {
 
   it('post URLs are query-form (?post=) with their listing context', () => {
     /* member form: the list's sort and page, defaults omitted */
-    expect(parseBlogHash('#/blog/m1?post=123', isSite)).toEqual({
+    expect(parseBlogHash('#/blog/nogizaka46/m1?post=123')).toEqual({
       kind: 'post',
+      site: 'nogizaka46',
       member: 'm1',
       post: 123,
       sort: 'latest',
@@ -299,7 +300,7 @@ describe('parseBlogHash — member list and post', () => {
       filtersNamed: false,
       legacy: false,
     })
-    expect(parseBlogHash('#/blog/m1?sort=oldest&p=3&post=123', isSite)).toMatchObject({
+    expect(parseBlogHash('#/blog/nogizaka46/m1?sort=oldest&p=3&post=123')).toMatchObject({
       kind: 'post',
       sort: 'oldest',
       page: 3,
@@ -307,9 +308,10 @@ describe('parseBlogHash — member list and post', () => {
     })
     /* feed form: the feed's sort, ⚙ filters and page, plus from=feed */
     expect(
-      parseBlogHash('#/blog/m1?sort=oldest&hide=4,other&p=2&post=123&from=feed', isSite),
+      parseBlogHash('#/blog/nogizaka46/m1?sort=oldest&hide=4,other&p=2&post=123&from=feed'),
     ).toEqual({
       kind: 'post',
+      site: 'nogizaka46',
       member: 'm1',
       post: 123,
       sort: 'oldest',
@@ -321,7 +323,7 @@ describe('parseBlogHash — member list and post', () => {
       legacy: false,
     })
     /* search form: search state isn't addressable — nothing but from= */
-    expect(parseBlogHash('#/blog/m1?post=123&from=blog-search', isSite)).toMatchObject({
+    expect(parseBlogHash('#/blog/nogizaka46/m1?post=123&from=blog-search')).toMatchObject({
       kind: 'post',
       sort: 'latest',
       page: 1,
@@ -331,9 +333,10 @@ describe('parseBlogHash — member list and post', () => {
   })
 
   it('junk from= is ignored; junk post= falls back to the member list', () => {
-    expect(parseBlogHash('#/blog/m1?post=123&from=junk', isSite)).toMatchObject({ from: null })
-    expect(parseBlogHash('#/blog/m1?post=abc', isSite)).toEqual({
+    expect(parseBlogHash('#/blog/nogizaka46/m1?post=123&from=junk')).toMatchObject({ from: null })
+    expect(parseBlogHash('#/blog/nogizaka46/m1?post=abc')).toEqual({
       kind: 'member',
+      site: 'nogizaka46',
       member: 'm1',
       sort: 'latest',
       page: 1,
@@ -342,13 +345,14 @@ describe('parseBlogHash — member list and post', () => {
   })
 
   it('post URLs are query-form only — the retired /<id> path falls back to the list', () => {
-    expect(parseBlogHash('#/blog/m1?post=123', isSite)).toMatchObject({
+    expect(parseBlogHash('#/blog/nogizaka46/m1?post=123')).toMatchObject({
       kind: 'post',
       post: 123,
       legacy: false,
     })
-    expect(parseBlogHash('#/blog/m1/123', isSite)).toMatchObject({
+    expect(parseBlogHash('#/blog/nogizaka46/m1/123')).toMatchObject({
       kind: 'member',
+      site: 'nogizaka46',
       member: 'm1',
       sort: 'latest',
       page: 1,
@@ -356,12 +360,15 @@ describe('parseBlogHash — member list and post', () => {
     })
   })
 
-  it('bare #/blog falls back to the member-null route (current site)', () => {
-    expect(parseBlogHash('#/blog', isSite)).toEqual({
-      kind: 'member',
-      member: null,
-      sort: 'latest',
+  it('bare #/blog is a site-less directory (App adopts its current site)', () => {
+    expect(parseBlogHash('#/blog')).toEqual({
+      kind: 'directory',
+      site: null,
+      sort: 'gen-asc',
       page: 1,
+      hiddenGens: [],
+      hiddenMembers: [],
+      filtersNamed: false,
       legacy: false,
     })
   })
@@ -370,7 +377,7 @@ describe('parseBlogHash — member list and post', () => {
 describe('blogHash — serialization', () => {
   it('omits defaults (bare = default)', () => {
     expect(blogHash(base)).toBe('#/blog/nogizaka46')
-    expect(blogHash({ ...base, blogMember: 'm1' })).toBe('#/blog/m1')
+    expect(blogHash({ ...base, blogMember: 'm1' })).toBe('#/blog/nogizaka46/m1')
   })
 
   it('emits the ⚙ filters after the sort, before the page', () => {
@@ -424,13 +431,13 @@ describe('blogHash — serialization', () => {
     expect(blogHash({ ...base, blogSort: 'oldest' })).toBe('#/blog/nogizaka46?sort=oldest')
     expect(blogHash({ ...base, blogFeedPage: 4 })).toBe('#/blog/nogizaka46?p=4')
     expect(blogHash({ ...base, blogMember: 'm1', blogMemberSort: 'oldest', blogPage: 2 })).toBe(
-      '#/blog/m1?sort=oldest&p=2',
+      '#/blog/nogizaka46/m1?sort=oldest&p=2',
     )
   })
 
   it('post URLs embed their listing context', () => {
     /* member form (and unknown origin): the list's sort/page, defaults omitted */
-    expect(blogHash({ ...base, blogMember: 'm1', blogPost: 123 })).toBe('#/blog/m1?post=123')
+    expect(blogHash({ ...base, blogMember: 'm1', blogPost: 123 })).toBe('#/blog/nogizaka46/m1?post=123')
     expect(
       blogHash({
         ...base,
@@ -440,7 +447,7 @@ describe('blogHash — serialization', () => {
         blogPage: 2,
         blogPostFrom: null,
       }),
-    ).toBe('#/blog/m1?sort=oldest&p=2&post=123')
+    ).toBe('#/blog/nogizaka46/m1?sort=oldest&p=2&post=123')
     /* search form: just the post id + the route it came from */
     expect(
       blogHash({
@@ -449,7 +456,7 @@ describe('blogHash — serialization', () => {
         blogPost: 123,
         blogPostFrom: 'blog-search',
       }),
-    ).toBe('#/blog/m1?post=123&from=blog-search')
+    ).toBe('#/blog/nogizaka46/m1?post=123&from=blog-search')
     /* feed form: the feed's sort is ALWAYS explicit, with its ⚙ filters and page */
     expect(
       blogHash({
@@ -461,7 +468,7 @@ describe('blogHash — serialization', () => {
         blogHiddenGens: ['nogizaka46:4'],
         blogPostFrom: 'feed',
       }),
-    ).toBe('#/blog/m1?sort=oldest&hide=4&p=2&post=123&from=feed')
+    ).toBe('#/blog/nogizaka46/m1?sort=oldest&hide=4&p=2&post=123&from=feed')
     /* the member hides ride the same context */
     expect(
       blogHash({
@@ -471,7 +478,7 @@ describe('blogHash — serialization', () => {
         blogHiddenMembers: ['nogizaka46:m2'],
         blogPostFrom: 'feed',
       }),
-    ).toBe('#/blog/m1?sort=gen-asc&hide_m=m2&post=123&from=feed')
+    ).toBe('#/blog/nogizaka46/m1?sort=gen-asc&hide_m=m2&post=123&from=feed')
   })
 })
 
@@ -495,7 +502,7 @@ describe('round-trips', () => {
 
   for (const s of states) {
     it(`parses back to the state it serializes: ${blogHash(s)}`, () => {
-      const r = parseBlogHash(blogHash(s), isSite)
+      const r = parseBlogHash(blogHash(s))
       if (!s.blogMember) {
         /* a null-member state serializes as the CURRENT SITE's directory —
            the member-null fallback only arises from a literally bare #/blog */
@@ -516,6 +523,7 @@ describe('round-trips', () => {
       } else if (s.blogPost != null) {
         expect(r).toEqual({
           kind: 'post',
+          site: s.site,
           member: s.blogMember,
           post: s.blogPost,
           sort: s.blogMemberSort,
@@ -529,6 +537,7 @@ describe('round-trips', () => {
       } else {
         expect(r).toEqual({
           kind: 'member',
+          site: s.site,
           member: s.blogMember,
           sort: s.blogMemberSort,
           page: s.blogPage,
@@ -549,7 +558,7 @@ describe('round-trips', () => {
       },
     ]
     for (const s of states) {
-      expect(parseBlogHash(blogHash(s), isSite)).toEqual({
+      expect(parseBlogHash(blogHash(s))).toEqual({
         kind: 'directory',
         site: s.site,
         sort: s.blogSort,
@@ -570,7 +579,7 @@ describe('round-trips', () => {
     const cases: [BlogUrlState, string][] = [
       [
         { ...base, blogMember: 'm1', blogPost: 5, blogPostFrom: null },
-        '#/blog/m1?post=5',
+        '#/blog/nogizaka46/m1?post=5',
       ],
       [
         {
@@ -581,7 +590,7 @@ describe('round-trips', () => {
           blogPage: 3,
           blogPostFrom: null,
         },
-        '#/blog/m1?sort=oldest&p=3&post=5',
+        '#/blog/nogizaka46/m1?sort=oldest&p=3&post=5',
       ],
       [
         {
@@ -590,7 +599,7 @@ describe('round-trips', () => {
           blogPost: 5,
           blogPostFrom: 'blog-search',
         },
-        '#/blog/m1?post=5&from=blog-search',
+        '#/blog/nogizaka46/m1?post=5&from=blog-search',
       ],
       [
         {
@@ -603,7 +612,7 @@ describe('round-trips', () => {
           blogHiddenMembers: ['nogizaka46:m2'],
           blogPostFrom: 'feed',
         },
-        '#/blog/m1?sort=oldest&hide=4,other&hide_m=m2&p=2&post=5&from=feed',
+        '#/blog/nogizaka46/m1?sort=oldest&hide=4,other&hide_m=m2&p=2&post=5&from=feed',
       ],
     ]
     for (const [s, hash] of cases) {
@@ -611,7 +620,7 @@ describe('round-trips', () => {
       /* the hash the app would hold after the click parses back to the
          exact same address — no history churn in the hash effect */
       expect(blogHash(s)).toBe(hash)
-      const r = parseBlogHash(hash, isSite)
+      const r = parseBlogHash(hash)
       const from = s.blogPostFrom! // all three cases carry one
       expect(r).toMatchObject({
         kind: 'post',
