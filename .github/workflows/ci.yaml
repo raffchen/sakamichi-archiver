@@ -3,6 +3,10 @@ name: CI
 on:
   push:
     branches: [main]
+    # documentation-only changes can't fail the code gates
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
   workflow_dispatch:
 
 # Cancel superseded runs on the same branch
