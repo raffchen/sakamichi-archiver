@@ -395,17 +395,23 @@ img {
   gap: 8px;
   padding: 10px 12px 0;
 }
-.sites button {
+.sites a {
+  /* the pills are links (the site is part of the route) — the flex box and
+     the centred label take over what the button element used to provide */
   flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 7px 6px;
   border-radius: 999px;
   font-size: 13.5px;
   font-weight: 700;
   background: var(--pill-bg);
   color: var(--pill-ink);
+  text-decoration: none;
   position: relative; /* anchors the unread badge */
 }
-.sites button.on {
+.sites a.on {
   background: var(--accent);
   /* the selected pill wears the official site colour with the official
      white label, like the header — a deliberate brand surface exception

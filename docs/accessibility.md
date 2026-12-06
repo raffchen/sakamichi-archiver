@@ -48,8 +48,9 @@ the same IDs commit messages have always used.
   outcomes ("marked all 25 posts read", copy-link results); screens keep
   their own loading and search-status regions next to the content they
   describe, and failures announce with `role="alert"` (M9).
-- State is never colour-only: the active tab carries `aria-current` plus a
-  shape marker, and site/media/filter toggles expose `aria-pressed` (M1).
+- State is never colour-only: the active tab and the current site pill carry
+  `aria-current` plus a shape marker, and the media/filter toggles expose
+  `aria-pressed` (M1).
 - Every view has exactly one `<h1>`; the bottom nav is a labelled landmark
   (M3).
 - Controls have unique, informative names — gallery tiles name the action,

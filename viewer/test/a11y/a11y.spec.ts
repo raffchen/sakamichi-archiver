@@ -15,7 +15,7 @@ const CONTRAST_EXCEPTIONS = [
   '.site-badge',
   '.unread-badge',
   '.pill',
-  '.sites button.on',
+  '.sites a.on',
 ]
 
 async function scan(page: Page, label: string) {

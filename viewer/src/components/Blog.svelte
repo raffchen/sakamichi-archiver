@@ -17,6 +17,7 @@
   } from '../lib/store.svelte'
   import { fmtBlogStamp } from '../lib/format'
   import { blogHash, memberHash } from '../lib/blog-hash'
+  import { blogSiteHref } from '../lib/back-href'
   import {
     blogProgress,
     blogReadCount,
@@ -493,17 +494,20 @@
   </header>
 
 
-  <div class="sites" role="group" aria-label="sites">
+  <!-- site pills = navigation (the site is in the blog route too); the
+       address carries the current sort and the TARGET site's ⚙ filters, and
+       resets the feed page, which is what the pill's click used to set -->
+  <nav class="sites" aria-label="sites">
     {#each siteKeys as k (k)}
-      <button
+      <a
         class:on={k === ui.site}
-        aria-pressed={k === ui.site}
-        onclick={() => ((ui.site = k), (ui.blogFeedPage = 1))}
+        aria-current={k === ui.site ? 'page' : undefined}
+        href={blogSiteHref(ui, k)}
       >
         {archive.sites[k]?.name ?? k}
-      </button>
+      </a>
     {/each}
-  </div>
+  </nav>
 
   <div class="searchbar">
     <input

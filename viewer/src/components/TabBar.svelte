@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Archive } from '../lib/types'
   import { info, ui } from '../lib/store.svelte'
-  import { blogDirectoryHref, talkHomeHref } from '../lib/back-href'
+  import { blogTabHref, talkHomeHref } from '../lib/back-href'
   import { icon } from '../lib/icons'
   import { fillNewsMonth } from '../lib/news'
 
@@ -48,7 +48,7 @@
   const tabs = $derived.by<Tab[]>(() => {
     const out: Tab[] = [
       { id: 'talk', label: 'Talk', ic: 'talk', href: talkHomeHref(ui), on: onTalk() },
-      { id: 'blog', label: 'Blog', ic: 'blog', href: blogDirectoryHref(ui), on: onBlog() },
+      { id: 'blog', label: 'Blog', ic: 'blog', href: blogTabHref(ui), on: onBlog() },
     ]
     if (newsTpl) out.push({ id: 'news', label: 'News', ic: 'news', url: fillNewsMonth(newsTpl) })
     if (officialUrl)

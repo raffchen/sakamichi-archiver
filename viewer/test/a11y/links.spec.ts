@@ -239,3 +239,44 @@ test('a site with no blog archive still opens the Blog tab and says so', async (
   await expect(page).toHaveURL(/#\/blog\/sakurazaka46$/)
   await expect(page.locator('.blog-directory')).toContainText('Nothing archived for this site yet')
 })
+
+/* the site pills are navigation too: the site is part of every route, so the
+   pill is an <a href aria-current> rather than an aria-pressed toggle */
+test('the site pills link to each group’s directory', async ({ page }) => {
+  await mockBackend(page)
+  await page.goto('/#/talk/nogizaka46')
+
+  const pills = page.locator('nav.sites a')
+  await expect(pills).toHaveCount(2)
+  await expect(page.locator('nav.sites a[aria-pressed]')).toHaveCount(0)
+  // the talk pill carries its unread count badge, so match the label only
+  await expect(page.locator('nav.sites a[aria-current="page"]')).toContainText('乃木坂46')
+
+  const saku = page.locator('nav.sites a[href="#/talk/sakurazaka46"]')
+  await expect(saku).toHaveText('櫻坂46')
+  await saku.click()
+  await expect(page).toHaveURL(/#\/talk\/sakurazaka46$/)
+  await expect(page.locator('nav.sites a[aria-current="page"]')).toHaveText('櫻坂46')
+
+  // one history entry per switch
+  await page.goBack()
+  await expect(page).toHaveURL(/#\/talk\/nogizaka46$/)
+})
+
+test('a blog site pill carries the sort and resets the feed page', async ({ page }) => {
+  await mockBackend(page)
+  await page.goto('/#/blog/nogizaka46?sort=latest')
+
+  // the pill keeps the directory's sort for the OTHER site and drops p=
+  await expect(page.locator('nav.sites a[href="#/blog/sakurazaka46?sort=latest"]')).toHaveCount(1)
+  // and the current site's own pill is the same screen, still sorted
+  await expect(page.locator('nav.sites a[href="#/blog/nogizaka46?sort=latest"]')).toHaveCount(1)
+})
+
+test('the Blog tab is the tab home, not the current feed page', async ({ page }) => {
+  await mockBackend(page)
+  await page.goto('/#/blog/nogizaka46?sort=latest&p=2')
+
+  // re-entering the tab starts fresh: default sort, feed page 1
+  await expect(page.locator('nav.tabs a[href="#/blog/nogizaka46"]')).toHaveCount(1)
+})

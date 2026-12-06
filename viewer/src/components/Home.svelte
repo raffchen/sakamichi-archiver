@@ -2,7 +2,7 @@
   import { onMount } from 'svelte'
   import type { Archive, Member } from '../lib/types'
   import { toggleTheme, ui, unreadCount } from '../lib/store.svelte'
-  import { threadHref } from '../lib/back-href'
+  import { siteDirectoryHref, threadHref } from '../lib/back-href'
   import { auth, logout } from '../lib/auth.svelte'
   import { icon } from '../lib/icons'
   import { daysAgo, fmtFull } from '../lib/format'
@@ -112,16 +112,25 @@
   </button>
 </header>
 
-<div class="sites" role="group" aria-label="sites">
+<!-- the site pills are links: the site is part of every route here
+     (#/talk/<site>), so switching group is navigation — middle-/ctrl-click
+     opens another group's directory in a new tab. aria-current marks the
+     group on screen (aria-pressed would claim a toggle, and the pill is not
+     switching a scope of this screen, it is opening that site's screen). -->
+<nav class="sites" aria-label="sites">
   {#each siteKeys as k (k)}
-    <button class:on={k === ui.site} aria-pressed={k === ui.site} onclick={() => (ui.site = k)}>
+    <a
+      class:on={k === ui.site}
+      aria-current={k === ui.site ? 'page' : undefined}
+      href={siteDirectoryHref(k)}
+    >
       <span lang="ja">{archive.sites[k]?.name ?? k}</span>
       {#if siteUnread(k) > 0}
         <span class="count-badge site-badge badge-{k}">{siteUnread(k)}</span>
       {/if}
-    </button>
+    </a>
   {/each}
-</div>
+</nav>
 
 <div class="searchbar">
   <input
