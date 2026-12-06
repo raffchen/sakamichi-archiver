@@ -48,6 +48,7 @@ import {
   siteNeighbors,
 } from './scripts/blog-feed.mjs'
 import { slimIndex } from './scripts/slim-index.mjs'
+import { createSearchGate, searchKey } from './scripts/search-gate.mjs'
 
 const VIEWER = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(VIEWER, '..')
@@ -232,6 +233,23 @@ async function getReranker() {
     .catch(() => null)
   return rerankerPromise
 }
+/* Tier 1 search gate (docs/perf-audit.md §4): one search at a time, a short
+   queue behind it, 10 minutes of answers cached, and identical queries
+   coalesced. Without it, four simultaneous searches stalled every other route
+   for ~10 s — search is 0.5 s (CJK) to 1.5 s (EN) of blocked event loop, and
+   nothing bounded how many could be in flight. `concurrency` stays 1 until
+   search leaves the request thread: today a second slot only interleaves two
+   blocking computations, it does not add throughput. */
+const SEARCH_CONCURRENCY = Math.max(1, Number(process.env.SEARCH_CONCURRENCY) || 1)
+const SEARCH_QUEUE = Math.max(0, Number(process.env.SEARCH_QUEUE ?? 4))
+const SEARCH_CACHE_MS = Math.max(0, Number(process.env.SEARCH_CACHE_MS ?? 600000))
+const SEARCH_CACHE_MAX = Math.max(0, Number(process.env.SEARCH_CACHE_MAX ?? 200))
+const searchGate = createSearchGate({
+  concurrency: SEARCH_CONCURRENCY,
+  queueMax: SEARCH_QUEUE,
+  ttlMs: SEARCH_CACHE_MS,
+  maxEntries: SEARCH_CACHE_MAX,
+})
 /* CJK = kana, CJK ideographs, fullwidth forms — the JA index's script */
 const CJK_RE = /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/
 /* other non-latin scripts (E21): hangul, Cyrillic, Greek, Arabic, Hebrew,
@@ -922,6 +940,444 @@ function sendHtml(res, status, html) {
   res.end(html)
 }
 
+/* /api/search — the whole computation behind the gate in the route below:
+   FTS over posts_fts/messages_fts, then the semantic section (KNN over
+   sqlite-vec, cosine cutoffs, cross-encoder rerank for EN-routed queries).
+
+   Returns the payload instead of writing the response: that is what lets the
+   gate cache it, coalesce identical queries, and run it behind a semaphore
+   (docs/perf-audit.md §4). Each search costs 0.5 s (CJK) to 1.5 s (EN) of
+   BLOCKED event loop, so letting them pile up stopped the whole site.
+
+   Called with the request-decoded scope; `t0` is the request start, so
+   took_ms reports what the user waited for (queue wait included). */
+async function searchCore({ raw, limit, scope, memberKey, site, t0 }) {
+  // stage 3: match readings, not just surface text. Normalize the query the
+  // same way the indexer normalized the readings: katakana → hiragana (incl.
+  // half-width kana), latin lowercased. Surface columns match the raw query,
+  // reading columns match the normalized one — one MATCH covers both.
+  const kataToHira = (s) => s
+    .replace(/[ｦ-ﾟ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60)) // half-width kana
+    .replace(/[\u30A1-\u30F6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60)) // katakana
+    .toLowerCase()
+  const normalized = kataToHira(raw)
+  const tokens = normalized ? await getTokenizer().then((t) => t ?? null).catch(() => null) : null
+  const empty = { available: false, exact: [], related: [], took_ms: 0 }
+  if (!raw) return { ...empty, available: true }
+  let db = null
+  try {
+    if (fs.existsSync(DB_PATH)) {
+      db = new DatabaseSync(DB_PATH, { ...OPEN_READONLY, allowExtension: true })
+      try {
+        const vec = await import('sqlite-vec')
+        vec.load(db)
+      } catch (e) {
+        say(`! sqlite-vec unavailable on the server (${e.message}) — related stays empty`)
+      }
+    }
+  } catch (e) {
+    say(`! search DB unreadable (${e.message}) — client falls back`)
+  }
+  if (!db) return empty
+
+  /* v10 deploy window: the server listens before buildIndex migrates the
+     DB, so a search can race the schema. Without messages.site the message
+     corpus can't be scoped — degrade to unscoped (logged once) rather than
+     500 on the missing column. Posts have carried .site since v1, but drop
+     the whole scope so the two corpora stay consistent. The probe is one
+     cheap PRAGMA on the handle this request already opened. */
+  if (site) {
+    let hasSite = false
+    try {
+      hasSite = db.prepare('PRAGMA table_info(messages)').all().some((c) => c.name === 'site')
+    } catch {
+      hasSite = false
+    }
+    if (!hasSite) {
+      if (!siteScopeWarned) {
+        siteScopeWarned = true
+        say('! search: messages.site missing (pre-v10 DB) — site scoping disabled until the index rebuilds')
+      }
+      site = null
+    }
+  }
+
+  /* B1: the handle must not outlive the request — before this fix every
+     search leaked its connection (and its sqlite side files), so a busy
+     server burned fds at ~2/search until EMFILE. Per-request reopen is
+     also deliberate: the DB is synced in place by the media watcher, and
+     openSearchDb recreates it after a manual delete — a long-lived handle
+     (like getFeedDb) would go stale in that edge case, so none. */
+  try {
+    const results = []
+    const cps = [...raw]
+    /* When the best match lives in the reading column (kana query vs kanji
+       text), snippet(-1) happily shows the kana reading dump — replace it
+       with a plain window over the real text so cards never show readings. */
+    /* A2: snippets leave the server as structured {s, hit} parts, never
+       pre-built HTML — the client renders <mark> itself (SearchScreen), so
+       no text segment can inject markup. Matters because blog bodies carry
+       entity-decoded <...> after stripHtml, and titles/messages are stored
+       verbatim. The FTS snippet() column (which emits <mark> tags) is used
+       only as a probe for the matched word. */
+    const realParts = (snip, baseText) => {
+      const m = /<mark>([\s\S]*?)<\/mark>/.exec(snip)
+      /* reading-column match (or no mark at all): find the kanji surface
+         word whose kuromoji reading contains the query and mark IT
+         (ひかり → 光) */
+      if (!m || !baseText.toLowerCase().includes(m[1].toLowerCase())) {
+        if (tokens) {
+          for (const tok of tokens.tokens(baseText)) {
+            const reading = tok.reading ? kataToHira(tok.reading) : ''
+            if (reading.includes(normalized) && tok.surface_form && baseText.includes(tok.surface_form)) {
+              const surface = tok.surface_form
+              const i = baseText.indexOf(surface)
+              const start = Math.max(0, i - 30)
+              const end = i + Math.max(surface.length, 60)
+              return windowParts(baseText.slice(start, end), surface, start > 0, end < baseText.length)
+            }
+          }
+        }
+        if (!m) return markParts(snip)
+      }
+      const hit = m[1]
+      const needle = [raw, normalized].find((n) => baseText.toLowerCase().includes(n.toLowerCase())) ?? null
+      if (!needle) {
+        const w = baseText.slice(0, 100)
+        return [{ s: w + (baseText.length > 100 ? '…' : '') }]
+      }
+      const i = baseText.toLowerCase().indexOf(needle.toLowerCase())
+      const start = Math.max(0, i - 30)
+      const end = i + Math.max(needle.length, 60)
+      return windowParts(baseText.slice(start, end), needle, start > 0, end < baseText.length)
+    }
+    if (cps.length >= 3) {
+      // trigram phrase == exact substring; quotes doubled for FTS safety.
+      // Column weights (title, body, reading / text, reading): surface hits
+      // rank well above reading-only hits.
+      if (scope !== 'message') {
+        const postWhere = (memberKey ? ' AND p.member_key = ?' : '') + (site ? ' AND p.site = ?' : '')
+        const posts = db
+        .prepare(
+          `SELECT p.member_key AS "key", p.site, p.post_id AS id, p.title, p.member_name AS member,
+                  p.at, p.body, bm25(posts_fts, 10.0, 10.0, 1.0) AS score,
+                  snippet(posts_fts, -1, '<mark>', '</mark>', '…', 16) AS fts_snip
+           FROM posts_fts JOIN posts p ON p.rowid = posts_fts.rowid
+           WHERE posts_fts MATCH ?${postWhere} ORDER BY score LIMIT ?`,
+        )
+        .all(
+          `"${raw.replaceAll('"', '""')}" OR "${normalized.replaceAll('"', '""')}"`,
+          ...(memberKey ? [memberKey] : []),
+          ...(site ? [site] : []),
+          limit,
+        )
+        for (const { fts_snip, ...row } of posts) {
+          results.push({ type: 'blog', ...row, parts: realParts(fts_snip, `${row.title ?? ''} ${row.body ?? ''}`) })
+        }
+      }
+      if (scope !== 'blog') {
+        // ?member=<slug> narrows the message corpus to one member's thread;
+        // ?site= (v10) narrows it to one archive site
+        const msgWhere = (memberKey ? ' AND m.slug = ?' : '') + (site ? ' AND m.site = ?' : '')
+        const msgs = db
+        .prepare(
+          /* C1: select the text here — the old code read the member's full
+             messages array out of index.json per query just to find it */
+          `SELECT m.slug, m.site, m.msg_id AS id, m.at, m.type, m.text, bm25(messages_fts, 10.0, 1.0) AS score,
+                  snippet(messages_fts, 0, '<mark>', '</mark>', '…', 16) AS snippet
+           FROM messages_fts JOIN messages m ON m.rowid = messages_fts.rowid
+           WHERE messages_fts MATCH ?${msgWhere} ORDER BY score LIMIT ?`,
+        )
+        .all(
+          `"${raw.replaceAll('"', '""')}" OR "${normalized.replaceAll('"', '""')}"`,
+          ...(memberKey ? [memberKey] : []),
+          ...(site ? [site] : []),
+          limit,
+        )
+        // slug → display name/site comes from the cached index (search DB stays name-free)
+        const members = getIndex()?.bySlug ?? new Map()
+        for (const r of msgs) {
+          const mem = members.get(r.slug)
+          const text = r.text ?? ''
+          results.push({
+            type: 'message',
+            slug: r.slug,
+            id: r.id,
+            at: r.at,
+            mtype: r.type,
+            member: mem ? (mem.roman ?? mem.name) : r.slug.replace(/_/g, ' '),
+            site: r.site ?? mem?.site ?? null,
+            avatar: mem?.avatar ?? null,
+            score: r.score,
+            parts: realParts(r.snippet, text),
+          })
+        }
+      }
+    } else {
+      // <3 code points: below the trigram minimum — instr() scan instead
+      // (over surface AND reading columns)
+      if (scope !== 'message') {
+        const postWhere = (memberKey ? ' AND member_key = ?' : '') + (site ? ' AND site = ?' : '')
+        const posts = db
+          .prepare(
+            `SELECT member_key AS "key", site, post_id AS id, title, member_name AS member, at, body, reading
+             FROM posts WHERE (instr(title, ?) > 0 OR instr(body, ?) > 0 OR instr(reading, ?) > 0)${postWhere} LIMIT ?`,
+          )
+          .all(raw, raw, normalized, ...(memberKey ? [memberKey] : []), ...(site ? [site] : []), limit)
+        for (const r of posts) {
+          const hay = r.title.includes(raw) ? r.title : r.body
+          const i = hay.indexOf(raw)
+          const start = Math.max(0, i - 30)
+          const end = i + raw.length + 60
+          results.push({
+            type: 'blog',
+            ...r,
+            score: 0,
+            parts: i < 0
+              ? [{ s: (r.reading ?? '').slice(0, 60) }]
+              : windowParts(hay.slice(start, end), raw, start > 0, end < hay.length),
+          })
+        }
+      }
+      if (scope !== 'blog') {
+        const msgWhere = (memberKey ? ' AND slug = ?' : '') + (site ? ' AND site = ?' : '')
+        const msgs = db
+          .prepare(
+            `SELECT slug, site, msg_id AS id, at, type, text, reading FROM messages WHERE (instr(text, ?) > 0 OR instr(reading, ?) > 0)${msgWhere} LIMIT ?`,
+          )
+          .all(raw, normalized, ...(memberKey ? [memberKey] : []), ...(site ? [site] : []), limit)
+        const members = getIndex()?.bySlug ?? new Map()
+        for (const r of msgs) {
+          const mem = members.get(r.slug)
+          const text = r.text ?? ''
+          const i = text.indexOf(raw)
+          const start = Math.max(0, i - 30)
+          results.push({
+            type: 'message',
+            slug: r.slug,
+            id: r.id,
+            at: r.at,
+            mtype: r.type,
+            member: mem ? (mem.roman ?? mem.name) : r.slug.replace(/_/g, ' '),
+            site: r.site ?? mem?.site ?? null,
+            avatar: mem?.avatar ?? null,
+            score: 0,
+            parts: i < 0
+              ? [{ s: text.slice(0, 80) + (text.length > 80 ? '…' : '') }]
+              : windowParts(text.slice(start, i + raw.length + 60), raw, start > 0, i + raw.length + 60 < text.length),
+          })
+        }
+      }
+    }
+    results.sort((a, b) => a.score - b.score) // bm25: lower (more negative) = better
+    // stage 5/6: the related (semantic) section — blog posts near the query
+    // in embedding space (chunked, vec_posts) plus whole-message vectors
+    // (vec_messages). Never fused with exact; exact hits are deduped out.
+    const related = []
+    const embedder = await getEmbedder()
+    if (embedder) {
+      /* routed/hybrid (search-db.md §5.7): a latin-script blog query goes to
+         the EN index when it has content; CJK and other non-latin-script
+         queries (and any EN failure or empty index) keep the JA path —
+         granite is multilingual, bge-small-en is not (E21). Messages always
+         use the JA vectors. */
+      let en = null
+      if (!CJK_RE.test(raw) && !NON_EN_SCRIPT_RE.test(raw)) {
+        const st = await getEnState()
+        if (st) {
+          try {
+            if (db.prepare('SELECT 1 FROM post_chunks_en LIMIT 1').get()) en = st
+          } catch {
+            /* no EN tables yet — stay on the JA path */
+          }
+        }
+      }
+      const qv = await (en ? en.embedder.query(raw) : embedder.query(raw)).catch(() => null)
+      if (qv) {
+        const qbuf = Buffer.from(qv.buffer, qv.byteOffset, qv.byteLength)
+        const dists = []
+        try {
+          const members = getIndex()?.bySlug ?? new Map()
+          // scoped search needs a wider net: most of the nearest chunks can
+          // belong to other members, even though only this member is shown.
+          // ~280-char chunks (plus a title vector) roughly double the vector
+          // count vs the old 480s, so the limits are sized to still cover the
+          // same number of distinct posts.
+          /* scoped search needs a wider net: a member can be a thin slice of
+             the corpus, and now a site is roughly a third of it (the vec
+             tables carry no partition key, so the filter is post-KNN) */
+          const knnLimit = memberKey ? 800 : site ? 450 : 150
+          const knnPosts = db
+            .prepare(`SELECT rowid, distance FROM ${en ? 'vec_posts_en' : 'vec_posts'} WHERE embedding MATCH ? ORDER BY distance LIMIT ${knnLimit}`)
+            .all(qbuf)
+          const resolve = db.prepare(
+            `SELECT p.rowid AS pr, p.member_key AS "key", p.site, p.post_id AS id, p.title, p.member_name AS member, p.at, p.body
+             FROM ${en ? 'post_chunks_en' : 'post_chunks'} c JOIN posts p ON p.rowid = c.post_rowid WHERE c.vec_rowid = ?`,
+          )
+          const bodyEn = db.prepare('SELECT body_en FROM post_trans WHERE post_rowid = ?')
+          const byPost = new Map()
+          for (const k of knnPosts) {
+            dists.push(k.distance)
+            const p = resolve.get(k.rowid)
+            if (!p || (memberKey && p.key !== memberKey) || (site && p.site !== site)) continue
+            const cos = 1 - k.distance
+            const kkey = `${p.key}/${p.id}`
+            const cur = byPost.get(kkey)
+            if (!cur || cos > cur.score) byPost.set(kkey, { ...p, score: cos })
+          }
+          const exactBlog = new Set(results.filter((r) => r.type === 'blog').map((r) => `${r.key}/${r.id}`))
+          const exactMsg = new Set(results.filter((r) => r.type === 'message').map((r) => `${r.slug}/${r.id}`))
+          /* the search scope applies to related too: Talk search gets messages,
+             Blog search gets posts, the unscoped API search mixes both. Scores
+             don't share a scale across corpora (passage-length bias), so each
+             group ranks with its own gap rule + budget. */
+          const blogCap = scope === 'blog' ? 20 : scope === 'message' ? 0 : BLOG_CAP
+          const msgCap = scope === 'message' ? 20 : scope === 'blog' ? 0 : MSG_CAP
+          const minCos = en ? EN_MIN_COS : SEMANTIC_MIN_COS
+          const gap = en ? EN_GAP : SEMANTIC_GAP
+          let cand = [...byPost.values()]
+            .filter((c) => !exactBlog.has(`${c.key}/${c.id}`) && c.score >= minCos)
+            .sort((a, b) => b.score - a.score)
+          /* cross-encoder rerank (EN-routed only, search-db.md E19): relevance
+             logits over the whole translated body reorder the top-K. Serve
+             plain top-cap by rerank score — the measured optimum (a floor or
+             gap on logits only cost MRR); scores surface to the client as
+             sigmoid(logit) so the % badge stays meaningful. Any failure ⇒
+             cosine order as before. */
+          let reranked = false
+          if (en && cand.length) {
+            const reranker = await getReranker()
+            if (reranker) {
+              const tR = Date.now()
+              const top = cand.slice(0, EN_RERANK_K)
+              const scores = await reranker(raw, top.map((c) => bodyEn.get(c.pr)?.body_en ?? '')).catch(() => null)
+              if (scores) {
+                cand = top
+                  .map((c, i) => ({ ...c, score: 1 / (1 + Math.exp(-scores[i])) }))
+                  .sort((a, b) => b.score - a.score)
+                reranked = true
+                if (SEMANTIC_LOG) say(`rerank: top ${top.length} of ${byPost.size} reranked in ${Date.now() - tR}ms`)
+              }
+            }
+          }
+          const best = cand[0]?.score ?? 0
+          let blogAdded = 0
+          for (const c of cand) {
+            if (!reranked && c.score < best - gap) break
+            if (blogAdded >= blogCap) break
+            related.push({
+              type: 'blog',
+              key: c.key,
+              site: c.site,
+              id: c.id,
+              title: c.title,
+              member: c.member,
+              at: c.at,
+              // reranked scores are relevance logits — no honest % form, so
+              // they're omitted and the client hides the similarity badge
+              score: reranked ? undefined : c.score,
+              parts: [{ s: (c.body ?? '').slice(0, 120) + ((c.body ?? '').length > 120 ? '…' : '') }],
+            })
+            blogAdded++
+          }
+          // stage 6: whole-message vectors (second rank group, same cutoffs).
+          // Skip the query entirely when the scope excludes messages —
+          // otherwise sparse blog results would leave room for messages.
+          if (msgCap > 0) {
+            /* routed like posts (§7 item 8): an EN-routed query searches the
+               FuguMT message translations (vec_messages_en, bge on both
+               sides, EN cutoffs); CJK/other scripts and any missing EN
+               tables keep the JA vectors + granite cutoffs. */
+            let msgEn = null
+            if (en) {
+              try {
+                if (
+                  db.prepare('SELECT 1 FROM message_trans LIMIT 1').get() &&
+                  db.prepare('SELECT 1 FROM vec_messages_en LIMIT 1').get()
+                )
+                  msgEn = en
+              } catch {
+                /* no EN message tables yet — JA fallback */
+              }
+            }
+            const jqv = msgEn
+              ? await msgEn.embedder.query(raw).catch(() => null)
+              : en
+                ? await embedder.query(raw).catch(() => null)
+                : qv
+            const jqbuf = jqv ? Buffer.from(jqv.buffer, jqv.byteOffset, jqv.byteLength) : null
+            const msgTable = msgEn && jqbuf ? 'vec_messages_en' : 'vec_messages'
+            const minCos = msgEn ? EN_MIN_COS : SEMANTIC_MIN_COS
+            const gap = msgEn ? EN_GAP : SEMANTIC_GAP
+            // like posts: a member scope needs a wider net to find that
+            // member's nearest messages among everyone else's
+            const knnLimitMsg = memberKey ? 400 : site ? 180 : 60
+            const knnMsgs = jqbuf
+              ? db
+                  .prepare(`SELECT rowid, distance FROM ${msgTable} WHERE embedding MATCH ? ORDER BY distance LIMIT ${knnLimitMsg}`)
+                  .all(jqbuf)
+              : []
+            // vec_messages maps via messages.vec_rowid; vec_messages_en is
+            // allocated implicitly and mapped through message_trans.vec_rowid
+            const resolveMsg = db.prepare(
+              msgEn
+                ? `SELECT m.slug, m.site, m.msg_id AS id, m.at, m.type, m.text FROM message_trans t JOIN messages m ON m.rowid = t.message_rowid WHERE t.vec_rowid = ?`
+                : `SELECT m.slug, m.site, m.msg_id AS id, m.at, m.type, m.text FROM messages m WHERE m.vec_rowid = ?`,
+            )
+            const candMsg = []
+            for (const k of knnMsgs) {
+              dists.push(k.distance)
+              const m = resolveMsg.get(k.rowid)
+              if (!m || (memberKey && m.slug !== memberKey) || (site && m.site !== site)) continue
+              const cos = 1 - k.distance
+              if (exactMsg.has(`${m.slug}/${m.id}`) || cos < minCos) continue
+              const mem = members.get(m.slug)
+              candMsg.push({
+                type: 'message',
+                slug: m.slug,
+                id: m.id,
+                at: m.at,
+                mtype: m.type,
+                member: mem ? (mem.roman ?? mem.name) : m.slug.replace(/_/g, ' '),
+                site: m.site ?? mem?.site ?? null,
+                avatar: mem?.avatar ?? null,
+                score: cos,
+                parts: [{ s: (m.text ?? '').slice(0, 120) + ((m.text ?? '').length > 120 ? '…' : '') }],
+              })
+            }
+            candMsg.sort((a, b) => b.score - a.score)
+            const bestMsg = candMsg[0]?.score ?? 0
+            let msgAdded = 0
+            for (const c of candMsg) {
+              if (c.score < bestMsg - gap) break
+              if (msgAdded >= msgCap) break
+              related.push(c)
+              msgAdded++
+            }
+          }
+          /* group order is preserved (blog first, then messages) — the client
+             renders them as separate subsections; no cross-corpus merge sort,
+             the scores aren't comparable */
+          if (SEMANTIC_LOG && dists.length) {
+            const sorted = [...dists].sort((a, b) => a - b).map((d) => (1 - d).toFixed(3))
+            say(`semantic: "${raw}" n=${dists.length} cos ${sorted[0]}…${sorted.slice(0, 20).join(' ')} min=${sorted.at(-1)}`)
+          }
+        } catch (e) {
+          say(`! related search failed (${e.message}) — exact section unaffected`)
+        }
+      }
+    }
+    return { available: true, exact: results.slice(0, limit), related, took_ms: Date.now() - t0 }
+  } catch (e) {
+    say(`! /api/search failed (${e.message})`)
+    return empty
+  } finally {
+    try {
+      db.close()
+    } catch {}
+  }
+}
+
 // handler
 const app = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost')
@@ -1174,430 +1630,35 @@ const app = http.createServer(async (req, res) => {
        cross-site behavior. */
     let site = qp.get('site') || null
     const t0 = Date.now()
-    // stage 3: match readings, not just surface text. Normalize the query the
-    // same way the indexer normalized the readings: katakana → hiragana (incl.
-    // half-width kana), latin lowercased. Surface columns match the raw query,
-    // reading columns match the normalized one — one MATCH covers both.
-    const kataToHira = (s) => s
-      .replace(/[ｦ-ﾟ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60)) // half-width kana
-      .replace(/[\u30A1-\u30F6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60)) // katakana
-      .toLowerCase()
-    const normalized = kataToHira(raw)
-    const tokens = normalized ? await getTokenizer().then((t) => t ?? null).catch(() => null) : null
-    const empty = { available: false, exact: [], related: [], took_ms: 0 }
-    if (!raw) return sendJson(res, 200, { ...empty, available: true })
-    let db = null
+    /* Tier 1 gate (docs/perf-audit.md §4): cache → singleflight → semaphore.
+       Identical queries share one computation, repeats answer from a 10-minute
+       LRU, and past the queue the request is refused with 429 + Retry-After
+       instead of starving every other route for 10 s. */
+    let payload
     try {
-      if (fs.existsSync(DB_PATH)) {
-        db = new DatabaseSync(DB_PATH, { ...OPEN_READONLY, allowExtension: true })
-        try {
-          const vec = await import('sqlite-vec')
-          vec.load(db)
-        } catch (e) {
-          say(`! sqlite-vec unavailable on the server (${e.message}) — related stays empty`)
-        }
-      }
+      const r = await searchGate.run(searchKey({ q: raw, type: scope, member: memberKey, site, limit }), () =>
+        searchCore({ raw, limit, scope, memberKey, site, t0 }),
+      )
+      payload = r.source === 'computed' ? r.value : { ...r.value, took_ms: Date.now() - t0, cached: true }
     } catch (e) {
-      say(`! search DB unreadable (${e.message}) — client falls back`)
+      if (e && e.code === 'SEARCH_BUSY') {
+        /* Refusal is a first-class answer: the client shows "search is busy"
+           and the reader path keeps flowing. Logged once per burst is enough
+           — the gate counts the rest. */
+        say(`! search refused (queue full, ${searchGate.stats().queue} waiting)`)
+        res.writeHead(429, {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-store',
+          'Retry-After': String(e.retryAfterS ?? 2),
+        })
+        return res.end(
+          JSON.stringify({ available: false, busy: true, exact: [], related: [], took_ms: Date.now() - t0 }),
+        )
+      }
+      say(`! /api/search failed (${e?.message})`)
+      return sendJson(res, 200, { available: false, exact: [], related: [], took_ms: Date.now() - t0 })
     }
-    if (!db) return sendJson(res, 200, empty)
-
-    /* v10 deploy window: the server listens before buildIndex migrates the
-       DB, so a search can race the schema. Without messages.site the message
-       corpus can't be scoped — degrade to unscoped (logged once) rather than
-       500 on the missing column. Posts have carried .site since v1, but drop
-       the whole scope so the two corpora stay consistent. The probe is one
-       cheap PRAGMA on the handle this request already opened. */
-    if (site) {
-      let hasSite = false
-      try {
-        hasSite = db.prepare('PRAGMA table_info(messages)').all().some((c) => c.name === 'site')
-      } catch {
-        hasSite = false
-      }
-      if (!hasSite) {
-        if (!siteScopeWarned) {
-          siteScopeWarned = true
-          say('! search: messages.site missing (pre-v10 DB) — site scoping disabled until the index rebuilds')
-        }
-        site = null
-      }
-    }
-
-    /* B1: the handle must not outlive the request — before this fix every
-       search leaked its connection (and its sqlite side files), so a busy
-       server burned fds at ~2/search until EMFILE. Per-request reopen is
-       also deliberate: the DB is synced in place by the media watcher, and
-       openSearchDb recreates it after a manual delete — a long-lived handle
-       (like getFeedDb) would go stale in that edge case, so none. */
-    try {
-      const results = []
-      const cps = [...raw]
-      /* When the best match lives in the reading column (kana query vs kanji
-         text), snippet(-1) happily shows the kana reading dump — replace it
-         with a plain window over the real text so cards never show readings. */
-      /* A2: snippets leave the server as structured {s, hit} parts, never
-         pre-built HTML — the client renders <mark> itself (SearchScreen), so
-         no text segment can inject markup. Matters because blog bodies carry
-         entity-decoded <...> after stripHtml, and titles/messages are stored
-         verbatim. The FTS snippet() column (which emits <mark> tags) is used
-         only as a probe for the matched word. */
-      const realParts = (snip, baseText) => {
-        const m = /<mark>([\s\S]*?)<\/mark>/.exec(snip)
-        /* reading-column match (or no mark at all): find the kanji surface
-           word whose kuromoji reading contains the query and mark IT
-           (ひかり → 光) */
-        if (!m || !baseText.toLowerCase().includes(m[1].toLowerCase())) {
-          if (tokens) {
-            for (const tok of tokens.tokens(baseText)) {
-              const reading = tok.reading ? kataToHira(tok.reading) : ''
-              if (reading.includes(normalized) && tok.surface_form && baseText.includes(tok.surface_form)) {
-                const surface = tok.surface_form
-                const i = baseText.indexOf(surface)
-                const start = Math.max(0, i - 30)
-                const end = i + Math.max(surface.length, 60)
-                return windowParts(baseText.slice(start, end), surface, start > 0, end < baseText.length)
-              }
-            }
-          }
-          if (!m) return markParts(snip)
-        }
-        const hit = m[1]
-        const needle = [raw, normalized].find((n) => baseText.toLowerCase().includes(n.toLowerCase())) ?? null
-        if (!needle) {
-          const w = baseText.slice(0, 100)
-          return [{ s: w + (baseText.length > 100 ? '…' : '') }]
-        }
-        const i = baseText.toLowerCase().indexOf(needle.toLowerCase())
-        const start = Math.max(0, i - 30)
-        const end = i + Math.max(needle.length, 60)
-        return windowParts(baseText.slice(start, end), needle, start > 0, end < baseText.length)
-      }
-      if (cps.length >= 3) {
-        // trigram phrase == exact substring; quotes doubled for FTS safety.
-        // Column weights (title, body, reading / text, reading): surface hits
-        // rank well above reading-only hits.
-        if (scope !== 'message') {
-          const postWhere = (memberKey ? ' AND p.member_key = ?' : '') + (site ? ' AND p.site = ?' : '')
-          const posts = db
-          .prepare(
-            `SELECT p.member_key AS "key", p.site, p.post_id AS id, p.title, p.member_name AS member,
-                    p.at, p.body, bm25(posts_fts, 10.0, 10.0, 1.0) AS score,
-                    snippet(posts_fts, -1, '<mark>', '</mark>', '…', 16) AS fts_snip
-             FROM posts_fts JOIN posts p ON p.rowid = posts_fts.rowid
-             WHERE posts_fts MATCH ?${postWhere} ORDER BY score LIMIT ?`,
-          )
-          .all(
-            `"${raw.replaceAll('"', '""')}" OR "${normalized.replaceAll('"', '""')}"`,
-            ...(memberKey ? [memberKey] : []),
-            ...(site ? [site] : []),
-            limit,
-          )
-          for (const { fts_snip, ...row } of posts) {
-            results.push({ type: 'blog', ...row, parts: realParts(fts_snip, `${row.title ?? ''} ${row.body ?? ''}`) })
-          }
-        }
-        if (scope !== 'blog') {
-          // ?member=<slug> narrows the message corpus to one member's thread;
-          // ?site= (v10) narrows it to one archive site
-          const msgWhere = (memberKey ? ' AND m.slug = ?' : '') + (site ? ' AND m.site = ?' : '')
-          const msgs = db
-          .prepare(
-            /* C1: select the text here — the old code read the member's full
-               messages array out of index.json per query just to find it */
-            `SELECT m.slug, m.site, m.msg_id AS id, m.at, m.type, m.text, bm25(messages_fts, 10.0, 1.0) AS score,
-                    snippet(messages_fts, 0, '<mark>', '</mark>', '…', 16) AS snippet
-             FROM messages_fts JOIN messages m ON m.rowid = messages_fts.rowid
-             WHERE messages_fts MATCH ?${msgWhere} ORDER BY score LIMIT ?`,
-          )
-          .all(
-            `"${raw.replaceAll('"', '""')}" OR "${normalized.replaceAll('"', '""')}"`,
-            ...(memberKey ? [memberKey] : []),
-            ...(site ? [site] : []),
-            limit,
-          )
-          // slug → display name/site comes from the cached index (search DB stays name-free)
-          const members = getIndex()?.bySlug ?? new Map()
-          for (const r of msgs) {
-            const mem = members.get(r.slug)
-            const text = r.text ?? ''
-            results.push({
-              type: 'message',
-              slug: r.slug,
-              id: r.id,
-              at: r.at,
-              mtype: r.type,
-              member: mem ? (mem.roman ?? mem.name) : r.slug.replace(/_/g, ' '),
-              site: r.site ?? mem?.site ?? null,
-              avatar: mem?.avatar ?? null,
-              score: r.score,
-              parts: realParts(r.snippet, text),
-            })
-          }
-        }
-      } else {
-        // <3 code points: below the trigram minimum — instr() scan instead
-        // (over surface AND reading columns)
-        if (scope !== 'message') {
-          const postWhere = (memberKey ? ' AND member_key = ?' : '') + (site ? ' AND site = ?' : '')
-          const posts = db
-            .prepare(
-              `SELECT member_key AS "key", site, post_id AS id, title, member_name AS member, at, body, reading
-               FROM posts WHERE (instr(title, ?) > 0 OR instr(body, ?) > 0 OR instr(reading, ?) > 0)${postWhere} LIMIT ?`,
-            )
-            .all(raw, raw, normalized, ...(memberKey ? [memberKey] : []), ...(site ? [site] : []), limit)
-          for (const r of posts) {
-            const hay = r.title.includes(raw) ? r.title : r.body
-            const i = hay.indexOf(raw)
-            const start = Math.max(0, i - 30)
-            const end = i + raw.length + 60
-            results.push({
-              type: 'blog',
-              ...r,
-              score: 0,
-              parts: i < 0
-                ? [{ s: (r.reading ?? '').slice(0, 60) }]
-                : windowParts(hay.slice(start, end), raw, start > 0, end < hay.length),
-            })
-          }
-        }
-        if (scope !== 'blog') {
-          const msgWhere = (memberKey ? ' AND slug = ?' : '') + (site ? ' AND site = ?' : '')
-          const msgs = db
-            .prepare(
-              `SELECT slug, site, msg_id AS id, at, type, text, reading FROM messages WHERE (instr(text, ?) > 0 OR instr(reading, ?) > 0)${msgWhere} LIMIT ?`,
-            )
-            .all(raw, normalized, ...(memberKey ? [memberKey] : []), ...(site ? [site] : []), limit)
-          const members = getIndex()?.bySlug ?? new Map()
-          for (const r of msgs) {
-            const mem = members.get(r.slug)
-            const text = r.text ?? ''
-            const i = text.indexOf(raw)
-            const start = Math.max(0, i - 30)
-            results.push({
-              type: 'message',
-              slug: r.slug,
-              id: r.id,
-              at: r.at,
-              mtype: r.type,
-              member: mem ? (mem.roman ?? mem.name) : r.slug.replace(/_/g, ' '),
-              site: r.site ?? mem?.site ?? null,
-              avatar: mem?.avatar ?? null,
-              score: 0,
-              parts: i < 0
-                ? [{ s: text.slice(0, 80) + (text.length > 80 ? '…' : '') }]
-                : windowParts(text.slice(start, i + raw.length + 60), raw, start > 0, i + raw.length + 60 < text.length),
-            })
-          }
-        }
-      }
-      results.sort((a, b) => a.score - b.score) // bm25: lower (more negative) = better
-      // stage 5/6: the related (semantic) section — blog posts near the query
-      // in embedding space (chunked, vec_posts) plus whole-message vectors
-      // (vec_messages). Never fused with exact; exact hits are deduped out.
-      const related = []
-      const embedder = await getEmbedder()
-      if (embedder) {
-        /* routed/hybrid (search-db.md §5.7): a latin-script blog query goes to
-           the EN index when it has content; CJK and other non-latin-script
-           queries (and any EN failure or empty index) keep the JA path —
-           granite is multilingual, bge-small-en is not (E21). Messages always
-           use the JA vectors. */
-        let en = null
-        if (!CJK_RE.test(raw) && !NON_EN_SCRIPT_RE.test(raw)) {
-          const st = await getEnState()
-          if (st) {
-            try {
-              if (db.prepare('SELECT 1 FROM post_chunks_en LIMIT 1').get()) en = st
-            } catch {
-              /* no EN tables yet — stay on the JA path */
-            }
-          }
-        }
-        const qv = await (en ? en.embedder.query(raw) : embedder.query(raw)).catch(() => null)
-        if (qv) {
-          const qbuf = Buffer.from(qv.buffer, qv.byteOffset, qv.byteLength)
-          const dists = []
-          try {
-            const members = getIndex()?.bySlug ?? new Map()
-            // scoped search needs a wider net: most of the nearest chunks can
-            // belong to other members, even though only this member is shown.
-            // ~280-char chunks (plus a title vector) roughly double the vector
-            // count vs the old 480s, so the limits are sized to still cover the
-            // same number of distinct posts.
-            /* scoped search needs a wider net: a member can be a thin slice of
-               the corpus, and now a site is roughly a third of it (the vec
-               tables carry no partition key, so the filter is post-KNN) */
-            const knnLimit = memberKey ? 800 : site ? 450 : 150
-            const knnPosts = db
-              .prepare(`SELECT rowid, distance FROM ${en ? 'vec_posts_en' : 'vec_posts'} WHERE embedding MATCH ? ORDER BY distance LIMIT ${knnLimit}`)
-              .all(qbuf)
-            const resolve = db.prepare(
-              `SELECT p.rowid AS pr, p.member_key AS "key", p.site, p.post_id AS id, p.title, p.member_name AS member, p.at, p.body
-               FROM ${en ? 'post_chunks_en' : 'post_chunks'} c JOIN posts p ON p.rowid = c.post_rowid WHERE c.vec_rowid = ?`,
-            )
-            const bodyEn = db.prepare('SELECT body_en FROM post_trans WHERE post_rowid = ?')
-            const byPost = new Map()
-            for (const k of knnPosts) {
-              dists.push(k.distance)
-              const p = resolve.get(k.rowid)
-              if (!p || (memberKey && p.key !== memberKey) || (site && p.site !== site)) continue
-              const cos = 1 - k.distance
-              const kkey = `${p.key}/${p.id}`
-              const cur = byPost.get(kkey)
-              if (!cur || cos > cur.score) byPost.set(kkey, { ...p, score: cos })
-            }
-            const exactBlog = new Set(results.filter((r) => r.type === 'blog').map((r) => `${r.key}/${r.id}`))
-            const exactMsg = new Set(results.filter((r) => r.type === 'message').map((r) => `${r.slug}/${r.id}`))
-            /* the search scope applies to related too: Talk search gets messages,
-               Blog search gets posts, the unscoped API search mixes both. Scores
-               don't share a scale across corpora (passage-length bias), so each
-               group ranks with its own gap rule + budget. */
-            const blogCap = scope === 'blog' ? 20 : scope === 'message' ? 0 : BLOG_CAP
-            const msgCap = scope === 'message' ? 20 : scope === 'blog' ? 0 : MSG_CAP
-            const minCos = en ? EN_MIN_COS : SEMANTIC_MIN_COS
-            const gap = en ? EN_GAP : SEMANTIC_GAP
-            let cand = [...byPost.values()]
-              .filter((c) => !exactBlog.has(`${c.key}/${c.id}`) && c.score >= minCos)
-              .sort((a, b) => b.score - a.score)
-            /* cross-encoder rerank (EN-routed only, search-db.md E19): relevance
-               logits over the whole translated body reorder the top-K. Serve
-               plain top-cap by rerank score — the measured optimum (a floor or
-               gap on logits only cost MRR); scores surface to the client as
-               sigmoid(logit) so the % badge stays meaningful. Any failure ⇒
-               cosine order as before. */
-            let reranked = false
-            if (en && cand.length) {
-              const reranker = await getReranker()
-              if (reranker) {
-                const tR = Date.now()
-                const top = cand.slice(0, EN_RERANK_K)
-                const scores = await reranker(raw, top.map((c) => bodyEn.get(c.pr)?.body_en ?? '')).catch(() => null)
-                if (scores) {
-                  cand = top
-                    .map((c, i) => ({ ...c, score: 1 / (1 + Math.exp(-scores[i])) }))
-                    .sort((a, b) => b.score - a.score)
-                  reranked = true
-                  if (SEMANTIC_LOG) say(`rerank: top ${top.length} of ${byPost.size} reranked in ${Date.now() - tR}ms`)
-                }
-              }
-            }
-            const best = cand[0]?.score ?? 0
-            let blogAdded = 0
-            for (const c of cand) {
-              if (!reranked && c.score < best - gap) break
-              if (blogAdded >= blogCap) break
-              related.push({
-                type: 'blog',
-                key: c.key,
-                site: c.site,
-                id: c.id,
-                title: c.title,
-                member: c.member,
-                at: c.at,
-                // reranked scores are relevance logits — no honest % form, so
-                // they're omitted and the client hides the similarity badge
-                score: reranked ? undefined : c.score,
-                parts: [{ s: (c.body ?? '').slice(0, 120) + ((c.body ?? '').length > 120 ? '…' : '') }],
-              })
-              blogAdded++
-            }
-            // stage 6: whole-message vectors (second rank group, same cutoffs).
-            // Skip the query entirely when the scope excludes messages —
-            // otherwise sparse blog results would leave room for messages.
-            if (msgCap > 0) {
-              /* routed like posts (§7 item 8): an EN-routed query searches the
-                 FuguMT message translations (vec_messages_en, bge on both
-                 sides, EN cutoffs); CJK/other scripts and any missing EN
-                 tables keep the JA vectors + granite cutoffs. */
-              let msgEn = null
-              if (en) {
-                try {
-                  if (
-                    db.prepare('SELECT 1 FROM message_trans LIMIT 1').get() &&
-                    db.prepare('SELECT 1 FROM vec_messages_en LIMIT 1').get()
-                  )
-                    msgEn = en
-                } catch {
-                  /* no EN message tables yet — JA fallback */
-                }
-              }
-              const jqv = msgEn
-                ? await msgEn.embedder.query(raw).catch(() => null)
-                : en
-                  ? await embedder.query(raw).catch(() => null)
-                  : qv
-              const jqbuf = jqv ? Buffer.from(jqv.buffer, jqv.byteOffset, jqv.byteLength) : null
-              const msgTable = msgEn && jqbuf ? 'vec_messages_en' : 'vec_messages'
-              const minCos = msgEn ? EN_MIN_COS : SEMANTIC_MIN_COS
-              const gap = msgEn ? EN_GAP : SEMANTIC_GAP
-              // like posts: a member scope needs a wider net to find that
-              // member's nearest messages among everyone else's
-              const knnLimitMsg = memberKey ? 400 : site ? 180 : 60
-              const knnMsgs = jqbuf
-                ? db
-                    .prepare(`SELECT rowid, distance FROM ${msgTable} WHERE embedding MATCH ? ORDER BY distance LIMIT ${knnLimitMsg}`)
-                    .all(jqbuf)
-                : []
-              // vec_messages maps via messages.vec_rowid; vec_messages_en is
-              // allocated implicitly and mapped through message_trans.vec_rowid
-              const resolveMsg = db.prepare(
-                msgEn
-                  ? `SELECT m.slug, m.site, m.msg_id AS id, m.at, m.type, m.text FROM message_trans t JOIN messages m ON m.rowid = t.message_rowid WHERE t.vec_rowid = ?`
-                  : `SELECT m.slug, m.site, m.msg_id AS id, m.at, m.type, m.text FROM messages m WHERE m.vec_rowid = ?`,
-              )
-              const candMsg = []
-              for (const k of knnMsgs) {
-                dists.push(k.distance)
-                const m = resolveMsg.get(k.rowid)
-                if (!m || (memberKey && m.slug !== memberKey) || (site && m.site !== site)) continue
-                const cos = 1 - k.distance
-                if (exactMsg.has(`${m.slug}/${m.id}`) || cos < minCos) continue
-                const mem = members.get(m.slug)
-                candMsg.push({
-                  type: 'message',
-                  slug: m.slug,
-                  id: m.id,
-                  at: m.at,
-                  mtype: m.type,
-                  member: mem ? (mem.roman ?? mem.name) : m.slug.replace(/_/g, ' '),
-                  site: m.site ?? mem?.site ?? null,
-                  avatar: mem?.avatar ?? null,
-                  score: cos,
-                  parts: [{ s: (m.text ?? '').slice(0, 120) + ((m.text ?? '').length > 120 ? '…' : '') }],
-                })
-              }
-              candMsg.sort((a, b) => b.score - a.score)
-              const bestMsg = candMsg[0]?.score ?? 0
-              let msgAdded = 0
-              for (const c of candMsg) {
-                if (c.score < bestMsg - gap) break
-                if (msgAdded >= msgCap) break
-                related.push(c)
-                msgAdded++
-              }
-            }
-            /* group order is preserved (blog first, then messages) — the client
-               renders them as separate subsections; no cross-corpus merge sort,
-               the scores aren't comparable */
-            if (SEMANTIC_LOG && dists.length) {
-              const sorted = [...dists].sort((a, b) => a - b).map((d) => (1 - d).toFixed(3))
-              say(`semantic: "${raw}" n=${dists.length} cos ${sorted[0]}…${sorted.slice(0, 20).join(' ')} min=${sorted.at(-1)}`)
-            }
-          } catch (e) {
-            say(`! related search failed (${e.message}) — exact section unaffected`)
-          }
-        }
-      }
-      return sendJson(res, 200, { available: true, exact: results.slice(0, limit), related, took_ms: Date.now() - t0 })
-    } catch (e) {
-      say(`! /api/search failed (${e.message})`)
-      return sendJson(res, 200, empty)
-    } finally {
-      try {
-        db.close()
-      } catch {}
-    }
+    return sendJson(res, 200, payload)
   }
 
   // session-cookie upload + status (bearer-gated; 404 unless configured)
@@ -1935,6 +1996,11 @@ say(`logs:  ${LOGS} (upload endpoint ${UPLOAD_TOKEN ? 'enabled' : 'disabled — 
 // while — ffmpeg dominates)
 app.listen(PORT, () => say(`listening on :${PORT}`))
 buildIndex().then(() => {
+  /* Warm the reranker after the build, never before it: ~160 ms of model load
+     plus the ORT session, paid by the first EN-routed search otherwise — and
+     that search now owns the only search slot, so the wait would be visible.
+     Failures are already swallowed inside getReranker (cosine order remains). */
+  getReranker().catch(() => {})
   const watching = watchMedia()
   if (!watching) {
     // no fs-watch available (network volume etc.) — rebuild periodically as a

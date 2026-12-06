@@ -56,7 +56,9 @@
     parts: { s: string; hit?: boolean }[]
     score?: number   // omitted on reranked EN results — logits have no honest % form
   }
-  type SearchReply = { available: boolean; exact: Hit[]; related: Hit[]; took_ms: number }
+  /* busy: the server's search gate refused the query (concurrency + queue
+     full) — a first-class answer, not an outage (docs/perf-audit.md §4) */
+  type SearchReply = { available: boolean; exact: Hit[]; related: Hit[]; took_ms: number; busy?: boolean }
 
   let results = $state<SearchReply | null>(null)
   let searching = $state(false)
@@ -109,6 +111,7 @@
     }
     if (localHits.length)
       return `${localHits.length} local matches for “${q}”`
+    if (results.busy) return 'Search is busy — try again in a moment'
     return 'Search unavailable'
   })
 
@@ -256,6 +259,8 @@
         {/if}
       {/if}
     {/if}
+  {:else if results?.busy}
+    <p class="muted-note">Search is busy right now — try again in a moment.</p>
   {:else if searching && (blogCorpus || archive.textsTruncated)}
     <p class="muted-note">Searching…</p>
   {:else if blogCorpus}

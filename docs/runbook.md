@@ -128,6 +128,14 @@ health 404s `/api/version` ("no index yet").
   bm25, `<mark>` snippets) + `related` (cosine groups — blog cap 12 / message
   cap 8 unscoped, full 20 scoped; array order blog-group then messages;
   deduped vs exact). `SEMANTIC_LOG=1` logs score distributions.
+- **Search gate**: one search computes at a time, identical queries share the
+  running computation, answers are cached for 10 min, and a full queue is
+  refused with `429` + `Retry-After` (the client shows "search is busy").
+  Knobs: `SEARCH_CONCURRENCY` (1), `SEARCH_QUEUE` (4 — worst wait ≈ queue ×
+  ~1.2 s), `SEARCH_CACHE_MS` (600000; 0 disables), `SEARCH_CACHE_MAX` (200),
+  `RERANK_BATCH` (1 — one pair at a time is both faster and deterministic
+  here, see search-db.md E26). A search is 0.5 s (CJK) to 1.5 s (EN-routed) of
+  blocked event loop, so unbounded concurrency was a self-inflicted outage.
 - **`/api/index`** serves a slim index (texts truncated except the 5 newest
   messages per member); threads/gallery fetch `/api/member/<slug>` on demand.
   Dev mode (`vite`) serves the raw file — full texts + client-scan fallback.
