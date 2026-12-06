@@ -45,6 +45,7 @@ import {
   scanBlogPosts,
   siteNeighbors,
 } from './scripts/blog-feed.mjs'
+import { slimIndex } from './scripts/slim-index.mjs'
 
 const VIEWER = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(VIEWER, '..')
@@ -291,9 +292,11 @@ const getFeedDb = () => {
 }
 const PORT = Number(process.env.PORT || 8080)
 const INDEX = path.join(PUB, 'index.json')
-/* stage 4: how many recent messages keep their text in the SLIM /api/index
-   payload (talk-list previews). Full texts stay on disk + /api/member/<slug>. */
-const SLIM_TEXT_KEEP = 5
+/* stage 4: the slim /api/index payload (scripts/slim-index.mjs) — message
+   texts for all but the most recent few are dropped (talk-list previews only
+   need the last one; deep history comes from /api/member/<slug>). Keeps the
+   download flat as the archive grows; the disk index stays full. Cached on
+   the index's mtime. */
 const slimCache = { mtime: 0, full: /** @type {string | null} */ (null), anon: /** @type {string | null} */ (null) }
 
 // session-cookie upload (docs/deployment.md §3.7): site key → cookie file
@@ -1043,28 +1046,10 @@ const app = http.createServer(async (req, res) => {
     // texts + the client-scan search fallback.
     try {
       if (!slimCache.full || slimCache.mtime !== c.mtime) {
-        /* the slimming MUTATES the member objects (drops texts) — work on a
-           clone so the shared cache keeps the full data for /api/member and
-           search's display lookups (C1) */
-        const idx = structuredClone(c.parsed)
-        let truncated = false
-        for (const m of idx.members) {
-          if (m.messages.length > SLIM_TEXT_KEEP) {
-            for (let i = 0; i < m.messages.length - SLIM_TEXT_KEEP; i++) m.messages[i].text = null
-            m.textsTruncated = true
-            truncated = true
-          }
-        }
-        if (truncated) idx.textsTruncated = true
-        slimCache.mtime = st.mtimeMs
-        slimCache.full = JSON.stringify(idx)
-        // anonymous variant (login gate): the message arrays ARE talk data
-        // (previews, media URLs, counts of what's new) — empty them entirely;
-        // names, sites and the blog directory stay public
-        const anon = JSON.parse(slimCache.full)
-        for (const m of anon.members) m.messages = []
-        delete anon.textsTruncated
-        slimCache.anon = JSON.stringify(anon)
+        const { full, anon } = slimIndex(c.parsed)
+        slimCache.mtime = c.mtime
+        slimCache.full = full
+        slimCache.anon = anon
       }
       res.writeHead(200, {
         'Content-Type': 'application/json',
