@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 
+import { archive } from './fixture'
 import { mockBackend } from './harness'
 
 /* The back chevrons, the member cells and the search kick-off icons are real
@@ -163,11 +164,62 @@ test('the external tabs are plain links in a new tab', async ({ page }) => {
   await page.goto('/#/talk/nogizaka46')
 
   const nav = page.locator('nav.tabs')
-  await expect(nav.locator('a')).toHaveCount(2)
-  await expect(nav.locator('a[href^="https://www.nogizaka46.com/"]')).toHaveCount(2)
-  await expect(nav.locator('a').first()).toHaveAttribute('target', '_blank')
-  await expect(nav.locator('a').first()).toHaveAttribute('rel', 'noopener')
-  // the in-app tabs stay buttons
-  await expect(nav.getByRole('button', { name: 'Talk', exact: true })).toHaveCount(1)
-  await expect(nav.getByRole('button', { name: 'Info', exact: true })).toHaveCount(1)
+  const out = nav.locator('a[target="_blank"]')
+  await expect(out).toHaveCount(2)
+  await expect(out.first()).toHaveAttribute('href', /^https:\/\/www\.nogizaka46\.com\//)
+  await expect(out.first()).toHaveAttribute('rel', 'noopener')
+  // the in-app tabs are links to their own sections, not window.open buttons
+  await expect(nav.getByRole('link', { name: 'Talk', exact: true })).toHaveCount(1)
+  await expect(nav.getByRole('link', { name: 'Blog', exact: true })).toHaveCount(1)
+})
+
+/* the tab bar offers only real destinations: the in-app tabs are links, the
+   external ones are links out, Info is the one button — and nothing is ever
+   disabled */
+test('the tab bar links talk and blog, and never disables a tab', async ({ page }) => {
+  await mockBackend(page)
+  await page.goto('/#/talk/nogizaka46')
+
+  const nav = page.locator('nav.tabs')
+  await expect(nav.locator('a[aria-current="page"]')).toHaveText('Talk')
+
+  const blog = nav.getByRole('link', { name: 'Blog', exact: true })
+  await expect(blog).toHaveAttribute('href', '#/blog/nogizaka46')
+  await expect(nav.getByRole('link', { name: 'Talk', exact: true })).toHaveAttribute(
+    'href',
+    '#/talk/nogizaka46',
+  )
+  // Info is the only button, and no tab is inert
+  await expect(nav.getByRole('button')).toHaveCount(1)
+  await expect(nav.getByRole('button')).toHaveText('Info')
+  await expect(nav.locator('[aria-disabled="true"]')).toHaveCount(0)
+
+  await blog.click()
+  await expect(page).toHaveURL(/#\/blog\/nogizaka46$/)
+  await expect(nav.locator('a[aria-current="page"]')).toHaveText('Blog')
+
+  await page.goBack()
+  await expect(page).toHaveURL(/#\/talk\/nogizaka46$/)
+})
+
+test('a site with no blog archive still opens the Blog tab and says so', async ({ page }) => {
+  await mockBackend(page)
+  // only nogizaka46 has blog members in this archive
+  await page.route('**/api/index', (route) =>
+    route.fulfill({
+      json: {
+        ...archive,
+        blogs: { members: (archive.blogs?.members ?? []).filter((b) => b.site === 'nogizaka46') },
+      },
+    }),
+  )
+  await page.goto('/#/talk/sakurazaka46')
+
+  const blog = page.locator('nav.tabs').getByRole('link', { name: 'Blog', exact: true })
+  await expect(blog).toHaveAttribute('href', '#/blog/sakurazaka46')
+  await expect(blog).not.toHaveAttribute('aria-disabled', 'true')
+
+  await blog.click()
+  await expect(page).toHaveURL(/#\/blog\/sakurazaka46$/)
+  await expect(page.locator('.blog-directory')).toContainText('Nothing archived for this site yet')
 })

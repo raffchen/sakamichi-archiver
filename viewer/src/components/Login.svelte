@@ -34,9 +34,10 @@
 
 <!-- same sheet/card language as the info sheet; Esc dismisses — the gate
      re-opens the moment a gated request 401s, and the talk directory itself
-     is empty until login, so dismissing is harmless. The `login` marker lets
-     app.css keep the tab bar clickable above this sheet (a passwordless
-     visitor can still reach the public Blog tab instead of being stuck).
+     is empty until login, so dismissing is harmless. Esc and the card's
+     visible exit both land on the public Blog tab, which is the one section
+     a passwordless visitor can use (the gate covers the tab bar, and the app
+     behind it is inert, so the exit is the only way out).
      Entry is instant (out-only transitions): an animated reveal would show
      the member directory through the backdrop for the first frames. -->
 <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->

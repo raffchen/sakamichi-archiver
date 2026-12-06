@@ -1536,16 +1536,12 @@ img {
   border-radius: 0 0 3px 3px;
   background: var(--accent-ink);
 }
-/* hover feedback only where there is something to open */
-.tabs button:not(.locked):hover,
+/* hover feedback on every tab (no tab is ever inert now) */
+.tabs button:hover,
 .tabs a:hover {
   color: var(--accent-ink);
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   border-radius: 10px;
-}
-.tabs button.locked {
-  opacity: 0.62;
-  cursor: default;
 }
 
 /* info sheet */

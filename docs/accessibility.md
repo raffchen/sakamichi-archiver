@@ -36,8 +36,11 @@ the same IDs commit messages have always used.
 - Dialogs (lightbox, info sheet, login gate, filter sheet, confirm sheet)
   take focus, trap Tab, close on Esc, and restore focus to their opener; the
   app behind them is `inert` (H2, M8, L4).
-- Locked tabs stay focusable with `aria-disabled` and a spoken reason instead
-  of being dropped from the tab order (M2).
+- No tab is ever disabled (M2). The tab bar only offers destinations that
+  exist: Talk and Blog are links to their sections, News and Official link
+  out to the group's own pages, and a site with no blog archive opens the
+  Blog tab and says so in place, exactly as the Talk directory does. A site
+  with no news or official page simply doesn't offer those tabs.
 
 ### Screen readers
 

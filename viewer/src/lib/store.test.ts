@@ -135,7 +135,11 @@ describe('navigation state', () => {
     expect(store.ui.blogPost).toBeNull()
   })
 
-  it('openBlogTab resets sort and feed page; openBlog keeps them', () => {
+  /* the Blog tab itself is an <a href> to the bare directory, whose URL
+     parses to the default sort and feed page 1 (blog-hash.test.ts) — so
+     openBlog() only has to preserve what it always preserved: the sort and
+     feed page for the back()/prev-next flows */
+  it('openBlog keeps the sort and feed page across member drill-downs', () => {
     store.openBlog()
     store.ui.blogSort = 'oldest'
     store.ui.blogFeedPage = 3
@@ -144,14 +148,8 @@ describe('navigation state', () => {
     store.openBlog() // back to the feed — sort/page survive (prev/next flows)
     expect(store.ui.blogSort).toBe('oldest')
     expect(store.ui.blogFeedPage).toBe(3)
-    store.ui.blogMember = 'teresa-ikeda'
-    store.ui.blogPost = 2
-    store.openBlogTab() // the Blog tab button — always starts fresh
-    expect(store.ui.view).toBe('blog')
     expect(store.ui.blogMember).toBeNull()
     expect(store.ui.blogPost).toBeNull()
-    expect(store.ui.blogSort).toBe('gen-asc')
-    expect(store.ui.blogFeedPage).toBe(1)
   })
 })
 

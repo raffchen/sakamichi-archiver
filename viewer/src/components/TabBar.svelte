@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Archive } from '../lib/types'
-  import { goHome, openBlogTab, info, ui } from '../lib/store.svelte'
-  import { auth } from '../lib/auth.svelte'
+  import { info, ui } from '../lib/store.svelte'
+  import { blogDirectoryHref, talkHomeHref } from '../lib/back-href'
   import { icon } from '../lib/icons'
   import { fillNewsMonth } from '../lib/news'
 
@@ -10,12 +10,12 @@
   const isSaka = $derived(ui.site === 'sakurazaka46')
   const isHinata = $derived(ui.site === 'hinatazaka46')
 
-  const hasBlogs = $derived(!!archive.blogs?.members.some((b) => b.site === ui.site))
   /* the Official tab opens the group's own website (archive.config.json);
-     sites without an official URL keep the tab locked */
+     the news list is a real external page too (month-scoped, JST) — the
+     config stores the `{dy}` template, filled at build so an open tab doesn't
+     go stale. A site configured with neither simply doesn't offer the tab:
+     there is no page to go to, and a disabled control is just a dead end. */
   const officialUrl = $derived(archive.sites[ui.site]?.official ?? null)
-  /* the news list is a real external page (month-scoped, JST); config stores
-     the `{dy}` template, the click fills it so an open tab doesn't go stale */
   const newsTpl = $derived(archive.sites[ui.site]?.news ?? null)
 
   const onTalk = () =>
@@ -26,31 +26,41 @@
   const onBlog = () =>
     ui.view === 'blog' ||
     (ui.view === 'search' && (ui.searchScope === 'blog' || ui.searchScope === 'blog-member'))
-  /* the info sheet mirrors the side it opens from — the talk stats are
-     login-gated, so before logging in the Info tab is only offered from
-     blog views (the blog sheet is public) */
-  const infoLocked = $derived(auth.required && !auth.authed && !onBlog())
 
-  /* the two external tabs (news / official) open a page outside the archive;
-     they render as real <a href target=_blank> links instead of buttons
-     calling window.open — the browser's own new-tab behaviour, status-bar
-     preview included. Everything else is in-app tab state. */
+  /* Every tab but Info is navigation and carries an address, so it renders as
+     a real <a href>: the in-app ones are the same URLs the router parses back
+     (Talk's directory, the Blog tab's home — bare #/blog/<site>, the default
+     sort and feed page 1), the other two open the group's own site in a new
+     tab. Info opens a sheet, so it stays a button.
+     No tab is ever disabled: a site with no blog archive opens the Blog tab
+     and says "Nothing archived for this site yet", exactly as the Talk
+     directory does, and a site with no news/official page doesn't offer those
+     tabs at all. */
   type Tab = {
     id: string
     label: string
     ic: string
-    locked: boolean
-    lockedTitle?: string
-    url?: string
+    href?: string // in-app route
+    url?: string // external page
+    on?: boolean // the current section
   }
 
-  const tabs = $derived<Tab[]>([
-    { id: 'talk', label: 'Talk', ic: 'talk', locked: false },
-    { id: 'blog', label: 'Blog', ic: 'blog', locked: !hasBlogs, lockedTitle: 'no blog archive for this site' },
-    { id: 'news', label: 'News', ic: 'news', locked: !newsTpl, url: newsTpl ? fillNewsMonth(newsTpl) : undefined, lockedTitle: 'no official news link for this site' },
-    { id: 'official', label: 'Official', ic: isSaka ? 'official-saka' : isHinata ? 'official-hinata' : 'official', locked: !officialUrl, url: officialUrl ?? undefined, lockedTitle: 'no official site for this group' },
-    { id: 'info', label: 'Info', ic: 'info', locked: infoLocked, lockedTitle: 'login to view the talk archive' },
-  ])
+  const tabs = $derived.by<Tab[]>(() => {
+    const out: Tab[] = [
+      { id: 'talk', label: 'Talk', ic: 'talk', href: talkHomeHref(ui), on: onTalk() },
+      { id: 'blog', label: 'Blog', ic: 'blog', href: blogDirectoryHref(ui), on: onBlog() },
+    ]
+    if (newsTpl) out.push({ id: 'news', label: 'News', ic: 'news', url: fillNewsMonth(newsTpl) })
+    if (officialUrl)
+      out.push({
+        id: 'official',
+        label: 'Official',
+        ic: isSaka ? 'official-saka' : isHinata ? 'official-hinata' : 'official',
+        url: officialUrl,
+      })
+    out.push({ id: 'info', label: 'Info', ic: 'info' })
+    return out
+  })
 </script>
 
 {#snippet face(t: Tab)}
@@ -60,33 +70,14 @@
 
 <nav class="tabs" aria-label="Sections">
   {#each tabs as t (t.id)}
-    {#if t.url}
+    {#if t.href}
+      <a href={t.href} class:on={t.on} aria-current={t.on ? 'page' : undefined}>
+        {@render face(t)}
+      </a>
+    {:else if t.url}
       <a href={t.url} target="_blank" rel="noopener">{@render face(t)}</a>
     {:else}
-      <button
-        class:on={(t.id === 'talk' && onTalk()) || (t.id === 'blog' && onBlog())}
-        aria-current={(t.id === 'talk' && onTalk()) || (t.id === 'blog' && onBlog()) ? 'page' : undefined}
-        class:locked={t.locked}
-        aria-disabled={t.locked || undefined}
-        aria-describedby={t.locked ? `tab-locked-${t.id}` : undefined}
-        title={t.locked ? (t.lockedTitle ?? 'not part of the archive') : ''}
-        onclick={() => {
-          if (t.locked) return
-          if (t.id === 'talk') goHome()
-          else if (t.id === 'blog') openBlogTab()
-          else info.open = true
-        }}
-      >
-        {@render face(t)}
-      </button>
+      <button onclick={() => (info.open = true)}>{@render face(t)}</button>
     {/if}
   {/each}
 </nav>
-<!-- reasons for the unavailable tabs; referenced by aria-describedby so a
-     focusable aria-disabled tab still explains itself without joining its
-     accessible name -->
-<div class="sr-only">
-  {#each tabs.filter((t) => t.locked) as t (t.id)}
-    <span id="tab-locked-{t.id}">{t.lockedTitle ?? 'not part of the archive'}</span>
-  {/each}
-</div>
