@@ -10,7 +10,8 @@
      URL as #/blog/<key>?p=<n> (bare = page 1) so links to a specific page
      are shareable. */
   import type { Archive, BlogEntry } from '../lib/types'
-  import { BLOG_PER_PAGE, back, markBlogHashReplace, toggleTheme, ui, type MemberSort } from '../lib/store.svelte'
+  import { BLOG_PER_PAGE, markBlogHashReplace, toggleTheme, ui, type MemberSort } from '../lib/store.svelte'
+  import { blogDirectoryHref } from '../lib/back-href'
   import { blogHash, memberHash } from '../lib/blog-hash'
   import {
     blogProgress,
@@ -249,9 +250,12 @@
 />
 
 <header class="head">
-  <button class="ic back" aria-label="back" onclick={() => back(null)}>
+  <!-- the chevron is a real <a href> back to the directory (the member's own
+       address is the h1 link below) — middle-/ctrl-click opens the list in a
+       new tab -->
+  <a class="ic back" aria-label="back" href={blogDirectoryHref(ui)}>
     <i class="fa-solid fa-chevron-left"></i>
-  </button>
+  </a>
   <!-- the name links the list's first page (jump home from a deep page);
        real anchor, so middle-/ctrl-click opens the list in a new tab too -->
   <h1>

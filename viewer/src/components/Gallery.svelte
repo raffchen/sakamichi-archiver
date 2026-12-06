@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Member, Msg } from '../lib/types'
-  import { openMember, showLightbox, seen, ui, ensureFullTexts } from '../lib/store.svelte'
+  import { showLightbox, seen, ui, ensureFullTexts } from '../lib/store.svelte'
+  import { threadHref } from '../lib/back-href'
   import { fmtDur, fmtMediaStamp, fmtMonth } from '../lib/format'
   import { disp } from '../lib/display'
   import { icon } from '../lib/icons'
@@ -86,13 +87,15 @@
 </script>
 
 <header class="head">
-  <button class="ic back" aria-label="back" onclick={() => (ui.view = 'thread')}>
+  <!-- both header controls land on the thread's own address (real anchors:
+       middle-/ctrl-click opens it in a new tab) -->
+  <a class="ic back" aria-label="back" href={threadHref(ui, member.slug)}>
     <i class="fa-solid fa-chevron-left"></i>
-  </button>
+  </a>
   <h1 class="title-left"><span lang={jp ? 'ja' : undefined}>{who}</span> — Media</h1>
-  <button class="ic" aria-label="open thread" title="thread" onclick={() => openMember(member.slug)}>
+  <a class="ic" aria-label="open thread" title="thread" href={threadHref(ui, member.slug)}>
     <i class="fa-solid fa-comment-dots"></i>
-  </button>
+  </a>
 </header>
 
 <div class="tabs-row">

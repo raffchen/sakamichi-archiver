@@ -3,8 +3,8 @@
      post HTML with locally archived images. Tapping an image opens the shared
      global lightbox (same viewer as message media). */
   import type { Archive, BlogEntry } from '../lib/types'
+  import { postBackHref } from '../lib/back-href'
   import {
-    back,
     genSettingKey,
     memberSettingKey,
     showBlogLightbox,
@@ -242,9 +242,12 @@
 </script>
 
 <header class="head">
-  <button class="ic back" aria-label="back" onclick={() => back(null)}>
+  <!-- the chevron is a real <a href>: its target is the listing the post URL
+       itself names in from= (the member's list, the feed, or the search that
+       surfaced it) — see lib/back-href.ts -->
+  <a class="ic back" aria-label="back" href={postBackHref(ui)}>
     <i class="fa-solid fa-chevron-left"></i>
-  </button>
+  </a>
   <!-- the name links the member's list page 1 — real anchor, so middle-/
        ctrl-click opens the list in a new tab too -->
   <h1>

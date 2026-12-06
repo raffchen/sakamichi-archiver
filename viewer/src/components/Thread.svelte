@@ -2,7 +2,8 @@
   import { onMount, tick } from 'svelte'
   import { fade } from 'svelte/transition'
   import type { Archive, Member, Msg } from '../lib/types'
-  import { markSeen, openGallery, openMemberSearch, seenAt, showLightbox, toggleTheme, ui, ensureFullTexts } from '../lib/store.svelte'
+  import { markSeen, seenAt, showLightbox, toggleTheme, ui, ensureFullTexts } from '../lib/store.svelte'
+  import { galleryHref, memberMessageSearchHref, talkHomeHref } from '../lib/back-href'
   import { dayKey, fmtDayLabel } from '../lib/format'
   import { disp } from '../lib/display'
   import { sentinel, screenFocus } from '../lib/actions'
@@ -113,26 +114,29 @@
 </script>
 
 <header class="head">
-  <button class="ic back" aria-label="back" onclick={() => (ui.view = 'home')}>
+  <!-- the three route chevrons/icons are real <a href> anchors: they land on
+       an address the router parses back to this state, so middle-/ctrl-click
+       and "open in new tab" work natively -->
+  <a class="ic back" aria-label="back" href={talkHomeHref(ui)}>
     <i class="fa-solid fa-chevron-left"></i>
-  </button>
+  </a>
   <h1 class="title-left" lang={jp ? 'ja' : undefined}>{who}</h1>
-  <button
+  <a
     class="ic"
     title="search this member’s messages"
     aria-label="search this member’s messages"
-    onclick={() => openMemberSearch(member.slug)}
+    href={memberMessageSearchHref(ui, member.slug)}
   >
     {@html icon('search')}
-  </button>
-  <button
+  </a>
+  <a
     class="ic"
     title="this member’s media"
     aria-label="media gallery"
-    onclick={() => openGallery(member.slug)}
+    href={galleryHref(ui, member.slug)}
   >
     <i class="fa-solid fa-images"></i>
-  </button>
+  </a>
   <!-- dark-mode toggle, rightmost like on the blog screens -->
   <button
     class="ic"

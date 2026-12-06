@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import type { Archive, Member, Msg } from '../lib/types'
-  import { openBlog, ui } from '../lib/store.svelte'
+  import { ui } from '../lib/store.svelte'
+  import { searchBackHref } from '../lib/back-href'
   import { requireLogin } from '../lib/auth.svelte'
   import { blogHash } from '../lib/blog-hash'
   import { threadHash } from '../lib/talk-hash'
@@ -175,22 +176,15 @@
         ? threadHash(h.site ?? ui.site, h.slug, Number(h.id))
         : undefined
 
-  const goBack = () => {
-    if (ui.searchScope === 'message-member') ui.view = 'thread'
-    else if (ui.searchScope === 'blog-member') openBlog(ui.blogMember)
-    else if (blogCorpus) {
-      ui.searchScope = 'message'
-      openBlog()
-    } else ui.view = 'home'
-  }
-
   onMount(() => input?.focus())
 </script>
 
 <header class="head">
-  <button class="ic back" aria-label="back" onclick={goBack}>
+  <!-- the chevron is a real <a href> to the screen that opened the search
+       (member thread / member list / directory) — see lib/back-href.ts -->
+  <a class="ic back" aria-label="back" href={searchBackHref(ui)}>
     <i class="fa-solid fa-chevron-left"></i>
-  </button>
+  </a>
   <h1 class="title-left">{blogCorpus ? 'Blog search' : 'Search'}</h1>
   <span class="sp"></span>
 </header>

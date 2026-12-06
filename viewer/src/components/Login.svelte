@@ -1,7 +1,8 @@
 <script lang="ts">
   import { auth, login } from '../lib/auth.svelte'
   import { dialog } from '../lib/dialog'
-  import { openBlog } from '../lib/store.svelte'
+  import { openBlog, ui } from '../lib/store.svelte'
+  import { blogDirectoryHref } from '../lib/back-href'
   import { icon } from '../lib/icons'
   import { fade, slide } from 'svelte/transition'
   import { motionDuration } from '../lib/motion.svelte'
@@ -21,6 +22,13 @@
     auth.open = false
     auth.error = ''
     openBlog()
+  }
+  /* the visible exit is a real <a href> to the public blog, so middle-click
+     and the status bar work; the click only dismisses the gate — the hash
+     router opens the tab. Esc still takes the browseBlog() path. */
+  function dismissGate() {
+    auth.open = false
+    auth.error = ''
   }
 </script>
 
@@ -67,9 +75,7 @@
     {#if auth.error}
       <p class="err" id="login-err" role="alert">{auth.error}</p>
     {/if}
-    <button type="button" class="browse" onclick={browseBlog}>
-      Browse the blog
-    </button>
+    <a class="browse" href={blogDirectoryHref(ui)} onclick={dismissGate}>Browse the blog</a>
   </div>
 </div>
 

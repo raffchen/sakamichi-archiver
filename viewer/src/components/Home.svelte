@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import type { Archive, Member } from '../lib/types'
-  import { openMember, toggleTheme, ui, unreadCount } from '../lib/store.svelte'
+  import { toggleTheme, ui, unreadCount } from '../lib/store.svelte'
+  import { threadHref } from '../lib/back-href'
   import { auth, logout } from '../lib/auth.svelte'
   import { icon } from '../lib/icons'
   import { daysAgo, fmtFull } from '../lib/format'
@@ -183,7 +184,9 @@
 </div>
 
 {#snippet cell(m: Member)}
-  <button class="cell" onclick={() => openMember(m.slug)}>
+  <!-- a real <a href> to the member's thread, like the blog directory's
+       cards: middle-/ctrl-click opens it in a new tab -->
+  <a class="cell" href={threadHref(ui, m.slug)}>
     <img class="ava" src={m.home ?? m.avatar ?? ''} alt="" loading="lazy" />
     {#if unreadCount(m.slug, m.messages) > 0}
       <span class="pill">{unreadCount(m.slug, m.messages)}</span>
@@ -192,5 +195,5 @@
     {#if sub(m)}
       <span class="sub">{sub(m)}</span>
     {/if}
-  </button>
+  </a>
 {/snippet}
