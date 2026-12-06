@@ -619,7 +619,7 @@
     {#if m?.file || m?.thumb}
       <a class="dl" href={m.file ?? m.thumb!} download={fileName(m)} aria-label="download" title="download">{@html icon('download')}</a>
     {/if}
-    <button class="x" aria-label="close" onclick={closeLightbox}>✕</button>
+    <button class="x" aria-label="close" onclick={closeLightbox}>{@html icon('xmark')}</button>
   </div>
 
   <div class="lb-body">
