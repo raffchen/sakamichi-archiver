@@ -209,6 +209,10 @@ describe('blogRecent', () => {
     expect(r.top).toEqual({ name: 'Kato', count: 6, graduated: false })
     expect(r.images).toEqual({ files: 3, bytes: 300 })
     expect(r.period).toBe('6 Nov – 5 Dec 2026')
+    expect(r.title).toBe('last 30 days')
+    /* the pulse's newest-post line: the archive's newest stamp, in-window */
+    expect(r.newest).toBe('2026/12/01 12:00:00')
+    expect(r.pulseMembers).toBe(2)
     expect(r.unit).toBe('day')
     expect(r.labelEvery).toBe(7)
     expect(r.rows.map((x) => [x.site, x.members, x.posts, x.first])).toEqual([
@@ -258,15 +262,21 @@ describe('blogRecent', () => {
     expect(r.posts).toBe(13)
     expect(r.busiestDay).toEqual({ date: '2026/12/01', count: 6 })
     expect(r.top).toEqual({ name: 'Kato', count: 6, graduated: false })
+    expect(r.newest).toBe('2026/12/01 12:00:00')
+    expect(r.pulseMembers).toBe(1)
 
     const n = blogRecent(recentArch(), '1m', 'nogizaka46')!
     expect(n.busiestDay).toEqual({ date: '2026/11/20', count: 4 })
     expect(n.top).toEqual({ name: 'Yamada', count: 4, graduated: false })
+    expect(n.newest).toBe('2026/11/20 10:00:00')
+    expect(n.pulseMembers).toBe(1)
 
-    /* a site with no posts in the window has neither pulse stat */
+    /* a site with no posts in the window has no pulse stats at all */
     const none = blogRecent(recentArch(), '1m', 'sakurazaka46')!
     expect(none.busiestDay).toBeNull()
     expect(none.top).toBeNull()
+    expect(none.newest).toBeNull()
+    expect(none.pulseMembers).toBe(0)
   })
 
   it('has no view for all time or an index without recent stats', () => {
@@ -286,6 +296,8 @@ describe('blogRecent', () => {
     const r = blogRecent(empty, '1m', null)!
     expect(r.posts).toBe(0)
     expect(r.top).toBeNull()
+    expect(r.newest).toBeNull()
+    expect(r.pulseMembers).toBe(0)
     expect(r.chart).toHaveLength(30)
     expect(r.chart.every((b) => b.total === 0)).toBe(true)
   })

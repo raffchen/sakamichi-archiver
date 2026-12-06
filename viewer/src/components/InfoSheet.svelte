@@ -58,8 +58,10 @@
     recent ? recent.busiestDay : allBest ? allBest.busiestDay : (panel?.busiestDay ?? null),
   )
   const bestTop = $derived(recent ? recent.top : allBest ? allBest.top : (panel?.top ?? null))
-  const newest = $derived(allBest ? allBest.last : (panel?.last ?? null))
-  const active30 = $derived(allBest ? allBest.active30 : (panel?.active30 ?? 0))
+  const newest = $derived(recent ? recent.newest : allBest ? allBest.last : (panel?.last ?? null))
+  const postedMembers = $derived(
+    recent ? recent.pulseMembers : allBest ? allBest.active30 : (panel?.active30 ?? 0),
+  )
   /* pulse lines assembled as strings so separators only render when both
      sides exist (Svelte trims the whitespace between blocks) */
   const talkMedia = $derived(
@@ -308,26 +310,17 @@
       </table>
 
       <p class="pulse">
-        {#if recent}
-          {#if chartSite}<span lang="ja">{chartLabel}</span>{' · '}{/if}{#if bestDay}busiest day: {bestDay.date} — {bestDay.count} posts<br />{/if}
-          {#if bestTop}most active: <span lang="ja">{bestTop.name}</span> — {bestTop.count.toLocaleString()} posts{bestTop.graduated
-            ? ' · graduated'
-            : ''}{/if}{#if !bestDay && !bestTop}no posts in this range{/if}
-        {:else}
-          {#if chartSite}<span lang="ja">{chartLabel}</span>{' · '}{/if}{newest
-            ? `newest post ${fmtBlogStamp(newest)} · `
-            : ''}{active30}
-          {active30 === 1 ? 'member' : 'members'} posted in the last 30 days
-        {/if}
+        {#if chartSite}<span lang="ja">{chartLabel}</span>{' · '}{/if}{newest
+          ? `newest post ${fmtBlogStamp(newest)} · `
+          : ''}{postedMembers}
+        {postedMembers === 1 ? 'member' : 'members'} posted in the {recent ? recent.title : 'last 30 days'}
       </p>
-      {#if !recent}
-        <p class="pulse">
-          {#if chartSite}<span lang="ja">{chartLabel}</span>{' · '}{/if}{#if bestDay}busiest day: {bestDay.date} — {bestDay.count} posts<br />{/if}
-          {#if bestTop}most prolific: <span lang="ja">{bestTop.name}</span> — {bestTop.count.toLocaleString()} posts{bestTop.graduated
-            ? ' · graduated'
-            : ''}{/if}{#if !bestDay && !bestTop}no posts archived for this site{/if}
-        </p>
-      {/if}
+      <p class="pulse">
+        {#if chartSite}<span lang="ja">{chartLabel}</span>{' · '}{/if}{#if bestDay}busiest day: {bestDay.date} — {bestDay.count} posts<br />{/if}
+        {#if bestTop}most {recent ? 'active' : 'prolific'}: <span lang="ja">{bestTop.name}</span> — {bestTop.count.toLocaleString()} posts{bestTop.graduated
+          ? ' · graduated'
+          : ''}{/if}{#if !bestDay && !bestTop}{recent ? 'no posts in this range' : 'no posts archived for this site'}{/if}
+      </p>
 
       <p class="note">
         blog stamps are Japan time (JST), exactly as the official sites publish them<br />

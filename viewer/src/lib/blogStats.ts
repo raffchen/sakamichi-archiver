@@ -362,12 +362,20 @@ export interface BlogRangeView {
   graduatedPosts: number
   first: string | null // day labels ('YYYY/MM/DD'), display via blogMonth
   last: string | null
+  /* newest full stamp inside the window, scoped to the selected site (null
+     when that site has no posts there); the window always ends at the
+     archive's newest post, so "newest" is the site's overall newest */
+  newest: string | null
+  /* members who posted in the window, site-scoped when the site row filters
+     the panel — the header's `members` stays archive-wide */
+  pulseMembers: number
   images: { files: number; bytes: number } | null
   rows: BlogSiteRow[] // members/posts/span scoped to the window; years unused
   busiestDay: { date: string; count: number } | null
   top: { name: string; count: number; graduated: boolean } | null
   chart: ChartBucket[]
   period: string // '6 Nov – 5 Dec 2026'
+  title: string // 'last 30 days' / 'last 6 months' / 'last 12 months'
   unit: BlogRangeMeta['unit']
   labelEvery: number
 }
@@ -462,6 +470,18 @@ export function blogRecent(
     })
   }
 
+  /* the pulse's newest-post line: the window ends at the archive's newest
+     post, so the scoped site's newest stamp is inside it whenever the site
+     posted at all — otherwise the site gets no newest line */
+  const scoped = site ? rows.find((r) => r.site === site) ?? null : null
+  let newest: string | null = null
+  for (const m of archive.blogs?.members ?? []) {
+    if (site && m.site !== site) continue
+    if (m.last && (!newest || m.last > newest)) newest = m.last
+  }
+  if (!(site ? (scoped?.posts ?? 0) : posts)) newest = null
+  const pulseMembers = site ? (scoped?.members ?? 0) : members
+
   return {
     range,
     posts,
@@ -470,6 +490,8 @@ export function blogRecent(
     graduatedPosts,
     first,
     last,
+    newest,
+    pulseMembers,
     images: recent.images[window] ?? null,
     rows,
     busiestDay,
@@ -477,6 +499,7 @@ export function blogRecent(
     chart: rangeChart(recent, rows, site, range),
     /* a window that crosses a year boundary names both years */
     period: periodLabel(dayMs(startDay)!, endMs),
+    title: meta.title,
     unit: meta.unit,
     labelEvery: meta.labelEvery,
   }
