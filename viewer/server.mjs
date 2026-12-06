@@ -844,6 +844,32 @@ const blogListRows = (file, dir, site) => {
   return out
 }
 
+/* The archived HTML for one post, out of the search DB when that copy is
+   current. Null means "no usable DB copy" — no DB at all, a pre-v12 row
+   (content_html still NULL), or a member file modified after the build
+   (posts.src_mtime is the mtime the indexer saw) — and the caller falls back
+   to parsing the file, so the files stay the authority. Both sides are in
+   MILLISECONDS (build-index stores Math.floor(mtimeMs)) and floored on the
+   caller's side too: equality is the normal case, and a same-millisecond edit
+   is picked up by the build the fs watcher triggers. The mtime comes from the
+   list-row cache's own stat — a second statSync per request is free on a
+   local disk but ~4 ms on a network share. */
+const postHtml = (memberKey, id, mtimeMs) => {
+  const db = getFeedDb()
+  if (!db) return null
+  let row = null
+  try {
+    row = db
+      .prepare('SELECT content_html, src_mtime FROM posts WHERE member_key = ? AND post_id = ? LIMIT 1')
+      .get(memberKey, String(id))
+  } catch {
+    return null // corrupt DB — the file path still answers
+  }
+  if (!row || row.content_html == null) return null
+  if (Math.floor(mtimeMs ?? 0) > (row.src_mtime ?? 0)) return null
+  return row.content_html
+}
+
 /* A2: search snippets are transported as structured {s, hit} parts, not
    pre-built HTML — the client renders the <mark> itself, so indexed text
    (blog bodies carry entity-decoded <...>, titles/messages are verbatim)
@@ -1753,25 +1779,34 @@ const app = http.createServer(async (req, res) => {
     const parts = p.split('/').slice(3).map(decodeURIComponent)
     const q = new URL(req.url, 'http://x').searchParams
     if (parts[1] != null) {
-      /* detail: the archived HTML itself, so this one still reads + parses
-         the member's file (the list route serves from the mtime cache) */
-      let state
-      try {
-        state = JSON.parse(fs.readFileSync(file, 'utf8'))
-      } catch {
-        return sendJson(res, 404, { error: 'no such blog' })
-      }
+      /* The post's archived HTML lives in the search DB (posts.content_html):
+         one indexed row read (~0.03 ms; 0.2 ms for the 143 KB largest post)
+         instead of parsing the member's whole _blogs.json (28 ms for 1,568
+         posts). Files stay authoritative — postHtml() hands back null when the
+         copy is missing or the file moved after the build, and this route then
+         does exactly what it always did. The member's rows come from the same
+         mtime cache the list route uses, so stubs and rank don't touch disk. */
+      const cached = blogListRows(file, dir, found.site)
+      if (!cached) return sendJson(res, 404, { error: 'no such blog' })
       /* _blogs.json is oldest-first; the post footer's prev/next chain from
          these stubs — the list route is paginated (25/page), so the client
          can't see across page boundaries */
-      const list = state.entries ?? []
+      const list = cached.rows
       const idx = list.findIndex((e) => String(e.id) === parts[1])
       if (idx < 0) return sendJson(res, 404, { error: 'no such post' })
-      const entry = {
-        ...list[idx],
-        content: prefixLocal(list[idx].content, dir),
-        lead: blogLead(list[idx].content),
+      let html = postHtml(dir, parts[1], cached.mtime)
+      if (html === null) {
+        let state = null
+        try {
+          state = JSON.parse(fs.readFileSync(file, 'utf8'))
+        } catch {}
+        const src = state?.entries?.find((e) => String(e.id) === parts[1])
+        if (!src) return sendJson(res, 404, { error: 'no such post' })
+        html = src.content
       }
+      /* thumb is the LIST row's crop and has never been part of the detail
+         payload; the rest of the row is the archived entry's own fields */
+      const { thumb: _thumb, ...entry } = { ...list[idx], content: prefixLocal(html, dir) }
       /* scope=site — the cross-member feed context: prev/next (and rank)
          are computed across the WHOLE site's posts, honoring the same
          ?exclude= member list the feed list route uses, so a post opened
@@ -1805,8 +1840,8 @@ const app = http.createServer(async (req, res) => {
         if (nb)
           return sendJson(res, 200, {
             key,
-            member: state.member,
-            site: state.site ?? found.site,
+            member: cached.member,
+            site: cached.site,
             scope: 'site',
             rank: nb.rank,
             entry,
@@ -1822,8 +1857,8 @@ const app = http.createServer(async (req, res) => {
       const rank = q.get('order') === 'asc' ? idx : list.length - 1 - idx
       return sendJson(res, 200, {
         key,
-        member: state.member,
-        site: state.site ?? found.site,
+        member: cached.member,
+        site: cached.site,
         scope: 'member',
         /* 0-based position in the requested ordering — the viewer derives
            the back-to-list page from it (page size is a client setting, and

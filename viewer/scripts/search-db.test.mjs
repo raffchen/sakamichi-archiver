@@ -133,3 +133,121 @@ describe('messages.site — schema v10', () => {
     ])
   })
 })
+
+/* v12: the detail route reads the archived HTML out of `posts` instead of
+   parsing the member's whole _blogs.json (one indexed row vs 28 ms of parse
+   on a 1,568-post file). The copy is gated by content_md5 — deliberately NOT
+   body_md5, which is the translation/vector staleness key: an image or markup
+   edit must refresh the render copy without invalidating translations. */
+describe('posts.content_html — schema v12', () => {
+  const blog = (content) =>
+    new Map([
+      [
+        'member_a',
+        {
+          site: 'nogizaka46',
+          uuid: '1',
+          name: 'A',
+          src_mtime: 1000,
+          posts: [{ id: 1, title: 't', at: '2026/11/01 10:00:00', body: 'hello', content, thumb: null }],
+        },
+      ],
+    ])
+  const row = (p) => all(p, 'SELECT content_html, content_md5, body_md5, src_mtime FROM posts')[0]
+
+  it('stores the archived HTML with its own digest, separate from body_md5', async () => {
+    const p = newDb()
+    const db = await openSearchDb(p, noop)
+    const stat = await db.syncBlogPosts(blog('<p>hello</p>'))
+    db.close()
+
+    const r = row(p)
+    expect(stat.added).toBe(1)
+    expect(r.content_html).toBe('<p>hello</p>')
+    expect(r.content_md5).toMatch(/^[0-9a-f]{32}$/)
+    expect(r.content_md5).not.toBe(r.body_md5)
+  })
+
+  it('a markup-only edit refreshes the render copy and leaves body_md5 alone', async () => {
+    const p = newDb()
+    const db = await openSearchDb(p, noop)
+    await db.syncBlogPosts(blog('<p>hello</p>'))
+    const first = row(p)
+    /* same stripped body, different HTML: what an image swap looks like */
+    const stat = await db.syncBlogPosts(blog('<p>hello</p><img src="files/1.jpg">'))
+    db.close()
+
+    const second = row(p)
+    expect(stat.updated).toBe(1)
+    expect(second.content_html).toBe('<p>hello</p><img src="files/1.jpg">')
+    expect(second.body_md5).toBe(first.body_md5) // translations + vectors untouched
+    expect(second.content_md5).not.toBe(first.content_md5)
+  })
+
+  it('an unchanged post writes nothing (no WAL churn on a warm boot)', async () => {
+    const p = newDb()
+    const db = await openSearchDb(p, noop)
+    await db.syncBlogPosts(blog('<p>hello</p>'))
+    const stat = await db.syncBlogPosts(blog('<p>hello</p>'))
+    db.close()
+
+    expect(stat).toMatchObject({ added: 0, updated: 0, unchanged: 1 })
+  })
+
+  it('a byte-identical rewrite still advances src_mtime (the detail route\'s freshness stamp)', async () => {
+    const p = newDb()
+    const db = await openSearchDb(p, noop)
+    await db.syncBlogPosts(blog('<p>hello</p>')) // src_mtime 1000
+    const first = row(p)
+    /* grab-blog writes tmp+rename on every sync, even when nothing changed:
+       the file mtime moves, the bytes do not. Without this stamp the detail
+       route would keep treating the DB copy as stale and parse the file. */
+    const rewritten = blog('<p>hello</p>')
+    rewritten.get('member_a').src_mtime = 2000
+    const stat = await db.syncBlogPosts(rewritten)
+    const second = row(p)
+    const again = await db.syncBlogPosts(rewritten) // same stamp: nothing to write
+    db.close()
+
+    expect(first.src_mtime).toBe(1000)
+    expect(stat.unchanged).toBe(1)
+    expect(second.src_mtime).toBe(2000)
+    expect(again.unchanged).toBe(1)
+    expect(row(p).src_mtime).toBe(2000)
+  })
+
+  it('a caller that supplies no content leaves NULL — the route falls back to the file', async () => {
+    const p = newDb()
+    const db = await openSearchDb(p, noop)
+    await db.syncBlogPosts(blog(undefined))
+    const stat = await db.syncBlogPosts(blog(undefined))
+    db.close()
+
+    expect(row(p).content_html).toBe(null)
+    expect(row(p).content_md5).toBe(null)
+    expect(stat).toMatchObject({ updated: 0, unchanged: 1 }) // NULL == NULL, no churn
+  })
+
+  it('v11 DB: the columns are added in place and existing rows stay NULL', async () => {
+    const p = newDb()
+    const db = await openSearchDb(p, noop)
+    await db.syncBlogPosts(blog('<p>hello</p>'))
+    db.close()
+
+    /* rewind to the v11 shape: no content columns, old user_version */
+    const raw = new DatabaseSync(p)
+    raw.exec('ALTER TABLE posts DROP COLUMN content_html')
+    raw.exec('ALTER TABLE posts DROP COLUMN content_md5')
+    raw.exec('PRAGMA user_version = 11')
+    const before = raw.prepare('SELECT rowid, post_id FROM posts').all()
+    raw.close()
+
+    const migrated = await openSearchDb(p, noop)
+    await migrated.syncBlogPosts(blog('<p>hello</p>')) // the next build fills it
+    migrated.close()
+
+    expect(all(p, 'PRAGMA user_version')[0].user_version).toBe(SCHEMA_VERSION)
+    expect(all(p, 'SELECT rowid, post_id FROM posts')).toEqual(before) // in place
+    expect(row(p).content_html).toBe('<p>hello</p>')
+  })
+})

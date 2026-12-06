@@ -631,7 +631,14 @@ for (const { root: blogsRoot, siteHint } of legacyBlogRoots) {
       uuid: String(state.member_uuid),
       name: state.member ?? key.replace(/_/g, ' '),
       src_mtime: srcMtime,
-      posts: entries.map((e) => ({ id: e.id, title: e.title, at: e.at, body: stripHtml(e.content), thumb: e.thumbnail ?? null })),
+      posts: entries.map((e) => ({
+        id: e.id,
+        title: e.title,
+        at: e.at,
+        body: stripHtml(e.content),
+        content: e.content, // v12: the archived HTML itself, for the detail route
+        thumb: e.thumbnail ?? null,
+      })),
     })
   }
 }
@@ -910,6 +917,16 @@ if (!contentChanged) {
 // match on index.json alone is not enough, because a killed sync leaves
 // partial progress (per-member commits) that must heal on the next build.
 const dbSig = dbSignature()
+/* Per-member _blogs.json mtimes (the stamp the detail route compares to decide
+   whether its DB copy is current). The file CONTENT can be identical while
+   the mtime moves — grab-blog and the repair passes rewrite tmp+rename — and
+   such a rewrite changes no content hash, so without this gate the sync would
+   never run and every affected member would stay pinned to the slow file-parse
+   path. Free to compute: build-index already stats every member's file. */
+const blogMtimeSig = crypto
+  .createHash('sha256')
+  .update([...blogRows].map(([key, m]) => `${key}:${m.src_mtime ?? ''}`).sort().join('\n'))
+  .digest('hex')
 // routed EN index: the translations file gets its own sync gate (trans_sig,
 // size+mtime) — without it a new/updated file would wait for unrelated media
 // churn, because the DB block otherwise skips entirely on unchanged content.
@@ -937,6 +954,7 @@ if (
   fs.existsSync(DB_PATH) &&
   readDbMeta(DB_PATH, 'content_hash') === hash &&
   readDbMeta(DB_PATH, 'build_sig') === dbSig &&
+  readDbMeta(DB_PATH, 'blog_mtimes') === blogMtimeSig &&
   (!transSig || readDbMeta(DB_PATH, 'trans_sig') === transSig) &&
   (!msgFileSig || readDbMeta(DB_PATH, 'msg_file_sig') === msgFileSig) &&
   readDbMeta(DB_PATH, 'msg_en_done') === '1'
@@ -1097,6 +1115,7 @@ if (
       // mark only after both syncs completed — a kill must leave the DB
       // unmarked so the next build retries
       db.setMeta('content_hash', hash)
+      db.setMeta('blog_mtimes', blogMtimeSig)
       // only pin the build signature once an embedder actually loaded —
       // otherwise a transient model-download failure would mark the DB "in
       // sync" with no vectors and never retry

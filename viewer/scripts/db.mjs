@@ -13,7 +13,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { EMBED_DIM, EMBED_MODEL, EN_DIM, EN_MODEL_ID } from './embed.mjs'
 
-export const SCHEMA_VERSION = 11
+export const SCHEMA_VERSION = 12
 
 /* identifies the *derived* search-DB shape: a change here (schema step, model,
    dim) means every vector must be rebuilt even when the media is unchanged —
@@ -32,10 +32,12 @@ CREATE TABLE IF NOT EXISTS posts (
   at          TEXT,              -- "YYYY/MM/DD HH:mm:ss" (sorts as-is)
   body        TEXT,              -- HTML-stripped plain text (stage 2)
   body_md5    TEXT NOT NULL,     -- skip re-tokenizing unchanged posts
-  src_mtime   INTEGER,           -- _blogs.json mtime at index time
+  src_mtime   INTEGER,           -- _blogs.json mtime (ms) at index time — the detail route's freshness guard
   reading     TEXT,              -- kuromoji readings, hiragana (stage 3)
   chunks_md5  TEXT,              -- stage 5: set once the body's chunks are embedded
   thumb       TEXT,              -- thumbnail filename (stage 6: /api/blog feed from DB)
+  content_html TEXT,             -- v12: archived post HTML, verbatim (detail route)
+  content_md5 TEXT,              -- v12: gates content_html updates; NOT part of body_md5
   PRIMARY KEY (member_key, post_id)
 );
 /* the feed's hot path: /api/blog pages by at, and siteNeighbors' rank is a
@@ -354,6 +356,18 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
       )
       log('search schema v10 → v11: feed indexes (posts_at, posts_site_at)')
     }
+    if (ver > 0 && ver < 12) {
+      // v12: the post HTML itself (posts.content_html) so the detail route is
+      // one indexed row read instead of parsing the member's whole _blogs.json
+      // (28 ms for a 1,568-post file; 0.03-0.2 ms as a row). Additive and
+      // in place — no rowid moves, nothing re-embeds. Existing rows stay NULL
+      // until the next sync fills them, and the route falls back to the file
+      // for a NULL (files remain authoritative).
+      const cols = db.prepare(`PRAGMA table_info(posts)`).all().map((r) => r.name)
+      if (!cols.includes('content_html')) db.exec('ALTER TABLE posts ADD COLUMN content_html TEXT')
+      if (!cols.includes('content_md5')) db.exec('ALTER TABLE posts ADD COLUMN content_md5 TEXT')
+      log('search schema v11 → v12: posts.content_html + content_md5 added')
+    }
     // Robust model/dim switch: the vec tables bake in float[EMBED_DIM], so a
     // different EMBED_MODEL must recreate them even when SCHEMA_VERSION didn't
     // move (the v6 step only covers the first e5→granite transition). Derived
@@ -430,11 +444,15 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
       path: dbPath,
       /**
        * Mirror blog posts. rowsByMember: Map<member_key, { site, uuid, name,
-       * src_mtime, posts: [{ id, title, at, body }] }>. Unchanged posts
-       * (same body_md5) are skipped; posts missing from the source are
-       * deleted. Async only because embedding is; returns the delta
-       * (+ stat.embedded = chunks vectorized this run). One transaction per
-       * member — a killed sync loses at most the current member's work.
+       * src_mtime, posts: [{ id, title, at, body, content?, thumb }] }>.
+       * Unchanged posts (same body_md5) are skipped; posts missing from the
+       * source are deleted. `content` is the archived HTML kept for the
+       * detail route and gated by its own content_md5 — an image-only edit
+       * moves content_md5 without moving body_md5, so the render copy updates
+       * without invalidating translations (post_trans keys off body_md5).
+       * Async only because embedding is; returns the delta (+ stat.embedded
+       * = chunks vectorized this run). One transaction per member — a killed
+       * sync loses at most the current member's work.
        */
       async syncBlogPosts(rowsByMember) {
         const stat = { added: 0, updated: 0, removed: 0, unchanged: 0, embedded: 0 }
@@ -447,12 +465,19 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
           if (have)
             throw new Error(`empty blog input but ${have} posts in the DB — refusing to wipe (transient mount issue?)`)
         }
-        const sel = db.prepare('SELECT post_id, body_md5, rowid, chunks_md5 FROM posts WHERE member_key = ?')
+        const sel = db.prepare('SELECT post_id, body_md5, rowid, chunks_md5, content_md5 FROM posts WHERE member_key = ?')
         const ins = db.prepare(
-          'INSERT INTO posts (member_key, site, post_id, member_uuid, member_name, title, at, body, body_md5, src_mtime, reading, thumb) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO posts (member_key, site, post_id, member_uuid, member_name, title, at, body, body_md5, src_mtime, reading, thumb, content_html, content_md5) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         )
         const upd = db.prepare(
-          'UPDATE posts SET site = ?, member_uuid = ?, member_name = ?, title = ?, at = ?, body = ?, body_md5 = ?, src_mtime = ?, reading = ?, thumb = ? WHERE member_key = ? AND post_id = ?',
+          'UPDATE posts SET site = ?, member_uuid = ?, member_name = ?, title = ?, at = ?, body = ?, body_md5 = ?, src_mtime = ?, reading = ?, thumb = ?, content_html = ?, content_md5 = ? WHERE member_key = ? AND post_id = ?',
+        )
+        /* the render copy can move alone (an image or markup edit that leaves
+           the stripped text identical), so it gets its own narrow update.
+           src_mtime is NOT in here: it belongs to the member, not the post —
+           see the member-level stamp below. */
+        const updContent = db.prepare(
+          'UPDATE posts SET content_html = ?, content_md5 = ? WHERE member_key = ? AND post_id = ?',
         )
         const del = db.prepare('DELETE FROM posts WHERE member_key = ? AND post_id = ?')
         /* chunk/vector maintenance (stage 5) — no-op without an embedder.
@@ -501,7 +526,9 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
           db.exec('BEGIN')
           try {
             const existing = new Map(
-              sel.all(memberKey).map((r) => [r.post_id, { md5: r.body_md5, rowid: r.rowid, chunks: r.chunks_md5 }]),
+              sel
+                .all(memberKey)
+                .map((r) => [r.post_id, { md5: r.body_md5, rowid: r.rowid, chunks: r.chunks_md5, content: r.content_md5 }]),
             )
             const seen = new Set()
             for (const p of m.posts) {
@@ -512,21 +539,33 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
               // a title edit re-embeds even when the body is untouched
               const wantChunks = postVectors(p.body, p.title, m.name).digest
               const prev = existing.get(String(p.id))
+              /* archived HTML for the detail route: null when the caller didn't
+                 supply one (only build-index does), which keeps older callers
+                 and tests writing rows the route will read from the file */
+              const html = p.content === undefined ? null : String(p.content)
+              const contentMd5 = html === null ? null : md5(html)
               let rowid
               // vector work needed only when the vector set (title + body) changed
               const dirty = !!embed && (!prev || prev.chunks !== wantChunks)
               if (!prev) {
                 const reading = tokenize?.(`${p.title ?? ''} ${p.body ?? ''}`) ?? null
                 rowid = ins.run(
-                  memberKey, m.site, String(p.id), m.uuid, m.name, p.title, p.at, p.body, digest, m.src_mtime, reading, p.thumb ?? null,
+                  memberKey, m.site, String(p.id), m.uuid, m.name, p.title, p.at, p.body, digest, m.src_mtime, reading, p.thumb ?? null, html, contentMd5,
                 ).lastInsertRowid
                 fts.postsIns.run(rowid, p.title, p.body, reading)
                 stat.added++
               } else if (prev.md5 !== digest) {
                 const reading = tokenize?.(`${p.title ?? ''} ${p.body ?? ''}`) ?? null
-                upd.run(m.site, m.uuid, m.name, p.title, p.at, p.body, digest, m.src_mtime, reading, p.thumb ?? null, memberKey, String(p.id))
+                upd.run(m.site, m.uuid, m.name, p.title, p.at, p.body, digest, m.src_mtime, reading, p.thumb ?? null, html, contentMd5, memberKey, String(p.id))
                 fts.postsDel.run(prev.rowid)
                 fts.postsIns.run(prev.rowid, p.title, p.body, reading)
+                rowid = prev.rowid
+                stat.updated++
+              } else if (prev.content !== contentMd5) {
+                /* markup/image-only edit: the stripped body (and therefore every
+                   translation and vector) is untouched, so only the render copy
+                   moves */
+                updContent.run(html, contentMd5, memberKey, String(p.id))
                 rowid = prev.rowid
                 stat.updated++
               } else {
@@ -534,6 +573,17 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
                 stat.unchanged++
               }
               if (dirty) await embedBody(rowid, p.body, p.title, m.name)
+            }
+            /* The detail route's freshness stamp: the mtime the indexer saw for
+               this member's _blogs.json. It must advance even when every post
+               is unchanged — a re-grab or a repair pass can rewrite the file
+               with identical bytes, and a stale stamp would pin that member to
+               the (correct but slow) file-parse path for good. One UPDATE per
+               member, and only when the stamp actually moved. */
+            if (m.src_mtime != null) {
+              const stamped = db.prepare('SELECT src_mtime FROM posts WHERE member_key = ? LIMIT 1').get(memberKey)
+              if (stamped && stamped.src_mtime !== m.src_mtime)
+                db.prepare('UPDATE posts SET src_mtime = ? WHERE member_key = ?').run(m.src_mtime, memberKey)
             }
             for (const [gone, prev] of existing) {
               if (!seen.has(gone)) {
