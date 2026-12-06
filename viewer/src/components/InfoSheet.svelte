@@ -35,7 +35,9 @@
      ends at the newest post. The selector only appears when the index carries
      stats.recent (an old index keeps the all-time panel). */
   const hasRanges = $derived(!!archive.blogs?.stats?.recent)
-  let range = $state<BlogRange>('all')
+  /* the panel opens on the last month — the recent view is the reason to
+     look at the info panel day to day; 'all' stays one tap away */
+  let range = $state<BlogRange>('1m')
   /* the chart shows one site (its table row was clicked) or all sites; the
      selection is panel-local — it doesn't move the app's site switcher */
   let chartSite = $state<string | null>(null)

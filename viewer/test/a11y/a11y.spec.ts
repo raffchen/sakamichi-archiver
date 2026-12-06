@@ -110,6 +110,9 @@ test('blog info timescale selector is accessible and re-scopes the stats', async
   const group = page.getByRole('group', { name: 'timescale' })
   await expect(group).toBeVisible()
   const day = page.getByRole('button', { name: '1M', exact: true })
+  /* the panel opens on the last-month view */
+  await expect(day).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.chartcap')).toContainText('posts per day')
   await day.click()
   await expect(day).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: 'All', exact: true })).toHaveAttribute(
@@ -136,7 +139,7 @@ test('blog info timescale selector is accessible and re-scopes the stats', async
   /* all time counts everyone who ever posted, without a 30-day qualifier */
   await expect(page.locator('.pulse').first()).toContainText('1 member posted')
   await expect(page.locator('.pulse').first()).not.toContainText('in the last 30 days')
-  await scan(page, 'blog info sheet, 1M range, site filter')
+  await scan(page, 'blog info sheet, All range, site filter')
 })
 
 test('login gate has no axe violations', async ({ page }) => {
