@@ -187,6 +187,20 @@ health 404s `/api/version` ("no index yet").
   the same network to tell "the link" from "this box". Also compare LAN
   throughput (`iperf3 -c <peer>` both ways) — if LAN is slow too, it is the
   switch/AP, not the ISP.
+
+  **Topology matters here**: the OMV is a Proxmox guest (NIC OUI bc:24:11)
+  whose host is wired into a **TP-Link Deco satellite** (gateway OUI 78:20:51)
+  whose backhaul is **wireless** — so every request the site serves crosses
+  that shared radio hop, LAN or WAN. Healthy state, measured after the
+  restart: RTT to the gateway 2.5 ms min / 4.4 ms avg with peaks of 10-17 ms
+  and 0 % loss, LAN 458-547 Mbps, upload 95-110 Mbps. The degraded state
+  (5 Mbps up, 97 Mbps LAN, 20x retransmits) points at the satellite's backhaul
+  rather than the ISP or this box. If it recurs, check in the Deco app: that
+  satellite's backhaul type/band/rate, whether Ethernet backhaul is possible
+  (best fix — takes the radio out of the site's path), and any HomeShield/QoS
+  device limit. This is also the strongest argument for edge-caching
+  `/thumbs` and `/media`: it keeps the 9.6 MB-per-cold-visit image traffic off
+  a hop that can degrade.
 - **Syncer**: each `SYNC_INTERVAL` (30 min) runs, per site in `SYNC_SITES`,
   `grab-media.py --site <site> --subscribed` (messages; refreshes the API
   token). Blogs ride on their own schedule (`SYNC_BLOG_INTERVAL`, default
