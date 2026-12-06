@@ -33,8 +33,10 @@
   import Login from './components/Login.svelte'
   import ConfirmSheet from './components/ConfirmSheet.svelte'
   import UndoToast from './components/UndoToast.svelte'
+  import NoticeToast from './components/NoticeToast.svelte'
   import { auth, checkAuth } from './lib/auth.svelte'
   import { confirmState } from './lib/confirm.svelte'
+  import { dismissNotice, showNotice } from './lib/notice.svelte'
   import { announce, announcement } from './lib/announce.svelte'
   import { initReadSync } from './lib/readSync.svelte'
   import { armScreenFocus, screenFocus } from './lib/actions'
@@ -156,6 +158,11 @@
     return 'Member not found'
   })
 
+  /* the screen's identity for announcements and for "did this parse land
+     somewhere new?" — ui.site is part of it, so a site switch counts */
+  const screenKey = () =>
+    [ui.view, ui.slug, ui.site, ui.blogMember, ui.blogPost, ui.searchScope].join('|')
+
   let lastRouteKey = ''
   let routeAnnounced = false
   /* why a dead address moved (set by parseHash's deadAddress): spoken with —
@@ -164,7 +171,7 @@
      first before it is read. */
   let pendingNotice = $state<string | null>(null)
   $effect(() => {
-    const key = [ui.view, ui.slug, ui.site, ui.blogMember, ui.blogPost, ui.searchScope].join('|')
+    const key = screenKey()
     const label = routeLabel
     const notice = pendingNotice
     if (notice) pendingNotice = null
@@ -279,6 +286,8 @@
     mediaWasPushed = false
     blogLegacy = false
     hashStale = false
+    const screenBefore = screenKey()
+    let noticed = false
     const parts = location.hash.replace(/^#\/?/, '').split('/')
     const section = parts[0] || 'talk'
     /* the talk-side shapes (site directory, thread, gallery, media overlay)
@@ -309,7 +318,11 @@
       site: string,
       note?: string,
     ) => {
-      if (note) pendingNotice = note
+      if (note) {
+        pendingNotice = note
+        showNotice(note)
+        noticed = true
+      }
       hashStale = true
       ui.site = site
       ui.slug = null
@@ -541,6 +554,13 @@
       /* not a route we know */
       deadAddress('talk', ui.site)
     }
+
+    /* a dead-address explanation belongs to the screen it was shown on: a
+       parse that lands somewhere else (an edited hash, Back) drops it. The
+       parse must not drop a note it just showed — one hash edit can parse
+       twice (popstate + hashchange), which is also why parseHash itself
+       doesn't clear it unconditionally. */
+    if (!noticed && screenKey() !== screenBefore) dismissNotice()
   }
 
   onMount(() => {
@@ -627,6 +647,11 @@
       history.replaceState(null, '', want)
       return
     }
+    /* a real navigation (push) clears a previous dead-address explanation —
+       not parseHash: one hash edit can parse twice (popstate + hashchange),
+       and the second parse would wipe the notice the first just showed. The
+       fallback's own rewrite is a replace, so it keeps it. */
+    dismissNotice()
     history.pushState(null, '', want)
     if (/^#\/media\//.test(want)) mediaWasPushed = true // opening the viewer — remember so close can pop
   })
@@ -710,6 +735,7 @@
 {/if}
 {#if !confirmOpen && !loginOpen && !info.open && !lightbox.open && !blogFilter.open}
   <UndoToast />
+  <NoticeToast />
 {/if}
 {#if confirmOpen}
   <ConfirmSheet />

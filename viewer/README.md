@@ -113,8 +113,8 @@ Every route names its site, and a member key belongs to exactly one of them:
 that member exists in the site the address names. A key that belongs elsewhere
 is a not-found, not a redirect — the router lands on that section's index for
 the site (Talk, the blog directory, or the unscoped search for a member-scoped
-search link), rewrites the address in place, and explains the move in the live
-region. The retired site-less `#/blog/<member-key>` form is a dead address
+search link), rewrites the address in place, and explains the move in a short
+notice (also announced to screen readers). The retired site-less `#/blog/<member-key>` form is a dead address
 too. Retired path segments (`#/blog/<site>/<sort>`, `/p/<n>`, `/<sort>/<post-id>`)
 are not interpreted: the router keeps the nearest screen and rewrites the
 address to the query form in place, so an old link doesn't leave itself in

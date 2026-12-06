@@ -3019,6 +3019,14 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
   box-shadow: var(--focus-ring-overlay-shadow);
 }
 
+/* a dead address's explanation: the visible twin of the polite live region
+   that already speaks it (aria-hidden in the markup, so no double-speak) and
+   informational only — no controls, nothing to click through */
+.notice-toast {
+  padding: 10px 16px;
+  pointer-events: none;
+}
+
 /* Collapse CSS transitions/keyframes and any smooth scroll for users who ask
    the OS to reduce motion. Svelte transition directives are JS-driven, so the
    components pass motionDuration() to them and the Lightbox/Thread skip their
