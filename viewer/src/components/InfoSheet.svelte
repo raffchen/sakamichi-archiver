@@ -215,6 +215,50 @@
         were written by members who have since graduated
       </p>
 
+      <table>
+        <thead>
+          <tr>
+            <th></th>
+            <th class="r" title={recent ? 'members who posted in this range' : undefined}>{recent ? 'active' : 'members'}</th>
+            <th class="r">posts</th>
+            <th class="r">first → last</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each v.rows as r (r.site)}
+            <!-- clicking anywhere on the row filters the chart to that site;
+                 the site-name button is the keyboard/AT path (the row click is
+                 a pointer convenience only) -->
+            <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+            <tr
+              class:cur={r.site === ui.site}
+              class:sel={r.site === chartSite}
+              onclick={() => toggleChart(r.site)}
+            >
+              <td>
+                <i class="dot" style="background: var(--site-{r.site})"></i>
+                <button
+                  class="row-filter"
+                  aria-pressed={r.site === chartSite}
+                  aria-label={`${r.label}${archive.sites[r.site]?.roman ? ` (${archive.sites[r.site]?.roman})` : ''} — show posts per ${recent?.unit ?? 'year'}`}
+                  title={`show this site's posts per ${recent?.unit ?? 'year'}`}
+                  onclick={(e) => {
+                    e.stopPropagation()
+                    toggleChart(r.site)
+                  }}><span lang="ja">{r.label}</span></button><br />
+                <span style="color:var(--muted);font-size:12px">{r.graduated} graduated</span>
+              </td>
+              <td class="r">{r.members}</td>
+              <td class="r">{r.posts.toLocaleString()}</td>
+              <td class="r">
+                {blogMonth(r.first) ?? '—'}<br />
+                <span style="color:var(--muted);font-size:12px">→ {blogMonth(r.last) ?? '—'}</span>
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+
       {#if chart.length}
         <p class="chartcap">
           posts per {recent?.unit ?? 'year'} — <span lang={chartSite ? 'ja' : undefined}>{chartLabel}</span>{#if recent}
@@ -265,58 +309,14 @@
         </div>
       {/if}
 
-      <table>
-        <thead>
-          <tr>
-            <th></th>
-            <th class="r" title={recent ? 'members who posted in this range' : undefined}>{recent ? 'active' : 'members'}</th>
-            <th class="r">posts</th>
-            <th class="r">first → last</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each v.rows as r (r.site)}
-            <!-- clicking anywhere on the row filters the chart to that site;
-                 the site-name button is the keyboard/AT path (the row click is
-                 a pointer convenience only) -->
-            <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-            <tr
-              class:cur={r.site === ui.site}
-              class:sel={r.site === chartSite}
-              onclick={() => toggleChart(r.site)}
-            >
-              <td>
-                <i class="dot" style="background: var(--site-{r.site})"></i>
-                <button
-                  class="row-filter"
-                  aria-pressed={r.site === chartSite}
-                  aria-label={`${r.label}${archive.sites[r.site]?.roman ? ` (${archive.sites[r.site]?.roman})` : ''} — show posts per ${recent?.unit ?? 'year'}`}
-                  title={`show this site's posts per ${recent?.unit ?? 'year'}`}
-                  onclick={(e) => {
-                    e.stopPropagation()
-                    toggleChart(r.site)
-                  }}><span lang="ja">{r.label}</span></button><br />
-                <span style="color:var(--muted);font-size:12px">{r.graduated} graduated</span>
-              </td>
-              <td class="r">{r.members}</td>
-              <td class="r">{r.posts.toLocaleString()}</td>
-              <td class="r">
-                {blogMonth(r.first) ?? '—'}<br />
-                <span style="color:var(--muted);font-size:12px">→ {blogMonth(r.last) ?? '—'}</span>
-              </td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-
       <p class="pulse">
-        {#if chartSite}<span lang="ja">{chartLabel}</span>{' · '}{/if}{newest
+        {newest
           ? `newest post ${fmtBlogStamp(newest)} · `
           : ''}{postedMembers}
         {postedMembers === 1 ? 'member' : 'members'} posted in the {recent ? recent.title : 'last 30 days'}
       </p>
       <p class="pulse">
-        {#if chartSite}<span lang="ja">{chartLabel}</span>{' · '}{/if}{#if bestDay}busiest day: {bestDay.date} — {bestDay.count} posts<br />{/if}
+        {#if bestDay}busiest day: {bestDay.date} — {bestDay.count} posts<br />{/if}
         {#if bestTop}most {recent ? 'active' : 'prolific'}: <span lang="ja">{bestTop.name}</span> — {bestTop.count.toLocaleString()} posts{bestTop.graduated
           ? ' · graduated'
           : ''}{/if}{#if !bestDay && !bestTop}{recent ? 'no posts in this range' : 'no posts archived for this site'}{/if}
@@ -500,6 +500,10 @@
      and the year-label row below all share one scale. The left gutter holds
      the tick labels; the top margin leaves room for the count pill of the
      tallest bar. */
+  /* the site table sits above the chart: the chart caption follows it */
+  table {
+    margin: 4px 0 10px;
+  }
   .row-filter {
     font: inherit;
     color: inherit;

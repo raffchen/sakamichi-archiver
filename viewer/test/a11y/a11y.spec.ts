@@ -118,20 +118,20 @@ test('blog info timescale selector is accessible and re-scopes the stats', async
   )
   await expect(page.locator('.chartcap')).toContainText('posts per day')
   await expect(page.locator('.card .big')).toContainText('2 posts · 1 members posted')
-  /* the newest-post / members-posted line exists in range views too */
+
+  /* the site table is the selector and sits above the chart, so the pulse
+     stats below don't repeat the group name */
+  const tableBox = await page.locator('.sheet .card table').boundingBox()
+  const chartBox = await page.locator('.sheet .card .chart').boundingBox()
+  expect(tableBox!.y).toBeLessThan(chartBox!.y)
   await expect(page.locator('.pulse').first()).toContainText('newest post')
   await expect(page.locator('.pulse').first()).toContainText('1 member posted in the last 30 days')
 
-  /* the newest-post/active lines and the busiest-day/most-active lines all
-     follow the site row filter */
+  /* the pulse stats follow the site row filter */
   await page.locator('tbody tr').first().click()
-  await expect(page.locator('.pulse').first()).toContainText('乃木坂46')
-  await expect(page.locator('.pulse').nth(1)).toContainText('乃木坂46')
   await expect(page.locator('.pulse').nth(1)).toContainText('most active: テスト 花')
 
-  /* all time: the newest-post / members-posted line scopes to the site too */
   await page.getByRole('button', { name: 'All', exact: true }).click()
-  await expect(page.locator('.pulse').first()).toContainText('乃木坂46')
   await expect(page.locator('.pulse').first()).toContainText('newest post')
   await expect(page.locator('.pulse').first()).toContainText('1 member posted in the last 30 days')
   await scan(page, 'blog info sheet, 1M range, site filter')
