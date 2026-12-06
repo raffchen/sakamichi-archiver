@@ -667,11 +667,11 @@
     color: var(--muted);
     white-space: nowrap;
   }
-  .xslot:first-child .xlab {
-    left: 0;
-    transform: none;
-  }
-  .xslot:last-child .xlab {
+  /* Only the dense ranges need the edge clamp: their labels are date strings
+     wider than the ~12px slots, so a centred edge label would run off the
+     card. Year/month labels are short enough to centre over their bar —
+     clamping them would visibly detach the first/last label from the bar. */
+  .xlabels.dense .xslot:last-child .xlab {
     left: auto;
     right: 0;
     transform: none;
