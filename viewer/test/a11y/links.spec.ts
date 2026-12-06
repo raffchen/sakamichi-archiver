@@ -189,6 +189,12 @@ test('the tab bar links talk and blog, and never disables a tab', async ({ page 
     'href',
     '#/talk/nogizaka46',
   )
+  // links, but they still read as tabs: the label is not underlined
+  await expect(blog).toHaveCSS('text-decoration-line', 'none')
+  await expect(nav.getByRole('link', { name: 'Talk', exact: true })).toHaveCSS(
+    'text-decoration-line',
+    'none',
+  )
   // Info is the only button, and no tab is inert
   await expect(nav.getByRole('button')).toHaveCount(1)
   await expect(nav.getByRole('button')).toHaveText('Info')
