@@ -238,7 +238,7 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
   if (!dbPath) return null
   try {
     fs.mkdirSync(path.dirname(dbPath), { recursive: true })
-    const db = new DatabaseSync(dbPath, { allowExtension: true })
+    const db = new DatabaseSync(dbPath, { allowExtension: true, timeout: 30000 })
     db.exec('PRAGMA journal_mode = WAL')
     if (embed) {
       try {
@@ -1030,7 +1030,7 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
  *  content hash. Returns null when the DB is missing/corrupt/has no entry. */
 export function readDbMeta(dbPath, key) {
   try {
-    const db = new DatabaseSync(dbPath, { readOnly: true })
+    const db = new DatabaseSync(dbPath, { readOnly: true, timeout: 5000 })
     const v = db.prepare('SELECT value FROM meta WHERE key = ?').get(key)?.value ?? null
     db.close()
     return v

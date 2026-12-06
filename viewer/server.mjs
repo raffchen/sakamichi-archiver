@@ -273,6 +273,15 @@ let siteScopeWarned = false
 
 /* long-lived read-only handle for the DB-backed /api/blog feed (O(1) reads;
    any failure falls back to the file scan per request) */
+const BUSY_MS = 5000
+/* SQLite's default busy timeout is 0: a reader that collides with a writer
+   (a build's per-member transaction, or an operator's VACUUM) gets
+   SQLITE_BUSY immediately instead of waiting, which surfaces as an
+   "available: false" search or a file-scan blog response for one request.
+   Waiting is what we want there. The writer gets a longer grace so a manual
+   maintenance window doesn't fail a build mid-sync. */
+const OPEN_READONLY = { readOnly: true, timeout: BUSY_MS }
+
 let feedDb = null
 const getFeedDb = () => {
   if (feedDb !== null) return feedDb
@@ -285,7 +294,7 @@ const getFeedDb = () => {
      hammering a broken DB per request would just thrash. */
   if (!fs.existsSync(DB_PATH)) return null
   try {
-    feedDb = new DatabaseSync(DB_PATH, { readOnly: true })
+    feedDb = new DatabaseSync(DB_PATH, OPEN_READONLY)
   } catch (e) {
     say(`! feed DB unavailable (${e.message}) — /api/blog reads files`)
     feedDb = false
@@ -933,7 +942,7 @@ const app = http.createServer(async (req, res) => {
     let err = null
     try {
       if (!fs.existsSync(DB_PATH)) throw new Error('search DB not built yet')
-      const sdb = new DatabaseSync(DB_PATH, { readOnly: true })
+      const sdb = new DatabaseSync(DB_PATH, OPEN_READONLY)
       try {
         const group = (t) =>
           Object.fromEntries(sdb.prepare(`SELECT src, COUNT(*) c FROM ${t} GROUP BY src`).all().map((r) => [r.src, r.c]))
@@ -1180,7 +1189,7 @@ const app = http.createServer(async (req, res) => {
     let db = null
     try {
       if (fs.existsSync(DB_PATH)) {
-        db = new DatabaseSync(DB_PATH, { readOnly: true, allowExtension: true })
+        db = new DatabaseSync(DB_PATH, { ...OPEN_READONLY, allowExtension: true })
         try {
           const vec = await import('sqlite-vec')
           vec.load(db)
