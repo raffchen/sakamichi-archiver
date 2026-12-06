@@ -133,7 +133,9 @@ test('blog info timescale selector is accessible and re-scopes the stats', async
 
   await page.getByRole('button', { name: 'All', exact: true }).click()
   await expect(page.locator('.pulse').first()).toContainText('newest post')
-  await expect(page.locator('.pulse').first()).toContainText('1 member posted in the last 30 days')
+  /* all time counts everyone who ever posted, without a 30-day qualifier */
+  await expect(page.locator('.pulse').first()).toContainText('1 member posted')
+  await expect(page.locator('.pulse').first()).not.toContainText('in the last 30 days')
   await scan(page, 'blog info sheet, 1M range, site filter')
 })
 

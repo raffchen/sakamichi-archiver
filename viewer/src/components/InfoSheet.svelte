@@ -60,7 +60,7 @@
   const bestTop = $derived(recent ? recent.top : allBest ? allBest.top : (panel?.top ?? null))
   const newest = $derived(recent ? recent.newest : allBest ? allBest.last : (panel?.last ?? null))
   const postedMembers = $derived(
-    recent ? recent.pulseMembers : allBest ? allBest.active30 : (panel?.active30 ?? 0),
+    recent ? recent.pulseMembers : allBest ? allBest.posted : (panel?.posted ?? 0),
   )
   /* pulse lines assembled as strings so separators only render when both
      sides exist (Svelte trims the whitespace between blocks) */
@@ -313,7 +313,7 @@
         {newest
           ? `newest post ${fmtBlogStamp(newest)} · `
           : ''}{postedMembers}
-        {postedMembers === 1 ? 'member' : 'members'} posted in the {recent ? recent.title : 'last 30 days'}
+        {postedMembers === 1 ? 'member' : 'members'} posted{#if recent}{' '}in the {recent.title}{/if}
       </p>
       <p class="pulse">
         {#if bestDay}busiest day: {bestDay.date} — {bestDay.count} posts<br />{/if}

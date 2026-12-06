@@ -8,14 +8,7 @@ import type { Archive, BlogMemberInfo, BlogRecent, BlogStats } from './types'
 /* Blog `at` stamps are site-local JST strings ("YYYY/MM/DD HH:mm:ss") —
    fixed-width, so lexicographic order is chronological and slicing is safe.
    They are NOT UTC like message timestamps: the UI displays them verbatim
-   (Japan time), so comparisons against generated_at (a real ISO instant)
-   must first pin the +09:00 offset. */
-const jstMs = (s: string): number | null => {
-  const m = /^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(s)
-  if (!m) return null
-  return Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}+09:00`)
-}
-
+   (Japan time). */
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 /* calendar-day math on the site-local day labels ('YYYY/MM/DD'): UTC keeps
@@ -63,7 +56,7 @@ export interface BlogPanel {
   first: string | null
   last: string | null
   top: BlogMemberInfo | null // most prolific
-  active30: number // members whose newest post is within 30 days of generated_at
+  posted: number // members who ever posted (count > 0)
   rows: BlogSiteRow[]
   years: [string, number][] // sorted oldest → newest
   busiestDay: { date: string; count: number } | null
@@ -85,6 +78,7 @@ export function blogPanel(archive: Archive): BlogPanel | null {
   let posts = 0
   let graduated = 0
   let graduatedPosts = 0
+  let posted = 0
   let first: string | null = null
   let last: string | null = null
   let top: BlogMemberInfo | null = null
@@ -102,6 +96,7 @@ export function blogPanel(archive: Archive): BlogPanel | null {
       sitePosts += b.count
       if (b.graduated) graduatedPosts += b.count
       if (b.count > 0) {
+        posted++
         if (!siteFirst || (b.first && b.first < siteFirst)) siteFirst = b.first
         if (!siteLast || (b.last && b.last > siteLast)) siteLast = b.last
         if (!top || b.count > top.count) top = b
@@ -123,12 +118,6 @@ export function blogPanel(archive: Archive): BlogPanel | null {
     })
   }
 
-  const nowMs = Date.parse(archive.generated_at) || Date.now()
-  const active30 = all.filter((b) => {
-    const ms = b.last ? jstMs(b.last) : null
-    return ms != null && nowMs - ms < 30 * 86_400_000
-  }).length
-
   const years: [string, number][] = Object.entries(stats?.years ?? {}).sort(
     (a, b) => (a[0] < b[0] ? -1 : 1),
   )
@@ -141,7 +130,7 @@ export function blogPanel(archive: Archive): BlogPanel | null {
     first,
     last,
     top,
-    active30,
+    posted,
     rows,
     years,
     busiestDay: stats?.busiestDay ?? null,
@@ -151,9 +140,9 @@ export function blogPanel(archive: Archive): BlogPanel | null {
 
 /* All-time pulse stats scoped to one site — the Info panel swaps these in
    when a site's table row filters the chart: its busiest day, its most
-   prolific member, its newest post and how many of its members posted within
-   30 days. build-index.mjs keeps the per-site day maxima; the rest falls out
-   of the directory rows (same rules as blogPanel's global values). */
+   prolific member, its newest post and how many of its members ever posted.
+   build-index.mjs keeps the per-site day maxima; the rest falls out of the
+   directory rows (same rules as blogPanel's global values). */
 export function sitePulse(
   archive: Archive,
   site: string,
@@ -161,20 +150,20 @@ export function sitePulse(
   busiestDay: { date: string; count: number } | null
   top: BlogMemberInfo | null
   last: string | null
-  active30: number
+  posted: number
 } {
-  const nowMs = Date.parse(archive.generated_at) || Date.now()
   let top: BlogMemberInfo | null = null
   let last: string | null = null
-  let active30 = 0
+  let posted = 0
   for (const b of archive.blogs?.members ?? []) {
     if (b.site !== site) continue
     if (b.last && (!last || b.last > last)) last = b.last
-    if (b.count > 0 && (!top || b.count > top.count)) top = b
-    const ms = b.last ? jstMs(b.last) : null
-    if (ms != null && nowMs - ms < 30 * 86_400_000) active30++
+    if (b.count > 0) {
+      posted++
+      if (!top || b.count > top.count) top = b
+    }
   }
-  return { busiestDay: archive.blogs?.stats?.siteBusiestDay?.[site] ?? null, top, last, active30 }
+  return { busiestDay: archive.blogs?.stats?.siteBusiestDay?.[site] ?? null, top, last, posted }
 }
 
 export interface ChartSeg {

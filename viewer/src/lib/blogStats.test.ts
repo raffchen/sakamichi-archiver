@@ -132,18 +132,16 @@ describe('blogPanel', () => {
     expect(p.rows[0].label).toBe('乃木坂46')
   })
 
-  it('counts members active within 30 days of the index build (JST offsets pinned)', () => {
+  it('counts the members who ever posted (directory-only cards excluded)', () => {
     const members = [
-      /* 2026/11/23 23:00 UTC — 1h before generated_at: active */
       bm({ key: 'a', site: 'nogizaka46', count: 1, last: '2026/11/24 08:00:00' }),
-      /* 2026/10/31 23:00 UTC — 24 days: still active */
-      bm({ key: 'b', site: 'nogizaka46', count: 1, last: '2026/11/01 08:00:00' }),
-      /* ~54 days before generated_at: outside the window */
-      bm({ key: 'c', site: 'hinatazaka46', count: 1, last: '2026/10/01 08:00:00' }),
+      bm({ key: 'b', site: 'nogizaka46', count: 3, last: '2026/10/01 08:00:00' }),
+      /* graduated but their posts are kept here */
+      bm({ key: 'c', site: 'hinatazaka46', count: 2, graduated: true, last: '2024/04/05 10:00:00' }),
       /* never posted */
       bm({ key: 'd', site: 'hinatazaka46', count: 0 }),
     ]
-    expect(blogPanel(arch(members))!.active30).toBe(2)
+    expect(blogPanel(arch(members))!.posted).toBe(3)
   })
 
   it('degrades gracefully when the index predates blogs.stats', () => {
@@ -309,20 +307,20 @@ describe('sitePulse', () => {
       busiestDay: { date: '2026/12/01', count: 6 },
       top: expect.objectContaining({ uuid: 'u3', name: 'Kato', count: 6 }),
       last: '2026/12/01 12:00:00',
-      active30: 1,
+      posted: 1,
     })
     expect(sitePulse(recentArch(), 'nogizaka46')).toEqual({
       busiestDay: { date: '2026/11/20', count: 4 },
       top: expect.objectContaining({ uuid: 'u1', name: 'Yamada', count: 5 }),
       last: '2026/11/20 10:00:00',
-      /* u2's newest post is ~54 days before generated_at */
-      active30: 1,
+      /* u1 + the graduated u2 both posted */
+      posted: 2,
     })
     expect(sitePulse(recentArch(), 'sakurazaka46')).toEqual({
       busiestDay: null,
       top: null,
       last: null,
-      active30: 0,
+      posted: 0,
     })
   })
 
@@ -332,7 +330,7 @@ describe('sitePulse', () => {
       busiestDay: null,
       top: expect.objectContaining({ uuid: 'u1' }),
       last: '2026/11/20 10:00:00',
-      active30: 1,
+      posted: 1,
     })
   })
 })
