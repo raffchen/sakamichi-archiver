@@ -164,8 +164,29 @@ health 404s `/api/version` ("no index yet").
   API is large and `no-store` (`/api/index` 94 KB, feed 44 KB, member list
   19 KB per visit), and gzip takes those to 22-32 % — measured 186 KB →
   54 KB of wire per visit, which is what decides how many concurrent readers
-  the home uplink (measured 5 Mbps up) can serve. Images are unaffected.
+  the home uplink can serve. Images are unaffected.
   Re-apply it if that compose project is ever rebuilt from scratch.
+- **Uplink health** (2026-12): the house uplink collapsed to **5.3 Mbps up**
+  while download stayed at 340-430 Mbps and the router's own UI answered in
+  11 ms — the OMV's NIC showed zero errors. The discriminator was **LAN
+  throughput**, which had also fallen (97 Mbps between two LAN hosts, 458 Mbps
+  after) even though it never touches the ISP. A router restart restored
+  everything: upload 5.3 → 81-110 Mbps, LAN 97 → 458/547 Mbps, and TCP
+  retransmits during an upload fell from 0.64 % to 0.03 %. So: **measure both
+  directions and both paths** before blaming the ISP or the box — a degraded
+  AP/flow-offload state throttles everything through it. Quick probe (run on
+  the host, ~2 s):
+
+  ```sh
+  head -c 20000000 /dev/urandom > /tmp/u.bin
+  curl -s -o /dev/null -X POST --data-binary @/tmp/u.bin \
+    -w '%{speed_upload} B/s\n' https://speed.cloudflare.com/__up
+  ```
+
+  Under ~20 Mbps is the failure signature; run the same command on a laptop on
+  the same network to tell "the link" from "this box". Also compare LAN
+  throughput (`iperf3 -c <peer>` both ways) — if LAN is slow too, it is the
+  switch/AP, not the ISP.
 - **Syncer**: each `SYNC_INTERVAL` (30 min) runs, per site in `SYNC_SITES`,
   `grab-media.py --site <site> --subscribed` (messages; refreshes the API
   token). Blogs ride on their own schedule (`SYNC_BLOG_INTERVAL`, default
