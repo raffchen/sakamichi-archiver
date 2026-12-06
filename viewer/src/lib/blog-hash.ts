@@ -243,6 +243,12 @@ function filterParams(s: BlogUrlState): string[] {
   return ps
 }
 
+/* the member list's path — one source for the hand-built <a href>s (directory
+   cards, list/post headers) and for blogHash's member forms */
+export function memberHash(key: string): string {
+  return `#/blog/${encodeURIComponent(key)}`
+}
+
 /* serialize the blog tab's screen — the exact inverse of parseBlogHash.
    Omitting the ⚙ params when nothing is hidden is what keeps the bare form,
    and a bare form is read back as this user's saved defaults — which App
@@ -263,17 +269,17 @@ export function blogHash(s: BlogUrlState): string {
     if (s.blogFeedPage > 1) ps.push(`p=${s.blogFeedPage}`)
     return `#/blog/${encodeURIComponent(s.site)}${ps.length ? '?' + ps.join('&') : ''}`
   }
-  const m = encodeURIComponent(s.blogMember)
+  const m = memberHash(s.blogMember)
   if (s.blogPost != null) {
     if (s.blogPostFrom === 'feed') {
       const ps = [`sort=${encodeURIComponent(s.blogSort)}`, ...filterParams(s)]
       if (s.blogFeedPage > 1) ps.push(`p=${s.blogFeedPage}`)
       ps.push(`post=${s.blogPost}`, 'from=feed')
-      return `#/blog/${m}?${ps.join('&')}`
+      return `${m}?${ps.join('&')}`
     }
-    if (s.blogPostFrom) return `#/blog/${m}?post=${s.blogPost}&from=${s.blogPostFrom}`
+    if (s.blogPostFrom) return `${m}?post=${s.blogPost}&from=${s.blogPostFrom}`
     const q = listQuery(s.blogMemberSort, 'latest', s.blogPage)
-    return `#/blog/${m}${q ? q + '&' : '?'}post=${s.blogPost}`
+    return `${m}${q ? q + '&' : '?'}post=${s.blogPost}`
   }
-  return `#/blog/${m}${listQuery(s.blogMemberSort, 'latest', s.blogPage)}`
+  return `${m}${listQuery(s.blogMemberSort, 'latest', s.blogPage)}`
 }

@@ -4,6 +4,7 @@
   import { openBlog, ui } from '../lib/store.svelte'
   import { requireLogin } from '../lib/auth.svelte'
   import { blogHash } from '../lib/blog-hash'
+  import { threadHash } from '../lib/talk-hash'
   import { blogProgress, isBlogRead } from '../lib/blogRead.svelte'
   import { fmtFull } from '../lib/format'
   import { disp } from '../lib/display'
@@ -158,7 +159,7 @@
           blogPostFrom: ui.searchScope === 'blog-member' ? 'blog-member-search' : 'blog-search',
         })
       : h.slug
-        ? `#/thread/${encodeURIComponent(h.slug)}/${h.id}`
+        ? threadHash(h.slug, Number(h.id))
         : undefined
 
   const goBack = () => {
@@ -257,7 +258,7 @@
   {:else if localHits.length}
     <p class="muted-note">{localHits.length}{localHits.length >= 300 ? '+' : ''} results</p>
     {#each localHits as h (`${h.m.slug}-${h.msg.id}`)}
-      <a class="hit" href={`#/thread/${encodeURIComponent(h.m.slug)}/${h.msg.id}`}>
+      <a class="hit" href={threadHash(h.m.slug, h.msg.id)}>
         <img class="ava" src={h.m.avatar ?? h.m.home ?? ''} alt="" loading="lazy" />
         <span>
           <span class="m"><span lang={h.m.roman ? undefined : 'ja'}>{h.m.roman ?? h.m.name}</span> · {fmtFull(h.msg.at)} · {h.msg.type}</span>

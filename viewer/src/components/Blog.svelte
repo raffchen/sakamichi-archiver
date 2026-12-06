@@ -16,7 +16,7 @@
     type BlogSort,
   } from '../lib/store.svelte'
   import { fmtBlogStamp } from '../lib/format'
-  import { blogHash } from '../lib/blog-hash'
+  import { blogHash, memberHash } from '../lib/blog-hash'
   import {
     blogProgress,
     blogReadCount,
@@ -576,7 +576,7 @@
         class="blog-card"
         class:empty={!b.count}
         class:grad={b.graduated}
-        href={b.count ? `#/blog/${encodeURIComponent(b.key)}` : undefined}
+        href={b.count && b.key ? memberHash(b.key) : undefined}
         disabled={b.count ? undefined : true}
         title={b.count ? '' : 'not archived yet'}
       >

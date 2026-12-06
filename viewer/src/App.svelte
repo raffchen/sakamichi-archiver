@@ -16,9 +16,9 @@
     searchBarContext,
     showLightbox,
     ui,
-    type View,
   } from './lib/store.svelte'
   import { blogHash, parseBlogHash } from './lib/blog-hash'
+  import { parseTalkHash, talkHash } from './lib/talk-hash'
   import Gallery from './components/Gallery.svelte'
   import Blog from './components/Blog.svelte'
   import BlogFilterSheet from './components/BlogFilterSheet.svelte'
@@ -194,20 +194,20 @@
   })
 
   /* hash <-> state: Back, reload and deep links all work. The URL names the
-     topmost screen: an open lightbox is its own #/media/<slug>/<id> route
+     topmost screen: an open message lightbox owns the address (#/media/…)
      whether it was opened from a thread or the gallery; without it the
-     thread/gallery addresses carry the scroll focus */
-  function hashFor(v: View, slug: string | null, focus: number | null) {
-    /* only the message lightbox owns the address; blog post images keep the
-       post's own #/blog/<key>?post=<id> URL */
-    if (lightbox.open && lightbox.kind === 'message') {
-      const cur = lightbox.items[lightbox.i]
-      if (cur) return `#/media/${encodeURIComponent(lightbox.memberSlug ?? '')}/${cur.id}`
-    }
-    /* every screen names its site explicitly — no implicit default group */
-    if (v === 'home') return `#/talk/${encodeURIComponent(ui.site)}`
-    const s = slug ? encodeURIComponent(slug) : ''
-    return `#/${v}${s ? '/' + s : ''}${focus ? '/' + focus : ''}`
+     thread/gallery addresses carry the scroll focus. The talk-side shapes
+     live in lib/talk-hash.ts (unit-tested against the parser); blog and
+     search keep their own serializers. */
+  function talkUrl() {
+    const cur = lightbox.open && lightbox.kind === 'message' ? lightbox.items[lightbox.i] : null
+    return talkHash({
+      site: ui.site,
+      view: ui.view === 'thread' || ui.view === 'gallery' ? ui.view : 'home',
+      slug: ui.slug,
+      focus: ui.focusId,
+      media: cur ? { slug: lightbox.memberSlug, id: cur.id } : null,
+    })
   }
 
   /* whether the CURRENT history entry is a #/media route the app itself
@@ -253,49 +253,48 @@
     mediaWasPushed = false
     blogLegacy = false
     const parts = location.hash.replace(/^#\/?/, '').split('/')
-    const route = (parts[0] || 'talk') as
-      | View
-      | 'talk'
-      | 'media'
-      | 'blog-search'
-      | 'blog-member-search'
-      | 'member-search'
+    const section = parts[0] || 'talk'
+    /* the four talk-side shapes (talk/thread/gallery/media) are parsed as a
+       unit; null means this section belongs to the blog/search dispatchers
+       below */
+    const talk = parseTalkHash(location.hash)
+    /* the member slug: the archive lookup below, and the search routes'
+       (#/member-search/<slug>) member */
     const slug = parts[1] ? decodeURIComponent(parts[1]) : null
-    const focus = parts[2] ? Number(parts[2]) : null
     const hit = slug ? archive.members.find((m) => m.slug === slug) : null
     if (hit?.site) ui.site = hit.site
     /* Back/Forward or an edited URL: leaving the media route closes the
        lightbox — its state is part of the address, not independent of it.
        Blog-image lightboxes don't write the URL, so ANY hash change means the
        user navigated — close them too */
-    if (lightbox.open && (lightbox.kind !== 'message' || route !== 'media')) closeLightbox()
-    if (route === 'thread' && hit) {
+    if (lightbox.open && (lightbox.kind !== 'message' || section !== 'media')) closeLightbox()
+    if (talk?.kind === 'thread' && hit) {
       ui.view = 'thread'
-      ui.slug = slug
-      ui.focusId = focus
-    } else if (route === 'media' && hit) {
+      ui.slug = talk.slug
+      ui.focusId = talk.focus
+    } else if (talk?.kind === 'media' && hit) {
       /* pasted/refreshed link: the thread mounts behind the viewer, scrolled
          to the message; a text id (or a stale one) degrades to that scroll */
       ui.view = 'thread'
-      ui.slug = slug
-      ui.focusId = focus
-      const msg = focus != null ? hit.messages.find((m) => m.id === focus) : null
-      if (msg?.file && slug) {
+      ui.slug = talk.slug
+      ui.focusId = talk.focus
+      const msg = talk.focus != null ? hit.messages.find((m) => m.id === talk.focus) : null
+      if (msg?.file && talk.slug) {
         const media = hit.messages.filter((m) => m.file)
-        showLightbox(media, media.findIndex((x) => x.id === focus), slug)
+        showLightbox(media, media.findIndex((x) => x.id === talk.focus), talk.slug)
       } else {
         closeLightbox()
       }
-    } else if (route === 'talk' && archive.sites[slug ?? '']) {
-      ui.site = slug!
+    } else if (talk?.kind === 'home' && archive.sites[talk.site ?? '']) {
+      ui.site = talk.site!
       ui.view = 'home'
       ui.slug = null
       ui.focusId = null
-    } else if (route === 'gallery' && hit) {
+    } else if (talk?.kind === 'gallery' && hit) {
       ui.view = 'gallery'
       ui.slug = slug
       ui.focusId = null   // the lightbox is addressed by #/media now
-    } else if (route === 'blog') {
+    } else if (section === 'blog') {
       ui.view = 'blog'
       /* parity with openBlog(): a hash navigation into the blog tab (these
          routes are real <a href> links now) must drop a stale search scope
@@ -385,10 +384,10 @@
         }
       }
     } else if (
-      route === 'search' ||
-      route === 'blog-search' ||
-      route === 'blog-member-search' ||
-      route === 'member-search'
+      section === 'search' ||
+      section === 'blog-search' ||
+      section === 'blog-member-search' ||
+      section === 'member-search'
     ) {
       ui.view = 'search'
       ui.focusId = null
@@ -397,18 +396,18 @@
          posts (back → their list); #/member-search/<slug> one member's
          messages from the thread header (back → the thread). The key/slug
          also adopts its site theme on reload/deep link. */
-      if (route === 'member-search' && slug) {
+      if (section === 'member-search' && slug) {
         ui.searchScope = 'message-member'
         ui.slug = slug
         ui.blogMember = null
-      } else if (route === 'blog-member-search' && slug) {
+      } else if (section === 'blog-member-search' && slug) {
         ui.searchScope = 'blog-member'
         ui.blogMember = slug
         ui.slug = null
         const bm = archive.blogs?.members.find((b) => b.key === slug)
         if (bm?.site) ui.site = bm.site
       } else {
-        ui.searchScope = route === 'blog-search' ? 'blog' : 'message'
+        ui.searchScope = section === 'blog-search' ? 'blog' : 'message'
         ui.slug = null
         ui.blogMember = null
       }
@@ -452,7 +451,7 @@
 
   $effect(() => {
     if (!routed) return
-    const want = ui.view === 'blog' ? blogHash(ui) : ui.view === 'search' ? searchHash() : hashFor(ui.view, ui.slug, ui.focusId)
+    const want = ui.view === 'blog' ? blogHash(ui) : ui.view === 'search' ? searchHash() : talkUrl()
     /* consume the one-shot replace mark (set by sort/filter toggles) up
        front — whatever branch runs, it must not leak into a later push */
     const replaceNext = consumeBlogHashReplace()

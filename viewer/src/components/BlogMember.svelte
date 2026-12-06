@@ -11,7 +11,7 @@
      are shareable. */
   import type { Archive, BlogEntry } from '../lib/types'
   import { BLOG_PER_PAGE, back, markBlogHashReplace, toggleTheme, ui, type MemberSort } from '../lib/store.svelte'
-  import { blogHash } from '../lib/blog-hash'
+  import { blogHash, memberHash } from '../lib/blog-hash'
   import {
     blogProgress,
     blogReadCount,
@@ -255,7 +255,7 @@
   <!-- the name links the list's first page (jump home from a deep page);
        real anchor, so middle-/ctrl-click opens the list in a new tab too -->
   <h1>
-    <a class="head-name" lang="ja" href={`#/blog/${encodeURIComponent(key)}`}>{memberName}</a>
+    <a class="head-name" lang="ja" href={memberHash(key)}>{memberName}</a>
   </h1>
   <button
     class="ic"

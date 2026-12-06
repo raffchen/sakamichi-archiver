@@ -6,6 +6,7 @@
   import { announce } from '../lib/announce.svelte'
   import { motionDuration } from '../lib/motion.svelte'
   import { icon } from '../lib/icons'
+  import { threadHash } from '../lib/talk-hash'
   import VoiceMsg from './VoiceMsg.svelte'
 
   let {
@@ -38,7 +39,7 @@
   let kebab = $state<HTMLButtonElement>()
   let copied = $state(false)
   const copyLink = async () => {
-    const url = `${location.origin}${location.pathname}#/thread/${encodeURIComponent(member.slug)}/${m.id}`
+    const url = `${location.origin}${location.pathname}${threadHash(member.slug, m.id)}`
     try {
       await navigator.clipboard.writeText(url)
       copied = true
