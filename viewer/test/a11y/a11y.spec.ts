@@ -123,6 +123,12 @@ test('blog info timescale selector is accessible and re-scopes the stats', async
   await page.locator('tbody tr').first().click()
   await expect(page.locator('.pulse')).toContainText('乃木坂46')
   await expect(page.locator('.pulse')).toContainText('most active: テスト 花')
+
+  /* all time: the newest-post / members-posted line scopes to the site too */
+  await page.getByRole('button', { name: 'All', exact: true }).click()
+  await expect(page.locator('.pulse').first()).toContainText('乃木坂46')
+  await expect(page.locator('.pulse').first()).toContainText('newest post')
+  await expect(page.locator('.pulse').first()).toContainText('1 member posted in the last 30 days')
   await scan(page, 'blog info sheet, 1M range, site filter')
 })
 

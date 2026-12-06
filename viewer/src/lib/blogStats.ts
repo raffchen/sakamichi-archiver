@@ -149,18 +149,32 @@ export function blogPanel(archive: Archive): BlogPanel | null {
   }
 }
 
-/* All-time busiest day + most prolific member, scoped to one site — the Info
-   panel's pulse swaps to these when a site's table row filters the chart.
-   build-index.mjs keeps the per-site day maxima; the member totals are
-   already on the directory rows. */
-export function siteBest(
+/* All-time pulse stats scoped to one site — the Info panel swaps these in
+   when a site's table row filters the chart: its busiest day, its most
+   prolific member, its newest post and how many of its members posted within
+   30 days. build-index.mjs keeps the per-site day maxima; the rest falls out
+   of the directory rows (same rules as blogPanel's global values). */
+export function sitePulse(
   archive: Archive,
   site: string,
-): { busiestDay: { date: string; count: number } | null; top: BlogMemberInfo | null } {
+): {
+  busiestDay: { date: string; count: number } | null
+  top: BlogMemberInfo | null
+  last: string | null
+  active30: number
+} {
+  const nowMs = Date.parse(archive.generated_at) || Date.now()
   let top: BlogMemberInfo | null = null
-  for (const b of archive.blogs?.members ?? [])
-    if (b.site === site && b.count > 0 && (!top || b.count > top.count)) top = b
-  return { busiestDay: archive.blogs?.stats?.siteBusiestDay?.[site] ?? null, top }
+  let last: string | null = null
+  let active30 = 0
+  for (const b of archive.blogs?.members ?? []) {
+    if (b.site !== site) continue
+    if (b.last && (!last || b.last > last)) last = b.last
+    if (b.count > 0 && (!top || b.count > top.count)) top = b
+    const ms = b.last ? jstMs(b.last) : null
+    if (ms != null && nowMs - ms < 30 * 86_400_000) active30++
+  }
+  return { busiestDay: archive.blogs?.stats?.siteBusiestDay?.[site] ?? null, top, last, active30 }
 }
 
 export interface ChartSeg {

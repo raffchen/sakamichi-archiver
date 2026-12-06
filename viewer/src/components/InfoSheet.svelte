@@ -11,7 +11,7 @@
     sizeOf,
   } from '../lib/format'
   import { disp } from '../lib/display'
-  import { blogPanel, blogMonth, stackedChart, blogRecent, siteBest, BLOG_RANGES } from '../lib/blogStats'
+  import { blogPanel, blogMonth, stackedChart, blogRecent, sitePulse, BLOG_RANGES } from '../lib/blogStats'
   import type { BlogRange } from '../lib/blogStats'
   import { talkPanel, rosterGroups, memberPulse, TYPE_EMOJI } from '../lib/talkStats'
   import { ui } from '../lib/store.svelte'
@@ -50,14 +50,16 @@
   /* one bar per year (all time) or per day/week/month (ranges), segmented by
      site in all-sites mode; a selected site is that site alone, in its color */
   const chart = $derived(!panel ? [] : recent ? recent.chart : stackedChart(panel.rows, chartSite))
-  /* the pulse's busiest-day / most-active lines follow the chart's site
-     filter: range views already scope them in blogRecent, all-time swaps in
-     the selected site's own maxima */
-  const allBest = $derived(chartSite ? siteBest(archive, chartSite) : null)
+  /* the pulse's busiest-day / most-active / newest-post lines follow the
+     chart's site filter: range views already scope them in blogRecent,
+     all-time swaps in the selected site's own values */
+  const allBest = $derived(chartSite ? sitePulse(archive, chartSite) : null)
   const bestDay = $derived(
     recent ? recent.busiestDay : allBest ? allBest.busiestDay : (panel?.busiestDay ?? null),
   )
   const bestTop = $derived(recent ? recent.top : allBest ? allBest.top : (panel?.top ?? null))
+  const newest = $derived(allBest ? allBest.last : (panel?.last ?? null))
+  const active30 = $derived(allBest ? allBest.active30 : (panel?.active30 ?? 0))
   /* pulse lines assembled as strings so separators only render when both
      sides exist (Svelte trims the whitespace between blocks) */
   const talkMedia = $derived(
@@ -312,8 +314,10 @@
             ? ' · graduated'
             : ''}{/if}{#if !bestDay && !bestTop}no posts in this range{/if}
         {:else}
-          {panel.last ? `newest post ${fmtBlogStamp(panel.last)} · ` : ''}{panel.active30}
-          {panel.active30 === 1 ? 'member' : 'members'} posted in the last 30 days
+          {#if chartSite}<span lang="ja">{chartLabel}</span>{' · '}{/if}{newest
+            ? `newest post ${fmtBlogStamp(newest)} · `
+            : ''}{active30}
+          {active30 === 1 ? 'member' : 'members'} posted in the last 30 days
         {/if}
       </p>
       {#if !recent}

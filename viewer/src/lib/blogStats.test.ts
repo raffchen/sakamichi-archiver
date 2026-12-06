@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blogPanel, blogMonth, blogRecent, rangeChart, siteBest, stackedChart, BLOG_RANGES, type BlogSiteRow } from './blogStats'
+import { blogPanel, blogMonth, blogRecent, rangeChart, sitePulse, stackedChart, BLOG_RANGES, type BlogSiteRow } from './blogStats'
 import type { Archive, BlogMemberInfo, BlogStats } from './types'
 
 /* BlogMemberInfo factory — most fields don't matter for the aggregation */
@@ -291,18 +291,37 @@ describe('blogRecent', () => {
   })
 })
 
-describe('siteBest', () => {
-  it('scopes the all-time busiest day and top member to one site', () => {
-    expect(siteBest(recentArch(), 'hinatazaka46')).toEqual({
+describe('sitePulse', () => {
+  it('scopes the all-time pulse stats to one site', () => {
+    expect(sitePulse(recentArch(), 'hinatazaka46')).toEqual({
       busiestDay: { date: '2026/12/01', count: 6 },
       top: expect.objectContaining({ uuid: 'u3', name: 'Kato', count: 6 }),
+      last: '2026/12/01 12:00:00',
+      active30: 1,
     })
-    expect(siteBest(recentArch(), 'sakurazaka46')).toEqual({ busiestDay: null, top: null })
+    expect(sitePulse(recentArch(), 'nogizaka46')).toEqual({
+      busiestDay: { date: '2026/11/20', count: 4 },
+      top: expect.objectContaining({ uuid: 'u1', name: 'Yamada', count: 5 }),
+      last: '2026/11/20 10:00:00',
+      /* u2's newest post is ~54 days before generated_at */
+      active30: 1,
+    })
+    expect(sitePulse(recentArch(), 'sakurazaka46')).toEqual({
+      busiestDay: null,
+      top: null,
+      last: null,
+      active30: 0,
+    })
   })
 
   it('tolerates an index without per-site busiest days', () => {
-    const a = arch([bm({ site: 'nogizaka46', uuid: 'u1', count: 3 })])
-    expect(siteBest(a, 'nogizaka46')).toEqual({ busiestDay: null, top: expect.objectContaining({ uuid: 'u1' }) })
+    const a = arch([bm({ site: 'nogizaka46', uuid: 'u1', count: 3, last: '2026/11/20 10:00:00' })])
+    expect(sitePulse(a, 'nogizaka46')).toEqual({
+      busiestDay: null,
+      top: expect.objectContaining({ uuid: 'u1' }),
+      last: '2026/11/20 10:00:00',
+      active30: 1,
+    })
   })
 })
 
