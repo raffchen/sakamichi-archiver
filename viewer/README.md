@@ -76,7 +76,6 @@ Hash routes, so Back / reload / pasting a link all work:
 ```
 #/                                 → rewritten to #/talk/nogizaka46
 #/talk/<site-key>                  Talk list for a site (e.g. #/talk/nogizaka46)
-#/site/<site-key>                  legacy alias of #/talk/<site-key>
 #/thread/<member-slug>             chat thread (opens at the newest message)
 #/thread/<member-slug>/<msg-id>    jump to one message (deep link / search hit)
 #/media/<member-slug>/<msg-id>     the open lightbox is itself a route — every

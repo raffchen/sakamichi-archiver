@@ -52,7 +52,7 @@ export type BlogRoute =
       page: number
       hiddenGens: (number | null)[] // null = the gen-less その他 section
       hiddenMembers: string[] // individually hidden member keys
-      /* the URL spelled its filters out (hide=/hide_m=/legacy gen= present) —
+      /* the URL spelled its filters out (hide=/hide_m= present) —
          as opposed to saying nothing at all, which is the user's saved
          default rather than a statement that nothing is hidden */
       filtersNamed: boolean
@@ -98,13 +98,12 @@ function posPage(v: string | null): number | null {
 
 /* the ⚙ filter params: hide=<gens> — one comma list, a hidden generation
    per value ('other' = the gen-less section), hide_m=<keys> for individually
-   hidden members. Absent = shown; junk values are ignored, duplicates
-   collapse. The old one-param-per-gen gen=<n> form still PARSES (links
-   shared before the rename) but is never emitted. Shared by the directory
-   route and the feed-context post URL. */
+   hidden members. Absent = shown; junk values and unknown params are
+   ignored, duplicates collapse. Shared by the directory route and the
+   feed-context post URL. */
 function qGens(qs: URLSearchParams): (number | null)[] {
   const parse = (v: string) => (v === 'other' ? null : /^\d+$/.test(v) ? Number(v) : undefined)
-  const raw = qs.has('hide') ? (qs.get('hide') ?? '').split(',') : qs.getAll('gen')
+  const raw = (qs.get('hide') ?? '').split(',')
   return [...new Set(raw.map(parse).filter((g): g is number | null => g !== undefined))]
 }
 
@@ -121,11 +120,11 @@ function qMembers(qs: URLSearchParams): string[] {
   return [...new Set((qs.get('hide_m') ?? '').split(',').filter((k) => k && !k.includes(':')))]
 }
 
-/* did this URL name its ⚙ filters at all? hide=/hide_m= (or the pre-rename
-   gen= form) count; sort/p/post/from/member params don't — and the
-   member-list route is never a filter context, so it carries none. */
+/* did this URL name its ⚙ filters at all? hide=/hide_m= count; sort/p/post/
+   from/member and retired params don't — and the member-list route is never a
+   filter context, so it carries none. */
 function filtersNamed(qs: URLSearchParams): boolean {
-  return qs.has('hide') || qs.has('hide_m') || qs.has('gen')
+  return qs.has('hide') || qs.has('hide_m')
 }
 
 /* parse a #/blog hash into its route. isSite says whether a slug names a

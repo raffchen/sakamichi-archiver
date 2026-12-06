@@ -199,7 +199,7 @@
      thread/gallery addresses carry the scroll focus */
   function hashFor(v: View, slug: string | null, focus: number | null) {
     /* only the message lightbox owns the address; blog post images keep the
-       post's own #/blog/<key>/<post> URL */
+       post's own #/blog/<key>?post=<id> URL */
     if (lightbox.open && lightbox.kind === 'message') {
       const cur = lightbox.items[lightbox.i]
       if (cur) return `#/media/${encodeURIComponent(lightbox.memberSlug ?? '')}/${cur.id}`
@@ -253,12 +253,9 @@
     mediaWasPushed = false
     blogLegacy = false
     const parts = location.hash.replace(/^#\/?/, '').split('/')
-    /* 'site' is the pre-2026-02 name of the talk-directory route — kept as a
-       legacy alias so old shared links still resolve */
     const route = (parts[0] || 'talk') as
       | View
       | 'talk'
-      | 'site'
       | 'media'
       | 'blog-search'
       | 'blog-member-search'
@@ -289,7 +286,7 @@
       } else {
         closeLightbox()
       }
-    } else if ((route === 'talk' || route === 'site') && archive.sites[slug ?? '']) {
+    } else if (route === 'talk' && archive.sites[slug ?? '']) {
       ui.site = slug!
       ui.view = 'home'
       ui.slug = null
