@@ -101,6 +101,26 @@ test('info sheet has no axe violations', async ({ page }) => {
   await scan(page, 'info sheet')
 })
 
+test('blog info timescale selector is accessible and re-scopes the stats', async ({ page }) => {
+  await open(page, '/#/blog/nogizaka46')
+  await page.locator('.blog-card').first().waitFor()
+  await page.getByRole('button', { name: 'Info', exact: true }).click()
+  await page.locator('.sheet .card').waitFor()
+
+  const group = page.getByRole('group', { name: 'timescale' })
+  await expect(group).toBeVisible()
+  const day = page.getByRole('button', { name: '1M', exact: true })
+  await day.click()
+  await expect(day).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'All', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  )
+  await expect(page.locator('.chartcap')).toContainText('posts per day')
+  await expect(page.locator('.card .big')).toContainText('2 posts · 1 members posted')
+  await scan(page, 'blog info sheet, 1M range')
+})
+
 test('login gate has no axe violations', async ({ page }) => {
   await open(page, '/#/talk/nogizaka46', { authRequired: true })
   await page.locator('#login-pw').waitFor()

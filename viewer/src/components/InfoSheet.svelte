@@ -11,7 +11,8 @@
     sizeOf,
   } from '../lib/format'
   import { disp } from '../lib/display'
-  import { blogPanel, blogMonth, stackedChart } from '../lib/blogStats'
+  import { blogPanel, blogMonth, stackedChart, blogRecent, BLOG_RANGES } from '../lib/blogStats'
+  import type { BlogRange } from '../lib/blogStats'
   import { talkPanel, rosterGroups, memberPulse, TYPE_EMOJI } from '../lib/talkStats'
   import { ui } from '../lib/store.svelte'
   import { motionDuration } from '../lib/motion.svelte'
@@ -30,6 +31,11 @@
      bare member sheet when the archive is empty) */
   const panel = $derived(blog ? blogPanel(archive) : null)
   const talk = $derived(talkView && !blog ? talkPanel(archive) : null)
+  /* timescale: the activity stats + chart re-scope to a trailing window that
+     ends at the newest post. The selector only appears when the index carries
+     stats.recent (an old index keeps the all-time panel). */
+  const hasRanges = $derived(!!archive.blogs?.stats?.recent)
+  let range = $state<BlogRange>('all')
   /* the chart shows one site (its table row was clicked) or all sites; the
      selection is panel-local — it doesn't move the app's site switcher */
   let chartSite = $state<string | null>(null)
@@ -37,9 +43,13 @@
     chartSite ? (archive.sites[chartSite]?.name ?? chartSite) : 'all sites',
   )
   const toggleChart = (site: string) => (chartSite = chartSite === site ? null : site)
-  /* one bar per year, segmented by site in all-sites mode; a selected site is
-     that site alone, in its own color */
-  const chart = $derived(panel ? stackedChart(panel.rows, chartSite) : [])
+  /* the range view of every activity stat; null in the all-time mode */
+  const recent = $derived(
+    panel && hasRanges && range !== 'all' ? blogRecent(archive, range, chartSite) : null,
+  )
+  /* one bar per year (all time) or per day/week/month (ranges), segmented by
+     site in all-sites mode; a selected site is that site alone, in its color */
+  const chart = $derived(!panel ? [] : recent ? recent.chart : stackedChart(panel.rows, chartSite))
   /* pulse lines assembled as strings so separators only render when both
      sides exist (Svelte trims the whitespace between blocks) */
   const talkMedia = $derived(
@@ -132,11 +142,15 @@
     return out
   })
   /* the pill shows the total; the tooltip breaks the bar into its sites */
-  const chartTitle = (y: (typeof chart)[number]) =>
+  const chartTitle = (b: (typeof chart)[number]) =>
     [
-      `${y.year}: ${y.total.toLocaleString()} posts`,
-      ...y.segs.map((s) => `${archive.sites[s.site]?.roman ?? archive.sites[s.site]?.name ?? s.site} ${s.n.toLocaleString()}`),
+      `${b.title}: ${b.total.toLocaleString()} posts`,
+      ...b.segs.map((s) => `${archive.sites[s.site]?.roman ?? archive.sites[s.site]?.name ?? s.site} ${s.n.toLocaleString()}`),
     ].join('\n')
+  /* dense charts (1M days, 6M weeks) thin their x labels from the right so
+     the newest bucket always keeps one */
+  const labelEvery = $derived(recent?.labelEvery ?? 1)
+  const showLabel = (i: number) => (chart.length - 1 - i) % labelEvery === 0
 </script>
 
 <!-- the backdrop closes on click; Esc and ✕ cover the keyboard paths -->
@@ -158,33 +172,49 @@
     use:dialog={{ onClose: onclose }}
   >
     {#if blog && panel}
+      {@const v = recent ?? panel}
       <h2>Blog archive</h2>
       <button class="close" aria-label="close" onclick={onclose}>✕</button>
+      {#if hasRanges}
+        <!-- timescale: every activity stat and the chart re-scope to the
+             trailing window; 'all' keeps the archive-wide view -->
+        <div class="ranges" role="group" aria-label="timescale">
+          {#each BLOG_RANGES as r (r.id)}
+            <button
+              class="range"
+              aria-pressed={range === r.id}
+              title={r.title}
+              onclick={() => (range = r.id)}
+            >{r.label}</button>
+          {/each}
+        </div>
+      {/if}
       <p class="big">
-        {panel.posts.toLocaleString()} posts · {panel.members} members ({panel.members - panel.graduated} current / {panel.graduated} graduated)
+        {v.posts.toLocaleString()} posts · {v.members}{recent ? ' members posted' : ' members'} ({v.members - v.graduated} current / {v.graduated} graduated)
       </p>
       <p>
-        {blogMonth(panel.first) ?? '—'} → {blogMonth(panel.last) ?? '—'}<br />
-        {#if panel.images}
-          {panel.images.files.toLocaleString()} images · {sizeOf(panel.images.bytes)}
+        {blogMonth(v.first) ?? '—'} → {blogMonth(v.last) ?? '—'}<br />
+        {#if v.images}
+          {v.images.files.toLocaleString()} images · {sizeOf(v.images.bytes)}
         {/if}
       </p>
       <p>
-        {panel.graduatedPosts.toLocaleString()} posts ({Math.round((panel.graduatedPosts / Math.max(panel.posts, 1)) * 100)}%)
+        {v.graduatedPosts.toLocaleString()} posts ({Math.round((v.graduatedPosts / Math.max(v.posts, 1)) * 100)}%)
         were written by members who have since graduated — erased upstream, kept only here
       </p>
 
       {#if chart.length}
         <p class="chartcap">
-          posts per year — <span lang={chartSite ? 'ja' : undefined}>{chartLabel}</span>{#if chartSite}
+          posts per {recent?.unit ?? 'year'} — <span lang={chartSite ? 'ja' : undefined}>{chartLabel}</span>{#if recent}
+            <span class="period">{' · '}{recent.period}</span>{/if}{#if chartSite}
             <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
             <button class="clear" onclick={() => (chartSite = null)}>· show all sites</button>{/if}
         </p>
-        <div class="chart" role="group" aria-label="posts per year">
+        <div class="chart" role="group" aria-label={`posts per ${recent?.unit ?? 'year'}`}>
           <!-- the visual bars/axis are decorative; this list is the chart's
                text alternative (the .ycol titles are pointer-only) -->
           <ul class="sr-only">
-            {#each chart as y (y.year)}
+            {#each chart as y (y.key)}
               <li>{chartTitle(y).replaceAll('\n', ' · ')}</li>
             {/each}
           </ul>
@@ -196,8 +226,8 @@
               </div>
             {/each}
           </div>
-          <div class="years" aria-hidden="true">
-            {#each chart as y (y.year)}
+          <div class="years" class:dense={labelEvery > 1} aria-hidden="true">
+            {#each chart as y (y.key)}
               <div
                 class="ycol"
                 style="--h: {Math.max((y.total / chartMax) * 100, 2)}%"
@@ -216,9 +246,9 @@
             {/each}
           </div>
         </div>
-        <div class="xlabels" aria-hidden="true">
-          {#each chart as y (y.year)}
-            <span>{y.year}</span>
+        <div class="xlabels" class:dense={labelEvery > 1} aria-hidden="true">
+          {#each chart as y, i (y.key)}
+            <span class="xslot">{#if showLabel(i)}<span class="xlab">{y.label}</span>{/if}</span>
           {/each}
         </div>
       {/if}
@@ -227,13 +257,13 @@
         <thead>
           <tr>
             <th></th>
-            <th class="r">members</th>
+            <th class="r" title={recent ? 'members who posted in this range' : undefined}>{recent ? 'active' : 'members'}</th>
             <th class="r">posts</th>
             <th class="r">first → last</th>
           </tr>
         </thead>
         <tbody>
-          {#each panel.rows as r (r.site)}
+          {#each v.rows as r (r.site)}
             <!-- clicking anywhere on the row filters the chart to that site;
                  the site-name button is the keyboard/AT path (the row click is
                  a pointer convenience only) -->
@@ -248,8 +278,8 @@
                 <button
                   class="row-filter"
                   aria-pressed={r.site === chartSite}
-                  aria-label={`${archive.sites[r.site]?.roman ?? r.label} — show posts per year`}
-                  title="show this site's posts per year"
+                  aria-label={`${r.label}${archive.sites[r.site]?.roman ? ` (${archive.sites[r.site]?.roman})` : ''} — show posts per ${recent?.unit ?? 'year'}`}
+                  title={`show this site's posts per ${recent?.unit ?? 'year'}`}
                   onclick={(e) => {
                     e.stopPropagation()
                     toggleChart(r.site)
@@ -268,15 +298,24 @@
       </table>
 
       <p class="pulse">
-        {panel.last ? `newest post ${fmtBlogStamp(panel.last)} · ` : ''}{panel.active30}
-        {panel.active30 === 1 ? 'member' : 'members'} posted in the last 30 days
+        {#if recent}
+          {#if recent.busiestDay}busiest day: {recent.busiestDay.date} — {recent.busiestDay.count} posts<br />{/if}
+          {#if recent.top}most active: <span lang="ja">{recent.top.name}</span> — {recent.top.count.toLocaleString()} posts{recent.top.graduated
+            ? ' · graduated'
+            : ''}{/if}
+        {:else}
+          {panel.last ? `newest post ${fmtBlogStamp(panel.last)} · ` : ''}{panel.active30}
+          {panel.active30 === 1 ? 'member' : 'members'} posted in the last 30 days
+        {/if}
       </p>
-      <p class="pulse">
-        {#if panel.busiestDay}busiest day: {panel.busiestDay.date} — {panel.busiestDay.count} posts<br />{/if}
-        {#if panel.top}most prolific: <span lang="ja">{panel.top.name}</span> — {panel.top.count.toLocaleString()} posts{panel.top.graduated
-          ? ' · graduated'
-          : ''}{/if}
-      </p>
+      {#if !recent}
+        <p class="pulse">
+          {#if panel.busiestDay}busiest day: {panel.busiestDay.date} — {panel.busiestDay.count} posts<br />{/if}
+          {#if panel.top}most prolific: <span lang="ja">{panel.top.name}</span> — {panel.top.count.toLocaleString()} posts{panel.top.graduated
+            ? ' · graduated'
+            : ''}{/if}
+        </p>
+      {/if}
 
       <p class="note">
         blog stamps are Japan time (JST), exactly as the official sites publish them<br />
@@ -422,6 +461,36 @@
   .big {
     font-size: 15px;
   }
+  /* timescale selector: the filter sheet's secondary-pill language, so the
+     panel's stat scope reads as a control, not as another stat line */
+  .ranges {
+    display: flex;
+    gap: 6px;
+    margin: 0 0 12px;
+  }
+  .range {
+    min-height: 32px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--raise);
+    color: var(--filter-ink, var(--muted));
+    font-weight: 600;
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  .range[aria-pressed='true'] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent, #fff);
+  }
+  .range:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: var(--focus-ring-offset);
+  }
+  .period {
+    color: var(--muted);
+  }
   /* posts-per-year chart: a fixed-height plot area so the bars, gridlines
      and the year-label row below all share one scale. The left gutter holds
      the tick labels; the top margin leaves room for the count pill of the
@@ -488,6 +557,11 @@
     gap: 6px;
     height: 72px;
   }
+  /* dense ranges (1M days, 6M weeks): thin the gaps so 26–30 bars still fit
+     the phone-width card; labels thin out via labelEvery */
+  .years.dense {
+    gap: 2px;
+  }
   .ycol {
     flex: 1;
     display: flex;
@@ -552,20 +626,49 @@
     .ycount {
       opacity: 1;
     }
+    /* 30 daily counts don't fit as pills — the axis + text alternative carry
+       the values on touch, the report stays readable */
+    .years.dense .ycount {
+      display: none;
+    }
   }
   /* year labels live in their own row under the plot so the gridlines line
-     up with the bar tops exactly */
+     up with the bar tops exactly. Each slot is empty unless it carries a
+     label (dense ranges thin theirs); the label itself is absolutely
+     positioned so sparse text can overflow its 12px slot without wrapping,
+     while the edge slots clamp to the plot so nothing clips at the card */
   .xlabels {
     display: flex;
     gap: 6px;
     margin: 3px 0 12px 38px;
+    height: 14px;
   }
-  .xlabels span {
+  .xslot {
     flex: 1;
-    text-align: center;
-    font-size: 10px;
-    color: var(--muted);
     min-width: 0;
+    position: relative;
+  }
+  .xlab {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    line-height: 1.4;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .xslot:first-child .xlab {
+    left: 0;
+    transform: none;
+  }
+  .xslot:last-child .xlab {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+  .xlabels.dense {
+    gap: 2px;
   }
   tr.cur td {
     font-weight: 600;

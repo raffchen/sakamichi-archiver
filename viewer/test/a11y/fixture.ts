@@ -132,6 +132,24 @@ export const archive: Archive = {
         home: null,
       },
     ],
+    /* the Info panel's timescale selector needs stats.recent; keep it tiny
+       but internally consistent (two posts, both in every window) */
+    stats: {
+      years: { '2026': 2 },
+      siteYears: { nogizaka46: { '2026': 2 }, sakurazaka46: {} },
+      busiestDay: { date: '2026/11/02', count: 1 },
+      images: { files: 0, bytes: 0 },
+      recent: {
+        end: '2026/11/02',
+        siteDays: { nogizaka46: [['2026/11/01', 1], ['2026/11/02', 1]] },
+        members: { 'nogizaka46/blog-test-member': { m1: 2, m6: 2, y1: 2 } },
+        images: {
+          m1: { files: 0, bytes: 0 },
+          m6: { files: 0, bytes: 0 },
+          y1: { files: 0, bytes: 0 },
+        },
+      },
+    },
   },
 }
 

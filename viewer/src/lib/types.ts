@@ -87,11 +87,27 @@ export interface BlogEntry {
   lead?: string | null
 }
 
+/* trailing windows for the Info panel's timescale selector (1m / 6m / 1y),
+   anchored at the newest dated post and bounded to the longest window — see
+   build-index.mjs. Days are site-local calendar labels ('YYYY/MM/DD'). */
+export interface BlogRecent {
+  end: string // newest post day; every window ends here (inclusive)
+  /* posts per day per site key ('' = legacy flat-tree posts), oldest first,
+     trimmed to the 1y window */
+  siteDays: Record<string, [string, number][]>
+  /* posts per member inside each window, keyed `${site}/${uuid}`; a window
+     with no posts is omitted */
+  members: Record<string, Partial<Record<'m1' | 'm6' | 'y1', number>>>
+  /* image files/bytes attached to posts inside each window */
+  images: Record<'m1' | 'm6' | 'y1', { files: number; bytes: number }>
+}
+
 export interface BlogStats {
   years: Record<string, number> // posts per year ('2016': 1149), all sites
   siteYears: Record<string, Record<string, number>> // the same, per site key
   busiestDay: { date: string; count: number } | null // site-local day, e.g. '2025/12/31'
   images: { files: number; bytes: number } // blog/files originals across all members
+  recent?: BlogRecent // timescale windows; absent on older indexes
 }
 
 export interface Archive {

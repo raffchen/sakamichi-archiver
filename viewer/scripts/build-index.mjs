@@ -483,8 +483,31 @@ const stripHtml = (html) =>
    and the image totals come from walking every member's files/ dir. Post
    dates are site-local JST strings — slicing them keeps the panel consistent
    with the stamps the UI displays (Japan time verbatim). */
-const blogStats = { years: {}, siteYears: {}, busiestDay: null, images: { files: 0, bytes: 0 } }
+const blogStats = { years: {}, siteYears: {}, busiestDay: null, images: { files: 0, bytes: 0 }, recent: null }
 const blogBusiest = new Map()
+
+/* trailing windows behind the Info panel's timescale selector (1m / 6m / 1y):
+   the panel needs per-day counts per site (any bar granularity), per-member
+   window totals (active members, graduated split, most active) and image
+   weight per window (attached by post date). Everything is trimmed to the
+   longest window at the end, so this payload stays bounded no matter how
+   large the archive grows — the lengths must match RANGE_DAYS in
+   viewer/src/lib/blogStats.ts. */
+const RECENT_WINDOWS = { m1: 30, m6: 182, y1: 365 }
+const DAY_MS = 86_400_000
+/* day strings are calendar labels (site-local JST), so date math runs in UTC:
+   no DST/localtime shift can move a day across a boundary */
+const dayMs = (s) => {
+  const m = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(s)
+  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null
+}
+const dayStr = (ms) => {
+  const d = new Date(ms)
+  return `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${String(d.getUTCDate()).padStart(2, '0')}`
+}
+const blogDaySite = new Map() // site key -> Map(day -> posts)
+const blogDayMember = new Map() // `${site}/${uuid}` -> Map(day -> posts)
+const blogDayImages = new Map() // day -> { files, bytes } for attributed images
 
 /* blogs: one pass per root found above (site-scoped trees, then the legacy
    flat tree if it still exists); site comes from the layout hint with
@@ -515,6 +538,12 @@ for (const { root: blogsRoot, siteHint } of legacyBlogRoots) {
         square: true,
       })
     }
+    /* post date → the files a post embeds, for the recent image windows:
+       most files are named `<post_id>_…`, the rest only appear by basename
+       (hash-named uploads) in the post's content/thumbnail. */
+    const dayById = new Map()
+    const dayByName = new Map()
+    const siteKey = blogSite ?? ''
     for (const e of entries) {
       const day = (e.at ?? '').slice(0, 10)
       if (/^\d{4}\/\d{2}\/\d{2}$/.test(day)) {
@@ -523,9 +552,25 @@ for (const { root: blogsRoot, siteHint } of legacyBlogRoots) {
         /* per-site histogram too — the Info panel's chart filters to a site
            when its table row is clicked (legacy flat-tree members land under
            '' and are only ever counted globally) */
-        const sy = (blogStats.siteYears[blogSite ?? ''] ??= {})
+        const sy = (blogStats.siteYears[siteKey] ??= {})
         sy[y] = (sy[y] ?? 0) + 1
         blogBusiest.set(day, (blogBusiest.get(day) ?? 0) + 1)
+        /* day-level mirrors for the timescale views */
+        const sd = blogDaySite.get(siteKey) ?? new Map()
+        sd.set(day, (sd.get(day) ?? 0) + 1)
+        blogDaySite.set(siteKey, sd)
+        const mk = `${siteKey}/${state.member_uuid}`
+        const md = blogDayMember.get(mk) ?? new Map()
+        md.set(day, (md.get(day) ?? 0) + 1)
+        blogDayMember.set(mk, md)
+        if (/^\d+$/.test(String(e.id ?? ''))) dayById.set(String(e.id), day)
+        if (e.thumbnail) dayByName.set(e.thumbnail.replace(/^files\//, ''), day)
+        for (const m of (e.content ?? '').matchAll(/files\/([^"'()\s<>]+)/g)) {
+          dayByName.set(m[1], day)
+          try {
+            dayByName.set(decodeURIComponent(m[1]), day)
+          } catch {}
+        }
       }
     }
     /* full-size originals stay at /media; count them + their weight here so
@@ -534,10 +579,26 @@ for (const { root: blogsRoot, siteHint } of legacyBlogRoots) {
     try {
       for (const f of fs.readdirSync(filesDir)) {
         const st = fs.statSync(path.join(filesDir, f))
-        if (st.isFile()) {
-          blogStats.images.files++
-          blogStats.images.bytes += st.size
+        if (!st.isFile()) continue
+        blogStats.images.files++
+        blogStats.images.bytes += st.size
+        /* attribute the file to its post's day (skip unattributable uploads:
+           their range total is slightly under the all-time walk) */
+        const prefix = /^(\d+)_/.exec(f)
+        let day = prefix ? dayById.get(prefix[1]) : undefined
+        if (!day) {
+          day = dayByName.get(f)
+          if (!day) {
+            try {
+              day = dayByName.get(decodeURIComponent(f))
+            } catch {}
+          }
         }
+        if (!day) continue
+        const acc = blogDayImages.get(day) ?? { files: 0, bytes: 0 }
+        acc.files++
+        acc.bytes += st.size
+        blogDayImages.set(day, acc)
       }
     } catch {}
     const lastWithThumb = [...entries].reverse().find((e) => e.thumbnail)
@@ -627,6 +688,53 @@ let busiest = null
 for (const [date, count] of blogBusiest)
   if (!busiest || count > busiest.count) busiest = { date, count }
 blogStats.busiestDay = busiest
+
+/* assemble the timescale windows, anchored at the newest dated post (not the
+   build time — a dormant archive keeps meaningful "last month" numbers).
+   Only days inside the longest window are shipped, sparse. */
+let recentEnd = null
+for (const days of blogDaySite.values())
+  for (const day of days.keys()) if (!recentEnd || day > recentEnd) recentEnd = day
+if (recentEnd) {
+  const windowStarts = Object.fromEntries(
+    Object.entries(RECENT_WINDOWS).map(([k, n]) => [k, dayStr(dayMs(recentEnd) - (n - 1) * DAY_MS)]),
+  )
+  const longest = windowStarts.y1
+  const inWindow = (day, start) => day >= start && day <= recentEnd
+
+  const siteDays = {}
+  for (const [site, days] of blogDaySite) {
+    const list = [...days.entries()]
+      .filter(([day]) => inWindow(day, longest))
+      .sort((a, b) => (a[0] < b[0] ? -1 : 1))
+    if (list.length) siteDays[site] = list
+  }
+
+  const members = {}
+  for (const [key, days] of blogDayMember) {
+    const totals = {}
+    for (const [window, start] of Object.entries(windowStarts)) {
+      let n = 0
+      for (const [day, count] of days) if (inWindow(day, start)) n += count
+      if (n) totals[window] = n
+    }
+    if (Object.keys(totals).length) members[key] = totals
+  }
+
+  const images = {}
+  for (const [window, start] of Object.entries(windowStarts)) {
+    let files = 0
+    let bytes = 0
+    for (const [day, acc] of blogDayImages)
+      if (inWindow(day, start)) {
+        files += acc.files
+        bytes += acc.bytes
+      }
+    images[window] = { files, bytes }
+  }
+
+  blogStats.recent = { end: recentEnd, siteDays, members, images }
+}
 
 /* the portrait mirror scan: every blogs/<key>/single dir grab-blog synced —
    independent of archive state, because the mirror exists mostly for members
