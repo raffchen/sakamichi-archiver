@@ -1,15 +1,13 @@
 # Runbook — working on the project & deploying to the server
 
 Everything an agent (or a future you) needs to work in this repo without
-re-learning the hard way. For architecture and design rationale see
-`README.md` (§ file map) and `docs/deployment.md`; for the search stack's
-design decisions see `docs/search-db.md`.
+re-learning the hard way. For the search stack's design decisions see
+`docs/search-db.md`.
 
 ## 1. Environment map
 
 | Piece | Value |
 |---|---|
-| Local repo | `/mnt/c/Users/raffe/Desktop/projects/sakamichi-archiver` (WSL, Windows drive) |
 | Server | see **`deploy.env`** (gitignored; `deploy.env.example` is the tracked template) — OMV NAS over Tailscale |
 | Server app dir | see `deploy.env` (`APP_DIR`) — also the `omv` git remote (`receive.denyCurrentBranch=updateInstead`, push = deploy's code step) |
 | Public URL | see `deploy.env` (`HEALTH_URL`) — login-gated talk side (`VIEWER_PASSWORD` in the server's `.env`; blog endpoints + `/api/blog` are public, message endpoints answer 401 to curl) |
@@ -101,8 +99,8 @@ for V in viewer-db viewer-model viewer-thumbs secrets; do
   docker run --rm -v sakamichiarchive_$V:/v alpine chown -R 1000:1000 /v
 done
 # media: bind-mounted from the host (MEDIA_HOST_DIR) — it must be
-# readable (and for fresh installs writable) by uid 1000; on OMV the
-# share is owned by raff (= uid 1000), so nothing to do there.
+# readable (and for fresh installs writable) by uid 1000; if the share is
+# already owned by a uid-1000 user (the deploy user), nothing to do there.
 ```
 
 Symptom of skipping this: the boot build dies writing index.json or the
@@ -195,6 +193,11 @@ health 404s `/api/version` ("no index yet").
    either way Chrome quietly falls back to ONE shared profile, and the "fresh"
    run starts from the previous run's `localStorage` plus a cached bundle. Use a
    forward-slash Windows path: `C:/Users/<you>/AppData/Local/Temp/cdp-x-<ts>`.
+   Same rule for the harvest login (`docs/downloading.md` §1): from **Git Bash**
+   `$PWD` is already a Windows-style path, so `--user-data-dir="$PWD/chrome-profile"`
+   just works; from **WSL** convert with `wslpath -w` — a raw `/mnt/c/…` value
+   silently falls back to the default profile and just opens a tab in the
+   already-running Chrome instead of a debuggable one.
    Then confirm the build you're testing: read `location.hash`-adjacent resource
    names from the page (`performance.getEntriesByType('resource')`) and compare
    the `index-*.js` with `curl -s http://127.0.0.1:8080/ | grep -o 'index-[A-Za-z0-9_-]*\.js'`.
@@ -249,7 +252,7 @@ health 404s `/api/version` ("no index yet").
 
 - **Search API**: `curl -s 'http://127.0.0.1:8080/api/search?q=…&type=blog'`
   piped to a `node -e` summarizer (exact/related counts, type mix, dup
-  checks, took_ms). On the server, wrap the same in `ssh … "curl -s http://172.17.0.1:8484/…"`
+  checks, took_ms). On the server, wrap the same in `ssh … "curl -s http://172.17.0.1:$VIEWER_PORT/…"`
   and parse locally (no node on the host).
 - **DB inspection in-container**:
   `docker exec <viewer> node --no-warnings -e "const {DatabaseSync}=require('node:sqlite'); …"`
@@ -277,7 +280,7 @@ health 404s `/api/version` ("no index yet").
 - **Sync health**: `ssh … docker logs sakamichiarchive-syncer-1 --tail 20`
   (per-site rounds every 30 min); one-off backfills log to their
   `sakamichiarchive-syncer-run-*` container — `docker logs -f` it.
-- **Viewer health**: `curl -fsS http://172.17.0.1:8484/api/health` from the
+- **Viewer health**: `curl -fsS http://172.17.0.1:$VIEWER_PORT/api/health` from the
   server; `GET /api/version` for the index build stamp.
 - **Firefox for Android gestures** (touch gestures, pull-to-refresh,
   vibration): desktop Chrome/CDP cannot reproduce GeckoView's async pan/zoom
@@ -304,64 +307,88 @@ geckodriver scenarios) and the Windows interactive session (§8.5, raw
 sendevent + screencap), which is what the blog-gesture fixes of 2026-12
 were verified with.
 
-### 8.1 What's installed
+### 8.1 What the harness consists of
 
-- `~/tools/android/` — Android SDK: `cmdline-tools/`, `sdk/` (platform-tools,
-  emulator, `system-images;android-34;google_apis;x86_64`), and the AVD
-  `fxtest` (Pixel 5 profile) with **Fenix 161.0.1 x86_64** installed.
-- `~/tools/fx-gesture/` — the harnesses:
+- **Android SDK + emulator** — cmdline-tools, platform-tools, emulator, and
+  a `system-images;android-34;google_apis;x86_64` image, with an AVD
+  (`fxtest`, Pixel 5 profile) carrying a **Fenix x86_64** APK. §8.2 builds
+  all of it from scratch; if your machine already has a working API-34 AVD
+  with Firefox installed, skip to §8.3.
+- **Gesture harnesses** — small geckodriver/CDP scripts kept wherever you
+  keep local tooling. They are ad-hoc and **not tracked in the repo**; their
+  load-bearing behaviors are documented here so they can be recreated:
   - `android-test.js brush|ptr http://<ip>:8080` — drives the REAL Fenix app
     through geckodriver (`androidPackage: org.mozilla.firefox`); W3C touch
     actions via Marionette land in GeckoView's actual gesture pipeline.
     `brush` asserts long-press + drag-select + no pointercancel + no
     navigation; `ptr` asserts a top-of-list pull-down does NOT reload the
     page (a PTR reload wipes `window.__ev`, which is the detector).
-  - `gesture-test.js` — desktop Firefox 161 + geckodriver with
+  - `gesture-test.js` — desktop Firefox + geckodriver with
     `dom.w3c_touch_events.enabled=1`: same event flow, no APZ/PTR — good for
     quick event-level checks, never for PTR verdicts.
-  - `chrome-test.mjs` — Windows-Chrome CDP mouse equivalent (brush,
-    autoscroll, clean teardown). Run with `/mnt/c/nvm4w/nodejs/node.exe`.
+  - `chrome-test.mjs` — Chrome CDP mouse equivalent (brush, autoscroll,
+    clean teardown); runs with any Node.
+- **`tools/measure-fling.mjs`** (tracked in the repo) — the fling tuner,
+  see the end of §8.5.
 
-### 8.2 One-time setup notes (done; reference if it needs rebuilding)
+### 8.2 Setup from scratch (new machine)
 
-- KVM: `/dev/kvm` is group `kvm`; the user was added via
-  `sudo usermod -aG kvm $USER` (needs a fresh WSL session to take effect).
-- SDK: download commandlinetools zip, `sdkmanager --sdk_root=~/tools/android/sdk
-  "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64"`,
-  `chmod +x` the emulator/platform-tools binaries (sdkmanager leaves some
-  non-executable).
-- AVD: `avdmanager create avd -n fxtest -k "system-images;android-34;…"
-  --force` with `ANDROID_HOME` exported (NOT `--sdk_root` — newer
-  avdmanager rejects it in both positions). Check
-  `~/.android/avd/fxtest.avd/config.ini`: `image.sysdir.1` must be
-  `system-images/android-34/google_apis/x86_64/` — a stray `sdk/` prefix
-  there makes the emulator die with "Broken AVD system path".
-- Fenix: `adb install` the x86_64 APK from
-  `https://ftp.mozilla.org/pub/fenix/releases/<ver>/android/fenix-<ver>-android-x86_64/`.
-- Fenix first-run onboarding was walked through with
-  `adb shell uiautomator dump` + `input tap` (Continue → Cancel on the
-  default-browser prompt → Not now). Only needed once per AVD wipe.
+```sh
+# 0. KVM access (Linux hosts): the emulator needs /dev/kvm
+sudo usermod -aG kvm $USER        # takes effect in a fresh session
+
+# 1. cmdline-tools — from https://developer.android.com/studio#command-line-tools-only
+export ANDROID_HOME=$HOME/android-sdk   # any location; keep it exported
+export ANDROID_SDK_ROOT=$ANDROID_HOME
+mkdir -p "$ANDROID_HOME/cmdline-tools"
+unzip commandlinetools-*.zip -d "$ANDROID_HOME/cmdline-tools"
+mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+
+# 2. SDK pieces
+yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+  --sdk_root="$ANDROID_HOME" \
+  "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64"
+# note: sdkmanager sometimes leaves the emulator/platform-tools binaries
+# non-executable — chmod +x them if the boot step below fails on permissions
+
+# 3. the AVD (avdmanager wants ANDROID_HOME, NOT --sdk_root — newer versions
+#    reject it in both positions)
+"$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n fxtest \
+  -k "system-images;android-34;google_apis;x86_64" --force
+# check ~/.android/avd/fxtest.avd/config.ini: image.sysdir.1 must be
+# system-images/android-34/google_apis/x86_64/ — a stray sdk/ prefix
+# there makes the emulator die with "Broken AVD system path"
+
+# 4. Fenix — x86_64 APK from
+#    https://ftp.mozilla.org/pub/fenix/releases/<ver>/android/fenix-<ver>-android-x86_64/
+adb install fenix-<ver>-android-x86_64.apk
+```
+
+Fenix first-run onboarding needs walking past once per AVD wipe:
+`adb shell uiautomator dump` + `input tap` (Continue → Cancel on the
+default-browser prompt → Not now).
 
 ### 8.3 Daily loop
 
 ```sh
 # 1. boot (headless) and wait for Android
-export ANDROID_HOME=$HOME/tools/android/sdk ANDROID_SDK_ROOT=$HOME/tools/android/sdk
-export PATH=$HOME/tools/android/sdk/platform-tools:$HOME/tools/android/sdk/emulator:$PATH
+export ANDROID_HOME=$HOME/android-sdk ANDROID_SDK_ROOT=$HOME/android-sdk
+export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
 nohup emulator -avd fxtest -no-window -no-audio -gpu swiftshader_indirect \
   -no-boot-anim -no-snapshot > /tmp/emu.log 2>&1 &
 until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 5; done
 
-# 2. viewer address — the WSL eth0 IP, NOT 10.0.2.2 (docker publishes on
-#    the WSL interfaces; the emulator's host loopback is not WSL loopback)
+# 2. viewer address — the host's LAN-facing IP, NOT 10.0.2.2 (docker
+#    publishes on the host's interfaces; the emulator's host loopback is
+#    not the host's loopback — on WSL that's the eth0 IP)
 IP=$(ip -4 -o addr show eth0 | awk '{print $4}' | cut -d/ -f1)
 
 # 3. make sure the local container is serving (fresh restart needs ~15s
 #    for the index build; a too-early visit lands on the 404 fatal screen)
 curl -fsS http://127.0.0.1:8080/api/version > /dev/null
 
-# 4. run the scenarios
-cd ~/tools/fx-gesture
+# 4. run the scenarios — from wherever the harness scripts live
+cd <harness-dir>
 node android-test.js brush "http://$IP:8080"
 node android-test.js ptr   "http://$IP:8080"
 
@@ -399,18 +426,17 @@ re-running the boot command after a crash is safe (`-no-snapshot`).
 
 ### 8.5 Windows session (Git Bash + docker viewer + raw sendevent)
 
-The blog-gesture fixes (long-press brush, manual pan) were verified on
-this Windows box against the viewer container — no WSL emulator needed.
-The emulator plumbing survived from the repo's first commit (the
-`mitm-test` AVD, API 34 / google_apis x86_64 / Pixel 6, with Firefox
-already installed; the mitmproxy/cert half of that stack was dropped in
-34cfbab — plain HTTP needs none of it).
+The blog-gesture fixes (long-press brush, manual pan) were verified on a
+Windows host against the viewer container — no WSL emulator needed. Any
+existing API-34 emulator with Firefox installed works; plain HTTP needs
+none of the repo's old mitmproxy/cert plumbing (that half of the original
+emulator stack was dropped in 34cfbab).
 
 Boot + address (Git Bash, no adb server from WSL running):
 
 ```sh
 SDK="$LOCALAPPDATA/Android/Sdk"; export PATH="$PATH:$SDK/platform-tools:$SDK/emulator"
-nohup "$SDK/emulator/emulator.exe" -avd mitm-test -gpu swiftshader_indirect \
+nohup "$SDK/emulator/emulator.exe" -avd <your-avd> -gpu swiftshader_indirect \
   -no-snapshot -no-audio -no-boot-anim > logs/emulator.log 2>&1 &
 # wait for boot, then everything targets -s emulator-XXXX explicitly:
 adb -s emulator-5556 shell getprop sys.boot_completed
@@ -460,14 +486,14 @@ after. Event-level truth needs an on-screen debug overlay (a fixed div
 collecting pointer/touch lines in the component) — the Firefox console
 is unreachable without devtools, and screenshots only show outcomes.
 
-Deploy from Git Bash fails at the `omv` push (no ssh key on the Windows
-side) — run `./deploy.sh` from WSL (`wsl -d Ubuntu-24.04 -e sh -c "cd
-/mnt/c/…/sakamichi-archiver && ./deploy.sh"`), which shares the repo
-over `/mnt/c` and holds the key. A headless emulator left running in
-WSL (the old `fxtest` AVD) shows up on Windows as a phantom adb device
-— kill it inside WSL (`kill <pid>`; the console token won't match
-Windows' `~/.emulator_console_auth_token`) or `wsl -t Ubuntu-24.04`,
-which leaves `docker-desktop` (the viewer's home) alone.
+Deploy from Git Bash fails at the `omv` push (the Windows side has no ssh
+key for it) — run `./deploy.sh` from the WSL side that holds the key
+(`wsl -e sh -c "cd <repo> && ./deploy.sh"`). A headless emulator left
+running in WSL shows up on Windows as a phantom adb device — kill it
+inside WSL (`kill <pid>`; the console token won't match Windows'
+`~/.emulator_console_auth_token`) or `wsl --shutdown`, which also stops
+`docker-desktop` (the viewer's home) — a targeted `wsl -t <distro>` avoids
+that.
 
 #### Measuring fling values (tools/measure-fling.mjs + ?flingtrace)
 

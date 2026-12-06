@@ -3,8 +3,7 @@
 Before working in this repo or deploying, read **`docs/runbook.md`** — it
 documents the environment (WSL + OMV server), the deploy flow, verification
 recipes, and the environment-specific gotchas (localhost vs 127.0.0.1, Docker
-volume vs local DB, CDP testing rules). `docs/deployment.md` covers the
-architecture; `README.md` is viewer-first.
+volume vs local DB, CDP testing rules). `README.md` is viewer-first.
 
 House rules:
 - Machine-specific *values* stay out of git: they live in `deploy.env` and
