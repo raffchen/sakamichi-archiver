@@ -563,6 +563,11 @@ img {
 .cell .nm {
   color: var(--accent-ink);
   font-size: 15px;
+  /* every other member-name surface is semibold — the message author
+     (.msg .who), the blog cards, the post-row bylines and the filter sheet's
+     chips — so the talk directory reads as a lighter, different family than
+     the blog directory it sits next to */
+  font-weight: 600;
   line-height: 1.25;
 }
 .cell .sub {
