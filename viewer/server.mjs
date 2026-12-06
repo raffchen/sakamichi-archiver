@@ -33,6 +33,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { Worker } from 'node:worker_threads'
 import { DatabaseSync } from 'node:sqlite'
 import sirv from 'sirv'
 import {
@@ -49,7 +50,7 @@ import {
 } from './scripts/blog-feed.mjs'
 import { slimIndex } from './scripts/slim-index.mjs'
 import { createSearchGate, searchKey } from './scripts/search-gate.mjs'
-import { createSearchCore } from './scripts/search-core.mjs'
+import { createSearchPool } from './scripts/search-pool.mjs'
 
 const VIEWER = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(VIEWER, '..')
@@ -192,7 +193,9 @@ const loginFailed = (ip) => {
    nothing bounded how many could be in flight. `concurrency` stays 1 until
    search leaves the request thread: today a second slot only interleaves two
    blocking computations, it does not add throughput. */
-const SEARCH_CONCURRENCY = Math.max(1, Number(process.env.SEARCH_CONCURRENCY) || 1)
+/* how many search threads (each holds its own copy of the models, ~350 MB) */
+const SEARCH_WORKERS = Math.max(1, Number(process.env.SEARCH_WORKERS) || 1)
+const SEARCH_CONCURRENCY = Math.max(1, Number(process.env.SEARCH_CONCURRENCY) || SEARCH_WORKERS)
 const SEARCH_QUEUE = Math.max(0, Number(process.env.SEARCH_QUEUE ?? 4))
 const SEARCH_CACHE_MS = Math.max(0, Number(process.env.SEARCH_CACHE_MS ?? 600000))
 const SEARCH_CACHE_MAX = Math.max(0, Number(process.env.SEARCH_CACHE_MAX ?? 200))
@@ -212,16 +215,30 @@ const BUSY_MS = 5000
    Waiting is what we want there. The writer gets a longer grace so a manual
    maintenance window doesn't fail a build mid-sync. */
 const OPEN_READONLY = { readOnly: true, timeout: BUSY_MS }
-/* the search itself lives in scripts/search-core.mjs: it is the one route that
-   blocks the loop, and keeping it dependency-injected is what lets it move into
-   a worker thread (docs/perf-audit.md §4 Tier 2). Members come from the same
-   cached index the routes use. */
-const searchCore = createSearchCore({
-  dbPath: DB_PATH,
-  busyMs: BUSY_MS,
+/* Search runs in worker threads (docs/perf-audit.md §4, Tier 2): the
+   computation is 0.25-0.8 s of synchronous work, and on the request thread
+   that blocked every other route (four simultaneous searches held /api/index
+   for 10.2 s before the gate, and one CJK search still cost readers ~0.15 s
+   after it). The gate below stays here and bounds how many may queue; each
+   one is then handed to a worker. SEARCH_WORKERS=1 is enough to keep readers
+   free; raise it to use more cores (each worker holds its own copy of the
+   models, ~350 MB). */
+const searchPool = createSearchPool({
+  size: SEARCH_WORKERS,
+  timeoutMs: Number(process.env.SEARCH_TIMEOUT_MS) || 120_000,
   log: (msg) => say(msg), // say() is defined further down (module eval order)
-  memberMap: () => getIndex()?.bySlug ?? new Map(),
+  spawn: () => new Worker(new URL('./scripts/search-worker.mjs', import.meta.url)),
 })
+/* the worker renders names/avatars from the same index.json the routes use;
+   push it when the built index changes (mtime) rather than per request */
+let pushedMembersMtime = 0
+const syncSearchMembers = () => {
+  const idx = getIndex()
+  if (!idx || idx.mtime === pushedMembersMtime) return
+  pushedMembersMtime = idx.mtime
+  const members = [...idx.bySlug.values()].map((m) => ({ slug: m.slug, name: m.name, roman: m.roman, site: m.site, avatar: m.avatar }))
+  searchPool.setMembers(members)
+}
 
 let feedDb = null
 const getFeedDb = () => {
@@ -1105,7 +1122,7 @@ const app = http.createServer(async (req, res) => {
     let payload
     try {
       const r = await searchGate.run(searchKey({ q: raw, type: scope, member: memberKey, site, limit }), () =>
-        searchCore.run({ raw, limit, scope, memberKey, site, t0 }),
+        (syncSearchMembers(), searchPool.run({ raw, limit, scope, memberKey, site, t0 })),
       )
       payload = r.source === 'computed' ? r.value : { ...r.value, took_ms: Date.now() - t0, cached: true }
     } catch (e) {
@@ -1469,7 +1486,11 @@ buildIndex().then(() => {
      the only search slot: kuromoji ~0.5 s, granite ~1-2 s, bge-small, and the
      reranker's model + ORT session. Every promise here swallows its own
      failure — a missing model degrades search, it never blocks serving. */
-  searchCore.warm().catch(() => {})
+  /* spawn + warm the search workers now: the models are ~2 s of load and the
+     first visitor would otherwise pay it inside the only search slot */
+  syncSearchMembers()
+  searchPool.start()
+  searchPool.warm()
   const watching = watchMedia()
   if (!watching) {
     // no fs-watch available (network volume etc.) — rebuild periodically as a

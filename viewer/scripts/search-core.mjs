@@ -110,7 +110,11 @@ export function createSearchCore({ dbPath, busyMs = 5000, log = () => {}, member
     } catch {
       return null
     }
-    const sig = `${st.dev}:${st.ino}:${st.size}:${st.mtimeMs}`
+    /* identity only: content changes arrive through the WAL and a live handle
+       sees them, while a replaced/deleted file (a restore, a VACUUM INTO +
+       rename) changes the inode and must be reopened. Keying on mtime or size
+       would reopen on every commit of a running build for no benefit. */
+    const sig = `${st.dev}:${st.ino}`
     if (handle && handleSig === sig) return handle
     const prev = handle
     handle = null
