@@ -158,11 +158,30 @@
 
   let lastRouteKey = ''
   let routeAnnounced = false
+  /* why a dead address moved (set by parseHash's deadAddress): spoken with —
+     not separately from — the route announcement, because both share the one
+     polite region and a second write in the same flush would overwrite the
+     first before it is read. */
+  let pendingNotice = $state<string | null>(null)
   $effect(() => {
     const key = [ui.view, ui.slug, ui.site, ui.blogMember, ui.blogPost, ui.searchScope].join('|')
     const label = routeLabel
-    if (!routed || key === lastRouteKey) return
+    const notice = pendingNotice
+    if (notice) pendingNotice = null
+    if (!routed) return
+    if (key === lastRouteKey) {
+      /* the dead address landed on the screen already showing — still explain */
+      if (notice) announce(notice)
+      return
+    }
     lastRouteKey = key
+    if (notice) {
+      /* the note is self-contained ("… Showing Talk.") and is the useful part
+         of this transition, so it replaces the route label */
+      announce(notice)
+      routeAnnounced = true
+      return
+    }
     if (!routeAnnounced) {
       routeAnnounced = true // page load / deep link — not a user navigation
       return
@@ -275,57 +294,87 @@
        user navigated — close them too */
     if (lightbox.open && (lightbox.kind !== 'message' || section !== 'media')) closeLightbox()
 
-    /* any address that doesn't resolve becomes home, rewritten in place by the
-       effect (no dead entry left in history) */
-    const deadAddress = () => {
+    const siteName = (key: string) =>
+      archive.sites[key]?.roman ?? archive.sites[key]?.name ?? key
+
+    /* A dead address lands on the index of the SECTION it named — never on a
+       guessed member. The pair (site, member) is the identity: a key that
+       doesn't exist in that site is simply absent, so #/talk/nogizaka46/<a
+       sakurazaka member> is "no such member", not a redirect into Sakurazaka46.
+       `note` explains the move; the route-announcement effect speaks it. The
+       state change makes the hash effect rewrite the address in place, so no
+       dead entry is left in history. */
+    const deadAddress = (
+      where: 'talk' | 'blog' | 'message-search' | 'blog-search',
+      site: string,
+      note?: string,
+    ) => {
+      if (note) pendingNotice = note
       hashStale = true
-      ui.view = 'home'
+      ui.site = site
       ui.slug = null
       ui.focusId = null
       ui.blogMember = null
       ui.blogPost = null
+      if (where === 'talk') {
+        ui.view = 'home'
+      } else if (where === 'blog') {
+        ui.view = 'blog'
+        ui.searchScope = 'message'
+        ui.blogPage = 1
+      } else {
+        ui.view = 'search'
+        ui.searchScope = where === 'blog-search' ? 'blog' : 'message'
+      }
     }
 
-    if (talk && archive.sites[talk.site ?? '']) {
-      if (talk.stale) hashStale = true
-      ui.site = talk.site!
-      const member = 'member' in talk ? talk.member : null
-      const hit = member ? archive.members.find((m) => m.slug === member) : null
-      /* the member names its site: a disagreeing address is adopted from the
-         archive and rewritten in place — the member wins, the URL's site is a
-         hint (and the theme must follow the data, not a stale link) */
-      if (hit?.site && hit.site !== talk.site) {
-        hashStale = true
-        ui.site = hit.site
-      }
-      if (talk.kind === 'home') {
-        ui.view = 'home'
-        ui.slug = null
-        ui.focusId = null
-      } else if (hit && member) {
-        if (talk.kind === 'gallery') {
-          ui.view = 'gallery'
-          ui.slug = member
-          ui.focusId = null // the lightbox is its own route
-        } else {
-          ui.view = 'thread'
-          ui.slug = member
-          ui.focusId = talk.focus
-          if (talk.kind === 'media') {
-            /* pasted/refreshed link: the thread mounts behind the viewer,
-               scrolled to the message; a stale id degrades to that scroll */
-            const msg =
-              talk.focus != null ? hit.messages.find((m) => m.id === talk.focus) : null
-            if (msg?.file) {
-              const media = hit.messages.filter((m) => m.file)
-              showLightbox(media, media.findIndex((x) => x.id === talk.focus), member)
-            } else {
-              closeLightbox()
+    if (talk) {
+      if (!talk.site) {
+        /* bare #/ or #/talk: the current site's directory, quietly */
+        deadAddress('talk', ui.site)
+      } else if (!archive.sites[talk.site]) {
+        deadAddress('talk', ui.site, 'Unknown site. Showing Talk.')
+      } else {
+        const site = talk.site
+        if (talk.stale) hashStale = true
+        const member = 'member' in talk ? talk.member : null
+        /* the member must belong to the site the address names */
+        const hit = member
+          ? archive.members.find(
+              (m) => m.slug === member && (m.site ?? 'nogizaka46') === site,
+            )
+          : null
+        if (talk.kind === 'home') {
+          ui.site = site
+          ui.view = 'home'
+          ui.slug = null
+          ui.focusId = null
+        } else if (hit && member) {
+          ui.site = site
+          if (talk.kind === 'gallery') {
+            ui.view = 'gallery'
+            ui.slug = member
+            ui.focusId = null // the lightbox is its own route
+          } else {
+            ui.view = 'thread'
+            ui.slug = member
+            ui.focusId = talk.focus
+            if (talk.kind === 'media') {
+              /* pasted/refreshed link: the thread mounts behind the viewer,
+                 scrolled to the message; a stale id degrades to that scroll */
+              const msg =
+                talk.focus != null ? hit.messages.find((m) => m.id === talk.focus) : null
+              if (msg?.file) {
+                const media = hit.messages.filter((m) => m.file)
+                showLightbox(media, media.findIndex((x) => x.id === talk.focus), member)
+              } else {
+                closeLightbox()
+              }
             }
           }
+        } else {
+          deadAddress('talk', site, `No such member in ${siteName(site)}. Showing Talk.`)
         }
-      } else {
-        deadAddress()
       }
     } else if (section === 'blog') {
       ui.view = 'blog'
@@ -350,25 +399,27 @@
       if (!route_.site) {
         hashStale = true // bare #/blog: keep the current site, fix the address
       } else if (!archive.sites[route_.site]) {
-        deadAddress()
+        deadAddress('blog', ui.site, 'Unknown site. Showing the blog directory.')
         return
       } else {
         ui.site = route_.site
       }
-      /* the member key is archive state; a key that resolves to nothing is a
-         dead address, and a member whose site disagrees with the URL corrects
-         the URL (the member wins, exactly like the talk routes) */
+      /* the blog member must belong to the site the address names; a key
+         that exists under another site is a different member's name, not
+         this site's, so it is a not-found rather than a redirect */
       const bm =
         route_.kind === 'directory'
           ? null
-          : (archive.blogs?.members.find((b) => b.key === route_.member) ?? null)
+          : (archive.blogs?.members.find(
+              (b) => b.key === route_.member && b.site === ui.site,
+            ) ?? null)
       if (route_.kind !== 'directory' && !bm) {
-        deadAddress()
+        deadAddress(
+          'blog',
+          ui.site,
+          `No such member in ${siteName(ui.site)}. Showing the blog directory.`,
+        )
         return
-      }
-      if (bm?.site && bm.site !== ui.site) {
-        ui.site = bm.site
-        hashStale = true
       }
       if (route_.kind === 'directory') {
         ui.blogMember = null
@@ -430,31 +481,65 @@
           if (ui.blogPostFrom !== null) ui.blogPostFrom = null
         }
       }
-    } else if (search && archive.sites[search.site ?? '']) {
-      ui.view = 'search'
-      ui.focusId = null
-      ui.blogPost = null
-      ui.site = search.site!
-      /* #/blog-search/<site> searches all of that site's posts;
-         #/blog-member-search/<site>/<key> one member's (back → their list);
-         #/member-search/<site>/<slug> one member's messages from the thread
-         header (back → the thread). The member is archive state, so App
-         resolves it; the site comes from the address. */
-      if (search.kind === 'message-member') {
-        ui.searchScope = 'message-member'
-        ui.slug = search.member
-        ui.blogMember = null
-      } else if (search.kind === 'blog-member') {
-        ui.searchScope = 'blog-member'
-        ui.blogMember = search.member
-        ui.slug = null
+    } else if (search) {
+      const where: 'message-search' | 'blog-search' =
+        search.kind === 'blog' || search.kind === 'blog-member' ? 'blog-search' : 'message-search'
+      const label = where === 'blog-search' ? 'blog' : 'message'
+      /* a site-less address is the retired form — canonicalize quietly to the
+         current site; an unknown one is a dead address */
+      const searchSite = search.site ?? ui.site
+      if (!search.site) hashStale = true
+      if (search.site && !archive.sites[search.site]) {
+        deadAddress(where, ui.site, `Unknown site. Showing the ${label} search.`)
       } else {
-        ui.searchScope = search.kind === 'blog' ? 'blog' : 'message'
-        ui.slug = null
-        ui.blogMember = null
+        const scoped = search.kind === 'message-member' || search.kind === 'blog-member'
+        /* a member must belong to the site the address names — the same rule
+           as the talk and blog routes */
+        const exists =
+          !scoped ||
+          (search.kind === 'message-member'
+            ? archive.members.some(
+                (m) => m.slug === search.member && (m.site ?? 'nogizaka46') === searchSite,
+              )
+            : (archive.blogs?.members ?? []).some(
+                (b) => b.key === search.member && b.site === searchSite,
+              ))
+        if (scoped && !search.member) {
+          /* a member scope with no member is the unscoped screen */
+          deadAddress(where, searchSite)
+        } else if (!exists) {
+          deadAddress(
+            where,
+            searchSite,
+            `No such member in ${siteName(searchSite)}. Showing the ${label} search.`,
+          )
+        } else {
+          /* #/blog-search/<site> searches all of that site's posts;
+             #/blog-member-search/<site>/<key> one member's (back → their
+             list); #/member-search/<site>/<slug> one member's messages from
+             the thread header (back → the thread). */
+          ui.site = searchSite
+          ui.view = 'search'
+          ui.focusId = null
+          ui.blogPost = null
+          if (search.kind === 'message-member') {
+            ui.searchScope = 'message-member'
+            ui.slug = search.member
+            ui.blogMember = null
+          } else if (search.kind === 'blog-member') {
+            ui.searchScope = 'blog-member'
+            ui.blogMember = search.member
+            ui.slug = null
+          } else {
+            ui.searchScope = search.kind === 'blog' ? 'blog' : 'message'
+            ui.slug = null
+            ui.blogMember = null
+          }
+        }
       }
     } else {
-      deadAddress()
+      /* not a route we know */
+      deadAddress('talk', ui.site)
     }
   }
 

@@ -108,13 +108,17 @@ Hash routes, so Back / reload / pasting a link all work:
                                    the in-app back button returns to it
 ```
 
-Every blog deep link names its site, so the theme follows the address. A member
-key that resolves to a different site corrects the URL in place (the member
-wins); a key that resolves to nothing — including the retired site-less
-`#/blog/<member-key>` form — is a dead address and lands on home. Retired path
-segments (`#/blog/<site>/<sort>`, `/p/<n>`, `/<sort>/<post-id>`) are not
-interpreted: the router keeps the nearest screen and rewrites the address to
-the query form in place, so an old link doesn't leave itself in history.
+Every route names its site, and a member key belongs to exactly one of them:
+`#/talk/<site>/<member>` and `#/blog/<site>/<member-key>` resolve only when
+that member exists in the site the address names. A key that belongs elsewhere
+is a not-found, not a redirect — the router lands on that section's index for
+the site (Talk, the blog directory, or the unscoped search for a member-scoped
+search link), rewrites the address in place, and explains the move in the live
+region. The retired site-less `#/blog/<member-key>` form is a dead address
+too. Retired path segments (`#/blog/<site>/<sort>`, `/p/<n>`, `/<sort>/<post-id>`)
+are not interpreted: the router keeps the nearest screen and rewrites the
+address to the query form in place, so an old link doesn't leave itself in
+history.
 Inside a blog post, tapping any image opens the same shared lightbox as
 message media (`←` `→` step, `Esc`/backdrop close, `1 / N` counter, download).
 
