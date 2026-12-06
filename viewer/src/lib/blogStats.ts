@@ -149,6 +149,20 @@ export function blogPanel(archive: Archive): BlogPanel | null {
   }
 }
 
+/* All-time busiest day + most prolific member, scoped to one site — the Info
+   panel's pulse swaps to these when a site's table row filters the chart.
+   build-index.mjs keeps the per-site day maxima; the member totals are
+   already on the directory rows. */
+export function siteBest(
+  archive: Archive,
+  site: string,
+): { busiestDay: { date: string; count: number } | null; top: BlogMemberInfo | null } {
+  let top: BlogMemberInfo | null = null
+  for (const b of archive.blogs?.members ?? [])
+    if (b.site === site && b.count > 0 && (!top || b.count > top.count)) top = b
+  return { busiestDay: archive.blogs?.stats?.siteBusiestDay?.[site] ?? null, top }
+}
+
 export interface ChartSeg {
   site: string
   n: number
@@ -386,7 +400,9 @@ export function blogRecent(
       active.graduated++
     }
     activeSites.set(siteKey, active)
-    if (!top || n > top.count) top = { name: info?.name ?? key, count: n, graduated: !!info?.graduated }
+    /* the "most active" pulse follows the chart's site filter */
+    if ((!site || siteKey === site) && (!top || n > top.count))
+      top = { name: info?.name ?? key, count: n, graduated: !!info?.graduated }
   }
 
   let posts = 0
@@ -399,8 +415,10 @@ export function blogRecent(
       posts += n
       if (!first || day < first) first = day
       if (!last || day > last) last = day
-      byDay.set(day, (byDay.get(day) ?? 0) + n)
     }
+  /* busiest day is scoped to the selected site, like the chart */
+  for (const list of site ? [recent.siteDays[site] ?? []] : Object.values(recent.siteDays))
+    for (const [day, n] of list) if (inWindow(day)) byDay.set(day, (byDay.get(day) ?? 0) + n)
   let busiestDay: BlogRangeView['busiestDay'] = null
   for (const [day, n] of byDay)
     if (!busiestDay || n > busiestDay.count) busiestDay = { date: day, count: n }

@@ -106,6 +106,7 @@ export interface BlogStats {
   years: Record<string, number> // posts per year ('2016': 1149), all sites
   siteYears: Record<string, Record<string, number>> // the same, per site key
   busiestDay: { date: string; count: number } | null // site-local day, e.g. '2025/12/31'
+  siteBusiestDay?: Record<string, { date: string; count: number } | null> // the same, per site key
   images: { files: number; bytes: number } // blog/files originals across all members
   recent?: BlogRecent // timescale windows; absent on older indexes
 }

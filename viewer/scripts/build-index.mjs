@@ -485,6 +485,7 @@ const stripHtml = (html) =>
    with the stamps the UI displays (Japan time verbatim). */
 const blogStats = { years: {}, siteYears: {}, busiestDay: null, images: { files: 0, bytes: 0 }, recent: null }
 const blogBusiest = new Map()
+const blogBusiestSite = new Map() // site key -> Map(day -> posts)
 
 /* trailing windows behind the Info panel's timescale selector (1m / 6m / 1y):
    the panel needs per-day counts per site (any bar granularity), per-member
@@ -555,6 +556,9 @@ for (const { root: blogsRoot, siteHint } of legacyBlogRoots) {
         const sy = (blogStats.siteYears[siteKey] ??= {})
         sy[y] = (sy[y] ?? 0) + 1
         blogBusiest.set(day, (blogBusiest.get(day) ?? 0) + 1)
+        const bd = blogBusiestSite.get(siteKey) ?? new Map()
+        bd.set(day, (bd.get(day) ?? 0) + 1)
+        blogBusiestSite.set(siteKey, bd)
         /* day-level mirrors for the timescale views */
         const sd = blogDaySite.get(siteKey) ?? new Map()
         sd.set(day, (sd.get(day) ?? 0) + 1)
@@ -684,10 +688,18 @@ for (const site of Object.keys(sites)) {
     })
   }
 }
-let busiest = null
-for (const [date, count] of blogBusiest)
-  if (!busiest || count > busiest.count) busiest = { date, count }
-blogStats.busiestDay = busiest
+/* the Info panel's pulse scopes these to the site whose table row is
+   selected — same single day map, one maximum per site */
+const busiestOf = (days) => {
+  let best = null
+  for (const [date, count] of days)
+    if (!best || count > best.count) best = { date, count }
+  return best
+}
+blogStats.busiestDay = busiestOf(blogBusiest)
+blogStats.siteBusiestDay = Object.fromEntries(
+  [...blogBusiestSite].map(([site, days]) => [site, busiestOf(days)]),
+)
 
 /* assemble the timescale windows, anchored at the newest dated post (not the
    build time — a dormant archive keeps meaningful "last month" numbers).

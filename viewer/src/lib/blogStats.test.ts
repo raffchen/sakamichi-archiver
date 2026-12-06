@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blogPanel, blogMonth, blogRecent, rangeChart, stackedChart, BLOG_RANGES, type BlogSiteRow } from './blogStats'
+import { blogPanel, blogMonth, blogRecent, rangeChart, siteBest, stackedChart, BLOG_RANGES, type BlogSiteRow } from './blogStats'
 import type { Archive, BlogMemberInfo, BlogStats } from './types'
 
 /* BlogMemberInfo factory — most fields don't matter for the aggregation */
@@ -169,6 +169,10 @@ const recentArch = (): Archive => {
     years: { '2025': 1, '2026': 15 },
     siteYears: { nogizaka46: { '2025': 1, '2026': 6 }, hinatazaka46: { '2026': 6 } },
     busiestDay: { date: '2026/12/01', count: 6 },
+    siteBusiestDay: {
+      nogizaka46: { date: '2026/11/20', count: 4 },
+      hinatazaka46: { date: '2026/12/01', count: 6 },
+    },
     images: { files: 99, bytes: 999 },
     recent: {
       end: '2026/12/05',
@@ -246,10 +250,23 @@ describe('blogRecent', () => {
     expect(r.chart[0].total).toBe(1)
   })
 
-  it('filters the chart to one site, in row order', () => {
+  it('filters the chart and the pulse stats to one site', () => {
     const r = blogRecent(recentArch(), '1m', 'hinatazaka46')!
     expect(r.chart.every((b) => b.segs.every((s) => s.site === 'hinatazaka46'))).toBe(true)
     expect(r.chart.reduce((a, b) => a + b.total, 0)).toBe(6)
+    /* header totals stay archive-wide; only busiest day + most active move */
+    expect(r.posts).toBe(13)
+    expect(r.busiestDay).toEqual({ date: '2026/12/01', count: 6 })
+    expect(r.top).toEqual({ name: 'Kato', count: 6, graduated: false })
+
+    const n = blogRecent(recentArch(), '1m', 'nogizaka46')!
+    expect(n.busiestDay).toEqual({ date: '2026/11/20', count: 4 })
+    expect(n.top).toEqual({ name: 'Yamada', count: 4, graduated: false })
+
+    /* a site with no posts in the window has neither pulse stat */
+    const none = blogRecent(recentArch(), '1m', 'sakurazaka46')!
+    expect(none.busiestDay).toBeNull()
+    expect(none.top).toBeNull()
   })
 
   it('has no view for all time or an index without recent stats', () => {
@@ -271,6 +288,21 @@ describe('blogRecent', () => {
     expect(r.top).toBeNull()
     expect(r.chart).toHaveLength(30)
     expect(r.chart.every((b) => b.total === 0)).toBe(true)
+  })
+})
+
+describe('siteBest', () => {
+  it('scopes the all-time busiest day and top member to one site', () => {
+    expect(siteBest(recentArch(), 'hinatazaka46')).toEqual({
+      busiestDay: { date: '2026/12/01', count: 6 },
+      top: expect.objectContaining({ uuid: 'u3', name: 'Kato', count: 6 }),
+    })
+    expect(siteBest(recentArch(), 'sakurazaka46')).toEqual({ busiestDay: null, top: null })
+  })
+
+  it('tolerates an index without per-site busiest days', () => {
+    const a = arch([bm({ site: 'nogizaka46', uuid: 'u1', count: 3 })])
+    expect(siteBest(a, 'nogizaka46')).toEqual({ busiestDay: null, top: expect.objectContaining({ uuid: 'u1' }) })
   })
 })
 

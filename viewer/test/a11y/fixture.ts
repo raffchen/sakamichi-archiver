@@ -138,6 +138,10 @@ export const archive: Archive = {
       years: { '2026': 2 },
       siteYears: { nogizaka46: { '2026': 2 }, sakurazaka46: {} },
       busiestDay: { date: '2026/11/02', count: 1 },
+      siteBusiestDay: {
+        nogizaka46: { date: '2026/11/02', count: 1 },
+        sakurazaka46: null,
+      },
       images: { files: 0, bytes: 0 },
       recent: {
         end: '2026/11/02',

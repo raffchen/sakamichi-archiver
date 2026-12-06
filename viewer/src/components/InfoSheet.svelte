@@ -11,7 +11,7 @@
     sizeOf,
   } from '../lib/format'
   import { disp } from '../lib/display'
-  import { blogPanel, blogMonth, stackedChart, blogRecent, BLOG_RANGES } from '../lib/blogStats'
+  import { blogPanel, blogMonth, stackedChart, blogRecent, siteBest, BLOG_RANGES } from '../lib/blogStats'
   import type { BlogRange } from '../lib/blogStats'
   import { talkPanel, rosterGroups, memberPulse, TYPE_EMOJI } from '../lib/talkStats'
   import { ui } from '../lib/store.svelte'
@@ -50,6 +50,14 @@
   /* one bar per year (all time) or per day/week/month (ranges), segmented by
      site in all-sites mode; a selected site is that site alone, in its color */
   const chart = $derived(!panel ? [] : recent ? recent.chart : stackedChart(panel.rows, chartSite))
+  /* the pulse's busiest-day / most-active lines follow the chart's site
+     filter: range views already scope them in blogRecent, all-time swaps in
+     the selected site's own maxima */
+  const allBest = $derived(chartSite ? siteBest(archive, chartSite) : null)
+  const bestDay = $derived(
+    recent ? recent.busiestDay : allBest ? allBest.busiestDay : (panel?.busiestDay ?? null),
+  )
+  const bestTop = $derived(recent ? recent.top : allBest ? allBest.top : (panel?.top ?? null))
   /* pulse lines assembled as strings so separators only render when both
      sides exist (Svelte trims the whitespace between blocks) */
   const talkMedia = $derived(
@@ -299,10 +307,10 @@
 
       <p class="pulse">
         {#if recent}
-          {#if recent.busiestDay}busiest day: {recent.busiestDay.date} — {recent.busiestDay.count} posts<br />{/if}
-          {#if recent.top}most active: <span lang="ja">{recent.top.name}</span> — {recent.top.count.toLocaleString()} posts{recent.top.graduated
+          {#if chartSite}<span lang="ja">{chartLabel}</span>{' · '}{/if}{#if bestDay}busiest day: {bestDay.date} — {bestDay.count} posts<br />{/if}
+          {#if bestTop}most active: <span lang="ja">{bestTop.name}</span> — {bestTop.count.toLocaleString()} posts{bestTop.graduated
             ? ' · graduated'
-            : ''}{/if}
+            : ''}{/if}{#if !bestDay && !bestTop}no posts in this range{/if}
         {:else}
           {panel.last ? `newest post ${fmtBlogStamp(panel.last)} · ` : ''}{panel.active30}
           {panel.active30 === 1 ? 'member' : 'members'} posted in the last 30 days
@@ -310,10 +318,10 @@
       </p>
       {#if !recent}
         <p class="pulse">
-          {#if panel.busiestDay}busiest day: {panel.busiestDay.date} — {panel.busiestDay.count} posts<br />{/if}
-          {#if panel.top}most prolific: <span lang="ja">{panel.top.name}</span> — {panel.top.count.toLocaleString()} posts{panel.top.graduated
+          {#if chartSite}<span lang="ja">{chartLabel}</span>{' · '}{/if}{#if bestDay}busiest day: {bestDay.date} — {bestDay.count} posts<br />{/if}
+          {#if bestTop}most prolific: <span lang="ja">{bestTop.name}</span> — {bestTop.count.toLocaleString()} posts{bestTop.graduated
             ? ' · graduated'
-            : ''}{/if}
+            : ''}{/if}{#if !bestDay && !bestTop}no posts archived for this site{/if}
         </p>
       {/if}
 
