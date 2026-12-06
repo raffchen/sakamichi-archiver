@@ -24,7 +24,7 @@ export const icons: Record<string, string> = {
      centre and drifts between the platforms' system fonts — next to the
      download arrow (an SVG, exactly centred) the ✕ always read a couple of
      pixels low. Both controls center a 24-box the same way now. */
-  xmark: `<svg ${S} fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4.6 4.6 19.4 19.4M19.4 4.6 4.6 19.4"/></svg>`,
+  xmark: `<svg ${S} fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5.7 5.7 18.3 18.3M18.3 5.7 5.7 18.3"/></svg>`,
 
   /* padlock for the login gate (currentColor so it works on any background) */
   lock: `<svg ${S} fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="5.2" y="10.2" width="13.6" height="9.6" rx="2"/><path d="M8.3 10.2V7.5a3.7 3.7 0 0 1 7.4 0v2.7"/><circle cx="12" cy="15" r="1.4" fill="currentColor" stroke="none"/></svg>`,

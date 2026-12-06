@@ -1305,9 +1305,9 @@ img {
   border-radius: 50%;
 }
 .lb-top .x svg {
-  /* the same 21px box as the arrow, and the cross's arms span the arrow's
-     full ink height (16 of the 24 units): a cross otherwise reads much
-     smaller than a tray-with-arrow at the same box size */
+  /* the same 21px box and stroke as the arrow, with the arms drawn short
+     enough to land 13x13 of ink (the arrow's is 13x15): matched box and
+     weight, a cross reads larger than a tray-with-arrow at equal ink */
   width: 21px;
   height: 21px;
 }
