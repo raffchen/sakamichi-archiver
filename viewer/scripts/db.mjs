@@ -13,7 +13,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { EMBED_DIM, EMBED_MODEL, EN_DIM, EN_MODEL_ID } from './embed.mjs'
 
-export const SCHEMA_VERSION = 10
+export const SCHEMA_VERSION = 11
 
 /* identifies the *derived* search-DB shape: a change here (schema step, model,
    dim) means every vector must be rebuilt even when the media is unchanged —
@@ -38,6 +38,16 @@ CREATE TABLE IF NOT EXISTS posts (
   thumb       TEXT,              -- thumbnail filename (stage 6: /api/blog feed from DB)
   PRIMARY KEY (member_key, post_id)
 );
+/* the feed's hot path: /api/blog pages by at, and siteNeighbors' rank is a
+   COUNT over (site, at). Without these, SQLite scans all ~37k rows (each
+   carrying a ~900-char body; 172 MB) and sorts them through a temp b-tree:
+   measured 44 ms per feed page and 73 ms per ?scope=site post view, vs ~1 ms
+   with the indexes. The (…, post_id, member_key) tail is the total order the
+   feed query, the neighbour lookups and the file scan all share — ties are
+   real, relay accounts post several entries in the same minute. IF NOT
+   EXISTS, so this is a no-op on every later open. */
+CREATE INDEX IF NOT EXISTS posts_at ON posts(at, post_id, member_key);
+CREATE INDEX IF NOT EXISTS posts_site_at ON posts(site, at, post_id, member_key);
 CREATE TABLE IF NOT EXISTS messages (
   slug       TEXT NOT NULL,      -- member slug (thread routing)
   site       TEXT,               -- v10: archive site key (site-scoped search)
@@ -327,6 +337,22 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
       // site (and silently show/hide the member in the wrong site's search)
       const setSite = db.prepare('UPDATE messages SET site = ? WHERE slug = ? AND site IS NOT ?')
       for (const [slug, site] of memberSites) setSite.run(site, slug, site)
+    }
+    if (ver > 0 && ver < 11) {
+      // v11: the feed's indexes (posts_at, posts_site_at). SCHEMA creates them
+      // IF NOT EXISTS on every open; the version bump is what makes them land
+      // on an EXISTING db, because build-index skips the whole DB block
+      // (build_sig) when the media content is unchanged. Recreated rather than
+      // left to IF NOT EXISTS: an index of the same NAME with a narrower
+      // definition (a dev db from the first cut) would silently survive, and
+      // these queries need the full (at, post_id, member_key) order. No data
+      // changes, so nothing re-embeds.
+      db.exec('DROP INDEX IF EXISTS posts_at; DROP INDEX IF EXISTS posts_site_at')
+      db.exec(
+        'CREATE INDEX posts_at ON posts(at, post_id, member_key);' +
+          'CREATE INDEX posts_site_at ON posts(site, at, post_id, member_key)',
+      )
+      log('search schema v10 → v11: feed indexes (posts_at, posts_site_at)')
     }
     // Robust model/dim switch: the vec tables bake in float[EMBED_DIM], so a
     // different EMBED_MODEL must recreate them even when SCHEMA_VERSION didn't
