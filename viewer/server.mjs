@@ -1996,10 +1996,14 @@ say(`logs:  ${LOGS} (upload endpoint ${UPLOAD_TOKEN ? 'enabled' : 'disabled — 
 // while — ffmpeg dominates)
 app.listen(PORT, () => say(`listening on :${PORT}`))
 buildIndex().then(() => {
-  /* Warm the reranker after the build, never before it: ~160 ms of model load
-     plus the ORT session, paid by the first EN-routed search otherwise — and
-     that search now owns the only search slot, so the wait would be visible.
-     Failures are already swallowed inside getReranker (cosine order remains). */
+  /* Warm the search stack after the build, never before it (ffmpeg/thumbs own
+     the start-up). All of it is otherwise paid by the first visitor, inside
+     the only search slot: kuromoji ~0.5 s, granite ~1-2 s, bge-small, and the
+     reranker's model + ORT session. Every promise here swallows its own
+     failure — a missing model degrades search, it never blocks serving. */
+  getTokenizer().catch(() => {})
+  getEmbedder().catch(() => {})
+  getEnState().catch(() => {})
   getReranker().catch(() => {})
   const watching = watchMedia()
   if (!watching) {
