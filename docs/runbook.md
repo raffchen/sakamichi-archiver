@@ -135,6 +135,16 @@ health 404s `/api/version` ("no index yet").
   Post detail serves the archived HTML from `posts.content_html` (one indexed
   row), guarded by `src_mtime`; a stale/NULL copy falls back to parsing the
   member's `_blogs.json`. Blog list rows are cached per file (mtime+size).
+- **Reverse proxy**: Caddy on the host, config at `<appdata>/caddy/Caddyfile`
+  (**not in this repo** — OMV manages that compose project). It terminates
+  TLS, does a MaxMind GeoIP deny for some regions, 404s `/api/secrets*`, and
+  proxies to `host.docker.internal:$VIEWER_PORT` with `flush_interval -1`.
+  `sakamichi-archive`'s site block turns on **`encode zstd gzip`**: the JSON
+  API is large and `no-store` (`/api/index` 94 KB, feed 44 KB, member list
+  19 KB per visit), and gzip takes those to 22-32 % — measured 186 KB →
+  54 KB of wire per visit, which is what decides how many concurrent readers
+  the home uplink (measured 5 Mbps up) can serve. Images are unaffected.
+  Re-apply it if that compose project is ever rebuilt from scratch.
 - **Syncer**: each `SYNC_INTERVAL` (30 min) runs, per site in `SYNC_SITES`,
   `grab-media.py --site <site> --subscribed` (messages; refreshes the API
   token). Blogs ride on their own schedule (`SYNC_BLOG_INTERVAL`, default
