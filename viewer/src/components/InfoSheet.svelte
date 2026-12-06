@@ -200,7 +200,7 @@
       </p>
       <p>
         {v.graduatedPosts.toLocaleString()} posts ({Math.round((v.graduatedPosts / Math.max(v.posts, 1)) * 100)}%)
-        were written by members who have since graduated — erased upstream, kept only here
+        were written by members who have since graduated
       </p>
 
       {#if chart.length}
