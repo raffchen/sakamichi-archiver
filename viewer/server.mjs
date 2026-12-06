@@ -42,6 +42,8 @@ import {
   blogThumb,
   blogLead,
   byAt,
+  blogPage,
+  withLead,
   scanBlogPosts,
   siteNeighbors,
 } from './scripts/blog-feed.mjs'
@@ -802,6 +804,44 @@ const getIndex = () => {
     say(`! index.json unreadable (${e.message})`)
     return null
   }
+}
+
+/* Per-member blog list rows, mtime-gated like indexCache above. Each
+   _blogs.json is re-read on every request otherwise, and deriving the list
+   row (strip the HTML to a 140-char lead) is the expensive half: ~27 ms for
+   a 1,568-post member against ~28 ms to parse the file. Rows drop `content` —
+   the post-detail route still reads the file, since it must serve the
+   archived HTML itself. Bounded by design: one entry per member dir (148 in
+   2026-12, ~11 MB total), and a sync lands atomically (grab-blog writes
+   tmp+rename), so mtime+size identifies a version. */
+const blogListCache = new Map()
+const blogListRows = (file, dir, site) => {
+  let st = null
+  try {
+    st = fs.statSync(file)
+  } catch {
+    return null
+  }
+  const hit = blogListCache.get(file)
+  if (hit && hit.mtime === st.mtimeMs && hit.size === st.size) return hit
+  let state = null
+  try {
+    state = JSON.parse(fs.readFileSync(file, 'utf8'))
+  } catch {
+    return null
+  }
+  /* thumb = the square /thumbs/blog/ crop for the list row; `thumbnail` stays
+     the bare files/ name (the client derives the full-size URL from it for
+     the lightbox). dir, not key — thumbs/ is laid out by physical folder
+     name, which the fold matching may not return verbatim. */
+  const rows = (state.entries ?? []).map(({ content, ...e }) => ({
+    ...e,
+    lead: blogLead(content),
+    thumb: e.thumbnail ? blogThumb(dir, e.thumbnail) : null,
+  }))
+  const out = { mtime: st.mtimeMs, size: st.size, rows, member: state.member, site: state.site ?? site }
+  blogListCache.set(file, out)
+  return out
 }
 
 /* A2: search snippets are transported as structured {s, hit} parts, not
@@ -1651,8 +1691,12 @@ const app = http.createServer(async (req, res) => {
         feedTotal = sdb.prepare(`SELECT COUNT(*) AS c FROM posts ${where ? `WHERE ${where}` : ''}`).get(...args).c
         feed = sdb
           .prepare(
+            /* the full (at, post_id, member_key) order, not just at: ties are
+               real (relay accounts post several entries in one minute) and the
+               file-scan fallback and siteNeighbors' rank use the same total
+               order — posts_at covers it, so this is still an index walk */
             `SELECT member_key AS "key", post_id AS id, title, at, member_name AS member, site, thumb, body
-             FROM posts ${where ? `WHERE ${where}` : ''} ORDER BY at ${order} LIMIT ? OFFSET ?`,
+             FROM posts ${where ? `WHERE ${where}` : ''} ORDER BY at ${order}, post_id ${order}, member_key ${order} LIMIT ? OFFSET ?`,
           )
           .all(...args, limit, offset)
           .map((r) => ({
@@ -1673,7 +1717,13 @@ const app = http.createServer(async (req, res) => {
     if (feed) return sendJson(res, 200, { posts: feed, total: feedTotal })
     const posts = scanBlogPosts({ media: MEDIA, site, exclude })
     posts.sort(byAt(q.get('order') !== 'asc'))
-    return sendJson(res, 200, { posts: posts.slice(offset, offset + limit), total: posts.length })
+    /* slice BEFORE deriving leads: the scan covers all 37k archived posts,
+       the response carries one page (lead stripping is ~5 ms per MB of
+       entry HTML) */
+    return sendJson(res, 200, {
+      posts: posts.slice(offset, offset + limit).map(withLead),
+      total: posts.length,
+    })
   }
 
   if (p.startsWith('/api/blog/')) {
@@ -1694,12 +1744,6 @@ const app = http.createServer(async (req, res) => {
     if (!found) return sendJson(res, 404, { error: 'no such blog' })
     const dir = found.dir
     const file = path.join(found.root, dir, 'blog', '_blogs.json')
-    let state
-    try {
-      state = JSON.parse(fs.readFileSync(file, 'utf8'))
-    } catch {
-      return sendJson(res, 404, { error: 'no such blog' })
-    }
     // grab-blog stores post images as bare "files/<n>" — prefix them so the
     // HTML can be dropped straight into the page (thumbnails likewise)
     const prefixLocal = (html, key) =>
@@ -1709,6 +1753,14 @@ const app = http.createServer(async (req, res) => {
     const parts = p.split('/').slice(3).map(decodeURIComponent)
     const q = new URL(req.url, 'http://x').searchParams
     if (parts[1] != null) {
+      /* detail: the archived HTML itself, so this one still reads + parses
+         the member's file (the list route serves from the mtime cache) */
+      let state
+      try {
+        state = JSON.parse(fs.readFileSync(file, 'utf8'))
+      } catch {
+        return sendJson(res, 404, { error: 'no such blog' })
+      }
       /* _blogs.json is oldest-first; the post footer's prev/next chain from
          these stubs — the list route is paginated (25/page), so the client
          can't see across page boundaries */
@@ -1784,27 +1836,22 @@ const app = http.createServer(async (req, res) => {
     }
     /* member list is paginated by the viewer (25 per page): ?limit caps the
        page (default 25, max 200), ?offset skips into the ordered list.
-       `total` lets the client render page controls without a second fetch. */
+       `total` lets the client render page controls without a second fetch.
+       The derived rows come from an mtime cache, so a request is a stat plus
+       an array window — no parse, no HTML stripping. */
     const limit = Math.min(Math.max(Number(q.get('limit')) || 25, 1), 200)
     const offset = Math.max(Number(q.get('offset')) || 0, 0)
-    /* thumb = the square /thumbs/blog/ crop for the list row; `thumbnail`
-       stays the bare files/ name (the client derives the full-size URL from
-       it for the lightbox). dir, not key — thumbs/ is laid out by physical
-       folder name, which the fold matching may not return verbatim. */
+    const list = blogListRows(file, dir, found.site)
+    if (!list) return sendJson(res, 404, { error: 'no such blog' })
     /* ?order=asc serves the file's native oldest-first order; default is
        newest-first (the official app's list view) */
-    const rows = (state.entries ?? []).map(({ content, ...e }) => ({
-      ...e,
-      lead: blogLead(content),
-      thumb: e.thumbnail ? blogThumb(dir, e.thumbnail) : null,
-    }))
-    const ordered = q.get('order') === 'asc' ? rows : rows.reverse()
+    const { total, page } = blogPage(list.rows, { offset, limit, order: q.get('order') === 'asc' ? 'asc' : 'desc' })
     return sendJson(res, 200, {
       key,
-      member: state.member,
-      site: state.site ?? found.site,
-      total: ordered.length,
-      entries: ordered.slice(offset, offset + limit),
+      member: list.member,
+      site: list.site,
+      total,
+      entries: page,
     })
   }
 

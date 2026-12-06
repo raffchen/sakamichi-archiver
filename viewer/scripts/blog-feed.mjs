@@ -71,9 +71,41 @@ export const blogLead = (html) =>
         .slice(0, 140)
     : null
 
-/* "YYYY/MM/DD HH:mm:ss" sorts lexicographically */
-export const byAt = (desc) => (a, b) =>
-  a.at < b.at ? (desc ? 1 : -1) : a.at > b.at ? (desc ? -1 : 1) : 0
+/* Rows carry the archived HTML as a `content` reference, not the derived
+   lead: stripping tags is the single most expensive step in the file path
+   (~5 ms per MB of entry HTML) and a member can hold 1,500+ posts, so callers
+   slice to a page FIRST and derive only what they serve. */
+export const withLead = ({ content, ...row }) => ({ ...row, lead: blogLead(content) })
+
+/* A window over an oldest-first entry/row list. ?order=asc reads the list as
+   stored; the default (newest-first) is the same list reversed, so the window
+   is [total-offset-limit, total-offset) in source order. Pure so the server's
+   pagination math is unit-tested rather than eyeballed. */
+export function blogPage(rows, { offset = 0, limit = 25, order = 'desc' } = {}) {
+  const total = rows.length
+  if (order === 'asc') {
+    const start = Math.min(offset, total)
+    return { total, page: rows.slice(start, start + limit) }
+  }
+  const end = Math.max(0, total - offset)
+  const start = Math.max(0, end - limit)
+  return { total, page: rows.slice(start, end).reverse() }
+}
+
+/* "YYYY/MM/DD HH:mm:ss" sorts lexicographically. The tie-break on (id, key)
+   makes this a TOTAL order, matching the DB's (at, post_id, member_key)
+   ordering in dbNeighbors — without it the file scan and the SQL path rank
+   two same-minute posts differently (relay accounts post several entries in
+   one minute: 840 (site, at) groups in the 2026-12 archive), and the post's
+   back-to-list page would depend on which source answered. */
+export const byAt = (desc) => (a, b) => {
+  const cmp = (x, y) => (x < y ? -1 : x > y ? 1 : 0)
+  const c =
+    cmp(String(a.at ?? ''), String(b.at ?? '')) ||
+    cmp(String(a.id ?? ''), String(b.id ?? '')) ||
+    cmp(String(a.key ?? ''), String(b.key ?? ''))
+  return desc ? -c : c
+}
 
 /* the WHERE clause shared by every posts-table feed query: ?site= narrows to
    one site, ?exclude=<key,key,…> drops whole members (the viewer's
@@ -115,7 +147,7 @@ export function scanBlogPosts({ media, site, exclude }) {
           at: e.at,
           thumbnail: e.thumbnail ? blogMedia(rootSite, key, e.thumbnail) : null,
           thumb: e.thumbnail ? blogThumb(key, e.thumbnail) : null,
-          lead: blogLead(e.content),
+          content: e.content,
         })
     }
   }
@@ -140,18 +172,48 @@ export function feedNeighbors(rows, key, id, order = 'desc') {
   return { rank: idx, prev: stub(older), next: stub(newer) }
 }
 
-/* one feed page from the posts table (the DB path behind siteNeighbors) */
-function dbFeedRows(db, { site, exclude, order }) {
+/* WHERE fragments combine: postsWhere returns 'WHERE …' or '' */
+const andWhere = (where, extra) => (where ? `${where} AND ${extra}` : `WHERE ${extra}`)
+
+/* The DB implementation behind siteNeighbors: the post row once, a COUNT for
+   the reading-order rank, two LIMIT-1 lookups for the chronological
+   neighbours. Indexed (posts_site_at in db.mjs), so this is O(log n) instead
+   of materialising every row of the site in JS — 23,176 hinatazaka rows /
+   ~73 ms per request before. Ordering is (at, post_id, member_key) so ties
+   resolve exactly as byAt() does on the file path. */
+function dbNeighbors(db, { site, key, id, order, exclude }) {
   const { where, args } = postsWhere(site, exclude)
-  return db
+  const row = db
     .prepare(
-      `SELECT member_key AS key, post_id AS id, title, at FROM posts ${where} ORDER BY at ${order === 'asc' ? 'ASC' : 'DESC'}`,
+      `SELECT member_key AS key, post_id AS id, title, at FROM posts
+       ${andWhere(where, 'member_key = ? AND post_id = ?')} LIMIT 1`,
     )
-    .all(...args)
+    .get(...args, key, String(id))
+  if (!row) return null // stale DB — the caller falls back to the file scan
+  const at = [row.at, String(row.id), row.key]
+  /* rank = 0-based reading-order position: count the posts the reader has
+     already passed (newer ones for a newest-first feed) */
+  const rank = db
+    .prepare(
+      `SELECT COUNT(*) AS c FROM posts
+       ${andWhere(where, `(at, post_id, member_key) ${order === 'asc' ? '<' : '>'} (?, ?, ?)`)}`,
+    )
+    .get(...args, ...at).c
+  const pick = (cmp, dir) =>
+    db
+      .prepare(
+        `SELECT member_key AS key, post_id AS id, title FROM posts
+         ${andWhere(where, `(at, post_id, member_key) ${cmp} (?, ?, ?)`)}
+         ORDER BY at ${dir}, post_id ${dir}, member_key ${dir} LIMIT 1`,
+      )
+      .get(...args, ...at) ?? null
+  /* prev/next stay CHRONOLOGICAL whatever the reading order */
+  const stub = (r) => (r ? { id: String(r.id), key: r.key, title: r.title ?? null } : null)
+  return { rank, prev: stub(pick('<', 'DESC')), next: stub(pick('>', 'ASC')) }
 }
 
 /* siteNeighbors — prev/next/rank for one post in the cross-member feed
-   context. DB first (O(1)), file scan when the DB is absent/corrupt OR
+   context. DB first (indexed), file scan when the DB is absent/corrupt OR
    simply stale (the post isn't in it yet — files are authoritative). Null
    when neither source can place the post (excluded member, unknown id): the
    caller falls back to the member-scoped chain so navigation never
@@ -159,7 +221,7 @@ function dbFeedRows(db, { site, exclude, order }) {
 export function siteNeighbors({ db, media, site, key, id, order, exclude }) {
   if (db) {
     try {
-      const hit = feedNeighbors(dbFeedRows(db, { site, exclude, order }), key, id, order)
+      const hit = dbNeighbors(db, { site, key, id, order, exclude })
       if (hit) return hit
     } catch {} // corrupt DB — fall back to the file scan
   }

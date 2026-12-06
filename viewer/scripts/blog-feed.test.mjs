@@ -10,7 +10,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
-import { blogLead, byAt, feedNeighbors, scanBlogPosts, siteNeighbors } from './blog-feed.mjs'
+import { blogLead, blogPage, byAt, feedNeighbors, scanBlogPosts, siteNeighbors, withLead } from './blog-feed.mjs'
 
 let tmp = null
 
@@ -52,7 +52,9 @@ function feedDb(file, rows) {
     'CREATE TABLE posts (member_key TEXT, post_id TEXT, title TEXT, at TEXT, member_name TEXT, site TEXT, thumb TEXT, body TEXT)',
   )
   const ins = db.prepare('INSERT INTO posts VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-  for (const r of rows) ins.run(r.key, r.id, r.title, r.at, r.member, r.site, null, null)
+  /* post_id is TEXT and production writes String(p.id) (db.mjs syncBlogPosts)
+     — binding a bare JS number here would land as '103.0' via REAL affinity */
+  for (const r of rows) ins.run(r.key, String(r.id), r.title, r.at, r.member, r.site, null, null)
   return db
 }
 
@@ -72,6 +74,42 @@ describe('byAt', () => {
   it('sorts ascending (oldest-first) and descending', () => {
     expect([...rows].sort(byAt(false)).map((r) => r.at)[0]).toBe('2025/01/01 09:00:00')
     expect([...rows].sort(byAt(true)).map((r) => r.at)[0]).toBe('2025/03/01 09:00:00')
+  })
+  it('breaks at-ties by (id, key) — a total order, so files and SQL agree', () => {
+    /* relay accounts post several entries in the same minute (840 (site, at)
+       groups in the 2026-12 archive). Without the tie-break, which of two
+       tied posts ranks first depends on which source answered. */
+    const tied = [
+      { key: 'mB', id: '201', at: '2025/01/01 09:00:00' },
+      { key: 'mA', id: '102', at: '2025/01/01 09:00:00' },
+      { key: 'mA', id: '101', at: '2025/01/01 09:00:00' },
+    ]
+    expect([...tied].sort(byAt(false)).map((r) => `${r.key}/${r.id}`)).toEqual(['mA/101', 'mA/102', 'mB/201'])
+    expect([...tied].sort(byAt(true)).map((r) => `${r.key}/${r.id}`)).toEqual(['mB/201', 'mA/102', 'mA/101'])
+  })
+})
+
+describe('blogPage', () => {
+  const rows = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id }))
+  const ids = (page) => page.map((r) => r.id)
+  it('asc is the stored (oldest-first) order; desc walks it backwards', () => {
+    expect(ids(blogPage(rows, { offset: 1, limit: 2, order: 'asc' }).page)).toEqual(['b', 'c'])
+    expect(ids(blogPage(rows, { offset: 0, limit: 2 }).page)).toEqual(['e', 'd'])
+    expect(ids(blogPage(rows, { offset: 2, limit: 2 }).page)).toEqual(['c', 'b'])
+  })
+  it('total is the whole list and offsets past the end page empty in both orders', () => {
+    expect(blogPage(rows, { offset: 99, limit: 25 })).toEqual({ total: 5, page: [] })
+    expect(blogPage(rows, { offset: 99, limit: 25, order: 'asc' })).toEqual({ total: 5, page: [] })
+  })
+  it('successive windows are disjoint and cover the list exactly once', () => {
+    const seen = []
+    for (let offset = 0; offset < 5; offset += 2) seen.push(...ids(blogPage(rows, { offset, limit: 2 }).page))
+    expect(seen).toEqual(['e', 'd', 'c', 'b', 'a'])
+  })
+  it('does not reorder the caller\'s array (the cache is shared)', () => {
+    const input = [...rows]
+    blogPage(input, { offset: 0, limit: 2 })
+    expect(ids(input)).toEqual(['a', 'b', 'c', 'd', 'e'])
   })
 })
 
@@ -104,14 +142,19 @@ describe('scanBlogPosts', () => {
     const rows = scanBlogPosts({ media: mediaTree(), site: 'sakurazaka46', exclude: new Set(['memberA']) })
     expect(rows.map((r) => r.key)).toEqual(['memberB', 'memberB'])
   })
-  it('row shape: member/site/thumbnail/thumb/lead derived like /api/blog serves them', () => {
+  it('row shape: rows carry the archived HTML, NOT the derived lead', () => {
+    /* the lead is derived per PAGE (withLead): stripping tags is the most
+       expensive step in this path, and a member can hold 1,500+ posts */
     const rows = scanBlogPosts({ media: mediaTree(), site: 'sakurazaka46', exclude: new Set() })
     const a1 = rows.find((r) => r.id === 101)
     expect(a1.member).toBe('memberA')
     expect(a1.site).toBe('sakurazaka46')
-    expect(a1.lead).toBe('hello')
+    expect(a1.content).toBe('<p>hello</p>')
+    expect(a1.lead).toBeUndefined()
+    expect(withLead(a1).lead).toBe('hello')
     const a2 = rows.find((r) => r.id === 102)
-    expect(a2.lead).toBe('body text') // style content stripped
+    expect(withLead(a2).lead).toBe('body text') // style content stripped
+    expect(withLead(a2).content).toBeUndefined() // the body itself isn't shipped
   })
 })
 
@@ -213,6 +256,34 @@ describe('siteNeighbors', () => {
       }).next,
     ).toBe(null)
     db.close()
+  })
+  it('same-minute ties resolve identically from the DB and from the files', () => {
+    /* the two paths must agree on a total order, or the post's back-to-list
+       page would depend on whether the DB happened to know the post */
+    const media = mediaTree()
+    const append = (key, entry) => {
+      const file = path.join(media, 'sakurazaka46', 'blogs', key, 'blog', '_blogs.json')
+      const state = JSON.parse(fs.readFileSync(file, 'utf8'))
+      state.entries.push(entry)
+      fs.writeFileSync(file, JSON.stringify(state))
+    }
+    append('memberA', { id: '104', title: 'A4', at: '2025/04/01 10:00:00', content: 'A4' })
+    append('memberB', { id: '203', title: 'B3', at: '2025/04/01 10:00:00', content: 'B3' })
+    const fileRows = scanBlogPosts({ media, site: 'sakurazaka46', exclude: new Set() })
+    const db = feedDb(path.join(media, 'db.sqlite'), fileRows)
+    try {
+      for (const order of ['asc', 'desc'])
+        for (const [key, id] of [
+          ['memberA', '104'],
+          ['memberB', '203'], // the tied pair, from both sides
+          ['memberB', '201'], // an untied control
+        ]) {
+          const args = { media, site: 'sakurazaka46', key, id, order, exclude: new Set() }
+          expect(siteNeighbors({ ...args, db })).toEqual(siteNeighbors({ ...args, db: null }))
+        }
+    } finally {
+      db.close() // release the handle before afterEach's rmSync (Windows locks)
+    }
   })
   it('stale DB (post missing) falls back to the file scan — files are authoritative', () => {
     const media = mediaTree()
