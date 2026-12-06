@@ -55,8 +55,8 @@ services:
       # the wait (~queue x 1.2 s) before a request is refused with 429; the
       # cache serves repeats, and RERANK_BATCH=1 is both faster and
       # deterministic on this ONNX build (search-db.md E26).
-      SEARCH_WORKERS: ${SEARCH_WORKERS:-2}   # search threads; each holds its own ~350 MB of models
-      SEARCH_CONCURRENCY: ${SEARCH_CONCURRENCY:-2}   # keep equal to SEARCH_WORKERS
+      SEARCH_WORKERS: ${SEARCH_WORKERS:-1}   # search threads; 2 measured WORSE (ONNX already saturates the cores, search-db.md E28)
+      SEARCH_CONCURRENCY: ${SEARCH_CONCURRENCY:-1}   # keep equal to SEARCH_WORKERS
       SEARCH_TIMEOUT_MS: ${SEARCH_TIMEOUT_MS:-120000}
       SEARCH_QUEUE: ${SEARCH_QUEUE:-4}
       SEARCH_CACHE_MS: ${SEARCH_CACHE_MS:-600000}
