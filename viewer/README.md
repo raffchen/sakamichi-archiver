@@ -100,10 +100,10 @@ Hash routes, so Back / reload / pasting a link all work:
                                    the in-app back button returns to it
 ```
 
-Retired directory path forms (`#/blog/<site>/<sort>`, `#/blog/<site>/p/<n>`) no
-longer restore the sort/page: they redirect to the bare directory (the query
-form) in place. Member/post path forms (`#/blog/<key>/<sort>/<post-id>`) still
-resolve, since those are post permalinks.
+Retired path forms (`#/blog/<site>/<sort>`, `/p/<n>`, `#/blog/<key>/<sort>/<post-id>`)
+are no longer interpreted: they land on the bare screen the path names (the
+directory or the member's list) and the router rewrites the address to the query
+form in place, so an old link doesn't leave itself in history.
 
 Opening a blog deep link adopts that member's site theme (nogi purple /
 sakura pink) even if the rest of the UI was on the other site. Inside a blog

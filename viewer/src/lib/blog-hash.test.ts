@@ -3,10 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { blogHash, parseBlogHash, type BlogUrlState } from './blog-hash'
 
 /* parseBlogHash + blogHash: the blog tab's URL contract. Query-param routes
-   (#/blog/<site>?sort=&p=) round-trip; the directory's retired path forms
-   (#/blog/<site>/oldest/p/2) parse as the bare directory flagged for the hash
-   effect's replaceState redirect, while member/post path forms still restore
-   their state. */
+   (#/blog/<site>?sort=&p=) round-trip; every retired path form parses as the
+   bare screen it names, flagged for the hash effect's replaceState redirect. */
 
 const isSite = (k: string) => ['nogizaka46', 'sakurazaka46', 'hinatazaka46'].includes(k)
 
@@ -272,24 +270,25 @@ describe('parseBlogHash — member list and post', () => {
     })
   })
 
-  it('legacy path forms parse with legacy: true', () => {
-    expect(parseBlogHash('#/blog/煤_藤原_42/oldest/p/2', isSite)).toEqual({
-      kind: 'member',
-      member: '煤_藤原_42',
-      sort: 'oldest',
-      page: 2,
-      legacy: true,
-    })
-    expect(parseBlogHash('#/blog/煤_藤原_42/p/2', isSite)).toMatchObject({
-      sort: 'latest',
-      page: 2,
-      legacy: true,
-    })
-    expect(parseBlogHash('#/blog/煤_藤原_42/oldest', isSite)).toMatchObject({
-      sort: 'oldest',
-      page: 1,
-      legacy: true,
-    })
+  it('retired path forms parse as the bare member list (redirected in place)', () => {
+    /* /<sort>, /p/<n> and the old /<sort>/<id> post paths are no longer
+       interpreted: the member's list is the screen, and legacy: true has the
+       hash effect replace the stale address instead of pushing */
+    for (const h of [
+      '#/blog/煤_藤原_42/oldest/p/2',
+      '#/blog/煤_藤原_42/p/2',
+      '#/blog/煤_藤原_42/oldest',
+      '#/blog/煤_藤原_42/oldest/123',
+      '#/blog/煤_藤原_42/123',
+    ]) {
+      expect(parseBlogHash(h, isSite)).toEqual({
+        kind: 'member',
+        member: '煤_藤原_42',
+        sort: 'latest',
+        page: 1,
+        legacy: true,
+      })
+    }
   })
 
   it('post URLs are query-form (?post=) with their listing context', () => {
@@ -349,22 +348,17 @@ describe('parseBlogHash — member list and post', () => {
     })
   })
 
-  it('legacy path-form posts parse with legacy: true (redirect to the query form)', () => {
-    expect(parseBlogHash('#/blog/m1/oldest/123', isSite)).toEqual({
+  it('post URLs are query-form only — the retired /<id> path falls back to the list', () => {
+    expect(parseBlogHash('#/blog/m1?post=123', isSite)).toMatchObject({
       kind: 'post',
-      member: 'm1',
       post: 123,
-      sort: 'oldest',
-      page: 1,
-      from: null,
-      hiddenGens: [],
-      hiddenMembers: [],
-      filtersNamed: false,
-      legacy: true,
+      legacy: false,
     })
     expect(parseBlogHash('#/blog/m1/123', isSite)).toMatchObject({
-      kind: 'post',
+      kind: 'member',
+      member: 'm1',
       sort: 'latest',
+      page: 1,
       legacy: true,
     })
   })

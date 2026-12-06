@@ -48,11 +48,12 @@
   const current = $derived(getMember(archive, ui.slug))
 
   let routed = $state(false)
-  /* the CURRENT history entry is a legacy-form blog URL (#/blog/<site>/<old-sort>,
-     #/blog/<key>/oldest/<post>, … — see lib/blog-hash.ts): parseHash parsed it
-     into state and the hash effect rewrites it to the query form in place
-     (replaceState — no redirect entry left in history, so Back walks past it).
-     Set by parseHash, consumed by the effect. */
+  /* the CURRENT history entry is a retired-path-form blog URL
+     (#/blog/<site>/<old-sort>, #/blog/<key>/<old-sort>/<post>, … — see
+     lib/blog-hash.ts): parseHash parsed it into state and the hash effect
+     rewrites it to the query form in place (replaceState — no redirect entry
+     left in history, so Back walks past it). Set by parseHash, consumed by
+     the effect. */
   let blogLegacy = $state(false)
 
   /* the login gate covers every talk view; blog views (both blog searches,
@@ -305,11 +306,12 @@
       ui.searchScope = 'message'
       /* #/blog/<site>?sort=&p= = site directory (sorts + cross-member feed),
          #/blog/<key>?sort=&p= = member list, #/blog/<key>?…&post=<id> =
-         single post — see lib/blog-hash.ts for the shapes and the legacy
-         path forms. Bare URLs are the defaults; the sort/page are set
-         EXPLICITLY either way, so a bare URL arriving via hashchange
-         (edited URL / same-document link) resets a non-default sort and
-         page — and the state change is what drives the hash effect. */
+         single post — see lib/blog-hash.ts for the shapes. Bare URLs are the
+         defaults; the sort/page are set EXPLICITLY either way, so a bare URL
+         arriving via hashchange (edited URL / same-document link) resets a
+         non-default sort and page — and the state change is what drives the
+         hash effect. A retired path segment parses as the bare screen and is
+         rewritten to this form in place (route_.legacy). */
       const route_ = parseBlogHash(location.hash, (k) => !!archive.sites[k])
       blogLegacy = route_.legacy
       if (route_.kind === 'directory') {

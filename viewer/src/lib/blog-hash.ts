@@ -35,15 +35,14 @@ import { BLOG_SORT_IDS, type BlogPostFrom, type BlogSort, type MemberSort } from
    only stays bare when there's nothing to hide. Bare thus means "my
    defaults", not "nothing hidden"; an unfiltered view of a site you filter
    by default comes from the ⚙ menu's Reset, which clears the default as well.
-   The directory's retired path forms (#/blog/<site>/<sort>, /p/<n>) are no
-   longer interpreted: a leftover path segment parses as the BARE directory
-   with legacy: true, and App's hash effect rewrites that stale address to the
-   query form with replaceState — a redirect, not a push, because a push would
-   leave the old link in history and Back would bounce off it forever. An old
-   directory link thus loses its sort/page but lands on the right screen.
-   Member/post path forms (#/blog/<key>/<sort>/<post>) still parse: those are
-   POST permalinks, where a stale link losing the post would be real content
-   loss rather than a lost sort/page. */
+   Every path form is retired (#/blog/<site>/<sort>, /p/<n>,
+   #/blog/<key>/<sort>/<post>, /p/<n>): a leftover path segment is not
+   interpreted — the URL parses as the bare screen it names (directory or
+   member's list) with legacy: true, and App's hash effect rewrites that stale
+   address to the query form with replaceState. It has to be a redirect, not a
+   push: a push would leave the old link in history and Back would bounce off
+   it forever. A retired post URL therefore lands on the member's list — post
+   ids live only in ?post= now. */
 
 export type BlogRoute =
   | {
@@ -162,30 +161,14 @@ export function parseBlogHash(hash: string, isSite: (key: string) => boolean): B
   }
 
   /* member list / post: #/blog/<key>?sort=&p= (list) or
-     #/blog/<key>?…&post=<id> (detail). An unrecognized leading segment is
-     legacy junk: today's behavior (NaN post → failed fetch note) is
-     preserved for old path-form links; junk ?post= values simply fall back
-     to the member list — that form never existed to be shared. */
-  const legacySort = segs[0] === 'oldest' || segs[0] === 'latest' ? (segs[0] as MemberSort) : null
-  const rest = legacySort ? segs.slice(1) : segs
+     #/blog/<key>?…&post=<id> (detail). Path forms are retired: any leftover
+     segment parses as the bare member list (an old /<sort>/<id> post link
+     loses the post) and flags itself so the hash effect replaces the stale
+     address in place. Junk ?post= values fall back to the member list — that
+     form never existed to be shared. */
   const qSortRaw = qs.get('sort')
   const qSort = qSortRaw === 'oldest' || qSortRaw === 'latest' ? qSortRaw : null
-  const sort = qSort ?? legacySort ?? 'latest'
-  if (rest[0] && rest[0] !== 'p')
-    /* legacy path-form post (#/blog/<key>[/<sort>]/<id>) — still parsed, but
-       flagged: the hash effect rewrites it to the query form in place */
-    return {
-      kind: 'post',
-      member: slug,
-      post: Number(rest[0]),
-      sort,
-      page: 1,
-      from: null,
-      hiddenGens: [],
-      hiddenMembers: [],
-      filtersNamed: filtersNamed(qs),
-      legacy: true,
-    }
+  const sort = qSort ?? 'latest'
   const qPost = qs.get('post')
   if (qPost && /^\d+$/.test(qPost)) {
     const f = qs.get('from')
@@ -199,15 +182,15 @@ export function parseBlogHash(hash: string, isSite: (key: string) => boolean): B
       hiddenGens: qGens(qs),
       hiddenMembers: qMembers(qs),
       filtersNamed: filtersNamed(qs),
-      legacy: legacySort != null,
+      legacy: segs.length > 0,
     }
   }
   return {
     kind: 'member',
     member: slug,
     sort,
-    page: posPage(qs.get('p')) ?? posPage(rest[1]) ?? 1,
-    legacy: legacySort != null || rest[0] === 'p',
+    page: posPage(qs.get('p')) ?? 1,
+    legacy: segs.length > 0,
   }
 }
 
