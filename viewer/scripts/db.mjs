@@ -13,7 +13,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { EMBED_DIM, EMBED_MODEL, EN_DIM, EN_MODEL_ID } from './embed.mjs'
 
-export const SCHEMA_VERSION = 13
+export const SCHEMA_VERSION = 14
 
 /* identifies the *derived* search-DB shape: a change here (schema step, model,
    dim) means every vector must be rebuilt even when the media is unchanged —
@@ -112,7 +112,13 @@ CREATE TABLE IF NOT EXISTS post_chunks (
    with this index (a site-scoped search: 1.19 s → 0.53 s wall). post_rowid is
    already covered by the UNIQUE(post_rowid, idx) autoindex. */
 CREATE INDEX IF NOT EXISTS post_chunks_vec_rowid ON post_chunks(vec_rowid);
-CREATE VIRTUAL TABLE IF NOT EXISTS vec_posts USING vec0(embedding float[${EMBED_DIM}] distance_metric=cosine);
+-- v14: site is a vec0 PARTITION KEY, so a site-scoped KNN scans only that
+-- site's vectors. The viewer always sends its active site and the scan is
+-- brute force over every row: on prod this was 424 ms for the whole corpus
+-- (unpartitioned) vs 112 ms for one site, served top-20 identical
+-- (search-db.md E27). NULL sites (never attributed) stay invisible to
+-- filtered queries, exactly like the post-KNN site filter behaved before.
+CREATE VIRTUAL TABLE IF NOT EXISTS vec_posts USING vec0(site text partition key, embedding float[${EMBED_DIM}] distance_metric=cosine);
 CREATE VIRTUAL TABLE IF NOT EXISTS vec_messages USING vec0(embedding float[${EMBED_DIM}] distance_metric=cosine);`
 
 /* v7: the routed/hybrid English index (search-db.md §5.7). Latin-script
@@ -157,7 +163,7 @@ CREATE TABLE IF NOT EXISTS post_chunks_en (
 /* v13: same missing index on the EN side (405k rows, so the scan hurt ~2×):
    the EN-routed related section resolved its KNN hits by full scan too. */
 CREATE INDEX IF NOT EXISTS post_chunks_en_vec_rowid ON post_chunks_en(vec_rowid);
-CREATE VIRTUAL TABLE IF NOT EXISTS vec_posts_en USING vec0(embedding float[${EN_DIM}] distance_metric=cosine);
+CREATE VIRTUAL TABLE IF NOT EXISTS vec_posts_en USING vec0(site text partition key, embedding float[${EN_DIM}] distance_metric=cosine);
 CREATE VIRTUAL TABLE IF NOT EXISTS vec_messages_en USING vec0(embedding float[${EN_DIM}] distance_metric=cosine);`
 
 /* sentence-boundary chunking for the embedding model's context. ~280 chars is
@@ -391,6 +397,57 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
     }
     if (embed) {
       db.exec(SCHEMA_VEC)
+      /* v14: vec_posts/vec_posts_en gained a `site` PARTITION KEY so a
+         site-scoped KNN only scans that site's vectors (search-db.md E27:
+         424 ms whole corpus vs 112 ms for one site, identical served top-20).
+         vec0 tables cannot be ALTERed, and ALTER TABLE RENAME leaves the
+         shadow tables (vec_posts_rowids, …) behind — verified, it corrupts the
+         table. So: stage the vectors in a plain table, drop the vec table,
+         recreate it partitioned, copy back. Rowids are preserved, so
+         post_chunks.vec_rowid keeps pointing at the right vector and nothing
+         re-embeds. One transaction: readers on the old snapshot (WAL) keep
+         seeing the previous table until this commits. */
+      if (ver > 0 && ver < 14) {
+        const tableExists = (t) => !!db.prepare('SELECT 1 FROM sqlite_master WHERE name = ?').get(t)
+        const hasColumn = (t, c) => {
+          try {
+            return db.prepare(`PRAGMA table_info(${t})`).all().some((x) => x.name === c)
+          } catch {
+            return false
+          }
+        }
+        for (const [tbl, chunks, dim] of [
+          ['vec_posts', 'post_chunks', EMBED_DIM],
+          ['vec_posts_en', 'post_chunks_en', EN_DIM],
+        ]) {
+          if (!tableExists(tbl) || hasColumn(tbl, 'site')) continue
+          const t0 = Date.now()
+          db.exec('BEGIN')
+          try {
+            db.exec('DROP TABLE IF EXISTS vec_stage')
+            db.exec(`CREATE TABLE vec_stage AS
+                       SELECT v.rowid AS rid, p.site AS site, v.embedding AS emb
+                       FROM ${tbl} v JOIN ${chunks} c ON c.vec_rowid = v.rowid
+                       JOIN posts p ON p.rowid = c.post_rowid`)
+            const staged = db.prepare('SELECT COUNT(*) AS c FROM vec_stage').get().c
+            db.exec(`DROP TABLE ${tbl}`)
+            db.exec(`CREATE VIRTUAL TABLE ${tbl} USING vec0(site text partition key, embedding float[${dim}] distance_metric=cosine)`)
+            db.exec(`INSERT INTO ${tbl}(rowid, site, embedding) SELECT rid, site, emb FROM vec_stage`)
+            db.exec('DROP TABLE vec_stage')
+            db.exec('COMMIT')
+            log(`search schema v13 → v14: ${tbl} partitioned by site (${staged} vectors, rowids preserved) — ${Date.now() - t0}ms`)
+          } catch (e) {
+            db.exec('ROLLBACK')
+            log(`! v14 partition migration failed for ${tbl} (${e.message}) — vectors will re-embed on the next sync`)
+            /* a failed partition leaves a half-built table behind; dropping it
+               makes the next build re-embed into a correctly shaped one */
+            db.exec(`DROP TABLE IF EXISTS vec_stage`)
+            db.exec(`DROP TABLE IF EXISTS ${tbl}`)
+            db.exec(`UPDATE posts SET chunks_md5 = NULL`)
+            db.exec(`UPDATE post_trans SET en_md5 = NULL`)
+          }
+        }
+      }
       db.prepare(
         'INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
       ).run('embed_sig', embedSig)
@@ -500,10 +557,10 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
           insChunk = db.prepare('INSERT INTO post_chunks (vec_rowid, post_rowid, idx, md5) VALUES (?, ?, ?, ?)')
           delChunks = db.prepare('DELETE FROM post_chunks WHERE post_rowid = ?')
           vecDel = db.prepare('DELETE FROM vec_posts WHERE rowid = ?')
-          vecIns = db.prepare('INSERT INTO vec_posts (embedding) VALUES (?)')
+          vecIns = db.prepare('INSERT INTO vec_posts (site, embedding) VALUES (?, ?)')
           setChunksMd5 = db.prepare('UPDATE posts SET chunks_md5 = ? WHERE rowid = ?')
         }
-        const embedBody = async (rowid, body, title, memberName) => {
+        const embedBody = async (rowid, body, title, memberName, site) => {
           const { work, digest } = postVectors(body, title, memberName)
           for (const r of selChunkIds.all(rowid)) vecDel.run(r.vec_rowid)
           delChunks.run(rowid)
@@ -514,7 +571,7 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
               ok = false
               continue
             }
-            const { lastInsertRowid } = vecIns.run(Buffer.from(v.buffer, v.byteOffset, v.byteLength))
+            const { lastInsertRowid } = vecIns.run(site ?? m.site ?? null, Buffer.from(v.buffer, v.byteOffset, v.byteLength))
             insChunk.run(lastInsertRowid, rowid, idx, md5(text))
             stat.embedded++
           }
@@ -581,7 +638,7 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
                 rowid = prev.rowid
                 stat.unchanged++
               }
-              if (dirty) await embedBody(rowid, p.body, p.title, m.name)
+              if (dirty) await embedBody(rowid, p.body, p.title, m.name, m.site)
             }
             /* The detail route's freshness stamp: the mtime the indexer saw for
                this member's _blogs.json. It must advance even when every post
@@ -851,7 +908,8 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
         const insChunk = db.prepare('INSERT INTO post_chunks_en (vec_rowid, post_rowid, idx, md5) VALUES (?, ?, ?, ?)')
         const delChunks = db.prepare('DELETE FROM post_chunks_en WHERE post_rowid = ?')
         const vecDel = db.prepare('DELETE FROM vec_posts_en WHERE rowid = ?')
-        const vecIns = db.prepare('INSERT INTO vec_posts_en (embedding) VALUES (?)')
+        const vecIns = db.prepare('INSERT INTO vec_posts_en (site, embedding) VALUES (?, ?)')
+        const siteOf = db.prepare('SELECT site FROM posts WHERE rowid = ?')
         const setGate = db.prepare('UPDATE post_trans SET en_md5 = ? WHERE post_rowid = ?')
         const postExists = db.prepare('SELECT 1 FROM posts WHERE rowid = ?')
         const dropTrans = db.prepare('DELETE FROM post_trans WHERE post_rowid = ?')
@@ -888,7 +946,8 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
               ok = false
               continue
             }
-            const { lastInsertRowid } = vecIns.run(Buffer.from(v.buffer, v.byteOffset, v.byteLength))
+            const site = siteOf.get(r.post_rowid)?.site ?? null
+            const { lastInsertRowid } = vecIns.run(site, Buffer.from(v.buffer, v.byteOffset, v.byteLength))
             insChunk.run(lastInsertRowid, r.post_rowid, idx, md5(text))
             stat.embedded++
           }

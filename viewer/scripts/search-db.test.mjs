@@ -376,3 +376,108 @@ describe('chunk→post join index — schema v13', () => {
     )
   })
 })
+
+describe('site-partitioned vectors — schema v14', () => {
+  /* The related section's KNN is a brute-force scan of every vector: 211k
+     chunks x 768 floats = 648 MB, 424 ms per query on prod, and it is the one
+     step no yield can interrupt. vec0's PARTITION KEY lets a site-scoped query
+     scan only that site (112 ms measured, identical served top-20). */
+  const stub = (dim) => ({
+    passage: async (text) => Float32Array.from({ length: dim }, (_, i) => Math.sin(i + String(text).length)),
+    query: async (text) => Float32Array.from({ length: dim }, (_, i) => Math.sin(i + String(text).length)),
+  })
+  const member = (key, site, id = 1) => [
+    key,
+    {
+      site,
+      uuid: key,
+      name: key.toUpperCase(),
+      src_mtime: 1000,
+      posts: [{ id, title: `t${id}`, at: '2026/11/01 10:00:00', body: 'hello world', content: null, thumb: null }],
+    },
+  ]
+  const open = (p) => openSearchDb(p, noop, null, stub(EMBED_DIM))
+  /* vec0 tables need the extension on the reading connection too */
+  const withVec = async (p, fn) => {
+    const vec = await import('sqlite-vec')
+    const d = new DatabaseSync(p, { allowExtension: true })
+    vec.load(d)
+    try {
+      return await fn(d)
+    } finally {
+      d.close()
+    }
+  }
+
+  it('fresh DB: vec_posts carries the partition key and vectors record their site', async () => {
+    const p = newDb()
+    const db = await open(p)
+    await db.syncBlogPosts(new Map([member('member_a', 'sakurazaka46')]))
+    db.close()
+
+    const cols = await withVec(p, (d) => d.prepare('PRAGMA table_info(vec_posts)').all().map((c) => c.name))
+    expect(cols).toEqual(expect.arrayContaining(['rowid', 'site', 'embedding']))
+    const sites = await withVec(p, (d) => d.prepare('SELECT DISTINCT site FROM vec_posts').all())
+    expect(sites).toEqual([{ site: 'sakurazaka46' }])
+  })
+
+  it('a site-scoped KNN sees only that site; without the filter it sees all', async () => {
+    const p = newDb()
+    const db = await open(p)
+    /* one call with both members: a sync sweeps members that are absent from
+       its source (build-index always passes the whole archive) */
+    await db.syncBlogPosts(new Map([member('member_a', 'nogizaka46', 1), member('member_b', 'sakurazaka46', 2)]))
+    db.close()
+
+    await withVec(p, (d) => {
+      const probe = d.prepare('SELECT embedding FROM vec_posts LIMIT 1').get().embedding
+      const q = Buffer.from(probe.buffer, probe.byteOffset, probe.byteLength)
+      const filtered = d.prepare('SELECT rowid FROM vec_posts WHERE embedding MATCH ? AND site = ? ORDER BY distance LIMIT 20').all(q, 'nogizaka46')
+      const unfiltered = d.prepare('SELECT rowid FROM vec_posts WHERE embedding MATCH ? ORDER BY distance LIMIT 20').all(q)
+      const siteOf = d.prepare('SELECT p.site FROM post_chunks c JOIN posts p ON p.rowid = c.post_rowid WHERE c.vec_rowid = ?')
+      expect(filtered.length).toBeGreaterThan(0)
+      expect(filtered.length).toBeLessThan(unfiltered.length) // the other site's rows are excluded
+      expect(new Set(filtered.map((r) => siteOf.get(r.rowid).site))).toEqual(new Set(['nogizaka46']))
+      expect(new Set(unfiltered.map((r) => siteOf.get(r.rowid).site))).toEqual(new Set(['nogizaka46', 'sakurazaka46']))
+    })
+  })
+
+  it('a v13 DB is repartitioned in place: rowids and vectors survive, no re-embed', async () => {
+    const p = newDb()
+    const db = await open(p)
+    await db.syncBlogPosts(new Map([member('member_a', 'hinatazaka46')]))
+    db.close()
+
+    /* rewind to the v13 shape: an unpartitioned vec_posts, old user_version */
+    const before = await withVec(p, (d) => {
+      d.exec('BEGIN')
+      d.exec('CREATE TABLE stage AS SELECT rowid AS rid, embedding AS emb FROM vec_posts')
+      d.exec('DROP TABLE vec_posts')
+      d.exec(`CREATE VIRTUAL TABLE vec_posts USING vec0(embedding float[${EMBED_DIM}] distance_metric=cosine)`)
+      d.exec('INSERT INTO vec_posts(rowid, embedding) SELECT rid, emb FROM stage')
+      d.exec('DROP TABLE stage')
+      d.exec('PRAGMA user_version = 13')
+      d.exec('COMMIT')
+      return d.prepare('SELECT rowid, embedding FROM vec_posts ORDER BY rowid').all().map((r) => [r.rowid, Buffer.from(r.embedding).toString('hex')])
+    })
+    expect(await withVec(p, (d) => d.prepare('PRAGMA table_info(vec_posts)').all().map((c) => c.name))).not.toContain('site')
+
+    const migrated = await open(p)
+    const stat = await migrated.syncBlogPosts(new Map([member('member_a', 'hinatazaka46')]))
+    migrated.close()
+
+    /* the sync found every post unchanged: the partition migration copied the
+       vectors, it did not re-embed them */
+    expect(stat).toMatchObject({ added: 0, updated: 0, embedded: 0 })
+    const after = await withVec(p, (d) => d.prepare('SELECT rowid, embedding FROM vec_posts ORDER BY rowid').all().map((r) => [r.rowid, Buffer.from(r.embedding).toString('hex')]))
+    expect(after).toEqual(before)
+    expect(await withVec(p, (d) => d.prepare('SELECT DISTINCT site FROM vec_posts').all())).toEqual([{ site: 'hinatazaka46' }])
+    expect(await withVec(p, (d) => d.prepare('PRAGMA user_version').get().user_version)).toBe(SCHEMA_VERSION)
+    /* and the KNN still answers, now partition-filtered */
+    await withVec(p, (d) => {
+      const probe = d.prepare('SELECT embedding FROM vec_posts LIMIT 1').get().embedding
+      const q = Buffer.from(probe.buffer, probe.byteOffset, probe.byteLength)
+      expect(d.prepare('SELECT rowid FROM vec_posts WHERE embedding MATCH ? AND site = ? ORDER BY distance LIMIT 5').all(q, 'hinatazaka46').length).toBeGreaterThan(0)
+    })
+  })
+})

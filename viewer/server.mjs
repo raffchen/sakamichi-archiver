@@ -1204,12 +1204,19 @@ async function searchCore({ raw, limit, scope, memberKey, site, t0 }) {
           // count vs the old 480s, so the limits are sized to still cover the
           // same number of distinct posts.
           /* scoped search needs a wider net: a member can be a thin slice of
-             the corpus, and now a site is roughly a third of it (the vec
-             tables carry no partition key, so the filter is post-KNN) */
+             the corpus. v14 partitions the vectors by site (vec0 partition key),
+             so a site-scoped KNN only scans that site's rows — measured 424 ms
+             for the whole corpus vs 112 ms for one site (search-db.md E27),
+             which is the floor of every search since the scan cannot be
+             interrupted. Member-scoped queries still need the wider net. */
           const knnLimit = memberKey ? 800 : site ? 450 : 150
           const knnPosts = db
-            .prepare(`SELECT rowid, distance FROM ${en ? 'vec_posts_en' : 'vec_posts'} WHERE embedding MATCH ? ORDER BY distance LIMIT ${knnLimit}`)
-            .all(qbuf)
+            .prepare(
+              `SELECT rowid, distance FROM ${en ? 'vec_posts_en' : 'vec_posts'} WHERE embedding MATCH ?${
+                site ? ' AND site = ?' : ''
+              } ORDER BY distance LIMIT ${knnLimit}`,
+            )
+            .all(qbuf, ...(site ? [site] : []))
           const resolve = db.prepare(
             `SELECT p.rowid AS pr, p.member_key AS "key", p.site, p.post_id AS id, p.title, p.member_name AS member, p.at, p.body
              FROM ${en ? 'post_chunks_en' : 'post_chunks'} c JOIN posts p ON p.rowid = c.post_rowid WHERE c.vec_rowid = ?`,
