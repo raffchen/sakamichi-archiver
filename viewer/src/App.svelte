@@ -19,6 +19,7 @@
   } from './lib/store.svelte'
   import { blogHash, parseBlogHash } from './lib/blog-hash'
   import { parseTalkHash, talkHash } from './lib/talk-hash'
+  import { parseSearchHash, searchHash } from './lib/search-hash'
   import Gallery from './components/Gallery.svelte'
   import Blog from './components/Blog.svelte'
   import BlogFilterSheet from './components/BlogFilterSheet.svelte'
@@ -140,13 +141,13 @@
       if (ui.searchScope === 'blog' || ui.searchScope === 'blog-member') {
         const b = archive.blogs?.members.find((m) => m.key === ui.blogMember)
         const who = ui.blogMember ? (b?.roman ?? b?.name ?? ui.blogMember.replace(/_/g, ' ')) : null
-        return who ? `Blog search — ${who}` : 'Blog search'
+        return who ? `Blog search — ${who}` : `Blog search — ${site}`
       }
       if (ui.searchScope === 'message-member') {
         const m = archive.members.find((x) => x.slug === ui.slug)
-        return m ? `Search messages — ${disp(m)}` : 'Search'
+        return m ? `Search messages — ${disp(m)}` : `Message search — ${site}`
       }
-      return 'Search'
+      return `Message search — ${site}`
     }
     if (ui.view === 'blog') {
       if (ui.blogPost != null) return `${viewWho} — Blog post`
@@ -266,8 +267,12 @@
        unit; null means this section belongs to the blog/search dispatchers
        below */
     const talk = parseTalkHash(location.hash)
-    /* the member slug: the archive lookup below, and the search routes'
-       (#/member-search/<slug>) member */
+    /* the search screens: every route names its site, so the URL is the theme
+       source too (no member lookup needed below) */
+    const search = parseSearchHash(location.hash)
+    /* the member slug for the talk-side archive lookup (the site is adopted
+       from the resolved member there; the search routes take both from the
+       address instead) */
     const slug = parts[1] ? decodeURIComponent(parts[1]) : null
     const hit = slug ? archive.members.find((m) => m.slug === slug) : null
     if (hit?.site) ui.site = hit.site
@@ -391,31 +396,26 @@
           if (ui.blogPostFrom !== null) ui.blogPostFrom = null
         }
       }
-    } else if (
-      section === 'search' ||
-      section === 'blog-search' ||
-      section === 'blog-member-search' ||
-      section === 'member-search'
-    ) {
+    } else if (search && archive.sites[search.site ?? '']) {
       ui.view = 'search'
       ui.focusId = null
       ui.blogPost = null
-      /* #/blog-search directory-wide; #/blog-member-search/<key> one member's
-         posts (back → their list); #/member-search/<slug> one member's
-         messages from the thread header (back → the thread). The key/slug
-         also adopts its site theme on reload/deep link. */
-      if (section === 'member-search' && slug) {
+      ui.site = search.site!
+      /* #/blog-search/<site> searches all of that site's posts;
+         #/blog-member-search/<site>/<key> one member's (back → their list);
+         #/member-search/<site>/<slug> one member's messages from the thread
+         header (back → the thread). The member is archive state, so App
+         resolves it; the site comes from the address. */
+      if (search.kind === 'message-member') {
         ui.searchScope = 'message-member'
-        ui.slug = slug
+        ui.slug = search.member
         ui.blogMember = null
-      } else if (section === 'blog-member-search' && slug) {
+      } else if (search.kind === 'blog-member') {
         ui.searchScope = 'blog-member'
-        ui.blogMember = slug
+        ui.blogMember = search.member
         ui.slug = null
-        const bm = archive.blogs?.members.find((b) => b.key === slug)
-        if (bm?.site) ui.site = bm.site
       } else {
-        ui.searchScope = section === 'blog-search' ? 'blog' : 'message'
+        ui.searchScope = search.kind === 'blog' ? 'blog' : 'message'
         ui.slug = null
         ui.blogMember = null
       }
@@ -454,16 +454,18 @@
     }
   })
 
-  function searchHash() {
-    if (ui.searchScope === 'blog-member') return `#/blog-member-search/${encodeURIComponent(ui.blogMember ?? '')}`
-    if (ui.searchScope === 'message-member') return `#/member-search/${encodeURIComponent(ui.slug ?? '')}`
-    if (ui.searchScope === 'blog') return '#/blog-search'
-    return '#/search'
+  function searchUrl() {
+    return searchHash({
+      site: ui.site,
+      scope: ui.searchScope,
+      slug: ui.slug,
+      blogMember: ui.blogMember,
+    })
   }
 
   $effect(() => {
     if (!routed) return
-    const want = ui.view === 'blog' ? blogHash(ui) : ui.view === 'search' ? searchHash() : talkUrl()
+    const want = ui.view === 'blog' ? blogHash(ui) : ui.view === 'search' ? searchUrl() : talkUrl()
     /* consume the one-shot replace marks up front — whatever branch runs,
        they must not leak into a later push. The unrecognized mark matters
        here because the media branch below can return before the rewrite

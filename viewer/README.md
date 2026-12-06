@@ -81,10 +81,12 @@ Hash routes, so Back / reload / pasting a link all work:
 #/media/<member-slug>/<msg-id>     the open lightbox is itself a route — every
                                    photo/video/voice is deep-linkable
 #/gallery/<member-slug>            that member's media
-#/search                           two-section search (messages + blog posts)
-#/member-search/<member-slug>      one member's messages only (back returns to their thread)
-#/blog-search                      blog-only search (opened from the Blogs header)
-#/blog-member-search/<member-key>  one member's blog posts only (back returns to their list)
+#/search/<site-key>                message search for a site — search is site-scoped, so
+                                   every search route names its site (the server filters
+                                   /api/search with ?site=)
+#/member-search/<site-key>/<member-slug>  one member's messages only (back returns to their thread)
+#/blog-search/<site-key>           that site's blog posts (opened from the Blogs header)
+#/blog-member-search/<site-key>/<member-key>  one member's blog posts only (back returns to their list)
 #/blog                             → rewritten to #/blog/<current-site>
 #/blog/<site-key>                  Blog directory for a site (e.g. #/blog/sakurazaka46);
                                    ?sort=<id>&p=<n> for the feed sorts, ?hide=<gens> (comma

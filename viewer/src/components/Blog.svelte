@@ -48,6 +48,9 @@
   let { archive }: { archive: Archive } = $props()
 
   const siteKeys = $derived(Object.keys(archive.sites))
+  /* the search bar opens the site-scoped search screen — name the group so
+     the placeholder matches what will be searched */
+  const siteRoman = $derived(archive.sites[ui.site]?.roman ?? ui.site)
   /* generation visibility (the ⚙ sheet): every gen starts shown; unchecking
      one removes its members from the directory (all sorts) and its posts
      from the newest-posts feed. genByKey maps a directory/feed key ->
@@ -505,7 +508,7 @@
   <div class="searchbar">
     <input
       type="search"
-      placeholder="Search blog posts"
+      placeholder={`Search ${siteRoman} blog posts`}
       aria-label="search blog posts"
       value={ui.query}
       oninput={(e) => {

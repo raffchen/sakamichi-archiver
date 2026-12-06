@@ -61,7 +61,7 @@ test('gallery has no axe violations', async ({ page }) => {
 })
 
 test('search has no axe violations', async ({ page }) => {
-  await open(page, '/#/search')
+  await open(page, '/#/search/nogizaka46')
   await page.locator('.searchbar input').fill('テスト')
   await page.locator('.hit').first().waitFor()
   await scan(page, 'search')

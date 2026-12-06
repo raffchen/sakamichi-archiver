@@ -20,6 +20,11 @@
     siteKeys: string[]
   } = $props()
 
+  /* the bar is a search entry point (typing opens the search screen), and
+     search is site-scoped — name the group so the placeholder says what the
+     query will actually search */
+  const siteRoman = $derived(archive.sites[ui.site]?.roman ?? ui.site)
+
   /* "last checked" is when the syncer last talked to the API (probe or full
      round) — served live from the session-status records via /api/sync/status,
      so it doesn't move on index rebuilds the way generated_at does. Falls
@@ -120,7 +125,7 @@
 <div class="searchbar">
   <input
     type="search"
-    placeholder="Search messages"
+    placeholder={`Search ${siteRoman} messages`}
     aria-label="search"
     value={ui.query}
     oninput={(e) => {

@@ -94,18 +94,26 @@ describe('navigation state', () => {
 
   it('searchBarContext names each search surface distinctly', () => {
     store.goHome()
-    expect(store.searchBarContext()).toBe('talk')
+    expect(store.searchBarContext()).toBe('talk:nogizaka46')
     store.ui.view = 'search'
     store.ui.searchScope = 'message'
-    expect(store.searchBarContext()).toBe('search:message')
+    expect(store.searchBarContext()).toBe('search:nogizaka46:message')
   })
 
   it('searchBarContext separates a member list from its scoped search', () => {
     store.openBlog('teresa-ikeda')
-    expect(store.searchBarContext()).toBe('blog-member:teresa-ikeda')
+    expect(store.searchBarContext()).toBe('blog-member:nogizaka46:teresa-ikeda')
     store.ui.view = 'search'
     store.ui.searchScope = 'blog-member'
-    expect(store.searchBarContext()).toBe('search:blog-member:teresa-ikeda')
+    expect(store.searchBarContext()).toBe('search:nogizaka46:blog-member:teresa-ikeda')
+  })
+
+  it('searchBarContext tracks the site, so a group switch drops the query', () => {
+    store.goHome()
+    const nogi = store.searchBarContext()
+    store.ui.site = 'sakurazaka46'
+    expect(store.searchBarContext()).not.toBe(nogi)
+    store.ui.site = 'nogizaka46'
   })
 
   it('searchBarContext returns null where there is no search bar', () => {

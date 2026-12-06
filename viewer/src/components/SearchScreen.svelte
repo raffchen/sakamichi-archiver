@@ -21,6 +21,15 @@
   const scopedBlogMember = $derived(ui.searchScope === 'blog-member' ? ui.blogMember : null)
   const scopedMsgMember = $derived(ui.searchScope === 'message-member' ? ui.slug : null)
   const scopedMember = $derived(scopedBlogMember ?? scopedMsgMember)
+  /* search is site-scoped and the URL names the site, so the copy can say
+     which archive is being searched; the count mirrors the server's corpus
+     filter (member.site, nogi default) rather than the archive-wide total */
+  const siteRoman = $derived(archive.sites[ui.site]?.roman ?? ui.site)
+  const siteMessages = $derived(
+    archive.members
+      .filter((m) => (m.site ?? 'nogizaka46') === ui.site)
+      .reduce((n, m) => n + m.message_count, 0),
+  )
 
   let input = $state<HTMLInputElement | undefined>()
   const q = $derived(ui.query.trim())
@@ -196,8 +205,8 @@
       : scopedMsgName
         ? `Search ${scopedMsgName}'s messages`
         : blogCorpus
-          ? 'Search blog posts'
-          : 'Keyword'}
+          ? `Search ${siteRoman} blog posts`
+          : `Search ${siteRoman} messages`}
     aria-label="search"
   />
 </div>
@@ -210,11 +219,11 @@
   {#if !q}
     <p class="muted-note">
       {#if blogCorpus}
-        {scopedName ? `Searching ${scopedName}'s blog posts` : 'Searching blog posts'}
+        {scopedName ? `Searching ${scopedName}'s blog posts` : `Searching ${siteRoman} blog posts`}
       {:else if scopedMsgName}
         Searching {scopedMsgName}'s messages
       {:else}
-        Searching {archive.totals.messages} messages
+        Searching {siteMessages} {siteRoman} messages
       {/if}
     </p>
   {:else if results?.available}

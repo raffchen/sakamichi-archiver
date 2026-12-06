@@ -276,20 +276,23 @@ export function goHome() {
 /* Identifies the search context a visible search bar belongs to. The App
    clears the shared query whenever this changes, so a query typed for one
    scope (talk / a member's blog / the full blog list) never lingers in
-   another. Screens with no search bar (thread, gallery, blog post) return
-   null — the context is left untouched, so opening a hit and returning keeps
-   the search. A list and its own search screen are deliberately distinct
-   contexts, so going back from a member's blog search clears that bar. */
+   another. Search is site-scoped (schema v10 + the #/…search/<site> URLs), so
+   the site is part of the context: switching group drops a query that was
+   meant for the other group's archive. Screens with no search bar (thread,
+   gallery, blog post) return null — the context is left untouched, so opening
+   a hit and returning keeps the search. A list and its own search screen are
+   deliberately distinct contexts, so going back from a member's blog search
+   clears that bar. */
 export function searchBarContext(): string | null {
   if (ui.view === 'search') {
     const member =
       ui.searchScope === 'blog-member' ? ui.blogMember : ui.searchScope === 'message-member' ? ui.slug : ''
-    return `search:${ui.searchScope}${member ? ':' + member : ''}`
+    return `search:${ui.site}:${ui.searchScope}${member ? ':' + member : ''}`
   }
-  if (ui.view === 'home') return 'talk'
+  if (ui.view === 'home') return `talk:${ui.site}`
   if (ui.view === 'blog') {
     if (ui.blogPost != null) return null // post detail has no bar
-    return ui.blogMember ? `blog-member:${ui.blogMember}` : 'blog'
+    return ui.blogMember ? `blog-member:${ui.site}:${ui.blogMember}` : `blog:${ui.site}`
   }
   return null // thread / gallery — no bar
 }
