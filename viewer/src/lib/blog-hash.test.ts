@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest'
 import { blogHash, parseBlogHash, type BlogUrlState } from './blog-hash'
 
 /* parseBlogHash + blogHash: the blog tab's URL contract. Query-param routes
-   (#/blog/<site>?sort=&p=) round-trip; legacy path forms (#/blog/<site>/oldest/p/2,
-   #/blog/<key>/p/<n>) parse to the same state and flag themselves for the
-   hash effect's replaceState redirect. */
+   (#/blog/<site>?sort=&p=) round-trip; the directory's retired path forms
+   (#/blog/<site>/oldest/p/2) parse as the bare directory flagged for the hash
+   effect's replaceState redirect, while member/post path forms still restore
+   their state. */
 
 const isSite = (k: string) => ['nogizaka46', 'sakurazaka46', 'hinatazaka46'].includes(k)
 
@@ -62,31 +63,34 @@ describe('parseBlogHash — directory', () => {
     expect(parseBlogHash('#/blog/nogizaka46?p=0', isSite)).toMatchObject({ page: 1 })
   })
 
-  it('legacy path forms parse with legacy: true', () => {
-    expect(parseBlogHash('#/blog/nogizaka46/oldest/p/2', isSite)).toEqual({
-      kind: 'directory',
-      site: 'nogizaka46',
+  it('retired path forms parse as the bare directory (redirected in place)', () => {
+    /* #/blog/<site>/<sort> and /p/<n> are no longer interpreted: the link
+       still lands on the directory, and legacy: true has the hash effect
+       replace the stale address instead of pushing (a push would leave the
+       old link in history and Back would bounce off it forever). Junk
+       segments get the same cleanup. */
+    for (const h of [
+      '#/blog/nogizaka46/oldest/p/2',
+      '#/blog/nogizaka46/p/2',
+      '#/blog/nogizaka46/latest',
+      '#/blog/nogizaka46/gen-desc',
+      '#/blog/nogizaka46/junk',
+    ]) {
+      expect(parseBlogHash(h, isSite)).toEqual({
+        kind: 'directory',
+        site: 'nogizaka46',
+        sort: 'gen-asc',
+        page: 1,
+        hiddenGens: [],
+        hiddenMembers: [],
+        filtersNamed: false,
+        legacy: true,
+      })
+    }
+    /* the query form carries the state itself — no redirect */
+    expect(parseBlogHash('#/blog/nogizaka46?sort=oldest&p=2', isSite)).toMatchObject({
       sort: 'oldest',
       page: 2,
-      hiddenGens: [],
-      hiddenMembers: [],
-      filtersNamed: false,
-      legacy: true,
-    })
-    expect(parseBlogHash('#/blog/nogizaka46/p/2', isSite)).toMatchObject({
-      sort: 'gen-asc',
-      page: 2,
-      legacy: true,
-    })
-    expect(parseBlogHash('#/blog/nogizaka46/latest', isSite)).toMatchObject({
-      sort: 'latest',
-      page: 1,
-      legacy: true,
-    })
-    /* junk segments land on the defaults without a redirect (as before) */
-    expect(parseBlogHash('#/blog/nogizaka46/junk', isSite)).toMatchObject({
-      sort: 'gen-asc',
-      page: 1,
       legacy: false,
     })
   })

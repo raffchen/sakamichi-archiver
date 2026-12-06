@@ -48,7 +48,7 @@
   const current = $derived(getMember(archive, ui.slug))
 
   let routed = $state(false)
-  /* the CURRENT history entry is a legacy-form blog URL (#/blog/<site>/oldest/p/2,
+  /* the CURRENT history entry is a legacy-form blog URL (#/blog/<site>/<old-sort>,
      #/blog/<key>/oldest/<post>, … — see lib/blog-hash.ts): parseHash parsed it
      into state and the hash effect rewrites it to the query form in place
      (replaceState — no redirect entry left in history, so Back walks past it).

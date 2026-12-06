@@ -35,10 +35,15 @@ import { BLOG_SORT_IDS, type BlogPostFrom, type BlogSort, type MemberSort } from
    only stays bare when there's nothing to hide. Bare thus means "my
    defaults", not "nothing hidden"; an unfiltered view of a site you filter
    by default comes from the ⚙ menu's Reset, which clears the default as well.
-   Legacy path forms (#/blog/<site>/<sort>/p/<n>, #/blog/<key>/<sort>/<post>,
-   …) parse to the same state with legacy: true; App's hash effect then
-   rewrites them to the query form with replaceState, so an old shared link
-   resolves without leaving a redirect entry in history. */
+   The directory's retired path forms (#/blog/<site>/<sort>, /p/<n>) are no
+   longer interpreted: a leftover path segment parses as the BARE directory
+   with legacy: true, and App's hash effect rewrites that stale address to the
+   query form with replaceState — a redirect, not a push, because a push would
+   leave the old link in history and Back would bounce off it forever. An old
+   directory link thus loses its sort/page but lands on the right screen.
+   Member/post path forms (#/blog/<key>/<sort>/<post>) still parse: those are
+   POST permalinks, where a stale link losing the post would be real content
+   loss rather than a lost sort/page. */
 
 export type BlogRoute =
   | {
@@ -134,15 +139,12 @@ export function parseBlogHash(hash: string, isSite: (key: string) => boolean): B
   const slug = parts[1] ? decodeURIComponent(parts[1]) : null
   const segs = parts.slice(2)
 
-  /* directory: #/blog/<site>?sort=&p= — legacy path forms carried the sort
-     as a segment (/oldest) and the page as /p/<n>, position depending on
-     whether the sort segment is present */
+  /* directory: #/blog/<site>?sort=&p= — the only forms. Any leftover path
+     segment is from the retired #/blog/<site>/<sort> and /p/<n> forms: the
+     screen is the bare directory, and legacy: true gets the hash effect to
+     replace the stale address in place instead of pushing a second entry for
+     the same screen */
   if (slug && isSite(slug)) {
-    const legacySort = (BLOG_SORT_IDS as readonly string[]).includes(segs[0])
-      ? (segs[0] as BlogSort)
-      : null
-    const pi = segs[0] === 'p' ? 0 : segs[1] === 'p' ? 1 : -1
-    const legacyPage = pi >= 0 ? posPage(segs[pi + 1]) : null
     const qSort = (BLOG_SORT_IDS as readonly string[]).includes(qs.get('sort') ?? '')
       ? (qs.get('sort') as BlogSort)
       : null
@@ -150,12 +152,12 @@ export function parseBlogHash(hash: string, isSite: (key: string) => boolean): B
     return {
       kind: 'directory',
       site: slug,
-      sort: qSort ?? legacySort ?? 'gen-asc',
-      page: qPage ?? legacyPage ?? 1,
+      sort: qSort ?? 'gen-asc',
+      page: qPage ?? 1,
       hiddenGens: qGens(qs),
       hiddenMembers: qMembers(qs),
       filtersNamed: filtersNamed(qs),
-      legacy: legacySort != null || pi >= 0,
+      legacy: segs.length > 0,
     }
   }
 
