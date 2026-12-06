@@ -50,6 +50,16 @@ services:
       TRANSLATIONS_MSG: /data/translations/messages.jsonl   # message translation file, same tier (§7 item 8); absent = FuguMT filler only
       EN_FILLER: ${EN_FILLER:-1}   # =0 disables the server-side FuguMT filler for uncovered posts (§7.1)
       EN_RERANK: ${EN_RERANK:-}   # =0 disables the EN cross-encoder reranker (§7 item 5)
+      # search gate (docs/perf-audit.md §4, Tier 1): a search is 0.5-1.5 s of
+      # blocked event loop, so let one compute at a time. SEARCH_QUEUE bounds
+      # the wait (~queue x 1.2 s) before a request is refused with 429; the
+      # cache serves repeats, and RERANK_BATCH=1 is both faster and
+      # deterministic on this ONNX build (search-db.md E26).
+      SEARCH_CONCURRENCY: ${SEARCH_CONCURRENCY:-1}
+      SEARCH_QUEUE: ${SEARCH_QUEUE:-4}
+      SEARCH_CACHE_MS: ${SEARCH_CACHE_MS:-600000}
+      SEARCH_CACHE_MAX: ${SEARCH_CACHE_MAX:-200}
+      RERANK_BATCH: ${RERANK_BATCH:-1}
       SEMANTIC_LOG: ${SEMANTIC_LOG:-}   # =1 logs per-query score distributions (tuning aid)
     restart: unless-stopped
 
