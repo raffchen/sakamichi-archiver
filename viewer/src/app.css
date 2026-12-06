@@ -676,6 +676,14 @@ img {
   white-space: pre-wrap;
   word-break: break-word;
 }
+.hit .ttl {
+  display: block;
+  color: var(--accent-ink);
+  font-weight: 700;
+  font-size: 14.5px;
+  line-height: 1.4;
+  margin-bottom: 2px;
+}
 .hit .m {
   display: block;
   color: var(--muted);

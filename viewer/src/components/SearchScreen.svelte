@@ -318,7 +318,7 @@
         · {h.type === 'blog' ? (h.at ?? '').slice(0, 10) : h.at ? fmtFull(h.at) : ''}{#if h.type === 'message'} · {h.mtype}{/if}
       </span>
       {#if h.type === 'blog' && h.title}
-        <span class="t" lang="ja">{h.title}</span>
+        <span class="ttl" lang="ja">{h.title}</span>
       {/if}
       <span class="t" lang="ja">
         {#each h.parts as p}{#if p.hit}<mark>{p.s}</mark>{:else}{p.s}{/if}{/each}
