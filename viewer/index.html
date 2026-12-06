@@ -4,9 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#a03fbf" />
-    <!-- dark mode before first paint: saved choice, else the OS preference;
-         the store (lib/store.svelte.ts) uses the same rule. App.svelte keeps
-         data-theme in sync after. -->
+    <!-- dark mode + site before first paint: saved theme choice, else the OS
+         preference (lib/store.svelte.ts uses the same rule), and the site the
+         URL names (every route carries it as the second hash segment) so the
+         CSS tokens and the browser chrome are already right while the bundle
+         and the index load. App.svelte keeps data-theme/data-site/theme-color
+         in sync after. The color map is duplicated by necessity (a classic
+         inline script can't import) — src/lib/site-colors.test.ts pins it. -->
     <script>
       try {
         const saved = localStorage.getItem('sakamichi-viewer:theme')
@@ -14,6 +18,15 @@
           saved === 'dark' ||
           (saved !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
         if (dark) document.documentElement.dataset.theme = 'dark'
+      } catch {}
+      try {
+        const chrome = { nogizaka46: '#a03fbf', sakurazaka46: '#de8fa9', hinatazaka46: '#5bb2e5' }
+        const seg = (location.hash || '').split('?')[0].replace(/^#\/?/, '').split('/')
+        const site = seg[1] && chrome[seg[1]] ? seg[1] : null
+        if (site) {
+          document.documentElement.dataset.site = site
+          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', chrome[site])
+        }
       } catch {}
     </script>
     <title>Sakamichi Message Archive</title>

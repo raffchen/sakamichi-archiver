@@ -20,6 +20,7 @@
   import { blogHash, parseBlogHash } from './lib/blog-hash'
   import { parseTalkHash, talkHash } from './lib/talk-hash'
   import { parseSearchHash, searchHash } from './lib/search-hash'
+  import { SITE_CHROME } from './lib/site-colors'
   import Gallery from './components/Gallery.svelte'
   import Blog from './components/Blog.svelte'
   import BlogFilterSheet from './components/BlogFilterSheet.svelte'
@@ -112,14 +113,12 @@
   $effect(() => {
     document.documentElement.dataset.site = ui.site
     document.documentElement.dataset.theme = ui.theme
-    /* the browser chrome bar follows the header — saka's solid pink, nogi's
-       purple; identical in both themes since the headers don't change */
+    /* the browser chrome bar follows the site — identical in both themes since
+       the headers don't change. index.html pre-paints the same color from the
+       URL's site segment (SITE_CHROME mirrors it, unit-tested). */
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute(
-      'content',
-      ui.site === 'sakurazaka46' ? '#de8fa9' : ui.site === 'hinatazaka46' ? '#5bb2e5' : '#a03fbf',
-    )
+      ?.setAttribute('content', SITE_CHROME[ui.site] ?? SITE_CHROME.nogizaka46)
     document.title = `${viewWho} — Sakamichi Message Archive`
   })
 
