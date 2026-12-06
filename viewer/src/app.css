@@ -1305,9 +1305,11 @@ img {
   border-radius: 50%;
 }
 .lb-top .x svg {
-  /* a touch larger than the 21px arrow: a cross reads smaller at equal size */
-  width: 19px;
-  height: 19px;
+  /* the same 21px box as the arrow, and the cross's arms span the arrow's
+     full ink height (16 of the 24 units): a cross otherwise reads much
+     smaller than a tray-with-arrow at the same box size */
+  width: 21px;
+  height: 21px;
 }
 .lb-top .x:hover {
   background: rgba(255, 255, 255, 0.12);
