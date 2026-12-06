@@ -2225,6 +2225,8 @@ a.cell {
    the name is underlined all the time instead of on hover */
 a.row-thumb,
 a.row-text,
+a.pg-btn,
+a.pg-num,
 .blog-post-row .nm {
   color: inherit;
   text-decoration: none;
@@ -2426,14 +2428,19 @@ a.row-text,
   color: var(--accent-ink);
   cursor: pointer;
 }
-.blog-pager .pg-btn:disabled {
+/* the ends of the list: no address to offer, so the slot is an inert span
+   (an anchor can't be disabled) — same dimming as the old disabled button */
+.blog-pager .pg-btn.off {
   color: var(--muted);
   opacity: 0.45;
   cursor: default;
 }
 .blog-pager .pg-num {
   /* fixed square + 50% radius: a genuine circle like the arrows, not the
-     oval pill the old min-width+padding produced */
+     oval pill the old min-width+padding produced. grid, not the UA's inline:
+     the numbers are anchors now, and an inline box ignores the fixed size */
+  display: grid;
+  place-items: center;
   width: 36px;
   height: 36px;
   padding: 0;

@@ -416,7 +416,12 @@
         </a>
       </div>
     {/each}
-    <BlogPager bind:page={ui.blogPage} {pages} {colW} />
+    <BlogPager
+      page={ui.blogPage}
+      {pages}
+      {colW}
+      hrefFor={(p) => blogHash({ ...ui, blogPage: p, blogPost: null })}
+    />
   {/if}
   </div>
 </div>

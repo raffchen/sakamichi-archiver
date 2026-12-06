@@ -718,7 +718,13 @@
             </div>
           {/each}
         </div>
-        <BlogPager bind:page={ui.blogFeedPage} pages={feedPages} {colW} label="feed pagination" />
+        <BlogPager
+          page={ui.blogFeedPage}
+          pages={feedPages}
+          {colW}
+          label="feed pagination"
+          hrefFor={(p) => blogHash({ ...ui, blogMember: null, blogPost: null, blogFeedPage: p })}
+        />
       {/if}
     {:else if ui.blogSort === 'name-asc' || ui.blogSort === 'name-desc'}
       <div class="blog-grid name-grid">

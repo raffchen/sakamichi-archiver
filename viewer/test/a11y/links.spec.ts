@@ -89,3 +89,54 @@ test('the login gate exit is a link to the public blog', async ({ page }) => {
   await expect(page).toHaveURL(/#\/blog\/nogizaka46$/)
   await expect(page.locator('.login')).toHaveCount(0)
 })
+
+/* the pager: page numbers and the four arrows are links to the page's own
+   address, the ends are inert slots (an anchor can't be disabled) */
+test('the blog pager links from page to page', async ({ page }) => {
+  await mockBackend(page)
+  // 60 posts = 3 pages of 25; the route registered last wins over the fixture
+  const entries = Array.from({ length: 25 }, (_, i) => ({
+    id: String(100 + i),
+    title: `post ${100 + i}`,
+    creator: 'テスト 花',
+    at: '2026/11/01 10:00:00',
+    link: null,
+    thumbnail: null,
+    thumb: null,
+    content: '<p>body</p>',
+    lead: 'body',
+  }))
+  await page.route('**/api/blog/**', (route) =>
+    route.fulfill({ json: { entries, total: 60, key: 'test-member' } }),
+  )
+
+  await page.goto('/#/blog/nogizaka46/test-member')
+  const pager = page.locator('nav.blog-pager')
+  await expect(pager).toBeVisible()
+
+  // page 1 is where we are: a marker, not a link; the ends are inert
+  await expect(pager.locator('.pg-num.cur')).toHaveText('1')
+  await expect(pager.locator('a[aria-label="first page"]')).toHaveCount(0)
+  await expect(pager.locator('a[aria-label="previous page"]')).toHaveCount(0)
+  await expect(pager.locator('.pg-btn.off')).toHaveCount(2)
+
+  // every other number and arrow carries its page's address
+  await expect(pager.locator('a.pg-num', { hasText: '2' })).toHaveAttribute(
+    'href',
+    '#/blog/nogizaka46/test-member?p=2',
+  )
+  const next = pager.locator('a[aria-label="next page"]')
+  await expect(next).toHaveAttribute('href', '#/blog/nogizaka46/test-member?p=2')
+  await expect(pager.locator('a[aria-label="last page"]')).toHaveAttribute(
+    'href',
+    '#/blog/nogizaka46/test-member?p=3',
+  )
+
+  await next.click()
+  await expect(page).toHaveURL(/#\/blog\/nogizaka46\/test-member\?p=2$/)
+  await expect(page.locator('.pg-num.cur')).toHaveText('2')
+
+  // one entry per click, not two
+  await page.goBack()
+  await expect(page).toHaveURL(/#\/blog\/nogizaka46\/test-member$/)
+})
