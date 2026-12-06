@@ -578,12 +578,15 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
                this member's _blogs.json. It must advance even when every post
                is unchanged — a re-grab or a repair pass can rewrite the file
                with identical bytes, and a stale stamp would pin that member to
-               the (correct but slow) file-parse path for good. One UPDATE per
-               member, and only when the stamp actually moved. */
+               the (correct but slow) file-parse path for good. Rows only get a
+               stamp when the sync writes them, so they drift apart across
+               builds: update when ANY row still carries a different one
+               (checking a single sampled row leaves the others stale). */
             if (m.src_mtime != null) {
-              const stamped = db.prepare('SELECT src_mtime FROM posts WHERE member_key = ? LIMIT 1').get(memberKey)
-              if (stamped && stamped.src_mtime !== m.src_mtime)
-                db.prepare('UPDATE posts SET src_mtime = ? WHERE member_key = ?').run(m.src_mtime, memberKey)
+              const stale = db
+                .prepare('SELECT COUNT(*) AS c FROM posts WHERE member_key = ? AND (src_mtime IS NULL OR src_mtime <> ?)')
+                .get(memberKey, m.src_mtime).c
+              if (stale) db.prepare('UPDATE posts SET src_mtime = ? WHERE member_key = ?').run(m.src_mtime, memberKey)
             }
             for (const [gone, prev] of existing) {
               if (!seen.has(gone)) {

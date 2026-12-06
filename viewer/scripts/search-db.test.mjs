@@ -216,6 +216,41 @@ describe('posts.content_html — schema v12', () => {
     expect(row(p).src_mtime).toBe(2000)
   })
 
+  it('unifies stamps that drifted apart across builds (no single-row sample)', async () => {
+    const p = newDb()
+    const two = (mtime) => {
+      const m = blog('<p>hello</p>')
+      const member = m.get('member_a')
+      member.src_mtime = mtime
+      member.posts = [
+        { ...member.posts[0], id: 1 },
+        { ...member.posts[0], id: 2, title: 't2' },
+      ]
+      return m
+    }
+    const db = await openSearchDb(p, noop)
+    await db.syncBlogPosts(two(1000))
+    db.close()
+
+    /* rows only get a stamp when the sync writes them, so a member that was
+       partly edited ends up with mixed stamps — the first rowid already current,
+       the second stale (the "sampled row" bug this replaced) */
+    const raw = new DatabaseSync(p)
+    /* the FIRST row (the one a single-row probe would sample) is already
+       current; only the second is stale — which is exactly how a member ends
+       up half-stamped in production */
+    raw.prepare('UPDATE posts SET src_mtime = 2000 WHERE post_id = ?').run('1')
+    raw.prepare('UPDATE posts SET src_mtime = 999 WHERE post_id = ?').run('2')
+    raw.close()
+
+    const again = await openSearchDb(p, noop)
+    const stat = await again.syncBlogPosts(two(2000))
+    again.close()
+
+    expect(stat.unchanged).toBe(2)
+    expect(all(p, 'SELECT DISTINCT src_mtime FROM posts').map((r) => r.src_mtime)).toEqual([2000])
+  })
+
   it('a caller that supplies no content leaves NULL — the route falls back to the file', async () => {
     const p = newDb()
     const db = await openSearchDb(p, noop)
