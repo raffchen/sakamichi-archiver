@@ -1,4 +1,4 @@
-/* The ⚙ blog filters' SAVED DEFAULTS — one key, best-effort.
+/* The blog filters' SAVED DEFAULTS — one key, best-effort.
 
    The filters stay URL content state first: the directory's address (and a
    feed-context post's) carries `hide=<gens>` + `hide_m=<keys>`, and a URL
@@ -10,7 +10,7 @@
    Storage decides what the BARE form means; it never silently filters a
    URL that named its own filters.
 
-   Written on USER INTENT only — the ⚙ sheet's apply actions and Reset in
+   Written on USER INTENT only — the filter sheet's apply actions and Reset in
    store.svelte.ts (via applyBlogFiltersFor). parseHash/reconcileFilters
    never write here:
    opening someone else's ?hide=3 link must not quietly rewrite your saved
@@ -18,7 +18,7 @@
 
    The shape mirrors the store's own arrays, which are already keyed per site
    ("<site>:<gen>" for generations, "<site>:<key>" for members), so saving one
-   site's defaults never disturbs another's. The ⚙ sheet's "Hide graduated
+   site's defaults never disturbs another's. The filter sheet's "Hide graduated
    members" / "Hide relay blogs" buttons just bulk-write member keys — they
    carry no state of their own. (An older build stored grad/relay site lists
    too; loadFilterPrefs drops them — the buttons no longer have state.) */

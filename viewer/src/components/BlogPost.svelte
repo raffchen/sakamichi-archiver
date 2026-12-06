@@ -140,7 +140,7 @@
     /* the URL's from= (mirrored in ui.blogPostFrom) picks the chain context: a
        feed-origin post asks the site-scope route — prev/next walk the
        whole site's feed chronologically (prev = older, next = newer, the
-       same convention the member scope follows) with the ⚙ filters
+       same convention the member scope follows) with the filters
        riding as exclude= (the same mapping the feed list fetch uses).
        Member/search origins keep the author-scoped chain in the member
        list's order. */
@@ -148,7 +148,7 @@
     const site = archive.blogs?.members.find((b) => b.key === key)?.site
     /* the grad/relay filters grey members rather than remove them, so the
        feed chain excludes gen-hidden AND individually hidden members — the
-       ⚙ sheet writes both into blogHiddenMembers ("Hide graduates"/
+       filter sheet writes both into blogHiddenMembers ("Hide graduates"/
        "Hide relay" bulk-write member hides with no state of their own),
        and the feed list fetch already excludes both (hiddenFeedKeys in
        Blog.svelte). Without the member half, prev/next walked into posts

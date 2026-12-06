@@ -149,7 +149,7 @@ health 404s `/api/version` ("no index yet").
 - **Chip face mirror**: every blog sync also mirrors each member's official
   portrait under `media/<site>/blogs/<key>/single/` — the whole member list
   (graduated included; the sources are the official sites' public member
-  listings, no talk token), so the ⚙ filter sheet's chips have a face for
+  listings, no talk token), so the filter sheet's chips have a face for
   members the messages tree never carries. Same-name dedup keeps a
   steady-state pass at two GETs per site. `--singles-only` runs just the
   mirror pass (backfill), skipping blog grabs.

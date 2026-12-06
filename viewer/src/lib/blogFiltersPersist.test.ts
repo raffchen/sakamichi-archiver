@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import { loadFilterPrefs, saveFilterPrefs } from './blogFiltersPersist'
 
-/* The ⚙ filters' saved defaults. The URL side of the feature lives in
+/* The filters' saved defaults. The URL side of the feature lives in
    blog-hash.test.ts (filtersNamed); these pin the storage contract: what a
    fresh session seeds from, and what Reset/"no defaults" looks like on disk. */
 

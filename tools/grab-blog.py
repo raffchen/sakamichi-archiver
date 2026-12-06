@@ -176,7 +176,7 @@ def nogi_official_members() -> dict[str, dict]:
     """code (== member_uuid) -> {name, img} from the official site's public
     JSONP — blog-members returns romaji for nogizaka, and the archive dirs
     should be kanji like the messages tree. img is the official portrait,
-    the ⚙ chip mirror's face (public CDN, covers graduated members)."""
+    the filter sheet's chip face (public CDN, covers graduated members)."""
     try:
         raw = fetch("https://www.nogizaka46.com/s/n46/api/list/member?callback=res")
         data = json.loads(re.search(r"res\((.*)\)\s*;?\s*$", raw.decode("utf-8", "replace"), re.S).group(1))["data"]
@@ -371,9 +371,9 @@ def _image_size(data: bytes) -> tuple[int, int] | None:
 
 
 def grab_single(site_key: str, key: str, url: str | None, name: str | None = None) -> bool:
-    """mirror the member's official portrait under blogs/<key>/single — the ⚙
-    chip's face for members the messages tree can't cover (no subscription,
-    graduated). False = skipped/unchanged.
+    """mirror the member's official portrait under blogs/<key>/single — the
+    filter sheet's chip face for members the messages tree can't cover (no
+    subscription, graduated). False = skipped/unchanged.
 
     Dedup is by the upstream file name recorded in _source.json — the stored
     file's name can't serve (saku/hinata portraits get their <w>_<h> prefix

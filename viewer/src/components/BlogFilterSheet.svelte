@@ -1,5 +1,5 @@
 <script lang="ts">
-  /* The Blogs ⚙ filter sheet — a bottom sheet in the info-sheet language
+  /* The Blogs filter sheet — a bottom sheet in the info-sheet language
      (.sheet/.card), replacing the old settings dropdown now that filters
      go down to individual members. Design: one collapsed-by-default
      accordion per generation, each header a tri-state checkbox with a

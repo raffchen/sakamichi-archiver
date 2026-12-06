@@ -780,7 +780,7 @@ for (const { root: blogsRoot, siteHint } of legacyBlogRoots) {
     }
   }
 }
-/* the ⚙ filter sheet's member chips use the official-portrait mirror
+/* the filter sheet's member chips use the official-portrait mirror
    grab-blog syncs to blogs/<key>/single — every roster member has one now
    (relay/ops accounts carry the official none.png placeholder), so the
    chip face no longer borrows the Talk tab's current-single artwork.

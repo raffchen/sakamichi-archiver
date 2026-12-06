@@ -96,7 +96,7 @@ Hash routes, so Back / reload / pasting a link all work:
 #/blog                             → rewritten to #/blog/<current-site>
 #/blog/<site-key>                  Blog directory for a site (e.g. #/blog/sakurazaka46);
                                    ?sort=<id>&p=<n> for the feed sorts, ?hide=<gens> (comma
-                                   list) + grad=hidden for the ⚙ filters (shareable). A URL
+                                   list) + grad=hidden for the filters (shareable). A URL
                                    that names no filters means YOUR saved defaults for that
                                    site, and gets rewritten in place to spell them out
 #/blog/<site-key>/<member-key>     one member's blog post list (?sort=&p=)
@@ -159,7 +159,7 @@ src/lib/auth.svelte.ts      login-gate state — asks /api/auth once at startup;
                             dev (no API routes) ⇒ gate off
 src/lib/mediaPersist.ts     playback volume → localStorage (persists), per-clip
                             position → in-memory Map (session-scoped)
-src/lib/blogFiltersPersist.ts  the ⚙ blog filters' saved per-site DEFAULTS →
+src/lib/blogFiltersPersist.ts  the blog filters' saved per-site DEFAULTS →
                             localStorage (what a bare #/blog/<site> means); written
                             only by the toggles/Reset — a URL naming its filters wins
                             and never rewrites them

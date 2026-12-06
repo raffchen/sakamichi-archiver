@@ -583,7 +583,7 @@ describe('theme (dark mode preference)', () => {
   })
 })
 
-/* the ⚙ sheet's one-shot write — every toggle test drives the store through
+/* the filter sheet's one-shot write — every toggle test drives the store through
    it (the sheet computes whole-site state, the store just applies it) */
 const apply = (
   site: string,
@@ -597,7 +597,7 @@ const apply = (
   expect(store.consumeBlogHashReplace()).toBe(true)
 }
 
-/* the graduated/relay filters have NO state of their own: the ⚙ sheet's
+/* the graduated/relay filters have NO state of their own: the filter sheet's
    "Hide graduated members" / "Hide relay blogs" buttons just bulk-write
    member hides (the same blogHiddenMembers entries below), so there's
    nothing to pin beyond applyBlogFiltersFor's per-site semantics. */
@@ -634,12 +634,12 @@ describe('blog generation visibility', () => {
   })
 })
 
-/* The saved ⚙ defaults: what a bare #/blog/<site> means for this user. The
+/* The saved filter defaults: what a bare #/blog/<site> means for this user. The
    store seeds from them once at module load (like theme/volume), so seeding
    means re-importing with something already on disk. What does NOT happen is
    the other direction — a URL's params never rewrite the defaults (App's
    reconcileFilters writes ui directly, and only the toggles/Reset persist). */
-describe('saved ⚙ defaults', () => {
+describe('saved filter defaults', () => {
   async function reimport() {
     vi.resetModules()
     store = await import('./store.svelte')
@@ -657,7 +657,7 @@ describe('saved ⚙ defaults', () => {
     expect(store.ui.blogHiddenMembers).toEqual(['nogizaka46:山川_宇衣'])
   })
 
-  it('⚙ sheet edits become the defaults the next load starts from', async () => {
+  it('filter sheet edits become the defaults the next load starts from', async () => {
     store.applyBlogFiltersFor('nogizaka46', { gens: [3], members: ['山川_宇衣'] })
     await reimport() // a reload of a bare directory URL lands filtered again
     expect(store.ui.blogHiddenGens).toEqual(['nogizaka46:3'])

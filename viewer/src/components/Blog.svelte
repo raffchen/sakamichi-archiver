@@ -52,7 +52,7 @@
   /* the search bar opens the site-scoped search screen — name the group so
      the placeholder matches what will be searched */
   const siteRoman = $derived(archive.sites[ui.site]?.roman ?? ui.site)
-  /* generation visibility (the ⚙ sheet): every gen starts shown; unchecking
+  /* generation visibility (the filter sheet): every gen starts shown; unchecking
      one removes its members from the directory (all sorts) and its posts
      from the newest-posts feed. genByKey maps a directory/feed key ->
      gen_num so the feed — which carries no gen of its own — can filter too. */
@@ -60,7 +60,7 @@
   const genByKey = $derived(
     new Map((archive.blogs?.members ?? []).map((b) => [b.key, b.gen_num])),
   )
-  /* individually hidden members (the ⚙ sheet), as bare directory keys for
+  /* individually hidden members (the filter sheet), as bare directory keys for
      THIS site — the sheet stores "<site>:<key>" entries */
   const memberHidden = $derived(
     new Set(
@@ -69,7 +69,7 @@
         .map((k) => k.slice(ui.site.length + 1)),
     ),
   )
-  /* the directory's members under the site's whole ⚙ state: whole-generation
+  /* the directory's members under the site's whole filter state: whole-generation
      hides AND individually hidden members (the "Hide graduated members" /
      "Hide relay blogs" buttons bulk-write the same member hides — they have
      no state of their own) — exactly the set every sort can show. */
@@ -222,7 +222,7 @@
 
   /* the directory's per-site read progress (the strip under the search bar;
      computed from the index's per-member counts + lib/blogRead — no post
-     lists fetched). Computed over siteMembers — the ⚙-filtered set, which
+     lists fetched). Computed over siteMembers — the filtered set, which
      is EXACTLY the set of members the feed sorts can show — so it doubles
      as the feed strip's
      progress, and "Mark all read" there iterates this same set:
@@ -300,7 +300,7 @@
   }
 
   /* "Mark all read" for a mixed-member feed: every post of every member
-     the current ⚙ filters leave visible (siteMembers — the same set whose
+     the current filters leave visible (siteMembers — the same set whose
      posts the feed can show, and whose aggregate dirStats the strip
      displays). Each member marks via its wildcard (markAllBlogRead), so
      thousands of unknown ids read without fetching every page, and
@@ -326,7 +326,7 @@
 
   /* first-unread jump (feed flavor)
      "First unread" walks THIS SITE's feed oldest-first (?order=asc, the
-     same ⚙ exclusions the list itself fetches with) until it hits a post
+     same filter exclusions the list itself fetches with) until it hits a post
      the user hasn't read — across members, so it's the oldest unread
      anywhere in the visible archive (a half-read post still wins if it's
      the oldest one: progress isn't read). The hit is OPENED directly,
@@ -379,7 +379,7 @@
   let sortBtn = $state<HTMLButtonElement>()
   /* D2: the filter sheet mounts from App.svelte OUTSIDE .phone (like every
      other dialog) so the app behind it inert-sets; open/close state lives in
-     the store. This effect returns focus to the ⚙ trigger after every close
+     the store. This effect returns focus to the filter trigger after every close
      path (Done, backdrop, Esc here or in the sheet) — the sheet is modal, so
      the keyboard user would be stranded behind its backdrop otherwise. It
      runs after App's inert effect lifts the .phone inert on the same state
@@ -394,7 +394,7 @@
     if (!sheetWasOpen) return
     sheetWasOpen = false
     /* deferred past the effect flush: App's inert effect lifts .phone's
-       inert on this same state change, and the ⚙ trigger is only focusable
+       inert on this same state change, and the filter trigger is only focusable
        once that has run */
     void tick().then(() => restoreBlogFilterOpener())
   })
@@ -454,7 +454,7 @@
     >
       {@html icon('sort')}
     </button>
-    <!-- the ⚙ opens the filter sheet (per-generation accordions of member
+    <!-- the funnel opens the filter sheet (per-generation accordions of member
          chips; the graduated/relay apply buttons bulk-write member hides) -->
     <button
       class="ic"
@@ -495,7 +495,7 @@
 
 
   <!-- site pills = navigation (the site is in the blog route too); the
-       address carries the current sort and the TARGET site's ⚙ filters, and
+       address carries the current sort and the TARGET site's filters, and
        resets the feed page, which is what the pill's click used to set -->
   <nav class="sites" aria-label="sites">
     {#each siteKeys as k (k)}
@@ -536,7 +536,7 @@
      both views instead of scrolling away with the feed. Gated on `latest`
      like BlogMember gates on `entries` — stale totals don't outlive the
      loading state of the page they describe. The read side is the site's
-     ⚙-filtered aggregate (dirStats = siteMembers = exactly the members the
+     filtered aggregate (dirStats = siteMembers = exactly the members the
      feed can show), and the actions match: "Mark all read" marks every
      visible member's posts via their wildcards; filtered-out members are
      never touched. -->
@@ -658,7 +658,7 @@
                 aria-label="Select this post"
                 onclick={(ev) => feedSel.checkClick(ev, tok, i)}
               />
-              <!-- the post URL embeds THE FEED's context (its sort, ⚙ filters
+              <!-- the post URL embeds THE FEED's context (its sort, filters
                    and page, plus from=feed) so prev/next walk the feed in
                    order and back lands on the same feed page -->
               <a

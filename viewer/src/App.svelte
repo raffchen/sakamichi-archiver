@@ -253,7 +253,7 @@
      set it true. */
   let mediaWasPushed = false
 
-  /* reconcile one site's ⚙ filter entries (URL content state) with the
+  /* reconcile one site's filter entries (URL content state) with the
      params a parsed route carried — the directory carries them directly,
      feed-context post URLs via their member's site. Only ever called for a
      route that NAMED its filters (route.filtersNamed): a route that named
@@ -262,7 +262,7 @@
      addresses from this state, so a site switch must not leak one site's
      filters onto another site's URL. Never writes storage: the URL side is
      a mirror, and opening someone's ?hide=3 link must not rewrite this
-     user's saved defaults (only the ⚙ sheet's apply actions/Reset do that). Skipped when
+     user's saved defaults (only the filter sheet's apply actions/Reset do that). Skipped when
      nothing changed: a fresh array on every parseHash would retrigger the
      feed fetch even when the filter didn't move. */
   function reconcileFilters(
@@ -718,8 +718,8 @@
   <Lightbox />
 {/if}
 {#if blogFilter.open}
-  <!-- the ⚙ blog filter sheet: modal over the whole app (D2) — open state
-       and focus return to the ⚙ trigger live in the store / Blog.svelte -->
+  <!-- the blog filter sheet: modal over the whole app (D2) — open state
+       and focus return to the filter trigger live in the store / Blog.svelte -->
   <BlogFilterSheet {archive} onclose={closeBlogFilterSheet} />
 {/if}
 {#if info.open}

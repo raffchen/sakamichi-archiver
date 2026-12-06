@@ -37,8 +37,7 @@
   --pill-ink: #6b6b71;
   /* search input */
   --input-bg: #f6f6f8;
-  /* secondary-chip ink (the filter sheet's group toggles) — from the
-     accordion-filter prototype's token set */
+  /* secondary-chip ink (the filter sheet's group toggles) */
   --filter-ink: #5c5c62;
   /* pressed/hover feedback on chrome */
   --press: rgba(0, 0, 0, 0.05);
@@ -1719,7 +1718,7 @@ img {
   flex: none;
 }
 
-/* blog ⚙ filter sheet
+/* blog filter sheet
    Bottom sheet in the info-sheet language (.sheet/.card do the anchoring,
    zoom and 78dvh cap): a tri-state accordion per generation — headers carry
    a shown/total summary and a checkbox that's off when the whole generation
@@ -1922,9 +1921,9 @@ img {
   cursor: default;
 }
 
-/* the graduated/relay toggles — the accordion-filter prototype's exact
-   styling: outlined secondary chips, content-sized (not stretched
-   halves), 40px visual height with a ::after overhang to the 44px touch
+/* the graduated/relay toggles — the filter sheet's chip styling:
+   outlined secondary chips, content-sized (not stretched halves), 40px
+   visual height with a ::after overhang to the 44px touch
    target. On = accent fill; off = quiet outline so the sheet's top reads
    as search + secondary refinements. (The buttons bulk-write the same
    member hides the chips write; Reset clears both.) */

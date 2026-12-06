@@ -91,7 +91,7 @@ describe('parseBlogHash — directory', () => {
   })
 })
 
-describe('parseBlogHash — ⚙ filter params (directory only)', () => {
+describe('parseBlogHash — filter params (directory only)', () => {
   it('reads hide=<gens> (comma list)', () => {
     expect(parseBlogHash('#/blog/nogizaka46?sort=oldest&hide=4,5&p=2')).toEqual({
       kind: 'directory',
@@ -114,7 +114,7 @@ describe('parseBlogHash — ⚙ filter params (directory only)', () => {
     })
   })
 
-  it('the retired gen=/relay=/grad= params are just junk (the ⚙ state writes hide=/hide_m=)', () => {
+  it('the retired gen=/relay=/grad= params are just junk (the filter state writes hide=/hide_m=)', () => {
     const cases: [string, (number | null)[], boolean][] = [
       ['?gen=4&gen=other', [], false],
       ['?hide=2&gen=4', [2], true],
@@ -185,7 +185,7 @@ describe('parseBlogHash — ⚙ filter params (directory only)', () => {
 
   it('filter params on the member route are not a thing', () => {
     /* filters only ride the directory and the feed-context post URL —
-       the member list has no ⚙ menu */
+       the member list has no filter sheet */
     expect(parseBlogHash('#/blog/nogizaka46/m1?hide=4&grad=hidden&relay=hidden')).toEqual({
       kind: 'member',
       site: 'nogizaka46',
@@ -198,11 +198,11 @@ describe('parseBlogHash — ⚙ filter params (directory only)', () => {
 })
 
 /* the rule App.svelte's seed/reconcile switch is built on: a route that
-   NAMES its ⚙ filters is the whole truth (reconcile as-is); one that says
+   NAMES its filters is the whole truth (reconcile as-is); one that says
    nothing inherits the user's saved default for that site. So the EMPTY
    list has two spellings and they mean opposite things. */
 describe('parseBlogHash — filtersNamed (saved defaults vs an explicit URL)', () => {
-  it('a directory route with no ⚙ params names nothing — even with sort/page', () => {
+  it('a directory route with no filter params names nothing — even with sort/page', () => {
     for (const h of [
       '#/blog/nogizaka46',
       '#/blog/nogizaka46?sort=oldest&p=3',
@@ -234,7 +234,7 @@ describe('parseBlogHash — filtersNamed (saved defaults vs an explicit URL)', (
   })
 
   it('the member-list route stays silent about filters whatever the query says', () => {
-    /* no field to carry it: #/blog/<key> has no ⚙ menu, so its ?hide= is
+    /* no field to carry it: #/blog/<key> has no filter sheet, so its ?hide= is
        junk rather than a filter statement (App never reconciles here) */
     expect(parseBlogHash('#/blog/nogizaka46/m1?hide=4&grad=hidden')).not.toHaveProperty('filtersNamed')
   })
@@ -306,7 +306,7 @@ describe('parseBlogHash — member list and post', () => {
       page: 3,
       from: null,
     })
-    /* feed form: the feed's sort, ⚙ filters and page, plus from=feed */
+    /* feed form: the feed's sort, filters and page, plus from=feed */
     expect(
       parseBlogHash('#/blog/nogizaka46/m1?sort=oldest&hide=4,other&p=2&post=123&from=feed'),
     ).toEqual({
@@ -380,7 +380,7 @@ describe('blogHash — serialization', () => {
     expect(blogHash({ ...base, blogMember: 'm1' })).toBe('#/blog/nogizaka46/m1')
   })
 
-  it('emits the ⚙ filters after the sort, before the page', () => {
+  it('emits the filters after the sort, before the page', () => {
     expect(
       blogHash({
         ...base,
@@ -457,7 +457,7 @@ describe('blogHash — serialization', () => {
         blogPostFrom: 'blog-search',
       }),
     ).toBe('#/blog/nogizaka46/m1?post=123&from=blog-search')
-    /* feed form: the feed's sort is ALWAYS explicit, with its ⚙ filters and page */
+    /* feed form: the feed's sort is ALWAYS explicit, with its filters and page */
     expect(
       blogHash({
         ...base,
@@ -482,7 +482,7 @@ describe('blogHash — serialization', () => {
   })
 })
 
-/* would this state's serialization carry ⚙ params? That's exactly what
+/* would this state's serialization carry filter params? That's exactly what
    filtersNamed comes back true for — the pair pins the absent-vs-empty rule
    App.svelte's seed/reconcile switch rests on. */
 const named = (s: BlogUrlState) =>

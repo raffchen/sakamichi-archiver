@@ -16,12 +16,12 @@ import { BLOG_SORT_IDS, type BlogPostFrom, type BlogSort, type MemberSort } from
    Bare = defaults: the directory's gen-asc, the member list's latest, page 1,
    every generation and graduated member shown — a param is in the URL only
    when it isn't the default, so params compose instead of multiplying route
-   shapes. The ⚙ filters are content state wherever the feed context rides:
+   shapes. The filters are content state wherever the feed context rides:
    one hide=<gens> comma list (a hidden generation per value; 'other' = the
    gen-less section) and one hide_m=<keys> comma list for individually
    hidden members (each key percent-encoded — they are directory names),
    scoped to the site the URL names (directly, for the directory; via the
-   post's member, for feed posts). The ⚙ sheet's "Hide graduated members" /
+   post's member, for feed posts). The filter sheet's "Hide graduated members" /
    "Hide relay blogs" buttons have no params of their own — they bulk-write
    hide_m keys (an old build's grad=/relay= params just parse as junk).
    A post URL embeds the listing it was opened FROM, so prev/next and the
@@ -34,7 +34,7 @@ import { BLOG_SORT_IDS, type BlogPostFrom, type BlogSort, type MemberSort } from
      search      → ?post=<id>&from=blog-search|blog-member-search
                                                  (the search screens' route hashes
                                                  are addressable; only the query isn't)
-   The ⚙ params carry a distinction the parser has to keep apart: a route that
+   The filter params carry a distinction the parser has to keep apart: a route that
    NAMES them (#/blog/<site>?hide=3&hide_m=x) vs one that says NOTHING
    (#/blog/<site>) — see `filtersNamed` below. App.svelte uses it as the
    switch: a route that names filters is the whole truth and is reconciled
@@ -43,7 +43,7 @@ import { BLOG_SORT_IDS, type BlogPostFrom, type BlogSort, type MemberSort } from
    rewrites the address in place to carry the seeded params — so a bare URL
    only stays bare when there's nothing to hide. Bare thus means "my
    defaults", not "nothing hidden"; an unfiltered view of a site you filter
-   by default comes from the ⚙ menu's Reset, which clears the default as well.
+   by default comes from the filter sheet's Reset, which clears the default as well.
    Retired path forms (#/blog/<site>/<sort>, /p/<n>,
    #/blog/<key>/<sort>/<post>): a leftover segment beyond the current grammar
    is not interpreted — the URL parses as the nearest screen with legacy: true
@@ -114,7 +114,7 @@ function posPage(v: string | null): number | null {
   return Number.isFinite(n) && n >= 1 ? Math.floor(n) : null
 }
 
-/* the ⚙ filter params: hide=<gens> — one comma list, a hidden generation
+/* the filter params: hide=<gens> — one comma list, a hidden generation
    per value ('other' = the gen-less section), hide_m=<keys> for individually
    hidden members. Absent = shown; junk values and unknown params are
    ignored, duplicates collapse. Shared by the directory route and the
@@ -138,7 +138,7 @@ function qMembers(qs: URLSearchParams): string[] {
   return [...new Set((qs.get('hide_m') ?? '').split(',').filter((k) => k && !k.includes(':')))]
 }
 
-/* did this URL name its ⚙ filters at all? hide=/hide_m= count; sort/p/post/
+/* did this URL name its filters at all? hide=/hide_m= count; sort/p/post/
    from/member and retired params don't — and the member-list route is never a
    filter context, so it carries none. */
 function filtersNamed(qs: URLSearchParams): boolean {
@@ -229,7 +229,7 @@ function genOfKey(site: string, key: string): number | null | undefined {
   return /^\d+$/.test(v) ? Number(v) : undefined
 }
 
-/* the ⚙ filter params for a site (hide=<gens> comma list, then hide_m=<keys>)
+/* the filter params for a site (hide=<gens> comma list, then hide_m=<keys>)
    — shared by the directory URL and the feed-context post URL. Hidden gens
    emit in a canonical order (numeric ascending, その他 last, deduped) and
    hidden members sorted, so a shared URL doesn't depend on toggle order. */
@@ -268,13 +268,13 @@ export function memberHash(site: string, key: string): string {
 }
 
 /* serialize the blog tab's screen — the exact inverse of parseBlogHash.
-   Omitting the ⚙ params when nothing is hidden is what keeps the bare form,
+   Omitting the filter params when nothing is hidden is what keeps the bare form,
    and a bare form is read back as this user's saved defaults — which App
    immediately serializes back into the address (replaceState), so the URL
    never lags the screen.
    A post's form comes from blogPostFrom, the origin the URL itself named:
    feed → the directory's sort (ALWAYS explicit — a bare #/blog/<site> parses
-   as the gen-asc grid, not the feed), its ⚙ filters and page; the search
+   as the gen-asc grid, not the feed), its filters and page; the search
    routes → just post=<id> + from=<route> (search state isn't addressable —
    only its route hash is); member (default, including unknown origin) →
    the member list's sort and page, defaults omitted. */

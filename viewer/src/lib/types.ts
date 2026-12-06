@@ -66,7 +66,7 @@ export interface BlogMemberInfo {
   first: string | null
   last: string | null
   thumb: string | null // latest post's thumbnail -> directory card
-  /* the ⚙ filter sheet's member chips: the Talk tab's current-single artwork
+  /* the filter sheet's member chips: the Talk tab's current-single artwork
      (members[].home) when this blog member is a subscribed talk member, else
      the latest post's thumb (the directory card's image), else null */
   home: string | null

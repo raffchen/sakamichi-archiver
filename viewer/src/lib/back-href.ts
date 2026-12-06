@@ -51,14 +51,14 @@ export const blogDirectoryHref = (s: BlogUrlState) =>
   blogHash({ ...s, blogMember: null, blogPost: null })
 
 /* one site's blog directory — the site pills: the sort and the TARGET site's
-   ⚙ filters ride along (blogHash resolves both from state, whose filter keys
+   filters ride along (blogHash resolves both from state, whose filter keys
    are per site), the feed page resets, and the member/post segments drop. */
 export const blogSiteHref = (s: BlogUrlState, site: string) =>
   blogHash({ ...s, site, blogMember: null, blogPost: null, blogFeedPage: 1 })
 
 /* the Blog tab's home: the current site's directory at the default sort and
    feed page 1 — re-entering the tab starts fresh, as the Talk tab's does.
-   Content state (the ⚙ filters) stays, like every other directory address. */
+   Content state (the filters) stays, like every other directory address. */
 export const blogTabHref = (s: BlogUrlState) =>
   blogSiteHref({ ...s, blogSort: 'gen-asc' }, s.site)
 

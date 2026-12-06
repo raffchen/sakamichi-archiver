@@ -25,7 +25,7 @@ export type MemberSort = 'latest' | 'oldest'
 
 /* dark mode: a binary device preference, persisted like volume. The
    index.html inline script reads the same key before first paint so a
-   reload in dark doesn't flash light. (The blog ⚙ filters are only
+   reload in dark doesn't flash light. (The blog filters are only
    half-persisted: their SAVED DEFAULTS live in lib/blogFiltersPersist.ts,
    but the state on screen is URL content — see blogHiddenGens.) */
 export type Theme = 'light' | 'dark'
@@ -66,7 +66,7 @@ export const BLOG_PER_PAGE = 25
    as the member form. */
 export type BlogPostFrom = 'feed' | 'blog-search' | 'blog-member-search'
 
-/* the ⚙ filters this user saved as their per-site defaults (empty arrays =
+/* the filters this user saved as their per-site defaults (empty arrays =
    nothing stored = every site starts unfiltered). Read once at load, like
    theme/volume; from here on the URL owns the screen. */
 const filterPrefs = loadFilterPrefs()
@@ -96,23 +96,23 @@ export const ui = $state({
      through prev/next via the post links so back() computes the page in
      the same ordering. */
   blogMemberSort: 'latest' as MemberSort,
-  /* directory setting: hidden generations (the ⚙ menu, per site) —
+  /* directory setting: hidden generations (the filter sheet, per site) —
      genSettingKey entries ("<site>:<gen>", null gen → "other"), mirrored
      to the URL as one hide=<gens> comma list. URL content state: the
      directory's address carries hide=, parseHash reconciles the current
      site's entry from it, and blogFiltersPersist seeds a bare URL's
      default — see blogHiddenMembers below for the full lifecycle. */
   blogHiddenGens: filterPrefs.gens,
-  /* directory setting: individually hidden members (the ⚙ sheet, per site) —
+  /* directory setting: individually hidden members (the filter sheet, per site) —
      "<site>:<key>" entries (blog directory keys), mirrored to the URL as one
      hide_m=<keys> comma list. URL content state: the address carries
      hide_m=, parseHash reconciles it, blogFiltersPersist seeds a bare URL's
      default, and App's hash effect rewrites that address to carry the seeded
      params — so the URL on screen still names everything, and a URL that
-     names filters always beats storage (parseHash reconciles; only the ⚙
+     names filters always beats storage (parseHash reconciles; only the filter
      sheet + Reset write storage; Reset clears both, which is what makes
      "cleared this session" and "no stored default" impossible to tell
-     apart). The ⚙ sheet's "Hide graduated members" / "Hide relay blogs"
+     apart). The filter sheet's "Hide graduated members" / "Hide relay blogs"
      buttons have NO state of their own — they just bulk-write member keys
      here (the graduated/relay members' hides ride the same state as any
      hand-picked one). */
@@ -124,7 +124,7 @@ export const ui = $state({
 
 /* one-shot: the next blog hash write REPLACES the current history entry
    instead of pushing — set by the view-adjustment actions (the ⇅ sort
-   toggles, the ⚙ filter toggles) so browser Back skips the adjustment and
+   toggles, the filter toggles) so browser Back skips the adjustment and
    lands on the previous SCREEN, not the previous sort/filter. Navigation
    (open post, change page, switch member/site) keeps pushing: a page is
    content. Consumed (reset) by App.svelte's hash-writing effect.
@@ -182,7 +182,7 @@ export function memberSettingKey(site: string, key: string): string {
   return `${site}:${key}`
 }
 
-/* one-shot apply for the ⚙ filter sheet: it computes the whole desired
+/* one-shot apply for the filter sheet: it computes the whole desired
    state for THIS site (hidden gens + hidden members, already normalized —
    a fully-hidden generation is carried by `gens`, never by its members'
    keys) and hands it over; the store writes the arrays, marks the URL
@@ -234,11 +234,11 @@ export const lightbox = $state({
 
 export const info = $state({ open: false })
 
-/* D2: the ⚙ blog filter sheet renders OUTSIDE .phone next to the other
+/* D2: the blog filter sheet renders OUTSIDE .phone next to the other
    dialogs (InfoSheet, Lightbox, Login, Confirm), so App.svelte's inert
    effect covers the whole app — header, content, sites row and the tab
    bar — while role="dialog" aria-modal="true" is up. State lives here
-   (not in Blog.svelte) because the sheet and the ⚙ trigger mount from
+   (not in Blog.svelte) because the sheet and the filter trigger mount from
    different scopes; like the lightbox, closing returns focus to the
    opener so the keyboard user isn't stranded behind its backdrop. */
 export const blogFilter = $state({ open: false })
