@@ -13,7 +13,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { EMBED_DIM, EMBED_MODEL, EN_DIM, EN_MODEL_ID } from './embed.mjs'
 
-export const SCHEMA_VERSION = 9
+export const SCHEMA_VERSION = 10
 
 /* identifies the *derived* search-DB shape: a change here (schema step, model,
    dim) means every vector must be rebuilt even when the media is unchanged —
@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS posts (
 );
 CREATE TABLE IF NOT EXISTS messages (
   slug       TEXT NOT NULL,      -- member slug (thread routing)
+  site       TEXT,               -- v10: archive site key (site-scoped search)
   msg_id     INTEGER NOT NULL,
   at         TEXT,
   type       TEXT,
@@ -221,7 +222,7 @@ export function enVectors(bodyEn) {
  * kuromoji here). embed: optional { passage(text) => Float32Array } from
  * scripts/embed.mjs. Either missing ⇒ that feature degrades, never fails.
  */
-export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embed = null) {
+export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embed = null, memberSites = null) {
   if (!dbPath) return null
   try {
     fs.mkdirSync(path.dirname(dbPath), { recursive: true })
@@ -306,6 +307,26 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
       db.exec(SCHEMA_EN_PLAIN)
       if (embed) db.exec(SCHEMA_EN_VEC)
       log('search schema v8 → v9: message_trans + vec_messages_en added')
+    }
+    if (ver > 0 && ver < 10) {
+      // v10: site-scoped search. messages carried only slug; the site is a
+      // per-member fact from the archive config, so it is backfilled from the
+      // caller's map (build-index has the index; this module must not).
+      // In place on purpose: rowids are load-bearing (messages_fts mirrors
+      // them; message_trans.message_rowid and messages.vec_rowid point at
+      // them), so a table rebuild would orphan the FTS and EN indexes.
+      const cols = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map((r) => r.name)
+      if (!cols('messages').includes('site')) db.exec('ALTER TABLE messages ADD COLUMN site TEXT')
+      const setSite = db.prepare('UPDATE messages SET site = ? WHERE slug = ?')
+      if (memberSites?.size) for (const [slug, site] of memberSites) setSite.run(site, slug)
+      const unsited = db.prepare('SELECT COUNT(*) c FROM messages WHERE site IS NULL').get().c
+      log(`search schema v9 → v10: messages.site added (${unsited} rows have no site)`)
+    } else if (ver >= 10 && memberSites?.size) {
+      // self-heal: a config edit can re-attribute a member without any message
+      // body changing, so syncMessages' body gate alone would leave the old
+      // site (and silently show/hide the member in the wrong site's search)
+      const setSite = db.prepare('UPDATE messages SET site = ? WHERE slug = ? AND site IS NOT ?')
+      for (const [slug, site] of memberSites) setSite.run(site, slug, site)
     }
     // Robust model/dim switch: the vec tables bake in float[EMBED_DIM], so a
     // different EMBED_MODEL must recreate them even when SCHEMA_VERSION didn't
@@ -536,22 +557,23 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
         }
         return stat
       },
-      /** Mirror messages. rowsBySlug: Map<slug, [{ id, at, type, text }]>.
+      /** Mirror messages. rowsBySlug: Map<slug, [{ id, at, type, text }]>,
+       *  siteBySlug: Map<slug, site> (v10 — the archive's member→site map).
        *  One transaction per member, like syncBlogPosts. */
-      async syncMessages(rowsBySlug) {
-        const stat = { added: 0, updated: 0, removed: 0, unchanged: 0, embedded: 0 }
+      async syncMessages(rowsBySlug, siteBySlug = null) {
+        const stat = { added: 0, updated: 0, removed: 0, unchanged: 0, embedded: 0, unsited: 0 }
         // same safety net as syncBlogPosts
         if (!rowsBySlug.size) {
           const have = db.prepare('SELECT COUNT(*) c FROM messages').get().c
           if (have)
             throw new Error(`empty message input but ${have} messages in the DB — refusing to wipe (transient mount issue?)`)
         }
-        const sel = db.prepare('SELECT msg_id, body_md5, rowid, embed_md5, vec_rowid FROM messages WHERE slug = ?')
+        const sel = db.prepare('SELECT msg_id, body_md5, site, rowid, embed_md5, vec_rowid FROM messages WHERE slug = ?')
         const ins = db.prepare(
-          'INSERT INTO messages (slug, msg_id, at, type, text, body_md5, reading) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO messages (slug, site, msg_id, at, type, text, body_md5, reading) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         )
         const upd = db.prepare(
-          'UPDATE messages SET at = ?, type = ?, text = ?, body_md5 = ?, reading = ? WHERE slug = ? AND msg_id = ?',
+          'UPDATE messages SET site = ?, at = ?, type = ?, text = ?, body_md5 = ?, reading = ? WHERE slug = ? AND msg_id = ?',
         )
         const del = db.prepare('DELETE FROM messages WHERE slug = ? AND msg_id = ?')
         /* whole-message vectors (stage 6): messages are short — one embedding
@@ -576,8 +598,9 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
         for (const [slug, msgs] of rowsBySlug) {
           db.exec('BEGIN')
           try {
+            const site = siteBySlug?.get(slug) ?? null
             const existing = new Map(
-              sel.all(slug).map((r) => [r.msg_id, { md5: r.body_md5, rowid: r.rowid, embed: r.embed_md5, vec: r.vec_rowid }]),
+              sel.all(slug).map((r) => [r.msg_id, { md5: r.body_md5, site: r.site, rowid: r.rowid, embed: r.embed_md5, vec: r.vec_rowid }]),
             )
             const seen = new Set()
             for (const msg of msgs) {
@@ -588,16 +611,18 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
               let vecDirty = true
               if (!prev) {
                 const reading = tokenize?.(msg.text ?? '') ?? null
-                rowid = ins.run(slug, Number(msg.id), msg.at, msg.type, msg.text, digest, reading).lastInsertRowid
+                rowid = ins.run(slug, site, Number(msg.id), msg.at, msg.type, msg.text, digest, reading).lastInsertRowid
                 fts.msgsIns.run(rowid, msg.text, reading)
                 stat.added++
-              } else if (prev.md5 !== digest) {
+                if (site == null) stat.unsited++
+              } else if (prev.md5 !== digest || prev.site !== site) {
                 const reading = tokenize?.(msg.text ?? '') ?? null
-                upd.run(msg.at, msg.type, msg.text, digest, reading, slug, Number(msg.id))
+                upd.run(site, msg.at, msg.type, msg.text, digest, reading, slug, Number(msg.id))
                 fts.msgsDel.run(prev.rowid)
                 fts.msgsIns.run(prev.rowid, msg.text, reading)
                 rowid = prev.rowid
                 stat.updated++
+                if (site == null) stat.unsited++
               } else {
                 rowid = prev.rowid
                 stat.unchanged++

@@ -50,7 +50,7 @@
   over whole-post segments — ~2× E15's sentence-level estimate; see §8).
   New posts fill with server-side FuguMT (§7.1).
 
-## 1. Current stack (schema v7)
+## 1. Current stack (schema v10)
 
 - `viewer/scripts/db.mjs`: `posts` + `messages` mirrored from `media/`, FTS5
   **trigram** index, kuromoji `reading` columns, embeddings in sqlite-vec.
@@ -59,7 +59,15 @@
 - `vec_messages`: whole-message vectors. Schema v9 adds the routed EN half:
   `message_trans` (FuguMT translations, one row per message, same gate shapes
   as `post_trans`) and `vec_messages_en` (one whole-message vector each,
-  vec rowid mapped via `message_trans.vec_rowid`).
+  vec rowid mapped via `message_trans.vec_rowid`). Schema v10 adds
+  `messages.site` for site-scoped search (`/api/search?site=`): the message
+  corpus was slug-only, so the viewer's site filter had nothing to match.
+  Added **in place** (rowids are load-bearing — `messages_fts` mirrors them,
+  `message_trans.message_rowid` and `messages.vec_rowid` point at them) and
+  backfilled from the index's member→site map (`openSearchDb`'s
+  `memberSites`); `syncMessages` keeps it current and a re-open pass heals
+  config re-attribution. The version bump only defeats `build_sig`'s skip —
+  no translations or embeddings are re-run.
 - `viewer/scripts/embed.mjs`: local ONNX via transformers.js; model chosen by
   `EMBED_MODEL` (`granite` default, `e5`, `bge`). Pooling/prefixes are part of
   the contract (granite/bge = CLS, e5 = mean + `query:`/`passage:`).

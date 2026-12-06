@@ -264,6 +264,9 @@ const BLOG_CAP = 12
 const MSG_CAP = 8
 /* stage 6: set SEMANTIC_LOG=1 to log per-query score distributions (tuning aid) */
 const SEMANTIC_LOG = process.env.SEMANTIC_LOG === '1'
+/* v10 site scoping: warn once if a pre-migration DB is still being read
+   (see the /api/search probe) instead of logging per request */
+let siteScopeWarned = false
 
 /* long-lived read-only handle for the DB-backed /api/blog feed (O(1) reads;
    any failure falls back to the file scan per request) */
@@ -1106,6 +1109,10 @@ const app = http.createServer(async (req, res) => {
     // narrows the blog corpus to one member's posts.
     const scope = qp.get('type') === 'blog' || qp.get('type') === 'message' ? qp.get('type') : null
     const memberKey = qp.get('member') || null
+    /* v10: site-scoped search — the viewer always sends its active site. A
+       request without one (older client, direct API use) keeps the previous
+       cross-site behavior. */
+    let site = qp.get('site') || null
     const t0 = Date.now()
     // stage 3: match readings, not just surface text. Normalize the query the
     // same way the indexer normalized the readings: katakana → hiragana (incl.
@@ -1134,6 +1141,28 @@ const app = http.createServer(async (req, res) => {
       say(`! search DB unreadable (${e.message}) — client falls back`)
     }
     if (!db) return sendJson(res, 200, empty)
+
+    /* v10 deploy window: the server listens before buildIndex migrates the
+       DB, so a search can race the schema. Without messages.site the message
+       corpus can't be scoped — degrade to unscoped (logged once) rather than
+       500 on the missing column. Posts have carried .site since v1, but drop
+       the whole scope so the two corpora stay consistent. The probe is one
+       cheap PRAGMA on the handle this request already opened. */
+    if (site) {
+      let hasSite = false
+      try {
+        hasSite = db.prepare('PRAGMA table_info(messages)').all().some((c) => c.name === 'site')
+      } catch {
+        hasSite = false
+      }
+      if (!hasSite) {
+        if (!siteScopeWarned) {
+          siteScopeWarned = true
+          say('! search: messages.site missing (pre-v10 DB) — site scoping disabled until the index rebuilds')
+        }
+        site = null
+      }
+    }
 
     /* B1: the handle must not outlive the request — before this fix every
        search leaked its connection (and its sqlite side files), so a busy
@@ -1189,18 +1218,19 @@ const app = http.createServer(async (req, res) => {
         // Column weights (title, body, reading / text, reading): surface hits
         // rank well above reading-only hits.
         if (scope !== 'message') {
-          const memberWhere = memberKey ? ' AND p.member_key = ?' : ''
+          const postWhere = (memberKey ? ' AND p.member_key = ?' : '') + (site ? ' AND p.site = ?' : '')
           const posts = db
           .prepare(
             `SELECT p.member_key AS "key", p.site, p.post_id AS id, p.title, p.member_name AS member,
                     p.at, p.body, bm25(posts_fts, 10.0, 10.0, 1.0) AS score,
                     snippet(posts_fts, -1, '<mark>', '</mark>', '…', 16) AS fts_snip
              FROM posts_fts JOIN posts p ON p.rowid = posts_fts.rowid
-             WHERE posts_fts MATCH ?${memberWhere} ORDER BY score LIMIT ?`,
+             WHERE posts_fts MATCH ?${postWhere} ORDER BY score LIMIT ?`,
           )
           .all(
             `"${raw.replaceAll('"', '""')}" OR "${normalized.replaceAll('"', '""')}"`,
             ...(memberKey ? [memberKey] : []),
+            ...(site ? [site] : []),
             limit,
           )
           for (const { fts_snip, ...row } of posts) {
@@ -1208,20 +1238,22 @@ const app = http.createServer(async (req, res) => {
           }
         }
         if (scope !== 'blog') {
-          // ?member=<slug> narrows the message corpus to one member's thread
-          const memberWhere = memberKey ? ' AND m.slug = ?' : ''
+          // ?member=<slug> narrows the message corpus to one member's thread;
+          // ?site= (v10) narrows it to one archive site
+          const msgWhere = (memberKey ? ' AND m.slug = ?' : '') + (site ? ' AND m.site = ?' : '')
           const msgs = db
           .prepare(
             /* C1: select the text here — the old code read the member's full
                messages array out of index.json per query just to find it */
-            `SELECT m.slug, m.msg_id AS id, m.at, m.type, m.text, bm25(messages_fts, 10.0, 1.0) AS score,
+            `SELECT m.slug, m.site, m.msg_id AS id, m.at, m.type, m.text, bm25(messages_fts, 10.0, 1.0) AS score,
                     snippet(messages_fts, 0, '<mark>', '</mark>', '…', 16) AS snippet
              FROM messages_fts JOIN messages m ON m.rowid = messages_fts.rowid
-             WHERE messages_fts MATCH ?${memberWhere} ORDER BY score LIMIT ?`,
+             WHERE messages_fts MATCH ?${msgWhere} ORDER BY score LIMIT ?`,
           )
           .all(
             `"${raw.replaceAll('"', '""')}" OR "${normalized.replaceAll('"', '""')}"`,
             ...(memberKey ? [memberKey] : []),
+            ...(site ? [site] : []),
             limit,
           )
           // slug → display name/site comes from the cached index (search DB stays name-free)
@@ -1236,7 +1268,7 @@ const app = http.createServer(async (req, res) => {
               at: r.at,
               mtype: r.type,
               member: mem ? (mem.roman ?? mem.name) : r.slug.replace(/_/g, ' '),
-              site: mem?.site ?? null,
+              site: r.site ?? mem?.site ?? null,
               avatar: mem?.avatar ?? null,
               score: r.score,
               parts: realParts(r.snippet, text),
@@ -1247,13 +1279,13 @@ const app = http.createServer(async (req, res) => {
         // <3 code points: below the trigram minimum — instr() scan instead
         // (over surface AND reading columns)
         if (scope !== 'message') {
-          const memberWhere = memberKey ? ' AND member_key = ?' : ''
+          const postWhere = (memberKey ? ' AND member_key = ?' : '') + (site ? ' AND site = ?' : '')
           const posts = db
             .prepare(
               `SELECT member_key AS "key", site, post_id AS id, title, member_name AS member, at, body, reading
-               FROM posts WHERE (instr(title, ?) > 0 OR instr(body, ?) > 0 OR instr(reading, ?) > 0)${memberWhere} LIMIT ?`,
+               FROM posts WHERE (instr(title, ?) > 0 OR instr(body, ?) > 0 OR instr(reading, ?) > 0)${postWhere} LIMIT ?`,
             )
-            .all(raw, raw, normalized, ...(memberKey ? [memberKey] : []), limit)
+            .all(raw, raw, normalized, ...(memberKey ? [memberKey] : []), ...(site ? [site] : []), limit)
           for (const r of posts) {
             const hay = r.title.includes(raw) ? r.title : r.body
             const i = hay.indexOf(raw)
@@ -1270,12 +1302,12 @@ const app = http.createServer(async (req, res) => {
           }
         }
         if (scope !== 'blog') {
-          const memberWhere = memberKey ? ' AND slug = ?' : ''
+          const msgWhere = (memberKey ? ' AND slug = ?' : '') + (site ? ' AND site = ?' : '')
           const msgs = db
             .prepare(
-              `SELECT slug, msg_id AS id, at, type, text, reading FROM messages WHERE (instr(text, ?) > 0 OR instr(reading, ?) > 0)${memberWhere} LIMIT ?`,
+              `SELECT slug, site, msg_id AS id, at, type, text, reading FROM messages WHERE (instr(text, ?) > 0 OR instr(reading, ?) > 0)${msgWhere} LIMIT ?`,
             )
-            .all(raw, normalized, ...(memberKey ? [memberKey] : []), limit)
+            .all(raw, normalized, ...(memberKey ? [memberKey] : []), ...(site ? [site] : []), limit)
           const members = getIndex()?.bySlug ?? new Map()
           for (const r of msgs) {
             const mem = members.get(r.slug)
@@ -1289,7 +1321,7 @@ const app = http.createServer(async (req, res) => {
               at: r.at,
               mtype: r.type,
               member: mem ? (mem.roman ?? mem.name) : r.slug.replace(/_/g, ' '),
-              site: mem?.site ?? null,
+              site: r.site ?? mem?.site ?? null,
               avatar: mem?.avatar ?? null,
               score: 0,
               parts: i < 0
@@ -1333,7 +1365,10 @@ const app = http.createServer(async (req, res) => {
             // ~280-char chunks (plus a title vector) roughly double the vector
             // count vs the old 480s, so the limits are sized to still cover the
             // same number of distinct posts.
-            const knnLimit = memberKey ? 800 : 150
+            /* scoped search needs a wider net: a member can be a thin slice of
+               the corpus, and now a site is roughly a third of it (the vec
+               tables carry no partition key, so the filter is post-KNN) */
+            const knnLimit = memberKey ? 800 : site ? 450 : 150
             const knnPosts = db
               .prepare(`SELECT rowid, distance FROM ${en ? 'vec_posts_en' : 'vec_posts'} WHERE embedding MATCH ? ORDER BY distance LIMIT ${knnLimit}`)
               .all(qbuf)
@@ -1346,7 +1381,7 @@ const app = http.createServer(async (req, res) => {
             for (const k of knnPosts) {
               dists.push(k.distance)
               const p = resolve.get(k.rowid)
-              if (!p || (memberKey && p.key !== memberKey)) continue
+              if (!p || (memberKey && p.key !== memberKey) || (site && p.site !== site)) continue
               const cos = 1 - k.distance
               const kkey = `${p.key}/${p.id}`
               const cur = byPost.get(kkey)
@@ -1438,7 +1473,7 @@ const app = http.createServer(async (req, res) => {
               const gap = msgEn ? EN_GAP : SEMANTIC_GAP
               // like posts: a member scope needs a wider net to find that
               // member's nearest messages among everyone else's
-              const knnLimitMsg = memberKey ? 400 : 60
+              const knnLimitMsg = memberKey ? 400 : site ? 180 : 60
               const knnMsgs = jqbuf
                 ? db
                     .prepare(`SELECT rowid, distance FROM ${msgTable} WHERE embedding MATCH ? ORDER BY distance LIMIT ${knnLimitMsg}`)
@@ -1448,14 +1483,14 @@ const app = http.createServer(async (req, res) => {
               // allocated implicitly and mapped through message_trans.vec_rowid
               const resolveMsg = db.prepare(
                 msgEn
-                  ? `SELECT m.slug, m.msg_id AS id, m.at, m.type, m.text FROM message_trans t JOIN messages m ON m.rowid = t.message_rowid WHERE t.vec_rowid = ?`
-                  : `SELECT slug, msg_id AS id, at, type, text FROM messages WHERE vec_rowid = ?`,
+                  ? `SELECT m.slug, m.site, m.msg_id AS id, m.at, m.type, m.text FROM message_trans t JOIN messages m ON m.rowid = t.message_rowid WHERE t.vec_rowid = ?`
+                  : `SELECT m.slug, m.site, m.msg_id AS id, m.at, m.type, m.text FROM messages m WHERE m.vec_rowid = ?`,
               )
               const candMsg = []
               for (const k of knnMsgs) {
                 dists.push(k.distance)
                 const m = resolveMsg.get(k.rowid)
-                if (!m || (memberKey && m.slug !== memberKey)) continue
+                if (!m || (memberKey && m.slug !== memberKey) || (site && m.site !== site)) continue
                 const cos = 1 - k.distance
                 if (exactMsg.has(`${m.slug}/${m.id}`) || cos < minCos) continue
                 const mem = members.get(m.slug)
@@ -1466,7 +1501,7 @@ const app = http.createServer(async (req, res) => {
                   at: m.at,
                   mtype: m.type,
                   member: mem ? (mem.roman ?? mem.name) : m.slug.replace(/_/g, ' '),
-                  site: mem?.site ?? null,
+                  site: m.site ?? mem?.site ?? null,
                   avatar: mem?.avatar ?? null,
                   score: cos,
                   parts: [{ s: (m.text ?? '').slice(0, 120) + ((m.text ?? '').length > 120 ? '…' : '') }],

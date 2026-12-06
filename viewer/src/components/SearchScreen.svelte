@@ -72,6 +72,9 @@
     const needle = q.toLowerCase()
     const out: LocalHit[] = []
     for (const mem of archive.members) {
+      /* site-scoped search: the server narrows by ?site=; the local fallback
+         must match, or a dev/offline scan leaks the other groups' messages */
+      if ((mem.site ?? 'nogizaka46') !== ui.site) continue
       for (const msg of mem.messages) {
         if (msg.text && msg.text.toLowerCase().includes(needle)) out.push({ m: mem, msg })
         if (out.length >= 300) return out
@@ -117,7 +120,8 @@
       fetch(
         `/api/search?q=${encodeURIComponent(query)}` +
           `${scoped ? '&type=blog' : '&type=message'}` +
-          `${member ? `&member=${encodeURIComponent(member)}` : ''}`,
+          `${member ? `&member=${encodeURIComponent(member)}` : ''}` +
+          `&site=${encodeURIComponent(ui.site)}`,
         { signal: ctrl.signal },
       )
         .then((r) => {

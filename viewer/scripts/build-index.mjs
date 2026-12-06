@@ -825,13 +825,17 @@ if (
 } else {
   const tokenize = await buildTokenizer(say) // null ⇒ surface-only search
   const embedder = await buildEmbedder(say) // null ⇒ exact-only search
-  const db = await openSearchDb(DB_PATH, say, tokenize, embedder)
+  /* v10: the search DB carries the member→site map (site-scoped search).
+     Same default as the client's member filter — an unattributable member is
+     treated as nogizaka46 rather than dropped from every site's search. */
+  const memberSites = new Map(members.map((m) => [m.slug, m.site ?? 'nogizaka46']))
+  const db = await openSearchDb(DB_PATH, say, tokenize, embedder, memberSites)
   if (db) {
     const t0 = Date.now()
     try {
       const msgRows = new Map(members.map((m) => [m.slug, m.messages.map((msg) => ({ id: msg.id, at: msg.at, type: msg.type, text: msg.text ?? null }))]))
       const ps = await db.syncBlogPosts(blogRows)
-      const ms = await db.syncMessages(msgRows)
+      const ms = await db.syncMessages(msgRows, memberSites)
       // routed EN index (search-db.md §5.7): mirror the translations file,
       // run the FuguMT filler for posts it doesn't cover, then embed — that
       // order, so fresh filler rows embed in this same build. Runs after both
@@ -980,6 +984,7 @@ if (
       say(
         `db: posts +${ps.added}/~${ps.updated}/-${ps.removed} (${ps.unchanged} unchanged), ` +
           `messages +${ms.added}/~${ms.updated}/-${ms.removed} (${ms.unchanged} unchanged)` +
+          (ms.unsited ? ` (${ms.unsited} without a site)` : '') +
           (embedder ? `, embedded ${ps.embedded} post chunks + ${ms.embedded} messages` : '') +
           ` — ${Date.now() - t0}ms`,
       )
