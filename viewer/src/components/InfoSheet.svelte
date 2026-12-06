@@ -325,10 +325,8 @@
       </p>
 
       <p class="note">
-        blog stamps are Japan time (JST), exactly as the official sites publish them<br />
+        blog stamps are Japan time (JST)<br />
         index: {fmtDateTime(archive.generated_at)}<br />
-        <br />
-        new posts appear here automatically after each sync round
       </p>
     {:else if talkView && talk}
       <h2>Message archive</h2>
