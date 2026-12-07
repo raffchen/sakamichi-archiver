@@ -1,9 +1,16 @@
 /* Export the message corpus for off-box translation (search-db.md §7 item 8).
-   Writes JSONL { k: "<slug>/<msg_id>", text } for every text-bearing message,
-   keyed exactly like the viewer's translation loader expects. Feed this to
-   the same Gemma pipeline used for the posts backfill and drop the result
-   ({ k, en } lines) at ./translations/messages.jsonl — the boot build
-   mirrors it into message_trans, where file rows win over the FuguMT filler.
+   Writes JSONL { k: "<slug>/<msg_id>", kind, at, type, text } for every message
+   of a slug, chronologically, keyed exactly like the viewer's translation
+   loader expects. Feed this to the same Gemma pipeline used for the posts
+   backfill and drop the result ({ k, en } lines) at ./translations/messages.jsonl
+   — the boot build mirrors it into message_trans, where file rows win over
+   the FuguMT filler.
+
+   Every message is exported, including media-only and sub-2-char rows: the
+   translator only targets rows with >= 2 chars of text, but the rest are the
+   context window — a burst message reads very differently next to the photo
+   or 「ん」 it followed. `at` keeps the per-slug chronological order explicit
+   (the tool sorts on it; _messages.json is already ordered).
 
    Usage: node scripts/export-messages.mjs [out.jsonl]
    Reads MEDIA_DIR (defaults to ../media relative to this script). */
@@ -35,6 +42,7 @@ for (const d of fs.readdirSync(MEDIA, { withFileTypes: true })) {
 
 const out = fs.createWriteStream(OUT)
 let n = 0
+let targets = 0
 for (const [slug, dir] of slugDirs) {
   let messages = null
   try {
@@ -46,10 +54,16 @@ for (const [slug, dir] of slugDirs) {
   if (!Array.isArray(messages)) continue
   for (const m of messages) {
     const text = String(m.text ?? '').trim()
-    if (text.length < 2) continue // matches the filler's floor: no retrieval value
-    out.write(JSON.stringify({ k: `${slug}/${m.id}`, text }) + '\n')
+    if (text.length >= 2) targets++ // the translator's floor: media-only / 「ん」 stay context
+    out.write(JSON.stringify({
+      k: `${slug}/${m.id}`,
+      kind: 'message',
+      at: m.published_at ?? null,
+      type: m.type ?? 'text',
+      text,
+    }) + '\n')
     n++
   }
 }
 out.end()
-console.log(`exported ${n} messages from ${slugDirs.size} slugs → ${OUT}`)
+console.log(`exported ${n} messages (${targets} translatable, ${n - targets} context-only) from ${slugDirs.size} slugs → ${OUT}`)

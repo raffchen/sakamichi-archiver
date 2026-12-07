@@ -521,9 +521,10 @@ some of it later.
    messages (「ん」,「♡」) are excluded — FuguMT returns empty for them and
    they carry no retrieval value. **File tier (2026-12-01):** the same two-tier
    structure as posts — export-messages.mjs writes the corpus as
-   {k: slug/msg_id, text} JSONL for the off-box Gemma pass (~2 min on the
-   3090); the result lands at ./translations/messages.jsonl (TRANSLATIONS_MSG)
-   and wins over the filler, with a msg_file_sig gate like trans_sig. Motive:
+   {k: slug/msg_id, kind, at, type, text} JSONL for the off-box Gemma pass
+   (~2 min on the 3090); the result lands at ./translations/messages.jsonl
+   (TRANSLATIONS_MSG) and wins over the filler, with a msg_file_sig gate like
+   trans_sig. Motive:
    FuguMT drops content nouns on casual texts (a「とうもろこし」message
    translated without any corn-like word, unfindable by EN `corn`).
    **Live (2026-12-01):** 1,077/1,077 exported messages translated with Gemma
@@ -602,6 +603,20 @@ production build: 34 posts translated, 0 failed,
 303 chunks embedded. (The 2026-12-02 incremental fill used the committed
 off-box client, `tools/gemma-translate.py`, for 550 relay-tree posts +
 5 messages — ~1 h at ~390 src chars/s on the 3090.)
+
+**Message context windows (2026-12-02).** Messages arrive in bursts seconds
+apart and lean on each other (「昨日も」, 「たこ焼きも」, a caption that only
+parses next to the photo it followed), so the client translates a message with
+its ±`--context` (default 2) neighbours in the prompt as reference material:
+instructions + context go in the `system`/`user` roles, only the target is
+decoded, and `message_trans` still gets one row per message since nothing else
+is emitted. The export (`export-messages.mjs`) now carries every message with
+`kind`/`at`/`type` — media-only and sub-2-char rows are context, never targets.
+A completion with two more non-blank lines than its target is treated as the
+context leaking into the translation and retried on the target alone (Gemma
+preserves line counts: all 1,142 measured rows match, and the guard scored 0
+false positives on 237 re-checked messages), so the window can never make a
+message untranslatable.
 
 
 ## 8. Translation quality — models measured on the 3090
