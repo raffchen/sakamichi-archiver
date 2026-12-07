@@ -312,7 +312,17 @@ let readState = null
    still matches, so an idle 30 s tick doesn't re-download the whole state.
    Clients compare by INEQUALITY, not `>`, so a restart that loses a few
    increments (or a rebuilt file) reads as a change, never as "nothing
-   ever again". */
+   ever again".
+
+   The counter has no practical ceiling to hit (one bump per applied ops
+   batch, and the client's 800 ms flush debounce caps that at ~1.25/s per
+   device — ~2^53 is some 2×10^8 years away), but the ONE way this design
+   can brick itself is a rev that stops moving: above 2^53, `rev + 1` is
+   `rev`, so every poll would keep "matching" and no client would ever pull
+   again. So the counter is bounded to values that can still increment and
+   wraps to 0 at the top — a drop is safe because clients compare by
+   inequality (they pull, then resync to the new number). */
+const MAX_REV = Number.MAX_SAFE_INTEGER - 1
 /* A3: keys that resolve to inherited slots (`members['__proto__']` IS
    Object.prototype) would turn fold writes into process-wide prototype
    pollution — never fold ops for them. Length cap: real keys are slugs /
@@ -339,7 +349,10 @@ const getReadState = () => {
           for (const [k, at] of Object.entries(b)) if (!ISO_STAMP_RE.test(at)) delete b[k]
       }
       readState = j
-      if (!Number.isInteger(j.rev) || j.rev < 0) j.rev = 0 // pre-rev sidecar
+      /* pre-rev sidecar, or a value the counter could never move past
+         (junk from a hand edit or a bad merge): start the count over —
+         clients holding the old number see the change and pull */
+      if (!Number.isInteger(j.rev) || j.rev < 0 || j.rev > MAX_REV) j.rev = 0
     } else readState = { v: 1, rev: 0, members: {} }
   } catch {
     readState = { v: 1, rev: 0, members: {} } // first boot, or a corrupt file — start clean
@@ -349,7 +362,9 @@ const getReadState = () => {
 const saveReadState = () => {
   try {
     const st = getReadState()
-    st.rev = st.rev + 1 // only real changes reach here (the POST handler gates on n)
+    /* only real changes reach here (the POST handler gates on n); wraps
+       rather than stalls at the ceiling — see MAX_REV */
+    st.rev = st.rev >= MAX_REV ? 0 : st.rev + 1
     const tmp = READ_STATE_PATH + '.tmp'
     fs.writeFileSync(tmp, JSON.stringify(st))
     fs.renameSync(tmp, READ_STATE_PATH) // atomic — no torn files on crash
