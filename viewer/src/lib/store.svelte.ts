@@ -56,8 +56,8 @@ function loadTheme(): Theme {
    their size — 2× is a bigger page, not a magnified screenshot.
    index.html applies the saved value pre-paint (same key, same preset list)
    so a reload doesn't flash the previous size. */
-export type PostScale = 1 | 1.25 | 1.5 | 2
-export const POST_SCALES: readonly PostScale[] = [1, 1.25, 1.5, 2]
+export type PostScale = 1 | 1.25 | 1.5 | 1.75 | 2
+export const POST_SCALES: readonly PostScale[] = [1, 1.25, 1.5, 1.75, 2]
 const POST_SCALE_KEY = 'sakamichi-viewer:post-scale'
 
 /* only a preset is a usable value: a stale entry or a hand-edited one falls

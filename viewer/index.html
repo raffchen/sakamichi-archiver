@@ -35,7 +35,7 @@
          four values and App.svelte keeps the property in sync. */
       try {
         const scale = Number(localStorage.getItem('sakamichi-viewer:post-scale'))
-        if ([1, 1.25, 1.5, 2].includes(scale))
+        if ([1, 1.25, 1.5, 1.75, 2].includes(scale))
           document.documentElement.style.setProperty('--post-scale', String(scale))
       } catch {}
     </script>

@@ -594,9 +594,10 @@ describe('blog text size (the post header\'s Aa menu)', () => {
   })
 
   it('labels the presets as percentages', () => {
-    expect(store.POST_SCALES).toEqual([1, 1.25, 1.5, 2])
+    expect(store.POST_SCALES).toEqual([1, 1.25, 1.5, 1.75, 2])
     expect(store.postScaleLabel(1)).toBe('100%')
     expect(store.postScaleLabel(1.25)).toBe('125%')
+    expect(store.postScaleLabel(1.75)).toBe('175%')
     expect(store.postScaleLabel(2)).toBe('200%')
   })
 
@@ -608,7 +609,7 @@ describe('blog text size (the post header\'s Aa menu)', () => {
   })
 
   it('anything that is not a preset falls back to 1× (never an unreadable page)', async () => {
-    for (const junk of ['1.75', 'abc', '', '0', '3', 'NaN']) {
+    for (const junk of ['1.60', 'abc', '', '0', '3', 'NaN']) {
       localStorage.setItem('sakamichi-viewer:post-scale', junk)
       vi.resetModules()
       store = await import('./store.svelte')
