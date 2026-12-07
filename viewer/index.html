@@ -28,6 +28,16 @@
           document.querySelector('meta[name="theme-color"]')?.setAttribute('content', chrome[site])
         }
       } catch {}
+      /* blog text size: the post CSS reads --post-scale, so applying the
+         saved multiplier here keeps a reload from flashing the old size
+         (this one is far more visible than a theme flash). The preset list
+         is duplicated by necessity; lib/store.svelte.ts validates the same
+         four values and App.svelte keeps the property in sync. */
+      try {
+        const scale = Number(localStorage.getItem('sakamichi-viewer:post-scale'))
+        if ([1, 1.25, 1.5, 2].includes(scale))
+          document.documentElement.style.setProperty('--post-scale', String(scale))
+      } catch {}
     </script>
     <title>Sakamichi Message Archive</title>
     <style>

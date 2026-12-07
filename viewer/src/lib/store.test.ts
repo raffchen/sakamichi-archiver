@@ -583,6 +583,40 @@ describe('theme (dark mode preference)', () => {
   })
 })
 
+describe('blog text size (the post header\'s Aa menu)', () => {
+  it('defaults to 1× and setPostScale persists the choice', () => {
+    expect(store.ui.postScale).toBe(1)
+    store.setPostScale(1.5)
+    expect(store.ui.postScale).toBe(1.5)
+    expect(localStorage.getItem('sakamichi-viewer:post-scale')).toBe('1.5')
+    store.setPostScale(1)
+    expect(localStorage.getItem('sakamichi-viewer:post-scale')).toBe('1')
+  })
+
+  it('labels the presets as percentages', () => {
+    expect(store.POST_SCALES).toEqual([1, 1.25, 1.5, 2])
+    expect(store.postScaleLabel(1)).toBe('100%')
+    expect(store.postScaleLabel(1.25)).toBe('125%')
+    expect(store.postScaleLabel(2)).toBe('200%')
+  })
+
+  it('restores the saved size on load', async () => {
+    localStorage.setItem('sakamichi-viewer:post-scale', '2')
+    vi.resetModules()
+    store = await import('./store.svelte')
+    expect(store.ui.postScale).toBe(2)
+  })
+
+  it('anything that is not a preset falls back to 1× (never an unreadable page)', async () => {
+    for (const junk of ['1.75', 'abc', '', '0', '3', 'NaN']) {
+      localStorage.setItem('sakamichi-viewer:post-scale', junk)
+      vi.resetModules()
+      store = await import('./store.svelte')
+      expect(store.ui.postScale).toBe(1)
+    }
+  })
+})
+
 /* the filter sheet's one-shot write — every toggle test drives the store through
    it (the sheet computes whole-site state, the store just applies it) */
 const apply = (

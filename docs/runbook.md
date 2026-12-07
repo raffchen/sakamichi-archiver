@@ -346,6 +346,14 @@ health 404s `/api/version` ("no index yet").
 - **UI checks**: CDP screenshot scripts in /tmp (pattern in §5.3) — click
   through the real UI, capture PNG, then read the image. Verify state via
   `location.hash` and DOM queries, not screenshots alone.
+- **A CSS/engine check in Firefox**: Playwright only drives its own Firefox
+  build, so the installed one is useful only via headless `--screenshot`.
+  Write a throwaway page that paints `getComputedStyle()` results into the
+  DOM, then
+  `"/mnt/c/Program Files/Mozilla Firefox/firefox.exe" -headless -no-remote --profile <dir> --window-size=1400,700 --screenshot <winpath> file:///<winpath>`
+  and read the PNG. Gotchas: the `--profile` dir must exist beforehand and
+  is **required** — without it, a running desktop Firefox makes the run
+  exit 0 while silently writing no PNG; use Windows paths for both files.
 - **Sync health**: `ssh … docker logs sakamichiarchive-syncer-1 --tail 20`
   (per-site rounds every 30 min); one-off backfills log to their
   `sakamichiarchive-syncer-run-*` container — `docker logs -f` it.

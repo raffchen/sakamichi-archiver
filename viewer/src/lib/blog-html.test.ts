@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { normalizeBlogContent, sanitizeBlogContent } from './blog-html'
+import { normalizeBlogContent, sanitizeBlogContent, scaleAbsoluteLengths } from './blog-html'
 
 /* Blog bodies arrive in several shapes from the official API (even within one
    member's archive). normalizeBlogContent must turn every <br>-separated run
@@ -232,6 +232,66 @@ describe('sanitizeBlogContent', () => {
       '<div style="position:fixed;color:#000;width:10px" onclick="x"><a href="https://example.com">x</a></div>'
     )
     expect(sanitizeBlogContent(once)).toBe(once)
+  })
+})
+
+describe('text size (the reader multiplier)', () => {
+  /* Posts pin their own type sizes inline; those must survive unchanged in
+     RATIO while still following the reader's multiplier. Absolute lengths
+     get wrapped in calc(); relative ones already inherit the scaled base. */
+  it('wraps absolute font sizes in the multiplier', () => {
+    expect(scaleAbsoluteLengths('20px')).toBe('calc(20px * var(--post-scale, 1))')
+    expect(scaleAbsoluteLengths('13.5px')).toBe('calc(13.5px * var(--post-scale, 1))')
+    expect(scaleAbsoluteLengths('1.5rem')).toBe('calc(1.5rem * var(--post-scale, 1))')
+    expect(scaleAbsoluteLengths('12pt')).toBe('calc(12pt * var(--post-scale, 1))')
+  })
+
+  it('leaves relative sizes alone — they inherit the scaled base already', () => {
+    for (const v of ['1.2em', '150%', 'larger', 'smaller', '2ex', '0.8ch', 'medium'])
+      expect(scaleAbsoluteLengths(v)).toBe(v)
+  })
+
+  it('wraps a fixed line-height but not a unitless or % one', () => {
+    expect(scaleAbsoluteLengths('24px')).toBe('calc(24px * var(--post-scale, 1))')
+    expect(scaleAbsoluteLengths('1.8')).toBe('1.8')
+    expect(scaleAbsoluteLengths('180%')).toBe('180%')
+  })
+
+  it('is idempotent (a re-sanitized string is not double-wrapped)', () => {
+    const once = scaleAbsoluteLengths('20px')
+    expect(scaleAbsoluteLengths(once)).toBe(once)
+  })
+
+  it('applies to the sanitized post markup, including the font shorthand', () => {
+    expect(sanitizeBlogContent('<div style="font-size:20px">x</div>')).toBe(
+      '<div style="font-size: calc(20px * var(--post-scale, 1))">x</div>'
+    )
+    expect(
+      sanitizeBlogContent('<div style="font:italic 700 16px/1.6 sans-serif">x</div>'),
+    ).toBe(
+      '<div style="font: italic 700 calc(16px * var(--post-scale, 1))/1.6 sans-serif">x</div>'
+    )
+    expect(sanitizeBlogContent('<div style="line-height:24px">x</div>')).toBe(
+      '<div style="line-height: calc(24px * var(--post-scale, 1))">x</div>'
+    )
+  })
+
+  it('scales only type measurements — spacing and box lengths stay fixed', () => {
+    const out = sanitizeBlogContent(
+      '<div style="font-size:14px;letter-spacing:1px;margin:10px;padding:2px;width:300px">x</div>',
+    )
+    expect(out).toContain('font-size: calc(14px * var(--post-scale, 1))')
+    for (const kept of ['letter-spacing: 1px', 'margin: 10px', 'padding: 2px', 'width: 300px'])
+      expect(out).toContain(kept)
+  })
+
+  it('keeps a relative element relative to its own scaled parent', () => {
+    // 14px wrapper × 1.2em child: the child must NOT also be wrapped
+    const out = sanitizeBlogContent(
+      '<div style="font-size:14px"><span style="font-size:1.2em">x</span></div>',
+    )
+    expect(out).toContain('font-size: calc(14px * var(--post-scale, 1))')
+    expect(out).toContain('font-size: 1.2em')
   })
 })
 

@@ -262,7 +262,16 @@ thing; the whole UI renders at a responsive app zoom, `--app-zoom` in
   they were opened from, so prev/next walk that feed **across members** in
   reading order and back returns to the exact feed page even after a hard
   refresh (browser Back skips sort/filter flips — they replace the history
-  entry; pages and posts push)
+  entry; pages and posts push). **Text size**: the post header's `Aa` menu
+  sets 100/125/150/200% — a device reading preference (localStorage, like
+  dark mode; `index.html` applies it pre-paint) that multiplies the post's
+  text only, images keep their size. `--post-scale` on `:root` carries it:
+  the body's base font size reads it, and `cleanStyle()` (`src/lib/blog-html.ts`)
+  wraps the archived posts' own absolute inline sizes (`font-size: 20px`,
+  `font: 700 18px/1.5 …`, fixed `line-height`) in the same `calc()`, so a
+  post keeps its typographic ratios while everything scales. Relative
+  sizes (`em`, `%`, the size keywords) are left alone — they inherit the
+  scaled base, and headings scale through the UA's `em` sizes.
 - **News / Official** — external links to the group's own pages
   (`archive.config.json`); the news list is month-scoped, JST. A site
   configured with neither doesn't offer those tabs

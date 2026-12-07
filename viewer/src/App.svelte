@@ -115,6 +115,10 @@
   $effect(() => {
     document.documentElement.dataset.site = ui.site
     document.documentElement.dataset.theme = ui.theme
+    /* the blog reader's text size — a :root custom property so the post CSS
+       and the calc() wrappers cleanStyle puts around archived inline sizes
+       all recompute from one value (again, index.html pre-paints it) */
+    document.documentElement.style.setProperty('--post-scale', String(ui.postScale))
     /* the browser chrome bar follows the site — identical in both themes since
        the headers don't change. index.html pre-paints the same color from the
        URL's site segment (SITE_CHROME mirrors it, unit-tested). */

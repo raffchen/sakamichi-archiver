@@ -48,6 +48,35 @@ function loadTheme(): Theme {
   return osDark() ? 'dark' : 'light'
 }
 
+/* blog post text size: a device reading preference, like theme — it must not
+   ride the URL (a shared link shouldn't carry someone's eyesight) nor the
+   read-sync. One global multiplier on the post column's text: the archived
+   markup keeps its own relative typography (em, %, headings), cleanStyle()
+   wraps the absolute inline sizes in the same variable, and images keep
+   their size — 2× is a bigger page, not a magnified screenshot.
+   index.html applies the saved value pre-paint (same key, same preset list)
+   so a reload doesn't flash the previous size. */
+export type PostScale = 1 | 1.25 | 1.5 | 2
+export const POST_SCALES: readonly PostScale[] = [1, 1.25, 1.5, 2]
+const POST_SCALE_KEY = 'sakamichi-viewer:post-scale'
+
+/* only a preset is a usable value: a stale entry or a hand-edited one falls
+   back to 1:1 rather than to an unreadable page */
+function loadPostScale(): PostScale {
+  try {
+    const saved = Number(localStorage.getItem(POST_SCALE_KEY))
+    if ((POST_SCALES as readonly number[]).includes(saved)) return saved as PostScale
+  } catch {
+    /* private mode — 1:1, and the choice just won't survive reloads */
+  }
+  return 1
+}
+
+/** the pill label for a scale: 1 → 100%, 1.25 → 125% */
+export function postScaleLabel(s: PostScale): string {
+  return `${Math.round(s * 100)}%`
+}
+
 /* posts per member-list page. Read by the pager and the member list's
    fetch; a candidate for a user setting, so it lives here rather than in
    the BlogMember component. back() doesn't need it anymore — the post URL
@@ -120,6 +149,9 @@ export const ui = $state({
   /* light/dark surfaces (index.html applies it pre-paint; App keeps it in
      sync). The per-site header colors are theme-independent for now. */
   theme: loadTheme(),
+  /* blog post text size (the post header's Aa menu) — App mirrors it onto
+     :root as --post-scale, which the post CSS and cleanStyle() read */
+  postScale: loadPostScale(),
 })
 
 /* one-shot: the next blog hash write REPLACES the current history entry
@@ -220,6 +252,15 @@ export function setTheme(t: Theme) {
 
 export function toggleTheme() {
   setTheme(ui.theme === 'dark' ? 'light' : 'dark')
+}
+
+export function setPostScale(s: PostScale) {
+  ui.postScale = s
+  try {
+    localStorage.setItem(POST_SCALE_KEY, String(s))
+  } catch {
+    /* private mode — the size just won't survive reloads */
+  }
 }
 
 export const lightbox = $state({

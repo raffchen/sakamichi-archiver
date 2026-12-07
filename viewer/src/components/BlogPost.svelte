@@ -7,10 +7,16 @@
   import {
     genSettingKey,
     memberSettingKey,
+    POST_SCALES,
+    postScaleLabel,
+    setPostScale,
     showBlogLightbox,
     toggleTheme,
     ui,
+    type PostScale,
   } from '../lib/store.svelte'
+  import { announce } from '../lib/announce.svelte'
+  import { tick } from 'svelte'
   import { blogHash, memberHash } from '../lib/blog-hash'
   import { fmtFull } from '../lib/format'
   import { normalizeBlogContent, sanitizeBlogContent } from '../lib/blog-html'
@@ -50,6 +56,39 @@
   let scrollRaf = 0
 
   const maxScroll = (el: HTMLElement) => el.scrollHeight - el.clientHeight
+
+  /* text size (the Aa menu). A scale flip re-flows the whole post, so px
+     scrollTop would land the reader somewhere else: before the change we
+     record the first block still fully visible at the top of the viewport
+     and its offset from the viewport top, then put it back in place after
+     the new layout has settled. Same idea as the resume logic below. */
+  let sizeOpen = $state(false)
+  let sizeBtn = $state<HTMLButtonElement>()
+
+  function anchorTop(): { el: HTMLElement; offset: number } | null {
+    if (!screen || !body) return null
+    const top = screen.getBoundingClientRect().top
+    const el = [...body.children].find(
+      (c) => c.getBoundingClientRect().bottom > top,
+    ) as HTMLElement | undefined
+    return el ? { el, offset: el.getBoundingClientRect().top - top } : null
+  }
+
+  function pickScale(s: PostScale) {
+    if (s !== ui.postScale) {
+      const anchor = anchorTop()
+      setPostScale(s)
+      announce(`Text size ${postScaleLabel(s)}`)
+      void tick().then(() => {
+        if (!anchor || !screen) return
+        const top = screen.getBoundingClientRect().top
+        screen.scrollTop +=
+          anchor.el.getBoundingClientRect().top - top - anchor.offset
+      })
+    }
+    sizeOpen = false
+    sizeBtn?.focus({ preventScroll: true })
+  }
 
   function onScroll() {
     if (restoring) return // our own resume scroll isn't reading progress
@@ -241,6 +280,16 @@
   })
 </script>
 
+<svelte:window
+  onkeydown={(e) => {
+    /* the Aa popover is a disclosure, not a dialog: Escape closes it and
+       hands focus back to the trigger (the ⇅ menu's contract) */
+    if (e.key !== 'Escape' || !sizeOpen) return
+    sizeOpen = false
+    sizeBtn?.focus({ preventScroll: true })
+  }}
+/>
+
 <header class="head">
   <!-- the chevron is a real <a href>: its target is the listing the post URL
        itself names in from= (the member's list, the feed, or the search that
@@ -254,7 +303,17 @@
     <a class="head-name" lang="ja" href={memberHash(ui.site, key)}>{entry?.creator ?? ''}</a>
   </h1>
   <!-- read/unread marking lives in the member list's long-press selection
-       bar — the post header carries only the theme toggle -->
+       bar — the post header carries only the text size and theme toggles -->
+  <button
+    class="ic bp-aa"
+    aria-label={`text size (${postScaleLabel(ui.postScale)})`}
+    aria-expanded={sizeOpen}
+    aria-controls="bp-textsize"
+    bind:this={sizeBtn}
+    onclick={() => (sizeOpen = !sizeOpen)}
+  >
+    <span aria-hidden="true">Aa</span>
+  </button>
   <button
     class="ic"
     aria-label={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
@@ -262,6 +321,26 @@
   >
     {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
   </button>
+  {#if sizeOpen}
+    <button
+      class="menu-backdrop"
+      aria-label="close menu"
+      tabindex="-1"
+      onclick={() => (sizeOpen = false)}
+    ></button>
+    <!-- pressed pills (role=group + aria-pressed), the same control the Info
+         sheet's timescale selector uses — one tap, and the current size is
+         announced as pressed rather than hidden behind a check mark -->
+    <div class="bp-textsize" id="bp-textsize" role="group" aria-label="text size">
+      {#each POST_SCALES as s (s)}
+        <button
+          class="ts-pill"
+          aria-pressed={ui.postScale === s}
+          onclick={() => pickScale(s)}
+        >{postScaleLabel(s)}</button>
+      {/each}
+    </div>
+  {/if}
 </header>
 
 <!-- reading progress: thin accent bar under the header. It stays after the
@@ -284,7 +363,7 @@
   {:else}
     <h2 class="bp-title" lang="ja">{entry.title || '(Untitled)'}</h2>
     <div class="bp-date">{fmtFull(entry.at)}</div>
-    <div bind:this={body} lang="ja">{@html sanitizeBlogContent(normalizeBlogContent(entry.content ?? ''))}</div>
+    <div bind:this={body} class="bp-body" lang="ja">{@html sanitizeBlogContent(normalizeBlogContent(entry.content ?? ''))}</div>
     <div class="bp-end">— end —</div>
     {#if nav && (nav.prev || nav.next)}
       <nav class="bp-nav" aria-label="post navigation">

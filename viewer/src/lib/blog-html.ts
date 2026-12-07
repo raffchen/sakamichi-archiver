@@ -68,6 +68,31 @@ const SAFE_STYLE_PROPS = new Set([
 const UNSAFE_STYLE_VALUE = /url\s*\(|expression\s*\(|javascript\s*:|@import|behavior\s*:|-moz-binding/i
 const BASE_HREF = typeof location !== 'undefined' ? location.href : 'http://localhost/'
 
+/* The archived posts pin their own type sizes inline (`font-size: 12px`,
+   `font: 700 18px/1.5 …`). Those must survive — a post's caption stays
+   smaller than its body — but they must also ride the reader's text size,
+   which a fixed px value can't do. So absolute lengths get wrapped in the
+   same multiplier the CSS uses: 20px stays 20px at 1× and becomes 40px at
+   2×, and every other element keeps its ratio to it.
+
+   Only ABSOLUTE units are wrapped. em, %, ex/ch and the size keywords
+   resolve against the parent's computed size, which is already scaled
+   (the post body's base font-size reads the variable), so wrapping them
+   would scale twice. rem counts as absolute here: the root font size is
+   the app's 15px and is not scaled. */
+const ABS_LENGTH = /(-?\d*\.?\d+)(px|pt|pc|in|cm|mm|q|rem)\b/gi
+
+/** wrap absolute CSS lengths in the reader's text-size multiplier */
+export function scaleAbsoluteLengths(value: string): string {
+  /* already wrapped — never double up on a re-sanitized string */
+  if (value.includes('var(--post-scale')) return value
+  return value.replace(ABS_LENGTH, (_, n, unit) => `calc(${n}${unit} * var(--post-scale, 1))`)
+}
+
+/* the properties whose lengths are TYPE measurements: sizes plus the fixed
+   line-heights that would otherwise stay put while the text grows */
+const SCALED_PROPS = new Set(['font-size', 'line-height', 'font'])
+
 function cleanStyle(el: Element) {
   const style = el.getAttribute('style')
   if (!style) return
@@ -78,7 +103,7 @@ function cleanStyle(el: Element) {
     const prop = declaration.slice(0, colon).trim().toLowerCase()
     const value = declaration.slice(colon + 1).trim()
     if (!value || !SAFE_STYLE_PROPS.has(prop) || UNSAFE_STYLE_VALUE.test(value)) continue
-    kept.push(`${prop}: ${value}`)
+    kept.push(`${prop}: ${SCALED_PROPS.has(prop) ? scaleAbsoluteLengths(value) : value}`)
   }
   if (kept.length) el.setAttribute('style', kept.join('; '))
   else el.removeAttribute('style')

@@ -14,6 +14,12 @@
      UI was calibrated at; retune there. .phone and the lightbox divide
      their viewport units by this so the zoomed app still fills the window */
   --app-zoom: 1;
+  /* blog post text size — the reader's multiplier, written onto :root by
+     App.svelte (index.html applies the saved value pre-paint so a reload
+     doesn't flash the old size). Only the post counts read it: .bp-title and
+     the .bp-body base size here, plus the calc() wrappers that cleanStyle
+     puts around the archived inline px/rem sizes (lib/blog-html.ts). */
+  --post-scale: 1;
   /* bubbles scale with the shell so wider windows don't leave a dead column:
      62% of the message row, floored at the phone-app proportion (300px @ 430)
      and capped so huge windows don't stretch them silly */
@@ -2543,7 +2549,7 @@ a.vthumb,
 }
 .bp-title {
   color: var(--accent-ink);
-  font-size: 18px;
+  font-size: calc(18px * var(--post-scale));
   font-weight: 700;
   line-height: 1.45;
   margin: 2px 0 6px;
@@ -2553,10 +2559,68 @@ a.vthumb,
   font-size: 12px;
   margin-bottom: 16px;
 }
+/* the post body's ONE base size (the reader's multiplier, set by BlogPost's
+   Aa menu). Everything inside inherits from it — the normalizer's <div>
+   lines (which used to drift to the 15px body size), <p>s, and the archived
+   markup's <h1>-<h6>, <li>, <blockquote>, <pre>, all UA-em relative. The
+   post's own absolute inline sizes are wrapped in the same variable by
+   cleanStyle (lib/blog-html.ts), so its typography keeps its proportions. */
+.bp-body {
+  font-size: calc(14.5px * var(--post-scale));
+  line-height: 1.8;
+}
 .blog-post p {
   margin: 0 0 10px;
-  font-size: 14.5px;
+  font-size: inherit;
   line-height: 1.8;
+}
+
+/* the post header's text-size trigger (a wordmark, not a glyph: "Aa" reads
+   as type size in every language and needs no icon font) and its popover,
+   which borrows the .blog-sort-menu card language with a row of pills —
+   the same pressed-pill control the Info sheet's timescale selector uses.
+   NOT `.pill`: that class is the unread-count badge (absolute, offset), and
+   a shared name silently collapsed this container to its padding. */
+.head .ic.bp-aa span {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.bp-textsize {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 10px;
+  z-index: 31;
+  max-width: calc(100% - 20px);
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--raise);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.bp-textsize .ts-pill {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--raise);
+  color: var(--filter-ink, var(--muted));
+  font-weight: 600;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.bp-textsize .ts-pill[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent, #fff);
+}
+.bp-textsize .ts-pill:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }
 .blog-post img {
   max-width: 100%;
