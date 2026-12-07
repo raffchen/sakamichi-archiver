@@ -607,16 +607,39 @@ off-box client, `tools/gemma-translate.py`, for 550 relay-tree posts +
 **Message context windows (2026-12-02).** Messages arrive in bursts seconds
 apart and lean on each other (「昨日も」, 「たこ焼きも」, a caption that only
 parses next to the photo it followed), so the client translates a message with
-its ±`--context` (default 2) neighbours in the prompt as reference material:
-instructions + context go in the `system`/`user` roles, only the target is
-decoded, and `message_trans` still gets one row per message since nothing else
-is emitted. The export (`export-messages.mjs`) now carries every message with
+its ±`--context` neighbours in the prompt as reference material: instructions +
+context go in the `system`/`user` roles, only the target is decoded, and
+`message_trans` still gets one row per message since nothing else is emitted.
+The export (`export-messages.mjs`) now carries every message with
 `kind`/`at`/`type` — media-only and sub-2-char rows are context, never targets.
 A completion with two more non-blank lines than its target is treated as the
 context leaking into the translation and retried on the target alone (Gemma
 preserves line counts: all 1,142 measured rows match, and the guard scored 0
 false positives on 237 re-checked messages), so the window can never make a
 message untranslatable.
+
+**Window width (2026-12-02).** Measured over the whole archive (11 slugs,
+1,534 messages; median 4 messages per day per slug, p90 8, p99 11 — gaps are
+bimodal, p50 3 min inside a burst, p90 ~22 h between them). Coverage of the
+target's same-day messages / of the 「昨日」-style references that need the day
+before / context cost per request:
+
+| ±N | same-day | yesterday refs | ctx chars mean / max |
+|---|---|---|---|
+| 2 | 66 % | 66 % | 141 / 961 |
+| 4 | 90 % | 97 % | 280 / 1,105 |
+| 6 | 98 % | 100 % | 414 / 1,315 |
+| 8 | 100 % | 100 % | 549 / 1,474 |
+
+Default is `--context 6` — near-complete referential coverage for ~300 prompt
+tokens per message. A whole-day window would be cheaper still (>all< of it,
+mean 174 chars, because it never crosses a day boundary) but it is a second
+grouping rule to maintain for ~150 chars, so the count rule stays. Token
+headroom is not the binding constraint: `llama-server -c 131072 -np 8` gives
+each slot 16k tokens, and `--max-tokens 8192` caps the *completion*, not the
+prompt; `--context-chars` (default 2,500) only exists so a pathological slug
+can never crowd a slot, trimming the farthest neighbours first (never observed
+to trigger on the current archive, where the widest ±6 window is 1,315 chars).
 
 
 ## 8. Translation quality — models measured on the 3090

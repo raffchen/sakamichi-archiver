@@ -25,6 +25,20 @@ material — only the target is decoded, nothing else is produced or stored
 context was translated too is retried on the target alone, so the window can
 never make a message untranslatable; --context 0 disables it up front.
 
+Why ±6 (--context): measured over the whole archive (11 slugs, 1,534 messages,
+median 4 messages/day/slug, p90 8) a ±N window covers this much of the target's
+same-day messages and of the 「昨日」-style references that need the day before:
+
+  N    same-day covered   yesterday refs reach   context chars (mean/max)
+  2    66 %               66 %                   141 / 961
+  4    90 %               97 %                   280 / 1105
+  6    98 %               100 %                  414 / 1315
+  8    100 %              100 %                  549 / 1474
+
+±6 buys ~all of the referential coverage for ~300 prompt tokens; --context-chars
+(default 2500) trims the farthest neighbours if a slug ever posts more than that
+without losing the near ones.
+
 End-to-end recipe (as run for the 2026-12 incremental fill, ~550 posts +
 5 messages in ~1 h at ~390 src chars/s):
 
@@ -47,7 +61,7 @@ End-to-end recipe (as run for the 2026-12 incremental fill, ~550 posts +
 
        python3 tools/gemma-translate.py corpus.jsonl out.jsonl \
          [--endpoint http://127.0.0.1:8099/v1/chat/completions] [--workers 8] \
-         [--context 2]
+         [--context 6] [--context-chars 2500]
 
      Todo is processed grouped by slug in file order so llama-server's prefix
      cache (cache_prompt) is reused across neighbouring windows.
@@ -140,6 +154,23 @@ def request_messages(r, ctx):
         return [{"role": "user", "content": post_prompt(r)}]
     return msg_messages(r, *ctx)
 
+def trim_window(before, after, cap):
+    """Keep the nearest neighbours inside a character budget: drop the farthest
+    one repeatedly, from whichever side is currently bigger (ties drop a later
+    neighbour, backwards references being the commoner need)."""
+    if not cap:
+        return before, after
+    before, after = list(before), list(after)
+    cost = lambda xs: sum(len(ctx_line(x)) for x in xs)
+    while before or after:
+        if cost(before) + cost(after) <= cap:
+            break
+        if after and (not before or cost(after) >= cost(before)):
+            after.pop()  # farthest later neighbour
+        else:
+            before.pop(0)  # farthest earlier neighbour
+    return before, after
+
 def msg_groups(items):
     """slug -> message rows in chronological order, and k -> (slug, position)."""
     groups = {}
@@ -190,8 +221,10 @@ def main():
     ap.add_argument("out_file", help="output JSONL: {k, en} (appended, resumable)")
     ap.add_argument("--endpoint", default="http://127.0.0.1:8099/v1/chat/completions")
     ap.add_argument("--workers", type=int, default=8, help="concurrent requests (match llama-server slots)")
-    ap.add_argument("--context", type=int, default=2,
+    ap.add_argument("--context", type=int, default=6,
                     help="neighbouring messages on each side as translation context (0 = off)")
+    ap.add_argument("--context-chars", type=int, default=2500,
+                    help="cap on the context characters per request, farthest neighbours dropped first (0 = no cap)")
     ap.add_argument("--max-tokens", type=int, default=8192)
     ap.add_argument("--retries", type=int, default=3)
     ap.add_argument("--dump-prompts", action="store_true",
@@ -211,13 +244,15 @@ def main():
     print(f"{len(items)} items, {len(done)} already done, {len(todo)} to translate"
           + (f" ({skipped} context-only rows skipped)" if skipped else ""), flush=True)
 
+    nctx = max(0, args.context)
+
     def window(r):
         hit = pos.get(r["k"])
         if not hit or not nctx:
             return [], []
         rows = groups[hit[0]]
         j = hit[1]
-        return rows[max(0, j - nctx):j], rows[j + 1:j + 1 + nctx]
+        return trim_window(rows[max(0, j - nctx):j], rows[j + 1:j + 1 + nctx], args.context_chars)
 
     def prompt_with(r, use_ctx):
         return request_messages(r, window(r) if use_ctx else ([], []))
@@ -229,7 +264,6 @@ def main():
                 print(f"[{m['role']}]\n{m['content']}\n", flush=True)
         return 0
 
-    nctx = max(0, args.context)
     lock = threading.Lock()
     count = [0]
     retried = [0]
