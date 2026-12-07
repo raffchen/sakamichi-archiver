@@ -307,6 +307,12 @@ function authorized(req) {
    blog shapes). */
 const READ_STATE_PATH = path.join(path.dirname(DB_PATH), 'blog-read-state.json')
 let readState = null
+/* `rev` is the sidecar's revision, bumped by every save. Polling clients
+   send the one they hold and get `{rev, unchanged:true}` back when it
+   still matches, so an idle 30 s tick doesn't re-download the whole state.
+   Clients compare by INEQUALITY, not `>`, so a restart that loses a few
+   increments (or a rebuilt file) reads as a change, never as "nothing
+   ever again". */
 /* A3: keys that resolve to inherited slots (`members['__proto__']` IS
    Object.prototype) would turn fold writes into process-wide prototype
    pollution — never fold ops for them. Length cap: real keys are slugs /
@@ -333,16 +339,19 @@ const getReadState = () => {
           for (const [k, at] of Object.entries(b)) if (!ISO_STAMP_RE.test(at)) delete b[k]
       }
       readState = j
-    } else readState = { v: 1, members: {} }
+      if (!Number.isInteger(j.rev) || j.rev < 0) j.rev = 0 // pre-rev sidecar
+    } else readState = { v: 1, rev: 0, members: {} }
   } catch {
-    readState = { v: 1, members: {} } // first boot, or a corrupt file — start clean
+    readState = { v: 1, rev: 0, members: {} } // first boot, or a corrupt file — start clean
   }
   return readState
 }
 const saveReadState = () => {
   try {
+    const st = getReadState()
+    st.rev = st.rev + 1 // only real changes reach here (the POST handler gates on n)
     const tmp = READ_STATE_PATH + '.tmp'
-    fs.writeFileSync(tmp, JSON.stringify(getReadState()))
+    fs.writeFileSync(tmp, JSON.stringify(st))
     fs.renameSync(tmp, READ_STATE_PATH) // atomic — no torn files on crash
   } catch (e) {
     say(`! read-state save failed: ${e.message}`)
@@ -1015,7 +1024,13 @@ const app = http.createServer(async (req, res) => {
 
   /* blog read/unread sync (see the block near authorized()) */
   if (p === '/api/blog-read' && req.method === 'GET') {
-    return sendJson(res, 200, getReadState())
+    const st = getReadState()
+    /* polling client already has this revision — skip the payload */
+    const raw = url.searchParams.get('rev')
+    const since = raw === null ? NaN : Number(raw)
+    if (Number.isFinite(since) && since === st.rev)
+      return sendJson(res, 200, { rev: st.rev, unchanged: true })
+    return sendJson(res, 200, st)
   }
   if (p === '/api/blog-read' && req.method === 'POST') {
     if (!wantsJson(req)) return sendJson(res, 415, { error: 'content-type must be application/json' })
@@ -1027,7 +1042,7 @@ const app = http.createServer(async (req, res) => {
     }
     const n = foldReadOps(body)
     if (n) saveReadState()
-    return sendJson(res, 200, { ok: true, applied: n })
+    return sendJson(res, 200, { ok: true, applied: n, rev: getReadState().rev })
   }
 
   if (p === '/api/version') {

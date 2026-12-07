@@ -163,7 +163,9 @@ src/lib/blogRead.svelte.ts  blog read/unread state → localStorage (per-member
                             scroll-depth progress) — see Screens › Blog
 src/lib/readSync.svelte.ts  op-based reader-state sync for authed sessions
                             (blog marks + talk seen markers → /api/blog-read;
-                            server folds ops, devices merge, never clobber)
+                            server folds ops, devices merge, never clobber;
+                            a 30 s revision-checked poll pulls the other
+                            device's progress in without a reload)
 src/lib/blog-html.ts        post HTML sanitizer (light/dark-safe images, dead
                             images, inline margins)
 src/lib/format.ts           UTC archive stamps → local display
@@ -201,7 +203,9 @@ thing; the whole UI renders at a responsive app zoom, `--app-zoom` in
   relative to the newest archived message, member artwork from `single/`;
   the footer shows when the syncer last checked the Message API (live from
   `/api/sync/status`, refreshed every minute — falls back to the index
-  timestamp when no container answers)
+  timestamp when no container answers). Unread pills follow the account's
+  seen markers, which sync across logged-in devices and pick up the other
+  device's reading without a reload (the same 30 s poll as the blog side)
 - **Thread** — day separators, `New` divider, inline video with poster and
   play overlay, "no audio" badge for `is_silent`, voice bubbles with a scrub
   bar. Playback **volume persists across reloads** (localStorage, a device
@@ -257,6 +261,11 @@ thing; the whole UI renders at a responsive app zoom, `--app-zoom` in
   other devices subtract it). Logged-in devices sync all of this (plus the
   talk side's seen markers) through `GET/POST /api/blog-read`
   (`src/lib/readSync.svelte.ts`, ops folded newest-wins — see server.mjs).
+  Both directions run on their own: a mark POSTs within a second, and a
+  30 s poll (visible tabs only; immediately on becoming visible) pulls the
+  other device's progress in without a reload — the revision check makes
+  an idle tick a ~24-byte answer, and queued ops flush before each pull so
+  a merge can't flicker over work that hasn't landed yet.
   Member view is a thumbnail post list with a member-scoped search bar. Post
   view renders the archived HTML (sanitized); post URLs embed the listing
   they were opened from, so prev/next walk that feed **across members** in
@@ -369,7 +378,7 @@ The docker viewer serves a few JSON routes alongside the static bundle
 | `GET /api/blog` | newest-posts feed — served from the search DB when present (O(1)), file-scan fallback otherwise. Entries carry `thumbnail` (the archived original) plus `thumb` (the square `/thumbs/blog/...` crop list views should fetch) |
 | `GET /api/blog/<key>` | one member's posts, newest first, `content` stripped to a `lead`; paginated — `?limit=` (default 25, max 200) + `?offset=`, response includes `total`; entries carry `thumbnail` + `thumb` as above |
 | `GET /api/blog/<key>/<id>` | one full post (HTML content, images prefixed with `/media/<site>/blogs/...`) + `prev`/`next` neighbor stubs (chronological; `?scope=site` computes neighbors across the whole site's feed for posts opened from the cross-member feed) |
-| `GET/POST /api/blog-read` | reader-state sync for logged-in devices (blog marks + talk seen markers, ops folded server-side) |
+| `GET/POST /api/blog-read` | reader-state sync for logged-in devices (blog marks + talk seen markers, ops folded server-side); `GET ?rev=N` answers `{rev, unchanged:true}` when the state hasn't moved, so the clients' 30 s poll is nearly free |
 | `GET /api/translation-status` | EN-index coverage (per-source counts of translated posts/messages) |
 | `POST /api/secrets/session` | syncer uploads rotated session cookies here (guarded by `UPLOAD_TOKEN`) |
 | `GET /api/secrets/status` | token/cookie freshness for monitoring |

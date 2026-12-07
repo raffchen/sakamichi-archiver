@@ -14,7 +14,13 @@
 
    Merging a server GET response back into local state is delegated to
    REGISTERED handlers (registerMerge) — each tracker folds its own shape,
-   writing state directly so a merge never echoes back as ops. */
+   writing state directly so a merge never echoes back as ops.
+
+   Pulling is a POLL, not a one-shot: ops already reach the server within a
+   second, but the other device's progress would otherwise only land on a
+   page load. A 30 s tick (matching the /api/version poll in main.ts) keeps
+   the two sides converging while the app stays open, and the revision
+   short-circuit makes an unchanged tick nearly free. */
 
 import { auth } from './auth.svelte'
 
@@ -31,6 +37,9 @@ let syncOn = false // flips false again if the server proves to have no endpoint
 let ops: ReadOp[] = []
 let flushTimer: ReturnType<typeof setTimeout> | null = null
 let retryTimer: ReturnType<typeof setTimeout> | null = null
+let pollTimer: ReturnType<typeof setTimeout> | null = null
+let pulling = false // a pull is in flight — never stack them
+let lastRev: number | null = null // server revision already merged into local state
 
 const mergers: ((j: unknown) => void)[] = []
 
@@ -98,6 +107,59 @@ async function flushOps() {
   }
 }
 
+/* one server→local merge. Sends the revision already held, so an unchanged
+   tick costs a tiny `{rev, unchanged}` reply instead of the whole sidecar. */
+async function pullServerState() {
+  if (!syncOn || pulling) return
+  pulling = true
+  try {
+    /* never merge over unsent work: a local read folded against the other
+       device's tombstone (or the reverse) would flicker until the queued op
+       lands. Flush first, and skip the tick if the queue is still full —
+       offline, so the POST retry owns it and there's nothing to merge into */
+    if (ops.length) await flushOps()
+    if (!syncOn || ops.length) return
+    const r = await fetch(lastRev == null ? '/api/blog-read' : `/api/blog-read?rev=${lastRev}`)
+    if (r.status === 404) {
+      syncOn = false // dev server / old image: no endpoint — stay browser-local
+      return
+    }
+    if (!r.ok) return
+    const j = (await r.json()) as { rev?: unknown; unchanged?: unknown }
+    if (typeof j?.rev === 'number' && Number.isFinite(j.rev)) lastRev = j.rev
+    if (j?.unchanged === true) return
+    for (const merge of mergers) merge(j)
+  } catch {
+    /* offline — local state stands; the next tick retries */
+  } finally {
+    pulling = false
+  }
+}
+
+/* 30 s matches the /api/version poll in main.ts. Hidden tabs keep re-arming
+   but don't fetch — becoming visible pulls immediately (visibilitychange),
+   which is the case that matters on a phone (unlock, app switch). */
+const POLL_MS = 30_000
+function schedulePoll() {
+  if (pollTimer || !syncOn) return
+  pollTimer = setTimeout(() => {
+    pollTimer = null
+    void pollTick()
+  }, POLL_MS)
+}
+async function pollTick() {
+  if (!syncOn) return
+  if (document.visibilityState === 'visible') await pullServerState()
+  schedulePoll()
+}
+
+/* listener refs kept so stopReadSync can detach them (tests, logout) */
+const onPageHide = () => void flushOps()
+const onOnline = () => void flushOps()
+const onVisible = () => {
+  if (document.visibilityState === 'visible') void pullServerState()
+}
+
 /* called once App's auth check resolves: sync for sessions the server
    considers authed (or when no gate is configured — a passwordless box is
    private anyway); anonymous visitors on a gated deployment stay local */
@@ -106,19 +168,25 @@ export async function initReadSync() {
   if (auth.required && !auth.authed) return
   started = true
   syncOn = true
-  try {
-    const r = await fetch('/api/blog-read')
-    if (r.status === 404) {
-      syncOn = false // dev server / old image: no endpoint
-      return
-    }
-    if (r.ok) {
-      const j = await r.json()
-      for (const merge of mergers) merge(j)
-    }
-  } catch {
-    /* offline — local state stands; ops still flow (and retry) on mutation */
-  }
-  window.addEventListener('pagehide', () => void flushOps())
-  window.addEventListener('online', () => void flushOps())
+  window.addEventListener('pagehide', onPageHide)
+  window.addEventListener('online', onOnline)
+  document.addEventListener('visibilitychange', onVisible)
+  await pullServerState()
+  schedulePoll()
+}
+
+/* stop polling and detach listeners — tests, and a logout that doesn't
+   reload (init may run again afterwards: `started` is cleared) */
+export function stopReadSync() {
+  started = false
+  syncOn = false
+  pulling = false
+  lastRev = null
+  if (pollTimer) clearTimeout(pollTimer)
+  if (flushTimer) clearTimeout(flushTimer)
+  if (retryTimer) clearTimeout(retryTimer)
+  pollTimer = flushTimer = retryTimer = null
+  window.removeEventListener('pagehide', onPageHide)
+  window.removeEventListener('online', onOnline)
+  document.removeEventListener('visibilitychange', onVisible)
 }

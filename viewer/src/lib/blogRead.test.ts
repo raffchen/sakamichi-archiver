@@ -20,9 +20,16 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
+  rs.stopReadSync() // polling timers + listeners must not leak into the next test
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  delete (document as { visibilityState?: unknown }).visibilityState // undo a fake
 })
+
+/* fake the tab's visibility (the polling tests); `delete` in afterEach puts
+   the real accessor back */
+const setVisibility = (v: 'visible' | 'hidden') =>
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v })
 
 const stored = () => {
   const raw = localStorage.getItem('sakamichi-viewer:blog-read')
@@ -417,6 +424,102 @@ describe('server sync (phase 2)', () => {
     expect(store.seenAt('ogawa')).toBe('2025-07-01T00:00:00Z')
     expect(br.isBlogRead('a', 1)).toBe(true) // blog merge still fires
     expect(rs.pendingOpsForTests()).toEqual([]) // merges generate no ops
+  })
+})
+
+describe('automatic pull (no reload)', () => {
+  const GET = (_url: string, init?: RequestInit) => init?.method !== 'POST'
+
+  it('merges the other device\'s progress on a poll, sending the revision it holds', async () => {
+    vi.useFakeTimers()
+    let state = { rev: 1, v: 1, members: {} as Record<string, unknown> }
+    const fetchMock = vi.fn(async (_url: string) => ({ ok: true, status: 200, json: async () => state }))
+    vi.stubGlobal('fetch', fetchMock)
+    await rs.initReadSync()
+    expect(br.isBlogRead('a', 1)).toBe(false)
+    state = { rev: 2, v: 1, members: { a: { r: [1] } } } // the phone marked it read
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(br.isBlogRead('a', 1)).toBe(true)
+    expect(fetchMock.mock.calls.at(-1)?.[0]).toBe('/api/blog-read?rev=1')
+  })
+
+  it('an unchanged revision costs nothing and is never merged', async () => {
+    vi.useFakeTimers()
+    let n = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        n++
+        if (n === 1)
+          return { ok: true, status: 200, json: async () => ({ rev: 5, v: 1, members: { a: { r: [1] } } }) }
+        expect(url).toBe('/api/blog-read?rev=5')
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ rev: 5, unchanged: true, members: { z: { r: [9] } } }),
+        }
+      }),
+    )
+    await rs.initReadSync()
+    await vi.advanceTimersByTimeAsync(60_000) // two ticks
+    expect(br.isBlogRead('a', 1)).toBe(true) // the first, full response merged
+    expect(br.isBlogRead('z', 9)).toBe(false) // the short-circuit reply did not
+  })
+
+  it('a hidden tab re-arms but does not fetch; becoming visible pulls at once', async () => {
+    vi.useFakeTimers() // waitFor advances them, so the visible pull still lands
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ rev: 1, v: 1, members: {} }),
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    await rs.initReadSync()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    setVisibility('hidden')
+    await vi.advanceTimersByTimeAsync(90_000) // three ticks pass with the tab hidden
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    setVisibility('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+  })
+
+  it('flushes queued ops before merging, so a tombstone cannot flicker a re-read', async () => {
+    vi.useFakeTimers()
+    let server: { rev: number; v: number; members: Record<string, unknown> } = {
+      rev: 1,
+      v: 1,
+      members: { a: { r: [1], u: [5] } },
+    }
+    const calls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push(GET(url, init) ? `GET ${url}` : 'POST')
+        if (!GET(url, init)) {
+          /* the fold applies the re-read and clears the tombstone */
+          server = { rev: 2, v: 1, members: { a: { r: [1, 5] } } }
+          return { ok: true, status: 200, json: async () => ({ ok: true, applied: 1, rev: 2 }) }
+        }
+        return { ok: true, status: 200, json: async () => server }
+      }),
+    )
+    await rs.initReadSync() // rev 1 merged: post 5 tombstoned by the other device
+    expect(br.isBlogRead('a', 5)).toBe(false)
+    br.markBlogRead('a', 5) // queued, flush timer not yet fired
+    document.dispatchEvent(new Event('visibilitychange')) // pull now
+    await vi.advanceTimersByTimeAsync(50) // microtasks only — the 800 ms flush is still pending
+    expect(calls).toEqual(['GET /api/blog-read', 'POST', 'GET /api/blog-read?rev=1'])
+    expect(br.isBlogRead('a', 5)).toBe(true) // re-read survived the merge
+  })
+
+  it('a 404 on a poll stops the loop instead of retrying every tick', async () => {
+    vi.useFakeTimers()
+    const fetchMock = vi.fn(async () => ({ ok: false, status: 404, json: async () => ({}) }))
+    vi.stubGlobal('fetch', fetchMock)
+    await rs.initReadSync()
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(fetchMock).toHaveBeenCalledTimes(1) // init only — no polling
   })
 })
 
