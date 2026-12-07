@@ -48,6 +48,7 @@ import {
   scanBlogPosts,
   siteNeighbors,
 } from './scripts/blog-feed.mjs'
+import { AUTH_TTL_MS, makeAuthConfig, parseSessionCookie, sessionCookieValue } from './scripts/auth.mjs'
 import { slimIndex } from './scripts/slim-index.mjs'
 import { createSearchGate, searchKey } from './scripts/search-gate.mjs'
 import { createSearchPool } from './scripts/search-pool.mjs'
@@ -61,33 +62,43 @@ const LOGS = path.resolve(process.env.LOGS_DIR || path.join(ROOT, 'logs'))
 const DB_PATH = process.env.DB_PATH || path.join(PUB, 'index.sqlite')
 const UPLOAD_TOKEN = process.env.UPLOAD_TOKEN || ''
 
-/* optional login gate (VIEWER_PASSWORD)
+/* optional login gate (VIEWER_USERS_FILE, or legacy VIEWER_PASSWORD)
    The talk/message side of the archive is subscription content; the blog
-   archive is fine to be public. When VIEWER_PASSWORD is set, every path
+   archive is fine to be public. When accounts are configured, every path
    carrying message data (needsAuth below) answers 401 until the client
-   POSTs the password to /api/login; the SPA shows its own login screen
+   POSTs credentials to /api/login; the SPA shows its own login screen
    instead of a basic_auth popup.
 
-   Sessions are stateless: the cookie carries an expiry plus an HMAC
-   signature whose key is derived from the password itself. Nothing lives
-   in a file or DB, sessions survive container restarts, and changing the
-   password invalidates every session at once (the derived key changes).
-   Unset ⇒ the gate is off entirely (local dev, vite dev has no server). */
-const AUTH_PW = process.env.VIEWER_PASSWORD || ''
-const AUTH_COOKIE = 'sakamichi_auth'
-const AUTH_TTL_MS = 30 * 864e5 // 30 days
-const AUTH_SECRET = AUTH_PW
-  ? crypto.createHash('sha256').update('sakamichi-auth-v1:' + AUTH_PW).digest()
-  : null
-const authSignature = (exp) =>
-  crypto.createHmac('sha256', AUTH_SECRET).update('auth:' + exp).digest('hex')
-
-/** fixed-length constant-time string comparison (hash both sides first) */
-function safeEqStr(a, b) {
-  const ha = crypto.createHash('sha256').update(a).digest()
-  const hb = crypto.createHash('sha256').update(b).digest()
-  return crypto.timingSafeEqual(ha, hb)
+   Accounts live in a hashed credentials file (VIEWER_USERS_FILE); the old
+   single-password VIEWER_PASSWORD path remains as a legacy fallback. Sessions
+   are stateless: the cookie carries the username + expiry plus an HMAC
+   signature signed with VIEWER_AUTH_SECRET (or a secret derived from the
+   credentials when it is unset). Nothing lives in a file or DB, sessions
+   survive container restarts, and changing VIEWER_AUTH_SECRET logs everyone
+   out at once. Unset ⇒ the gate is off entirely (local dev). */
+let authConfig
+try {
+  authConfig = makeAuthConfig({
+    usersFile: process.env.VIEWER_USERS_FILE || '',
+    legacyPassword: process.env.VIEWER_PASSWORD || '',
+    legacyUser: process.env.VIEWER_OWNER || '',
+    authSecret: process.env.VIEWER_AUTH_SECRET || '',
+  })
+} catch (e) {
+  console.error(`! auth config: ${e.message}`)
+  process.exit(1)
 }
+const AUTH_ENABLED = authConfig.enabled
+const AUTH_SECRET = authConfig.secret
+const AUTH_COOKIE = 'sakamichi_auth'
+const READER_COOKIE = 'sakamichi_reader'
+const authDisplayName = (user) => authConfig.displayName(user)
+
+const sessionUser = (req) => {
+  if (!AUTH_ENABLED) return null
+  return parseSessionCookie(parseCookies(req)[AUTH_COOKIE], AUTH_SECRET)
+}
+const isAuthed = (req) => !AUTH_ENABLED || !!sessionUser(req)
 
 /* A4: single URL-path segment → filesystem-name guard: no separators, no
    bare dot/dot-dot. Used anywhere a decoded segment feeds path.join or a
@@ -101,17 +112,6 @@ const parseCookies = (req) => {
     if (i > 0) out[part.slice(0, i).trim()] = part.slice(i + 1).trim()
   }
   return out
-}
-
-function isAuthed(req) {
-  if (!AUTH_SECRET) return true // gate disabled — everything is public
-  const raw = parseCookies(req)[AUTH_COOKIE]
-  if (!raw) return false
-  const dot = raw.indexOf('.')
-  const exp = Number(raw.slice(0, dot))
-  const sig = raw.slice(dot + 1)
-  if (!Number.isFinite(exp) || exp < Date.now() || !/^[0-9a-f]{64}$/.test(sig)) return false
-  return safeEqStr(sig, authSignature(exp))
 }
 
 /** which paths carry talk/message data — the login boundary; the blog
@@ -722,7 +722,7 @@ const mediaFiles = sirv(MEDIA, {
        visitor had open. <img> tags never needed it in the first place.
        Message media also stays out of shared caches once the login gate
        is on (A1). */
-    res.setHeader('Cache-Control', !AUTH_SECRET || /\/blogs\//.test(file) ? 'public, max-age=86400' : 'private, max-age=86400')
+    res.setHeader('Cache-Control', !AUTH_ENABLED || /\/blogs\//.test(file) ? 'public, max-age=86400' : 'private, max-age=86400')
   },
 })
 
@@ -758,7 +758,7 @@ const pubFiles = sirv(PUB, {
        /thumbs/blog/** is public (needsAuth); talk thumbs (/thumbs/<slug>/…)
        ride the login boundary, so with the gate on they stay out of shared
        caches. No wildcard CORS either way (A5 — same-origin SPA). */
-    if (/^\/thumbs\/blog\//.test(file) || !AUTH_SECRET) {
+    if (/^\/thumbs\/blog\//.test(file) || !AUTH_ENABLED) {
       if (/^\/thumbs\//.test(file)) res.setHeader('Cache-Control', 'public, max-age=604800')
     } else if (/^\/thumbs\//.test(file)) {
       res.setHeader('Cache-Control', 'private, max-age=604800')
@@ -991,12 +991,19 @@ const app = http.createServer(async (req, res) => {
      anonymous clients (needsAuth above); the SPA's login screen (auth.svelte.ts)
      handles the UX. ---- */
   if (p === '/api/auth') {
-    return sendJson(res, 200, { required: !!AUTH_SECRET, authed: isAuthed(req) })
+    const user = sessionUser(req)
+    return sendJson(res, 200, {
+      required: AUTH_ENABLED,
+      authed: !AUTH_ENABLED || !!user,
+      user: user ?? null,
+      display_name: user ? authDisplayName(user) : null,
+      username_required: AUTH_ENABLED && authConfig.usernameRequired,
+    })
   }
 
   if (p === '/api/login' && req.method === 'POST') {
     if (!wantsJson(req)) return sendJson(res, 415, { error: 'content-type must be application/json' })
-    if (!AUTH_SECRET) return sendJson(res, 400, { error: 'auth disabled (VIEWER_PASSWORD not set)' })
+    if (!AUTH_ENABLED) return sendJson(res, 400, { error: 'auth disabled (no reader accounts configured)' })
     const ip = clientIp(req)
     const throttledUntil = loginThrottled(ip)
     if (throttledUntil) {
@@ -1007,33 +1014,44 @@ const app = http.createServer(async (req, res) => {
     try {
       body = JSON.parse((await readBody(req)) || '{}')
     } catch {}
-    if (typeof body.password === 'string' && body.password && safeEqStr(body.password, AUTH_PW)) {
+    const username = typeof body.username === 'string' ? body.username.trim() : ''
+    const loginUser = username || (authConfig.usernameRequired ? '' : authConfig.owner)
+    let ok = false
+    if (loginUser && typeof body.password === 'string' && body.password) {
+      ok = await authConfig.verify(loginUser, body.password)
+    }
+    if (ok) {
       loginFails.delete(ip)
       const exp = Date.now() + AUTH_TTL_MS
       // Caddy terminates TLS and sets x-forwarded-proto (trusted_proxies is
       // configured) — Secure only applies when the client actually used https
       const secure = String(req.headers['x-forwarded-proto'] || '').includes('https') ? '; Secure' : ''
-      res.setHeader(
-        'Set-Cookie',
-        `${AUTH_COOKIE}=${exp}.${authSignature(exp)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${AUTH_TTL_MS / 1000}${secure}`,
-      )
-      audit(`login ok from ${ip}`)
-      return sendJson(res, 200, { ok: true })
+      const attrs = `Path=/; SameSite=Lax; Max-Age=${AUTH_TTL_MS / 1000}${secure}`
+      res.setHeader('Set-Cookie', [
+        `${AUTH_COOKIE}=${sessionCookieValue(loginUser, exp, AUTH_SECRET)}; HttpOnly; ${attrs}`,
+        `${READER_COOKIE}=${encodeURIComponent(loginUser)}; ${attrs}`,
+      ])
+      audit(`login ok as ${loginUser} from ${ip}`)
+      return sendJson(res, 200, { ok: true, user: loginUser })
     }
     loginFailed(ip)
-    audit(`login failed from ${ip}`)
-    return sendJson(res, 401, { error: 'wrong password' })
+    const loggedUser = username.replace(/[^A-Za-z0-9_-]/g, '?').slice(0, 32)
+    audit(`login failed${loggedUser ? ` for ${loggedUser}` : ''} from ${ip}`)
+    return sendJson(res, 401, { error: 'wrong credentials' })
   }
 
   if (p === '/api/logout' && req.method === 'POST') {
     if (!wantsJson(req)) return sendJson(res, 415, { error: 'content-type must be application/json' })
     // match the login cookie's Secure attribute when the client came over TLS
     const secure = String(req.headers['x-forwarded-proto'] || '').includes('https') ? '; Secure' : ''
-    res.setHeader('Set-Cookie', `${AUTH_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`)
+    res.setHeader('Set-Cookie', [
+      `${AUTH_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`,
+      `${READER_COOKIE}=; Path=/; SameSite=Lax; Max-Age=0${secure}`,
+    ])
     return sendJson(res, 200, { ok: true })
   }
 
-  if (AUTH_SECRET && !isAuthed(req) && needsAuth(p, url.searchParams)) {
+  if (!isAuthed(req) && needsAuth(p, url.searchParams)) {
     return sendJson(res, 401, { error: 'auth required' })
   }
 

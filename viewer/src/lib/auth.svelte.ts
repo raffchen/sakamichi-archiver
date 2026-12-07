@@ -1,12 +1,16 @@
-/* login gate state (server env VIEWER_PASSWORD — server.mjs §login gate).
-   The talk/message side needs a login; the blog archive stays public.
-   checkAuth() asks the server once at startup: on vite dev there is no
-   /api/auth (404), which leaves required=false — the gate is production-only. */
+/* login gate state (server env VIEWER_USERS_FILE, or legacy VIEWER_PASSWORD
+   — server.mjs §login gate). The talk/message side needs a login; the blog
+   archive stays public. checkAuth() asks the server once at startup: on vite
+   dev there is no /api/auth (404), which leaves required=false — the gate is
+   production-only. */
 
 export const auth = $state({
   required: false,
   authed: false,
   checked: false,
+  user: null as string | null, // session username
+  name: null as string | null, // preferred name (username until phase 4)
+  usernameRequired: false, // credentials-file mode vs legacy single password
   open: false, // the login screen is visible
   busy: false,
   error: '',
@@ -19,6 +23,9 @@ export async function checkAuth() {
       const v = await r.json()
       auth.required = !!v.required
       auth.authed = !!v.authed
+      auth.user = typeof v.user === 'string' ? v.user : null
+      auth.name = typeof v.display_name === 'string' ? v.display_name : null
+      auth.usernameRequired = !!v.username_required
     }
   } catch {
     /* offline / old server — assume no gate */
@@ -48,14 +55,14 @@ export async function logout(): Promise<boolean> {
   }
 }
 
-export async function login(password: string): Promise<boolean> {
+export async function login(username: string, password: string): Promise<boolean> {
   auth.busy = true
   auth.error = ''
   try {
     const r = await fetch('/api/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password }),
+      body: JSON.stringify({ username, password }),
     })
     if (r.ok) {
       location.reload()
@@ -64,7 +71,7 @@ export async function login(password: string): Promise<boolean> {
     auth.error =
       r.status === 429
         ? 'Too many attempts — wait a moment and try again'
-        : 'Wrong password'
+        : 'Wrong username or password'
   } catch {
     auth.error = 'Network error'
   } finally {

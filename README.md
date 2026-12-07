@@ -55,7 +55,8 @@ the real Message apps. Deep dive: **`viewer/README.md`**.
   ranking, so English queries surface Japanese content). Fully local; no
   API, content never leaves the box.
 - **Info sheet** — per-member counts and date ranges.
-- **Login gate** (optional) — the Talk side can require a password while
+- **Login gate** (optional) — the Talk side can require a reader account
+  (hashed credentials file; the legacy single password still works) while
   the Blog tab stays publicly browsable.
 - **Accessibility** — keyboard-complete navigation, screen-reader
   announcements, reduced-motion and dark-mode support, and an axe +

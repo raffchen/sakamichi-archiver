@@ -614,6 +614,19 @@ img {
   margin: -14px 16px 20px;
   text-align: center;
 }
+.session .reader {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.session .reader strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.session .handle {
+  color: var(--muted);
+}
 .logout {
   min-height: 44px;
   padding: 8px 12px;

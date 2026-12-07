@@ -152,7 +152,9 @@ overrides this file if present.
 src/App.svelte              hash router + which screen is mounted
 src/lib/store.svelte.ts     shared $state: view/slug/site, lightbox, "seen" markers,
                             on-demand full-text member cache
-src/lib/auth.svelte.ts      login-gate state — asks /api/auth once at startup
+src/lib/auth.svelte.ts      login-gate state (user/name) — asks /api/auth once
+scripts/auth.mjs            credential-file loading, scrypt hashes, signed sessions
+scripts/hash-password.mjs   CLI: password on stdin → one VIEWER_USERS_FILE entry
 src/lib/mediaPersist.ts     playback volume → localStorage (persists), per-clip
                             position → in-memory Map (session-scoped)
 src/lib/blogFiltersPersist.ts  the blog filters' saved per-site DEFAULTS →
@@ -335,26 +337,52 @@ not here):
   chunks, a separate cleaned-title vector per post, no ASCII-space joins.
   Switching model or chunking is a `SCHEMA_VERSION` bump + full re-embed.
 
-## Login gate
+## Login gate and reader accounts
 
-Set `VIEWER_PASSWORD` in the environment and the **Talk/message side requires
-a login while the Blog tab stays publicly browsable** — no basic-auth popup,
-the SPA renders its own login screen (`src/components/Login.svelte`, state in
-`src/lib/auth.svelte.ts`). The flow:
+The **Talk/message side requires a login while the Blog tab stays publicly
+browsable** — no basic-auth popup, the SPA renders its own login screen
+(`src/components/Login.svelte`, state in `src/lib/auth.svelte.ts`).
 
-- the client asks `GET /api/auth` once at startup (`required` + `authed`).
-  In dev that call is proxied to the local docker viewer, so the gate is on
-  iff the container has `VIEWER_PASSWORD` set; with no container running it
-  fails silently and the gate stays off
-- `POST /api/login` checks the password and sets a **30-day signed session
-  cookie** (`sakamichi_auth`); the signing key is derived from the password,
-  so changing `VIEWER_PASSWORD` invalidates every session at once — and
-  sessions survive container restarts (nothing is stored server-side)
-- failed logins get a naive **per-IP escalating lockout** (in-memory,
-  resets on restart); `POST /api/logout` clears the cookie
-- the boundary is path-based (`needsAuth` in `server.mjs`): member/thread API
+Preferred setup: `VIEWER_USERS_FILE` points at a mounted JSON file of reader
+accounts with **scrypt password hashes** (never plaintext):
+
+```json
+{ "v": 1, "users": {
+  "raff":   { "password_hash": "scrypt$ln=15,r=8,p=1$…$…", "display_name": "raff" },
+  "friend": { "password_hash": "scrypt$ln=15,r=8,p=1$…$…", "display_name": "Mio" }
+} }
+```
+
+Generate an entry with the password on stdin, not in argv/history:
+
+```sh
+read -rsp 'Password: ' PW; echo
+printf '%s' "$PW" | node scripts/hash-password.mjs friend "Mio"
+unset PW
+```
+
+The file lives outside git, mode `0600`, mounted read-only at the path named by
+`VIEWER_USERS_FILE`. `docs/runbook.md` has the server-side mount/deploy steps.
+
+- `GET /api/auth` returns `{required, authed, user, display_name,
+  username_required}`. In dev that call is proxied to the local docker viewer;
+  with no container running it fails silently and the gate stays off.
+- `POST /api/login` accepts `{username, password}`, verifies the hash, and
+  sets a **30-day signed session cookie** (`sakamichi_auth`, HttpOnly) plus a
+  non-secret `sakamichi_reader` cookie carrying the username for client-side
+  storage scoping. The signing key comes from `VIEWER_AUTH_SECRET`; changing
+  that logs everyone out, while changing one account's password does not.
+  Sessions survive container restarts (nothing is stored server-side).
+- The legacy `VIEWER_PASSWORD` path is still supported as a single owner
+  account (`VIEWER_OWNER`, default `owner`). It is ignored when
+  `VIEWER_USERS_FILE` is set. It remains plaintext in the environment and is
+  documented as legacy.
+- Failed logins get a naive **per-IP escalating lockout** (in-memory, resets
+  on restart); errors are generic so usernames can't be enumerated.
+  `POST /api/logout` clears both cookies.
+- The boundary is path-based (`needsAuth` in `server.mjs`): member/thread API
   routes and `media/<site>/messages/**` URLs are gated; blog routes, blog
-  media and the health/version endpoints stay public
+  media and the health/version endpoints stay public.
 
 Unset (the default) everything is public — right for a purely local archive.
 
@@ -367,9 +395,9 @@ The docker viewer serves a few JSON routes alongside the static bundle
 | Route | Purpose |
 |---|---|
 | `GET /api/health` | liveness (used by docker healthcheck + uptime monitor) |
-| `GET /api/auth` | login-gate check: `{required, authed}` |
-| `POST /api/login` | `{password}` → 30-day signed session cookie (per-IP throttle on failures) |
-| `POST /api/logout` | clear the session cookie |
+| `GET /api/auth` | login-gate check: `{required, authed, user, display_name, username_required}` |
+| `POST /api/login` | `{username, password}` → 30-day signed session cookie + reader-scope cookie (per-IP throttle on failures) |
+| `POST /api/logout` | clear the session + reader-scope cookies |
 | `GET /api/sync/status` | public — when the syncer last talked to the Message API per site (Talk footer) |
 | `GET /api/version` | index build stamp — clients poll it and reload when the index changes |
 | `GET /api/index` | the built `index.json`, **slimmed**: message texts for all but the 5 most recent messages per member are dropped (`textsTruncated` flags mark it) |

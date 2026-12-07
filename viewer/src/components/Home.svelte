@@ -183,6 +183,11 @@
   </p>
   {#if auth.required && auth.authed}
     <p class="session">
+      {#if auth.name || auth.user}
+        <span class="reader">
+          Signed in as <strong>{auth.name ?? auth.user}</strong>{#if auth.name && auth.user && auth.name !== auth.user}<span class="handle"> ({auth.user})</span>{/if}
+        </span>
+      {/if}
       <button class="logout" disabled={logoutBusy} aria-busy={logoutBusy} onclick={doLogout}>
         Log out
       </button>

@@ -8,13 +8,18 @@
   import { motionDuration } from '../lib/motion.svelte'
 
   let input = $state<HTMLInputElement | undefined>()
+  let userInput = $state<HTMLInputElement | undefined>()
+  let uname = $state('')
   let pw = $state('')
 
   const submit = () => {
-    if (pw && !auth.busy) void login(pw)
+    const user = uname.trim()
+    if (!pw || auth.busy || (auth.usernameRequired && !user)) return
+    void login(auth.usernameRequired ? user : '', pw)
   }
   $effect(() => {
-    input?.focus()
+    const el = auth.usernameRequired ? userInput : input
+    el?.focus()
   })
   /* the gate is modal; the public blog is the one place a passwordless
      visitor can go, so that is the visible exit (and Esc) */
@@ -57,21 +62,39 @@
       The Talk archive requires a login — the Blog tab is public
     </p>
     <form onsubmit={(e) => { e.preventDefault(); submit() }}>
-      <label class="sr-only" for="login-pw">Password</label>
-      <input
-        id="login-pw"
-        bind:this={input}
-        bind:value={pw}
-        type="password"
-        autocomplete="current-password"
-        placeholder="password"
-        aria-describedby={auth.error ? 'login-err' : undefined}
-        aria-invalid={auth.error ? 'true' : undefined}
-        disabled={auth.busy}
-      />
-      <button type="submit" disabled={auth.busy || !pw}>
-        {auth.busy ? '…' : 'Log in'}
-      </button>
+      {#if auth.usernameRequired}
+        <label class="sr-only" for="login-user">Username</label>
+        <input
+          id="login-user"
+          bind:this={userInput}
+          bind:value={uname}
+          type="text"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck={false}
+          placeholder="username"
+          aria-describedby={auth.error ? 'login-err' : undefined}
+          aria-invalid={auth.error ? 'true' : undefined}
+          disabled={auth.busy}
+        />
+      {/if}
+      <div class="row">
+        <label class="sr-only" for="login-pw">Password</label>
+        <input
+          id="login-pw"
+          bind:this={input}
+          bind:value={pw}
+          type="password"
+          autocomplete="current-password"
+          placeholder="password"
+          aria-describedby={auth.error ? 'login-err' : undefined}
+          aria-invalid={auth.error ? 'true' : undefined}
+          disabled={auth.busy}
+        />
+        <button type="submit" disabled={auth.busy || !pw || (auth.usernameRequired && !uname.trim())}>
+          {auth.busy ? '…' : 'Log in'}
+        </button>
+      </div>
     </form>
     {#if auth.error}
       <p class="err" id="login-err" role="alert">{auth.error}</p>
@@ -107,8 +130,13 @@
   }
   form {
     display: flex;
+    flex-direction: column;
     gap: 8px;
     margin-top: 4px;
+  }
+  .row {
+    display: flex;
+    gap: 8px;
   }
   input {
     flex: 1;

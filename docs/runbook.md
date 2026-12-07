@@ -10,7 +10,7 @@ re-learning the hard way. For the search stack's design decisions see
 |---|---|
 | Server | see **`deploy.env`** (gitignored; `deploy.env.example` is the tracked template) — OMV NAS over Tailscale |
 | Server app dir | see `deploy.env` (`APP_DIR`) — also the `omv` git remote (`receive.denyCurrentBranch=updateInstead`, push = deploy's code step) |
-| Public URL | see `deploy.env` (`HEALTH_URL`) — login-gated talk side (`VIEWER_PASSWORD` in the server's `.env`; blog endpoints + `/api/blog` are public, message endpoints answer 401 to curl) |
+| Public URL | see `deploy.env` (`HEALTH_URL`) — login-gated talk side (`VIEWER_USERS_FILE` preferred, or legacy `VIEWER_PASSWORD`, in the server's `.env`; blog endpoints + `/api/blog` are public, message endpoints answer 401 to curl) |
 | Local test | `http://127.0.0.1:8080` (docker, container `sakamichi-archiver-viewer-1`) |
 | Server API tests | `http://172.17.0.1:$VIEWER_PORT` via ssh (docker bridge gateway; the viewer port is not exposed publicly) |
 | Remotes | `omv` = the appdata dir itself (see `deploy.env`); `origin` = GitHub mirror (`raffchen/sakamichi-archiver`) |
@@ -21,6 +21,26 @@ Server-host facts: **no node** on the OMV host — pipe JSON through local node
 (`ssh … curl … | node -e …`). Docker on the server is rootless-ish? No — run
 docker via the ssh user directly; the compose project name is
 `sakamichiarchive` (different from local `sakamichi-archiver`).
+
+### Reader accounts
+
+`VIEWER_USERS_FILE` points at a **path inside the viewer container**. The
+compose file mounts the gitignored `./secrets/` directory at `/data/users`
+read-only, so the normal server layout is:
+
+```
+<APP_DIR>/secrets/viewer-users.json    # mode 600, owner uid 1000, never committed
+VIEWER_USERS_FILE=/data/users/viewer-users.json   # in the server .env
+```
+
+The container runs as uid 1000 (`node`), so the file/dir must be readable by
+that uid (`chown 1000:1000`, mode 600/700). Generate an entry with the helper
+(password on stdin, never argv):
+`read -rsp 'Password: ' PW; echo; printf '%s' "$PW" | node viewer/scripts/hash-password.mjs <user> "<Display Name>"; unset PW`.
+Set `VIEWER_AUTH_SECRET` (e.g. `openssl rand -hex 32`) and
+`VIEWER_OWNER=raff`; changing the auth secret logs everyone out, changing one
+account's password does not. The legacy `VIEWER_PASSWORD` still works and is
+ignored once `VIEWER_USERS_FILE` is set.
 
 ## 2. Daily loop (local)
 

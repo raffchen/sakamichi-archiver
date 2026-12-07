@@ -37,6 +37,10 @@ services:
       # backfill). Absent ⇒ the build tolerates it and the EN tables stay
       # empty — search falls back to the JA index.
       - ./translations:/data/translations:ro
+      # reader credentials: place the hashed file at ./secrets/viewer-users.json
+      # on the host (gitignored) and set VIEWER_USERS_FILE to the path inside
+      # the container; the directory mount works when no accounts exist yet.
+      - ./secrets:/data/users:ro
     environment:
       PORT: 8080
       MEDIA_DIR: /data/media
@@ -45,7 +49,13 @@ services:
       MODEL_DIR: /data/model
       EMBED_MODEL: ${EMBED_MODEL:-granite}   # e5|granite|bge (viewer/scripts/embed.mjs)
       UPLOAD_TOKEN: ${UPLOAD_TOKEN:-}   # unset = endpoint disabled
-      VIEWER_PASSWORD: ${VIEWER_PASSWORD:-}  # unset = no login gate (blog + talk both public)
+      # reader accounts: VIEWER_USERS_FILE is a path INSIDE the container;
+      # the ./secrets mount above supplies the hashed credentials file. Set
+      # VIEWER_AUTH_SECRET / VIEWER_OWNER in .env.
+      VIEWER_USERS_FILE: ${VIEWER_USERS_FILE:-}
+      VIEWER_AUTH_SECRET: ${VIEWER_AUTH_SECRET:-}
+      VIEWER_OWNER: ${VIEWER_OWNER:-}
+      VIEWER_PASSWORD: ${VIEWER_PASSWORD:-}  # legacy single-owner login (ignored when VIEWER_USERS_FILE is set)
       TRANSLATIONS_EN: /data/translations/en.jsonl   # routed EN index source (§5.7)
       TRANSLATIONS_MSG: /data/translations/messages.jsonl   # message translation file, same tier (§7 item 8); absent = FuguMT filler only
       EN_FILLER: ${EN_FILLER:-1}   # =0 disables the server-side FuguMT filler for uncovered posts (§7.1)
