@@ -16,6 +16,7 @@
     searchBarContext,
     showLightbox,
     ui,
+    adoptGuestSeen,
   } from './lib/store.svelte'
   import { blogHash, parseBlogHash } from './lib/blog-hash'
   import { parseTalkHash, talkHash } from './lib/talk-hash'
@@ -39,6 +40,8 @@
   import { dismissNotice, showNotice } from './lib/notice.svelte'
   import { announce, announcement } from './lib/announce.svelte'
   import { initReadSync } from './lib/readSync.svelte'
+  import { adoptGuestBlogRead } from './lib/blogRead.svelte'
+  import { clearPendingAdoption, hasGuestReaderState, hasPendingAdoption } from './lib/readerScope'
   import { armScreenFocus, screenFocus } from './lib/actions'
   import { disp } from './lib/display'
 
@@ -575,10 +578,17 @@
        then on every in-app view change moves focus into the new screen's
        scroll plane (lib/actions.ts screenFocus). */
     void tick().then(armScreenFocus)
-    /* ask once whether the login gate (VIEWER_PASSWORD) is on, then start
-       the reader-state sync (blog read/unread + talk seen markers) for
-       authed sessions — anon on a gated deploy stays browser-local */
-    checkAuth().then(() => initReadSync())
+    /* ask once whether the login gate is on, start the reader-state sync for
+       authed sessions, then adopt any guest progress once. The adoption must
+       run after initReadSync so its ops have a live queue. */
+    checkAuth().then(async () => {
+      await initReadSync()
+      if (auth.user && (hasPendingAdoption(auth.user) || hasGuestReaderState())) {
+        adoptGuestBlogRead()
+        adoptGuestSeen()
+        clearPendingAdoption(auth.user)
+      }
+    })
     routed = true
     // popstate = browser Back/Forward; hashchange = an edited/pasted #url
     window.addEventListener('popstate', parseHash)

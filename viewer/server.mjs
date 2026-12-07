@@ -286,28 +286,33 @@ function authorized(req) {
   return got.length === want.length && crypto.timingSafeEqual(got, want)
 }
 
-/* reader-state sync (/api/blog-read, phase 2)
+/* reader-state sync (/api/blog-read)
    The client tracks reading progress in localStorage — blog read/unread
    sets (lib/blogRead.svelte.ts) and the talk side's per-member seen
    markers (store.svelte.ts) — and logged-in devices sync both through
    here so progress follows the reader across phone/desktop. Anonymous
-   visitors never reach these routes (needsAuth above, when
-   VIEWER_PASSWORD is set) and stay browser-local.
+   visitors never reach these routes (needsAuth above) and stay browser-local.
 
-   Store: a small JSON sidecar NEXT TO the search DB. The DB itself is
-   derived and rebuildable — user state must survive its rebuilds — while
-   the db volume persists across image rebuilds, so a sibling file is the
-   right home. Shape mirrors the client's model, expanded (no range
-   compression server-side): members[key] = {all?, u?: [ids], r?: [ids],
-   p?: {id: pct}} plus seen[slug] = last-read ISO stamp for talk members.
-   The client POSTs ops (marks/unmarks/mark-all/progress/seen) and the
-   server FOLDS them into this state — fold, not replace, so two devices
-   merging out of order can't lose each other's reads (read is forever;
-   seen only advances; unmark is an explicit op that works against both
-   blog shapes). */
-const READ_STATE_PATH = path.join(path.dirname(DB_PATH), 'blog-read-state.json')
-let readState = null
-/* `rev` is the sidecar's revision, bumped by every save. Polling clients
+   Reader state is PER ACCOUNT: one small JSON sidecar per reader under
+   reader-state/<username>.json, next to the derived search DB (the sidecars
+   survive rebuilds; the DB does not). The fold/rev logic is unchanged, just
+   scoped by the session user. A no-gate/dev deployment uses the implicit
+   `local` reader. The old single blog-read-state.json is migrated once to the
+   owner account and kept as a .pre-multiuser backup for rollback.
+   Shape mirrors the client's model, expanded (no range compression
+   server-side): members[key] = {all?, u?: [ids], r?: [ids], p?: {id: pct}}
+   plus seen[slug] = last-read ISO stamp for talk members. The client POSTs
+   ops (marks/unmarks/mark-all/progress/seen) and the server FOLDS them into
+   this state — fold, not replace, so two devices merging out of order can't
+   lose each other's reads (read is forever; seen only advances; unmark is an
+   explicit op that works against both blog shapes). */
+const READER_STATE_DIR = path.join(path.dirname(DB_PATH), 'reader-state')
+const LEGACY_READ_STATE_PATH = path.join(path.dirname(DB_PATH), 'blog-read-state.json')
+const LEGACY_READ_STATE_BACKUP = path.join(path.dirname(DB_PATH), 'blog-read-state.pre-multiuser.json')
+const LOCAL_READER = 'local'
+const READER_USER_RE = /^[A-Za-z0-9_-]{1,32}$/
+const readStates = new Map()
+/* `rev` is each sidecar's revision, bumped by every save. Polling clients
    send the one they hold and get `{rev, unchanged:true}` back when it
    still matches, so an idle 30 s tick doesn't re-download the whole state.
    Clients compare by INEQUALITY, not `>`, so a restart that loses a few
@@ -333,59 +338,105 @@ const safeKey = (k) =>
 /* stamps are UTC ISO 8601 (lexicographic == chronological for the fold's
    max) — anything else could pin a marker above every real stamp forever */
 const ISO_STAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/
-const getReadState = () => {
-  if (readState) return readState
+
+const readerStatePath = (user) => path.join(READER_STATE_DIR, `${user}.json`)
+const readerUser = (req) => (AUTH_ENABLED ? sessionUser(req) : LOCAL_READER)
+
+/* one-time migration: the pre-accounts sidecar belongs to the owner. Keep a
+   backup next door so a rollback can restore the old file by hand. */
+function migrateLegacyReadState() {
   try {
-    const j = JSON.parse(fs.readFileSync(READ_STATE_PATH, 'utf8'))
-    if (j?.v === 1 && j.members && typeof j.members === 'object') {
-      /* self-heal anything a pre-fix server stored: polluted keys are
-         deleted (JSON.parse gives them as own properties), junk stamps
-         could never be exceeded so they only freeze markers */
-      for (const bucket of ['members', 'seen']) {
-        const b = j[bucket]
-        if (!b || typeof b !== 'object') continue
-        for (const k of DANGEROUS_KEYS) delete b[k]
-        if (bucket === 'seen')
-          for (const [k, at] of Object.entries(b)) if (!ISO_STAMP_RE.test(at)) delete b[k]
-      }
-      readState = j
-      /* pre-rev sidecar, or a value the counter could never move past
-         (junk from a hand edit or a bad merge): start the count over —
-         clients holding the old number see the change and pull */
-      if (!Number.isInteger(j.rev) || j.rev < 0 || j.rev > MAX_REV) j.rev = 0
-    } else readState = { v: 1, rev: 0, members: {} }
-  } catch {
-    readState = { v: 1, rev: 0, members: {} } // first boot, or a corrupt file — start clean
+    if (!fs.existsSync(LEGACY_READ_STATE_PATH)) return
+    const owner = AUTH_ENABLED ? authConfig.owner : LOCAL_READER
+    if (!READER_USER_RE.test(owner || '')) {
+      console.log(`[server] ! reader state: refusing unsafe owner ${JSON.stringify(owner)}`)
+      return
+    }
+    fs.mkdirSync(READER_STATE_DIR, { recursive: true })
+    const target = readerStatePath(owner)
+    if (!fs.existsSync(target)) {
+      const tmp = target + '.tmp'
+      fs.copyFileSync(LEGACY_READ_STATE_PATH, tmp)
+      fs.renameSync(tmp, target)
+      console.log(`[server] reader state: migrated blog-read-state.json -> reader-state/${owner}.json`)
+    }
+    if (!fs.existsSync(LEGACY_READ_STATE_BACKUP)) {
+      fs.renameSync(LEGACY_READ_STATE_PATH, LEGACY_READ_STATE_BACKUP)
+      console.log(`[server] reader state: legacy sidecar kept as ${path.basename(LEGACY_READ_STATE_BACKUP)}`)
+    } else {
+      fs.rmSync(LEGACY_READ_STATE_PATH, { force: true })
+    }
+  } catch (e) {
+    console.log(`[server] ! reader-state migration failed: ${e.message}`)
   }
-  return readState
 }
-const saveReadState = () => {
+migrateLegacyReadState()
+
+/* self-heal anything a pre-fix server stored: polluted keys are deleted
+   (JSON.parse gives them as own properties), junk stamps could never be
+   exceeded so they only freeze markers */
+function sanitizeReadState(j) {
+  if (!j || j.v !== 1 || !j.members || typeof j.members !== 'object') return null
+  for (const bucket of ['members', 'seen']) {
+    const b = j[bucket]
+    if (!b || typeof b !== 'object') continue
+    for (const k of DANGEROUS_KEYS) delete b[k]
+    if (bucket === 'seen')
+      for (const [k, at] of Object.entries(b)) if (!ISO_STAMP_RE.test(at)) delete b[k]
+  }
+  /* pre-rev sidecar, or a value the counter could never move past
+     (junk from a hand edit or a bad merge): start the count over —
+     clients holding the old number see the change and pull */
+  if (!Number.isInteger(j.rev) || j.rev < 0 || j.rev > MAX_REV) j.rev = 0
+  return j
+}
+
+const getReadState = (user) => {
+  if (!READER_USER_RE.test(user || '')) return null
+  const cached = readStates.get(user)
+  if (cached) return cached
+  let st = null
   try {
-    const st = getReadState()
+    st = sanitizeReadState(JSON.parse(fs.readFileSync(readerStatePath(user), 'utf8')))
+  } catch {
+    /* first boot, or a corrupt file — start clean */
+  }
+  st ??= { v: 1, rev: 0, members: {} }
+  readStates.set(user, st)
+  return st
+}
+
+const saveReadState = (user) => {
+  const st = getReadState(user)
+  if (!st) return
+  try {
     /* only real changes reach here (the POST handler gates on n); wraps
        rather than stalls at the ceiling — see MAX_REV */
     st.rev = st.rev >= MAX_REV ? 0 : st.rev + 1
-    const tmp = READ_STATE_PATH + '.tmp'
+    fs.mkdirSync(READER_STATE_DIR, { recursive: true })
+    const file = readerStatePath(user)
+    const tmp = file + '.tmp'
     fs.writeFileSync(tmp, JSON.stringify(st))
-    fs.renameSync(tmp, READ_STATE_PATH) // atomic — no torn files on crash
+    fs.renameSync(tmp, file) // atomic — no torn files on crash
   } catch (e) {
-    say(`! read-state save failed: ${e.message}`)
+    say(`! read-state save failed for ${user}: ${e.message}`)
   }
 }
 /* member state bucket, created on demand; junk entries self-heal here.
    Dangerous keys get a throwaway bucket — writes to it discard, so a
    hostile op can't reach Object.prototype (defense in depth behind the
    safeKey guards in foldReadOps). */
-const readMember = (k) => {
-  const members = getReadState().members
-  if (!safeKey(k)) return {}
+const readMember = (user, k) => {
+  const st = getReadState(user)
+  if (!st || !safeKey(k)) return {}
+  const members = st.members
   if (!members[k] || typeof members[k] !== 'object') members[k] = {}
   return members[k]
 }
 const readId = (x) => (Number.isFinite(x) ? Math.trunc(x) : null)
 
 /** apply one client ops batch; returns how many ops applied */
-function foldReadOps(body) {
+function foldReadOps(user, body) {
   let n = 0
   const pairs = (v) => (Array.isArray(v) ? v : [])
   /* `u` doubles as the TOMBSTONE set for plain members: an unmark must
@@ -398,7 +449,7 @@ function foldReadOps(body) {
     if (!safeKey(k)) continue
     const nid = readId(id)
     if (nid == null) continue
-    const m = readMember(k)
+    const m = readMember(user, k)
     if (m.all) {
       if (m.u?.length) {
         m.u = m.u.filter((x) => x !== nid)
@@ -421,7 +472,7 @@ function foldReadOps(body) {
     if (!safeKey(k)) continue
     const nid = readId(id)
     if (nid == null) continue
-    const m = readMember(k)
+    const m = readMember(user, k)
     if (m.all) {
       m.u = [...new Set([...(m.u || []), nid])]
     } else {
@@ -439,7 +490,7 @@ function foldReadOps(body) {
   }
   for (const k of pairs(body?.all)) {
     if (!safeKey(k)) continue
-    const m = readMember(k)
+    const m = readMember(user, k)
     m.all = 1
     delete m.r
     delete m.u
@@ -452,7 +503,7 @@ function foldReadOps(body) {
      contains their prior wildcard/read/exception/progress state. */
   for (const st of pairs(body?.restore)) {
     if (!st || typeof st !== 'object' || !safeKey(st.k)) continue
-    const members = getReadState().members
+    const members = getReadState(user).members
     const m = {}
     if (st.all) {
       m.all = 1
@@ -481,7 +532,7 @@ function foldReadOps(body) {
   if (prog && typeof prog === 'object') {
     for (const [k, posts] of Object.entries(prog)) {
       if (!safeKey(k) || !posts || typeof posts !== 'object') continue
-      const m = readMember(k)
+      const m = readMember(user, k)
       for (const [id, pct] of Object.entries(posts)) {
         const nid = readId(Number(id))
         const p = Number(pct)
@@ -518,7 +569,7 @@ function foldReadOps(body) {
      has the same only-advances rule) */
   const seen = body?.seen
   if (seen && typeof seen === 'object') {
-    const st = getReadState()
+    const st = getReadState(user)
     if (!st.seen || typeof st.seen !== 'object') st.seen = {}
     for (const [slug, at] of Object.entries(seen)) {
       if (!safeKey(slug) || typeof at !== 'string' || !ISO_STAMP_RE.test(at)) continue
@@ -1057,7 +1108,9 @@ const app = http.createServer(async (req, res) => {
 
   /* blog read/unread sync (see the block near authorized()) */
   if (p === '/api/blog-read' && req.method === 'GET') {
-    const st = getReadState()
+    const user = readerUser(req)
+    const st = user ? getReadState(user) : null
+    if (!st) return sendJson(res, 401, { error: 'auth required' })
     /* polling client already has this revision — skip the payload */
     const raw = url.searchParams.get('rev')
     const since = raw === null ? NaN : Number(raw)
@@ -1067,15 +1120,17 @@ const app = http.createServer(async (req, res) => {
   }
   if (p === '/api/blog-read' && req.method === 'POST') {
     if (!wantsJson(req)) return sendJson(res, 415, { error: 'content-type must be application/json' })
+    const user = readerUser(req)
+    if (!user || !getReadState(user)) return sendJson(res, 401, { error: 'auth required' })
     let body
     try {
       body = JSON.parse((await readBody(req, 512 * 1024)) || '{}')
     } catch {
       return sendJson(res, 400, { error: 'bad json' })
     }
-    const n = foldReadOps(body)
-    if (n) saveReadState()
-    return sendJson(res, 200, { ok: true, applied: n, rev: getReadState().rev })
+    const n = foldReadOps(user, body)
+    if (n) saveReadState(user)
+    return sendJson(res, 200, { ok: true, applied: n, rev: getReadState(user).rev })
   }
 
   if (p === '/api/version') {

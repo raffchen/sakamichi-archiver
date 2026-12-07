@@ -17,6 +17,8 @@ import { promisify } from 'node:util'
 export const AUTH_TTL_MS = 30 * 864e5 // 30 days
 export const USERNAME_RE = /^[A-Za-z0-9_-]{1,32}$/
 export const DEFAULT_LEGACY_USER = 'owner'
+/* reserved for the public/guest localStorage namespace (lib/readerScope.ts) */
+export const RESERVED_USERNAMES = new Set(['guest'])
 
 const scryptAsync = promisify(crypto.scrypt)
 const PHC_RE = /^scrypt\$ln=(\d{1,2}),r=(\d{1,2}),p=(\d{1,2})\$([A-Za-z0-9_-]+)\$([A-Za-z0-9_-]+)$/
@@ -100,6 +102,8 @@ function readUsersFile(file) {
   for (const [username, rawAccount] of Object.entries(j.users)) {
     if (!USERNAME_RE.test(username))
       throw new Error(`invalid username ${JSON.stringify(username)} (use A-Z, a-z, 0-9, _ or -; max 32)`)
+    if (RESERVED_USERNAMES.has(username))
+      throw new Error(`reserved username ${JSON.stringify(username)}`)
     if (!rawAccount || typeof rawAccount !== 'object' || Array.isArray(rawAccount))
       throw new Error(`account ${username} must be an object`)
     if (Object.hasOwn(rawAccount, 'password') || Object.hasOwn(rawAccount, 'plaintext_password'))
@@ -150,6 +154,7 @@ export function makeAuthConfig({
   } else if (legacyPassword) {
     const user = legacyUser || DEFAULT_LEGACY_USER
     if (!USERNAME_RE.test(user)) throw new Error(`invalid VIEWER_OWNER ${JSON.stringify(user)}`)
+    if (RESERVED_USERNAMES.has(user)) throw new Error(`reserved VIEWER_OWNER ${JSON.stringify(user)}`)
     users.set(user, { passwordHash: null, legacyPassword, displayName: user })
   }
   const enabled = users.size > 0

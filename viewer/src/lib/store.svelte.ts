@@ -2,6 +2,7 @@ import type { Archive, Member, Msg } from './types'
 import { requireLogin } from './auth.svelte'
 import { loadFilterPrefs, saveFilterPrefs } from './blogFiltersPersist'
 import { recordOp, registerMerge } from './readSync.svelte'
+import { GUEST_SCOPE, IS_GUEST, guestSeenKeys, legacyKey, scopedKey } from './readerScope'
 
 /* Shared app state (Svelte 5 runes in a .svelte.ts module). */
 
@@ -544,14 +545,38 @@ export function showBlogLightbox(srcs: string[], index: number, at: string, capt
    sessions — synced through lib/readSync.svelte.ts as a `seen` op per
    advance; the server folds with max (ISO stamps compare correctly), so a
    marker only ever moves forward across devices. */
-const KEY = 'sakamichi-viewer:seen:'
+const BASE = 'seen:'
+const KEY = scopedKey(BASE)
+const LEGACY = legacyKey(BASE)
+
+function readSeen(prefix: string, out: Record<string, string>) {
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i)
+    if (!k?.startsWith(prefix)) continue
+    const slug = k.slice(prefix.length)
+    const at = localStorage.getItem(k)
+    if (slug && at && (!out[slug] || out[slug] < at)) out[slug] = at
+  }
+}
 
 function loadSeen(): Record<string, string> {
   try {
     const out: Record<string, string> = {}
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i)
-      if (k?.startsWith(KEY)) out[k.slice(KEY.length)] = localStorage.getItem(k)!
+    readSeen(KEY, out)
+    /* guest browsing migrates the pre-accounts keys into the guest namespace;
+       an account's legacy data is adopted by adoptGuestSeen() instead */
+    if (IS_GUEST) {
+      const legacy: Record<string, string> = {}
+      readSeen(LEGACY, legacy)
+      for (const [slug, at] of Object.entries(legacy)) {
+        if (!out[slug] || out[slug] < at) out[slug] = at
+        try {
+          localStorage.setItem(KEY + slug, out[slug])
+          localStorage.removeItem(LEGACY + slug)
+        } catch {
+          /* private mode — keep using the in-memory copy */
+        }
+      }
     }
     return out
   } catch {
@@ -598,5 +623,32 @@ registerMerge((j) => {
     }
   }
 })
+
+/** One-time guest → account adoption of the talk seen markers. Called after
+    initReadSync so the `seen` ops queue is live; newest stamp wins, exactly
+    like markSeen/merge. */
+export function adoptGuestSeen(): void {
+  const guestPrefix = scopedKey(BASE, GUEST_SCOPE)
+  for (const key of guestSeenKeys()) {
+    const prefix = key.startsWith(guestPrefix) ? guestPrefix : LEGACY
+    const slug = key.slice(prefix.length)
+    const at = localStorage.getItem(key)
+    if (!slug || !at) continue
+    if (!seen[slug] || seen[slug] < at) {
+      seen[slug] = at
+      try {
+        localStorage.setItem(KEY + slug, at)
+      } catch {
+        /* private mode — the in-memory marker still works */
+      }
+      recordOp({ t: 'seen', k: slug, at })
+    }
+  }
+  try {
+    for (const key of guestSeenKeys()) localStorage.removeItem(key)
+  } catch {
+    /* private mode — nothing to clear */
+  }
+}
 
 export const seenAt = (slug: string) => seen[slug]

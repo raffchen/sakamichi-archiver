@@ -11,10 +11,10 @@
    Output is a JSON object ready to paste under "users". */
 
 import fs from 'node:fs'
-import { hashPassword, USERNAME_RE } from './auth.mjs'
+import { hashPassword, RESERVED_USERNAMES, USERNAME_RE } from './auth.mjs'
 
 const [username, displayName = ''] = process.argv.slice(2)
-if (!username || !USERNAME_RE.test(username)) {
+if (!username || !USERNAME_RE.test(username) || RESERVED_USERNAMES.has(username)) {
   console.error('usage: printf %s "$PASSWORD" | node scripts/hash-password.mjs <username> [display-name]')
   console.error('username: A-Z, a-z, 0-9, _ or -; max 32 characters')
   process.exit(2)

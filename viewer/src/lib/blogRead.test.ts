@@ -32,7 +32,9 @@ const setVisibility = (v: 'visible' | 'hidden') =>
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v })
 
 const stored = () => {
-  const raw = localStorage.getItem('sakamichi-viewer:blog-read')
+  const raw =
+    localStorage.getItem('sakamichi-viewer:guest:blog-read') ??
+    localStorage.getItem('sakamichi-viewer:blog-read')
   return raw ? JSON.parse(raw) : null
 }
 

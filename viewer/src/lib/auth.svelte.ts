@@ -1,3 +1,5 @@
+import { markPendingAdoption } from './readerScope'
+
 /* login gate state (server env VIEWER_USERS_FILE, or legacy VIEWER_PASSWORD
    — server.mjs §login gate). The talk/message side needs a login; the blog
    archive stays public. checkAuth() asks the server once at startup: on vite
@@ -65,6 +67,8 @@ export async function login(username: string, password: string): Promise<boolean
       body: JSON.stringify({ username, password }),
     })
     if (r.ok) {
+      const v = await r.json().catch(() => ({}))
+      if (typeof v?.user === 'string') markPendingAdoption(v.user)
       location.reload()
       return true
     }

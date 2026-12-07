@@ -6,6 +6,7 @@ let mod: typeof import('./auth.svelte')
 let auth: (typeof import('./auth.svelte'))['auth'] // the $state proxy
 
 beforeEach(async () => {
+  localStorage.clear()
   vi.resetModules()
   vi.restoreAllMocks()
   mod = await import('./auth.svelte')
@@ -105,12 +106,13 @@ describe('login', () => {
   it('sends the username and password, then reloads on success', async () => {
     const reload = vi.fn()
     vi.stubGlobal('location', { reload })
-    const fetch = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }))
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ ok: true, user: 'raff' }), { status: 200 }))
     vi.stubGlobal('fetch', fetch)
     expect(await mod.login('raff', 'good')).toBe(true)
     expect(reload).toHaveBeenCalledOnce()
     const calls = fetch.mock.calls as unknown as [string, RequestInit][]
     expect(JSON.parse(String(calls[0][1].body))).toEqual({ username: 'raff', password: 'good' })
+    expect(localStorage.getItem('sakamichi-viewer:adopt-guest:raff')).toBe('1')
   })
 
   it('surfaces the generic error text on bad credentials', async () => {

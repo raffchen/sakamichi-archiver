@@ -361,9 +361,9 @@ describe('unread tracking', () => {
     expect(store.seenAt(slug)).toBeUndefined()
   })
 
-  it('persists marks to localStorage under the sakamichi-viewer:seen: prefix', () => {
+  it('persists marks to localStorage under the guest seen prefix', () => {
     store.markSeen(slug, '2026-11-02T00:00:00Z')
-    expect(localStorage.getItem('sakamichi-viewer:seen:' + slug)).toBe('2026-11-02T00:00:00Z')
+    expect(localStorage.getItem('sakamichi-viewer:guest:seen:' + slug)).toBe('2026-11-02T00:00:00Z')
   })
 
   it('restores persisted marks from localStorage on load', async () => {

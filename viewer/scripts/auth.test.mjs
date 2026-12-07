@@ -77,6 +77,9 @@ describe('makeAuthConfig', () => {
     expect(() => makeAuthConfig({ usersFile: usersFile({ 'bad name': { password_hash: hashPassword('x') } }) })).toThrow(
       /invalid username/,
     )
+    expect(() => makeAuthConfig({ usersFile: usersFile({ guest: { password_hash: hashPassword('x') } }) })).toThrow(
+      /reserved username/,
+    )
   })
 
   it('is disabled when nothing is configured', () => {

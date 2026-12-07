@@ -86,6 +86,11 @@ Deploy behavior you can rely on:
   killed by a deploy.
 - The syncer daemon (`-syncer-1`) restarts cleanly; grab-media rounds are
   incremental, nothing is lost.
+- Reader-state migration: the old single `blog-read-state.json` is copied to
+  `reader-state/<owner>.json` once and the old file is kept as
+  `blog-read-state.pre-multiuser.json`. Restore that backup by hand only for
+  a rollback before the first per-user save; after that the per-user files are
+  authoritative.
 - Viewer restart: boot re-syncs its SQLite DB from media. When code changes
   strip/derive differently (e.g. body md5 changes), rows update and affected
   embedding vectors re-embed lazily — minutes, not hours. A genuinely fresh
@@ -95,7 +100,8 @@ Deploy behavior you can rely on:
   `embedded N post chunks + M messages` (stay calm, `docker top`).
 
 Volumes on the server (survive image rebuilds): `media` (bind),
-`viewer-db` (SQLite index), `viewer-model` (embedding model; granite ~279 MB,
+`viewer-db` (SQLite index **plus the per-reader `reader-state/*.json`
+sidecars**), `viewer-model` (embedding model; granite ~279 MB,
 downloads once from HF on first boot), `viewer-thumbs` (ffmpeg thumbs — chat
 grid + blog card crops; write-once per source file, so a deploy only encodes
 new posts instead of the whole archive, which was ~10 min of ffmpeg per boot).

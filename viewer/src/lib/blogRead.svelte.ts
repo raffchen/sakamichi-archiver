@@ -28,8 +28,11 @@
    any $derived reading them re-runs. */
 
 import { recordOp, registerMerge } from './readSync.svelte'
+import { IS_GUEST, guestBlogReadKeys, legacyKey, scopedKey } from './readerScope'
 
-const KEY = 'sakamichi-viewer:blog-read'
+const BASE = 'blog-read'
+const KEY = scopedKey(BASE)
+const LEGACY = legacyKey(BASE)
 const VERSION = 1
 
 /* scroll depth (as a percentage of max scroll) at which a post reads */
@@ -78,11 +81,11 @@ export function decodeRanges(s: string): number[] {
 type StoredMember = { r: string; u?: string; p?: Record<string, number> }
 type Stored = { v: number; members: Record<string, StoredMember> }
 
-function loadStored(): Stored {
+/** load one stored namespace; null when absent/invalid (private mode too) */
+function loadStored(key = KEY): Stored | null {
   try {
-    const j = JSON.parse(localStorage.getItem(KEY) ?? '{}')
-    if (j?.v !== VERSION || typeof j.members !== 'object' || !j.members)
-      return { v: VERSION, members: {} }
+    const j = JSON.parse(localStorage.getItem(key) ?? 'null')
+    if (j?.v !== VERSION || typeof j.members !== 'object' || !j.members) return null
     const members: Stored['members'] = {}
     for (const [k, m] of Object.entries(j.members)) {
       const raw = m as StoredMember
@@ -101,11 +104,26 @@ function loadStored(): Stored {
     }
     return { v: VERSION, members }
   } catch {
-    return { v: VERSION, members: {} } // nothing stored, junk, or private mode
+    return null
   }
 }
 
-const initial = loadStored()
+/* Guest scope migrates the pre-accounts key into the guest namespace at load;
+   a logged-in account does not fall back — its legacy data is adopted by
+   adoptGuestBlogRead() instead (so both sources are merged once, in order). */
+let initial = loadStored()
+if (!initial && IS_GUEST) {
+  initial = loadStored(LEGACY)
+  if (initial) {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(initial))
+      localStorage.removeItem(LEGACY)
+    } catch {
+      /* private mode — keep using the in-memory copy */
+    }
+  }
+}
+initial ??= { v: VERSION, members: {} }
 
 /* per-member read sets, decoded once from the compressed strings */
 let readMap = $state<Record<string, Set<number>>>(
@@ -496,6 +514,53 @@ export function mergeServerState(members: Record<string, unknown>) {
     }
   }
   persistNow()
+}
+
+/* stored guest shape (range strings) -> mergeServerState's array shape */
+function storedMembersForMerge(members: Stored['members']): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const [k, m] of Object.entries(members)) {
+    const u = decodeRanges(m.u ?? '')
+    out[k] = m.r === '*'
+      ? { all: 1, u, ...(m.p ? { p: m.p } : {}) }
+      : { r: decodeRanges(m.r), u, ...(m.p ? { p: m.p } : {}) }
+  }
+  return out
+}
+
+/* the same stored guest state as ops, so the server also receives progress
+   that was made before the reader had an account */
+function emitAdoptedOps(members: Stored['members']): void {
+  for (const [k, m] of Object.entries(members)) {
+    if (m.r === '*') {
+      recordOp({ t: 'all', k })
+    } else {
+      for (const id of decodeRanges(m.r)) recordOp({ t: 'read', k, id })
+    }
+    for (const id of decodeRanges(m.u ?? '')) recordOp({ t: 'unread', k, id })
+    for (const [id, pct] of Object.entries(m.p ?? {})) {
+      const n = Number(id)
+      if (/^\d+$/.test(id) && Number.isFinite(n) && pct >= 1 && pct < READ_PCT)
+        recordOp({ t: 'progress', k, id: n, pct })
+    }
+  }
+}
+
+/** One-time guest → account adoption (called after initReadSync, so the ops
+    queue is live). Both the new guest namespace and the pre-accounts key are
+    folded in; the guest keys are cleared afterwards. */
+export function adoptGuestBlogRead(): void {
+  for (const key of guestBlogReadKeys()) {
+    const j = loadStored(key)
+    if (!j) continue
+    mergeServerState(storedMembersForMerge(j.members))
+    emitAdoptedOps(j.members)
+  }
+  try {
+    for (const key of guestBlogReadKeys()) localStorage.removeItem(key)
+  } catch {
+    /* private mode — nothing to clear */
+  }
 }
 
 registerMerge((j) => mergeServerState(((j as { members?: Record<string, unknown> }) ?? {}).members ?? {}))

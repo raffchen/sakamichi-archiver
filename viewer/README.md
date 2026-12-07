@@ -153,6 +153,7 @@ src/App.svelte              hash router + which screen is mounted
 src/lib/store.svelte.ts     shared $state: view/slug/site, lightbox, "seen" markers,
                             on-demand full-text member cache
 src/lib/auth.svelte.ts      login-gate state (user/name) — asks /api/auth once
+src/lib/readerScope.ts      per-reader localStorage namespace + guest adoption
 scripts/auth.mjs            credential-file loading, scrypt hashes, signed sessions
 scripts/hash-password.mjs   CLI: password on stdin → one VIEWER_USERS_FILE entry
 src/lib/mediaPersist.ts     playback volume → localStorage (persists), per-clip
@@ -253,7 +254,9 @@ thing; the whole UI renders at a responsive app zoom, `--app-zoom` in
   that spells its filters out wins and leaves the saved defaults alone; the
   filter button badges the count, its Reset row clears that site's filters
   *and* saved defaults). **Read/unread tracking** (`src/lib/blogRead.svelte.ts`,
-  browser-local in localStorage — anonymous visitors never sync): a post
+  browser-local in a per-reader localStorage namespace
+  (`sakamichi-viewer:<user>:blog-read`; anonymous visitors use a `guest`
+  namespace and never sync): a post
   AUTO-READS at 95% scroll depth (thin progress bar under the header; short
   posts read on open; shallower depth resumes on reopen), the header ✓
   toggles manually, unread posts carry dots/% chips everywhere and directory
@@ -261,8 +264,11 @@ thing; the whole UI renders at a responsive app zoom, `--app-zoom` in
   `N unread · read/total` with a mark-all-read button (a wildcard — a later
   manual unread becomes an exact exception, which syncs as a tombstone so
   other devices subtract it). Logged-in devices sync all of this (plus the
-  talk side's seen markers) through `GET/POST /api/blog-read`
-  (`src/lib/readSync.svelte.ts`, ops folded newest-wins — see server.mjs).
+  talk side's seen markers under `sakamichi-viewer:<user>:seen:*`) through
+  `GET/POST /api/blog-read` (`src/lib/readSync.svelte.ts`, ops folded
+  newest-wins — see server.mjs). On the first login, the browser's guest
+  progress is adopted into the account once (including unread tombstones and
+  progress) and queued as normal sync ops.
   Both directions run on their own: a mark POSTs within a second, and a
   30 s poll (visible tabs only; immediately on becoming visible) pulls the
   other device's progress in without a reload — the revision check makes
@@ -406,7 +412,7 @@ The docker viewer serves a few JSON routes alongside the static bundle
 | `GET /api/blog` | newest-posts feed — served from the search DB when present (O(1)), file-scan fallback otherwise. Entries carry `thumbnail` (the archived original) plus `thumb` (the square `/thumbs/blog/...` crop list views should fetch) |
 | `GET /api/blog/<key>` | one member's posts, newest first, `content` stripped to a `lead`; paginated — `?limit=` (default 25, max 200) + `?offset=`, response includes `total`; entries carry `thumbnail` + `thumb` as above |
 | `GET /api/blog/<key>/<id>` | one full post (HTML content, images prefixed with `/media/<site>/blogs/...`) + `prev`/`next` neighbor stubs (chronological; `?scope=site` computes neighbors across the whole site's feed for posts opened from the cross-member feed) |
-| `GET/POST /api/blog-read` | reader-state sync for logged-in devices (blog marks + talk seen markers, ops folded server-side); `GET ?rev=N` answers `{rev, unchanged:true}` when the state hasn't moved, so the clients' 30 s poll is nearly free |
+| `GET/POST /api/blog-read` | **per-account** reader-state sync for logged-in devices (blog marks + talk seen markers, ops folded server-side into `reader-state/<user>.json`); `GET ?rev=N` answers `{rev, unchanged:true}` when that user's state hasn't moved, so the clients' 30 s poll is nearly free |
 | `GET /api/translation-status` | EN-index coverage (per-source counts of translated posts/messages) |
 | `POST /api/secrets/session` | syncer uploads rotated session cookies here (guarded by `UPLOAD_TOKEN`) |
 | `GET /api/secrets/status` | token/cookie freshness for monitoring |
