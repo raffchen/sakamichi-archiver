@@ -352,9 +352,10 @@ for (const { slug, siteHint } of slugs) {
       type: m.type,
       at: m.published_at,
       updated: m.updated_at,
-      // %%% (or full-width ％％％ — some accounts use those) is the app's
-      // placeholder for the subscriber's display name
-      text: (m.text ?? '').replace(/[%％]{3}/g, displayName) || null,
+      // keep %%% / ％％％ as the placeholder: the viewer expands it with the
+      // signed-in reader's preferred name at render time (per-account, no
+      // rebuild, and preferred names stay out of the search corpus)
+      text: m.text || null,
       silent: !!m.is_silent,
       fav: !!m.is_favorite,
       mime: hit ? (MIME[m.type] ?? null) : null,

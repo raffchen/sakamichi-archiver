@@ -127,8 +127,10 @@ Timestamps are stored UTC and shown in your browser's timezone.
 
 The archive folders are named `山川_宇衣` and carry no site attribution, so the
 viewer keeps that in one place: which site a member belongs to, the romanized
-name used in the UI, and the display name that replaces the app's `%%%'
-placeholder (that's how the member addresses *you* in a message). Sites also
+name used in the UI, and the default `display_name`. The app's `%%%` /
+`％％％` placeholder is preserved in `index.json` and expanded at render time
+with the signed-in reader's preferred name; `display_name` is the fallback for
+signed-out/guest browsing and the legacy single-password mode. Sites also
 carry their `official`/`news` URLs — the News tab's `{dy}` template is filled
 with the current JST month at click time.
 
@@ -154,7 +156,9 @@ src/lib/store.svelte.ts     shared $state: view/slug/site, lightbox, "seen" mark
                             on-demand full-text member cache
 src/lib/auth.svelte.ts      login-gate state (user/name) — asks /api/auth once
 src/lib/readerScope.ts      per-reader localStorage namespace + guest adoption
+src/lib/readerName.ts       runtime %%% expansion with the preferred name
 scripts/auth.mjs            credential-file loading, scrypt hashes, signed sessions
+scripts/profiles.mjs        preferred-name sidecar (reader-profiles.json)
 scripts/hash-password.mjs   CLI: password on stdin → one VIEWER_USERS_FILE entry
 src/lib/mediaPersist.ts     playback volume → localStorage (persists), per-clip
                             position → in-memory Map (session-scoped)
@@ -268,7 +272,10 @@ thing; the whole UI renders at a responsive app zoom, `--app-zoom` in
   `GET/POST /api/blog-read` (`src/lib/readSync.svelte.ts`, ops folded
   newest-wins — see server.mjs). On the first login, the browser's guest
   progress is adopted into the account once (including unread tombstones and
-  progress) and queued as normal sync ops.
+  progress) and queued as normal sync ops. Message text keeps the `%%%` /
+  `％％％` placeholder in the index and search DB; the display layer expands it
+  with the current preferred name, so a rename never needs a rebuild and
+  preferred names stay out of search.
   Both directions run on their own: a mark POSTs within a second, and a
   30 s poll (visible tabs only; immediately on becoming visible) pulls the
   other device's progress in without a reload — the revision check makes

@@ -9,6 +9,7 @@
   import { blogProgress, isBlogRead } from '../lib/blogRead.svelte'
   import { fmtFull } from '../lib/format'
   import { disp } from '../lib/display'
+  import { expandReaderName } from '../lib/readerName'
   import { screenFocus } from '../lib/actions'
   import Scrollbar from './Scrollbar.svelte'
 
@@ -97,6 +98,8 @@
 
   const localParts = (text: string) =>
     text.split(new RegExp(`(${escRe(q)})`, 'ig')).map((s) => ({ s, hit: q ? s.toLowerCase() === q.toLowerCase() : false }))
+  /* only message text carries the %% placeholder; blog snippets stay as-is */
+  const hitText = (h: Hit, s: string) => (h.type === 'message' ? expandReaderName(s) : s)
 
   /* result counts are visual-only; this announces the settled outcome once
      per query (not the debounce/typing churn — `searching` stays silent and
@@ -275,7 +278,7 @@
         <span>
           <span class="m"><span lang={h.m.roman ? undefined : 'ja'}>{h.m.roman ?? h.m.name}</span> · {fmtFull(h.msg.at)} · {h.msg.type}</span>
           <span class="t" lang="ja">
-            {#each localParts(h.msg.text ?? '') as p}
+            {#each localParts(expandReaderName(h.msg.text ?? '')) as p}
               {#if p.hit}<mark>{p.s}</mark>{:else}{p.s}{/if}
             {/each}
           </span>
@@ -321,7 +324,7 @@
         <span class="ttl" lang="ja">{h.title}</span>
       {/if}
       <span class="t" lang="ja">
-        {#each h.parts as p}{#if p.hit}<mark>{p.s}</mark>{:else}{p.s}{/if}{/each}
+        {#each h.parts as p}{#if p.hit}<mark>{hitText(h, p.s)}</mark>{:else}{hitText(h, p.s)}{/if}{/each}
       </span>
       {#if related && h.score != null}
         <span class="sim">{Math.round(Math.max(0, Math.min(1, h.score)) * 100)}%</span>

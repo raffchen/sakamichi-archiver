@@ -43,8 +43,9 @@ the real Message apps. Deep dive: **`viewer/README.md`**.
   **Read tracking**: posts auto-read at 95% scroll depth with resume
   positions, unread badges everywhere, first-unread jumps, batch mark-all
   with undo, and a selection engine (long-press / hover checkbox,
-  range-select). Progress is browser-local and syncs between logged-in
-  devices; public visitors never see or disturb it. The full view state —
+  range-select). Progress is per reader (browser-local, synced between that
+  account's devices; a guest's progress is adopted on first login); public
+  visitors never see or disturb it. The full view state —
   sort, page, filters, even which listing a post was opened from — lives in
   the shareable URL.
 - **Gallery** — per-member photos/videos as a month-grouped grid, plus a
@@ -57,7 +58,9 @@ the real Message apps. Deep dive: **`viewer/README.md`**.
 - **Info sheet** — per-member counts and date ranges.
 - **Login gate** (optional) — the Talk side can require a reader account
   (hashed credentials file; the legacy single password still works) while
-  the Blog tab stays publicly browsable.
+  the Blog tab stays publicly browsable. Each reader can set a preferred
+  name, kept separate from the username and used for the app's `%%%`
+  placeholder at render time.
 - **Accessibility** — keyboard-complete navigation, screen-reader
   announcements, reduced-motion and dark-mode support, and an axe +
   Playwright test suite in CI. The statement and known limitations are in

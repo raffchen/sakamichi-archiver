@@ -7,6 +7,7 @@
   import { motionDuration } from '../lib/motion.svelte'
   import { icon } from '../lib/icons'
   import { threadHash } from '../lib/talk-hash'
+  import { expandReaderName } from '../lib/readerName'
   import VoiceMsg from './VoiceMsg.svelte'
 
   let {
@@ -31,6 +32,7 @@
   } = $props()
 
   const style = $derived(m.ratio ? `aspect-ratio:${m.ratio};` : '')
+  const body = $derived(expandReaderName(m.text))
 
   /* the ··· menu (official-app parity): copy a deep link to this message —
      #/talk/<site>/<member>?msg=<id> scrolls here on load, and media messages
@@ -99,8 +101,8 @@
     </div>
 
     {#if m.type === 'text'}
-      {#if m.text}
-        <div class="bubble" lang="ja">{m.text}</div>
+      {#if body}
+        <div class="bubble" lang="ja">{body}</div>
       {:else}
         <div class="missing">Empty message</div>
       {/if}
@@ -117,7 +119,7 @@
         {:else}
           <div class="missing">📷 Image not archived</div>
         {/if}
-        {#if m.text}<div class="cap" lang="ja">{m.text}</div>{/if}
+        {#if body}<div class="cap" lang="ja">{body}</div>{/if}
       </div>
     {:else if m.type === 'video'}
       <div class="bubble media">
@@ -140,7 +142,7 @@
         {:else}
           <div class="missing">🎬 Video not archived</div>
         {/if}
-        {#if m.text}<div class="cap" lang="ja">{m.text}</div>{/if}
+        {#if body}<div class="cap" lang="ja">{body}</div>{/if}
       </div>
     {:else if m.type === 'voice'}
       <VoiceMsg {m} />

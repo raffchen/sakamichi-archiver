@@ -8,7 +8,8 @@ export interface Msg {
   type: MessageType
   at: string // published_at, ISO 8601 UTC
   updated: string
-  /** text body, or the caption of a picture/video message; %%% already expanded */
+  /** text body, or the caption of a picture/video message; %%% / ％％％ stays
+      in the index and is expanded with the reader's preferred name at render */
   text: string | null
   silent: boolean // is_silent -> "This video has no audio"
   fav: boolean

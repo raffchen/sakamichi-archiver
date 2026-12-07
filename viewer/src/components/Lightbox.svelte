@@ -7,9 +7,14 @@
   import { fmtFull } from '../lib/format'
   import { icon } from '../lib/icons'
   import { loadVolume, saveVolume, loadPosition, savePosition, clearPosition } from '../lib/mediaPersist'
+  import { expandReaderName } from '../lib/readerName'
 
   const m = $derived(lightbox.items[lightbox.i])
   const n = $derived(lightbox.items.length)
+  /* message captions keep %%% in the archive; blog captions are already literal */
+  const caption = $derived(
+    lightbox.kind === 'message' ? expandReaderName(m?.text) : (m?.text ?? ''),
+  )
   /* announced by the live region on every slide change (the visible header
      is plain text; a focus move alone wouldn't say the item changed) */
   const statusText = $derived(
@@ -733,5 +738,5 @@
     {/if}
   </div>
 
-  {#if m?.text}<div class="lb-cap" use:scrollFocus>{m.text}</div>{/if}
+  {#if caption}<div class="lb-cap" use:scrollFocus>{caption}</div>{/if}
 </div>

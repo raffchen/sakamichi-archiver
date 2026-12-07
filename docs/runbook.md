@@ -88,6 +88,10 @@ Deploy behavior you can rely on:
   killed by a deploy.
 - The syncer daemon (`-syncer-1`) restarts cleanly; grab-media rounds are
   incremental, nothing is lost.
+- Runtime `%%%` expansion: build-index now leaves the placeholder in
+  `index.json`, so the first boot after that change updates affected message
+  rows (and their embeddings) once. Local partial archive: 32 messages;
+  the server's full corpus will be larger but still message-only.
 - Reader-state migration: the old single `blog-read-state.json` is copied to
   `reader-state/<owner>.json` once and the old file is kept as
   `blog-read-state.pre-multiuser.json`. Restore that backup by hand only for
