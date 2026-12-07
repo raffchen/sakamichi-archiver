@@ -371,14 +371,20 @@ The file lives outside git, mode `0600`, mounted read-only at the path named by
 `VIEWER_USERS_FILE`. `docs/runbook.md` has the server-side mount/deploy steps.
 
 - `GET /api/auth` returns `{required, authed, user, display_name,
-  username_required}`. In dev that call is proxied to the local docker viewer;
-  with no container running it fails silently and the gate stays off.
+  username_required}`. `display_name` is the resolved **preferred name**
+  (profile → credentials `display_name` → username; legacy mode falls back to
+  `archive.config.json`). In dev that call is proxied to the local docker
+  viewer; with no container running it fails silently and the gate stays off.
 - `POST /api/login` accepts `{username, password}`, verifies the hash, and
   sets a **30-day signed session cookie** (`sakamichi_auth`, HttpOnly) plus a
   non-secret `sakamichi_reader` cookie carrying the username for client-side
   storage scoping. The signing key comes from `VIEWER_AUTH_SECRET`; changing
   that logs everyone out, while changing one account's password does not.
   Sessions survive container restarts (nothing is stored server-side).
+- `POST /api/profile` (`{display_name}`) lets the signed-in reader change
+  their preferred name at any time. Names are 1–40 characters, trimmed, and
+  stored per username in `reader-profiles.json` next to the DB; the username
+  itself never changes. Other devices pick the new name up on their next load.
 - The legacy `VIEWER_PASSWORD` path is still supported as a single owner
   account (`VIEWER_OWNER`, default `owner`). It is ignored when
   `VIEWER_USERS_FILE` is set. It remains plaintext in the environment and is
@@ -403,6 +409,7 @@ The docker viewer serves a few JSON routes alongside the static bundle
 | `GET /api/health` | liveness (used by docker healthcheck + uptime monitor) |
 | `GET /api/auth` | login-gate check: `{required, authed, user, display_name, username_required}` |
 | `POST /api/login` | `{username, password}` → 30-day signed session cookie + reader-scope cookie (per-IP throttle on failures) |
+| `POST /api/profile` | change the signed-in reader's preferred name (`{display_name}`) |
 | `POST /api/logout` | clear the session + reader-scope cookies |
 | `GET /api/sync/status` | public — when the syncer last talked to the Message API per site (Talk footer) |
 | `GET /api/version` | index build stamp — clients poll it and reload when the index changes |

@@ -49,6 +49,7 @@ import {
   siteNeighbors,
 } from './scripts/blog-feed.mjs'
 import { AUTH_TTL_MS, makeAuthConfig, parseSessionCookie, sessionCookieValue } from './scripts/auth.mjs'
+import { cleanDisplayName, loadProfiles, profileName, saveProfiles, setProfileName } from './scripts/profiles.mjs'
 import { slimIndex } from './scripts/slim-index.mjs'
 import { createSearchGate, searchKey } from './scripts/search-gate.mjs'
 import { createSearchPool } from './scripts/search-pool.mjs'
@@ -61,6 +62,7 @@ const PUB = path.resolve(process.env.PUBLIC_DIR || path.join(VIEWER, 'public'))
 const LOGS = path.resolve(process.env.LOGS_DIR || path.join(ROOT, 'logs'))
 const DB_PATH = process.env.DB_PATH || path.join(PUB, 'index.sqlite')
 const UPLOAD_TOKEN = process.env.UPLOAD_TOKEN || ''
+const ARCHIVE_CONFIG = path.resolve(process.env.ARCHIVE_CONFIG || path.join(VIEWER, 'archive.config.json'))
 
 /* optional login gate (VIEWER_USERS_FILE, or legacy VIEWER_PASSWORD)
    The talk/message side of the archive is subscription content; the blog
@@ -92,7 +94,26 @@ const AUTH_ENABLED = authConfig.enabled
 const AUTH_SECRET = authConfig.secret
 const AUTH_COOKIE = 'sakamichi_auth'
 const READER_COOKIE = 'sakamichi_reader'
-const authDisplayName = (user) => authConfig.displayName(user)
+
+/* preferred names live next to the search DB (derived DB, persistent state) */
+const PROFILES_PATH = path.join(path.dirname(DB_PATH), 'reader-profiles.json')
+let profiles = null
+const getProfiles = () => (profiles ??= loadProfiles(PROFILES_PATH))
+/* legacy single-password mode has no credentials display_name: its fallback
+   is archive.config.json's display name */
+let configDisplayName = ''
+try {
+  const c = JSON.parse(fs.readFileSync(ARCHIVE_CONFIG, 'utf8'))
+  if (typeof c.display_name === 'string') configDisplayName = c.display_name.trim()
+} catch {
+  /* missing config in a stripped deployment — fall back to the username */
+}
+const resolvedDisplayName = (user) => {
+  const preferred = profileName(getProfiles(), user)
+  if (preferred) return preferred
+  if (authConfig.usernameRequired) return authConfig.displayName(user) || user
+  return configDisplayName || authConfig.displayName(user) || user
+}
 
 const sessionUser = (req) => {
   if (!AUTH_ENABLED) return null
@@ -1047,9 +1068,35 @@ const app = http.createServer(async (req, res) => {
       required: AUTH_ENABLED,
       authed: !AUTH_ENABLED || !!user,
       user: user ?? null,
-      display_name: user ? authDisplayName(user) : null,
+      display_name: user ? resolvedDisplayName(user) : null,
       username_required: AUTH_ENABLED && authConfig.usernameRequired,
     })
+  }
+
+  if (p === '/api/profile' && req.method === 'POST') {
+    if (!wantsJson(req)) return sendJson(res, 415, { error: 'content-type must be application/json' })
+    const user = sessionUser(req)
+    if (!user) return sendJson(res, 401, { error: 'auth required' })
+    let body
+    try {
+      body = JSON.parse((await readBody(req, 4096)) || '{}')
+    } catch {
+      return sendJson(res, 400, { error: 'bad json' })
+    }
+    const name = cleanDisplayName(body?.display_name)
+    if (!name) return sendJson(res, 400, { error: 'display_name must be 1-40 characters with no control characters' })
+    const current = getProfiles()
+    const next = { v: current.v, users: { ...current.users } }
+    if (!setProfileName(next, user, name)) return sendJson(res, 400, { error: 'invalid display_name' })
+    try {
+      saveProfiles(PROFILES_PATH, next)
+    } catch (e) {
+      say(`! profile save failed for ${user}: ${e.message}`)
+      return sendJson(res, 500, { error: 'could not save display_name' })
+    }
+    profiles = next
+    audit(`profile name updated for ${user}`)
+    return sendJson(res, 200, { ok: true, user, display_name: name })
   }
 
   if (p === '/api/login' && req.method === 'POST') {

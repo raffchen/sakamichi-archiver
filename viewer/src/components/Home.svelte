@@ -80,6 +80,49 @@
 
   let logoutBusy = $state(false)
   let logoutErr = $state('')
+
+  /* self-service preferred name (separate from the immutable username) */
+  let preferred = $state(auth.name ?? '')
+  let nameBusy = $state(false)
+  let nameErr = $state('')
+  let nameOk = $state('')
+  $effect(() => {
+    if (auth.name) preferred = auth.name
+  })
+  const nameDirty = $derived(preferred.trim() !== (auth.name ?? '').trim())
+  async function savePreferredName() {
+    const name = preferred.trim()
+    if (!name || nameBusy) return
+    nameBusy = true
+    nameErr = ''
+    nameOk = ''
+    try {
+      const r = await fetch('/api/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ display_name: name }),
+      })
+      const v = await r.json().catch(() => ({}))
+      if (r.ok) {
+        const saved = typeof v.display_name === 'string' ? v.display_name : name
+        auth.name = saved
+        preferred = saved
+        nameOk = 'Saved'
+      } else {
+        nameErr =
+          r.status === 401
+            ? 'Session expired — log in again'
+            : r.status === 400
+              ? 'Name must be 1–40 characters'
+              : 'Could not save name'
+      }
+    } catch {
+      nameErr = 'Network error'
+    } finally {
+      nameBusy = false
+    }
+  }
+
   async function doLogout() {
     if (logoutBusy) return
     logoutBusy = true
@@ -182,17 +225,38 @@
     sync: {fmtFull(lastChecked ?? archive.generated_at)}
   </p>
   {#if auth.required && auth.authed}
-    <p class="session">
+    <div class="session">
       {#if auth.name || auth.user}
         <span class="reader">
           Signed in as <strong>{auth.name ?? auth.user}</strong>{#if auth.name && auth.user && auth.name !== auth.user}<span class="handle"> ({auth.user})</span>{/if}
         </span>
       {/if}
+      {#if auth.user}
+        <form class="reader-name" onsubmit={(e) => { e.preventDefault(); void savePreferredName() }}>
+          <label for="reader-name">Preferred name</label>
+          <div class="reader-name-row">
+            <input
+              id="reader-name"
+              bind:value={preferred}
+              type="text"
+              maxlength={40}
+              autocomplete="nickname"
+              disabled={nameBusy}
+              aria-describedby={nameErr ? 'reader-name-err' : undefined}
+            />
+            <button type="submit" disabled={nameBusy || !preferred.trim() || !nameDirty}>
+              {nameBusy ? '…' : 'Save'}
+            </button>
+          </div>
+          {#if nameErr}<span class="reader-name-err" id="reader-name-err" role="alert">{nameErr}</span>{/if}
+          {#if nameOk}<span class="reader-name-ok" role="status">{nameOk}</span>{/if}
+        </form>
+      {/if}
       <button class="logout" disabled={logoutBusy} aria-busy={logoutBusy} onclick={doLogout}>
         Log out
       </button>
       {#if logoutErr}<span class="logout-err" role="alert">{logoutErr}</span>{/if}
-    </p>
+    </div>
   {/if}
   </div>
 </div>

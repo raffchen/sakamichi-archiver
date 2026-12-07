@@ -627,6 +627,63 @@ img {
 .session .handle {
   color: var(--muted);
 }
+.session .reader-name {
+  max-width: 320px;
+  margin: 8px auto 2px;
+  text-align: left;
+}
+.session .reader-name label {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.session .reader-name-row {
+  display: flex;
+  gap: 6px;
+}
+.session .reader-name input {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 9px;
+  border: 1px solid var(--line, #d6d2cb);
+  border-radius: 8px;
+  background: var(--card, #fff);
+  color: var(--ink);
+  font-size: 14px;
+}
+.session .reader-name input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+.session .reader-name button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.session .reader-name button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.session .reader-name-err,
+.session .reader-name-ok {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+}
+.session .reader-name-err {
+  color: var(--accent-ink);
+}
+.session .reader-name-ok {
+  color: var(--muted);
+}
 .logout {
   min-height: 44px;
   padding: 8px 12px;

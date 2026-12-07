@@ -40,7 +40,9 @@ that uid (`chown 1000:1000`, mode 600/700). Generate an entry with the helper
 Set `VIEWER_AUTH_SECRET` (e.g. `openssl rand -hex 32`) and
 `VIEWER_OWNER=raff`; changing the auth secret logs everyone out, changing one
 account's password does not. The legacy `VIEWER_PASSWORD` still works and is
-ignored once `VIEWER_USERS_FILE` is set.
+ignored once `VIEWER_USERS_FILE` is set. Preferred names are changed in the
+UI (`POST /api/profile`) and stored in `reader-profiles.json` on the db
+volume; `display_name` in the credentials file is only the initial fallback.
 
 ## 2. Daily loop (local)
 
@@ -100,8 +102,8 @@ Deploy behavior you can rely on:
   `embedded N post chunks + M messages` (stay calm, `docker top`).
 
 Volumes on the server (survive image rebuilds): `media` (bind),
-`viewer-db` (SQLite index **plus the per-reader `reader-state/*.json`
-sidecars**), `viewer-model` (embedding model; granite ~279 MB,
+`viewer-db` (SQLite index **plus the per-reader `reader-state/*.json` and
+`reader-profiles.json` sidecars**), `viewer-model` (embedding model; granite ~279 MB,
 downloads once from HF on first boot), `viewer-thumbs` (ffmpeg thumbs — chat
 grid + blog card crops; write-once per source file, so a deploy only encodes
 new posts instead of the whole archive, which was ~10 min of ffmpeg per boot).
