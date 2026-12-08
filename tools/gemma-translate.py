@@ -81,7 +81,9 @@ End-to-end recipe (as run for the 2026-12 incremental fill, ~550 posts +
 Prompt conventions (matching the original 36,112-post backfill): title
 translated first, then a blank line, then the body, no "Title:" label,
 member names romanized, emoji/kaomoji preserved, %%% kept as-is (the app's
-reader-name placeholder), greedy decoding.
+reader-name placeholder), greedy decoding. The client enforces the placeholder:
+a dropped %%% triggers a context-free retry, and an unambiguous leading/trailing
+placeholder is restored automatically if the retry still drops it.
 
 CAUTION: append to translations/*.jsonl only when the local file is the
 complete current copy — `>>` on a partial local file silently truncates the
@@ -92,6 +94,7 @@ import argparse
 import concurrent.futures as cf
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -192,6 +195,31 @@ def is_target(r):
         return len(text) >= 2  # matches the filler floor: media-only / 「ん」 never translate
     return bool(text)
 
+PLACEHOLDER_RE = re.compile(r"[%％]{3}")
+
+def has_placeholder(text):
+    return bool(PLACEHOLDER_RE.search(text or ""))
+
+def repair_placeholder(src, en):
+    """Restore one unambiguous leading/trailing %%% the model dropped.
+
+    Returns the repaired completion, or None when the source has no placeholder,
+    already has one, or the placeholder is embedded mid-message (where inserting
+    it without translating the sentence is not safe)."""
+    if not has_placeholder(src) or has_placeholder(en):
+        return en
+    matches = PLACEHOLDER_RE.findall(src or "")
+    if len(matches) != 1:
+        return None
+    token = matches[0]
+    s = (src or "").strip()
+    e = (en or "").strip()
+    if s.startswith(token):
+        return f"{token} {e}"
+    if s.endswith(token):
+        return f"{e} {token}"
+    return None
+
 def looks_leaked(en, src):
     """Cheap guard against the window's failure mode — the model translating the
     context along with the target. Gemma preserves the target's line count (all
@@ -267,6 +295,7 @@ def main():
     lock = threading.Lock()
     count = [0]
     retried = [0]
+    repaired = [0]
     t0 = time.time()
 
     def work(r):
@@ -285,6 +314,15 @@ def main():
                     raise ValueError("empty translation")
                 if use_ctx and looks_leaked(en, src):
                     raise ValueError("completion looks like the context leaked in")
+                if has_placeholder(src) and not has_placeholder(en):
+                    if use_ctx:
+                        raise ValueError("completion dropped the %% placeholder")
+                    fixed = repair_placeholder(src, en)
+                    if fixed is None:
+                        raise ValueError("completion dropped the %% placeholder")
+                    en = fixed
+                    with lock:
+                        repaired[0] += 1
                 with lock:
                     with open(args.out_file, "a", encoding="utf-8") as f:
                         f.write(json.dumps({"k": r["k"], "en": en}, ensure_ascii=False) + "\n")
@@ -309,7 +347,7 @@ def main():
 
     with cf.ThreadPoolExecutor(max_workers=args.workers) as ex:
         list(ex.map(work, todo))
-    print(f"DONE ({retried[0]} retried without context)", flush=True)
+    print(f"DONE ({retried[0]} retried without context, {repaired[0]} placeholder(s) restored)", flush=True)
 
 if __name__ == "__main__":
     sys.exit(main())
