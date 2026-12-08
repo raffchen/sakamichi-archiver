@@ -232,7 +232,10 @@ thing; the whole UI renders at a responsive app zoom, `--app-zoom` in
   scope) and get two sections: **完全一致 / exact** via FTS5 (trigram
   tokenizer — real substring matching for Japanese; reading-aware, so ひかり
   finds 光 and さくら finds 桜) with `<mark>`-highlighted snippets and
-  bm25 ranking, and **おすすめ / related** by embedding similarity (local
+  bm25 ranking. A signed-in reader's exact preferred-name query is rewritten
+  to the app's `%%%` placeholder before the search, so their name finds the
+  messages that address them (no reindex; mixed queries stay literal), and
+  **おすすめ / related** by embedding similarity (local
   ONNX granite-embedding-278m via sqlite-vec, whole corpus — English queries
   surface Japanese content; each blog post also gets a standalone
   cleaned-title vector, so title-like queries land; hits carry a %
@@ -275,7 +278,9 @@ thing; the whole UI renders at a responsive app zoom, `--app-zoom` in
   progress) and queued as normal sync ops. Message text keeps the `%%%` /
   `％％％` placeholder in the index and search DB; the display layer expands it
   with the current preferred name, so a rename never needs a rebuild and
-  preferred names stay out of search.
+  preferred names stay out of the indexed corpus. Searching the signed-in
+  reader's name exactly is rewritten to the `%%%` placeholder at query time,
+  so it finds those messages without a per-user index.
   Both directions run on their own: a mark POSTs within a second, and a
   30 s poll (visible tabs only; immediately on becoming visible) pulls the
   other device's progress in without a reload — the revision check makes

@@ -52,6 +52,7 @@ import { AUTH_TTL_MS, makeAuthConfig, parseSessionCookie, sessionCookieValue } f
 import { cleanDisplayName, loadProfiles, profileName, saveProfiles, setProfileName } from './scripts/profiles.mjs'
 import { slimIndex } from './scripts/slim-index.mjs'
 import { createSearchGate, searchKey } from './scripts/search-gate.mjs'
+import { readerNameQuery } from './scripts/search-name.mjs'
 import { createSearchPool } from './scripts/search-pool.mjs'
 
 const VIEWER = path.dirname(fileURLToPath(import.meta.url))
@@ -1267,6 +1268,12 @@ const app = http.createServer(async (req, res) => {
        request without one (older client, direct API use) keeps the previous
        cross-site behavior. */
     let site = qp.get('site') || null
+    /* A reader searching their own preferred name exactly is searching for the
+       app's %%% placeholder — rewrite at request time, before the cache key,
+       so no per-user index (or reindex) is needed. Blog-only search is
+       untouched. */
+    const reader = sessionUser(req)
+    const effectiveRaw = readerNameQuery(raw, reader ? resolvedDisplayName(reader) : '', scope)
     const t0 = Date.now()
     /* Tier 1 gate (docs/perf-audit.md §4): cache → singleflight → semaphore.
        Identical queries share one computation, repeats answer from a 10-minute
@@ -1274,8 +1281,12 @@ const app = http.createServer(async (req, res) => {
        instead of starving every other route for 10 s. */
     let payload
     try {
-      const r = await searchGate.run(searchKey({ q: raw, type: scope, member: memberKey, site, limit }), () =>
-        (syncSearchMembers(), searchPool.run({ raw, limit, scope, memberKey, site, t0 })),
+      const r = await searchGate.run(
+        searchKey({ q: effectiveRaw, type: scope, member: memberKey, site, limit }),
+        () => {
+          syncSearchMembers()
+          return searchPool.run({ raw: effectiveRaw, limit, scope, memberKey, site, t0 })
+        },
       )
       payload = r.source === 'computed' ? r.value : { ...r.value, took_ms: Date.now() - t0, cached: true }
     } catch (e) {
