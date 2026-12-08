@@ -158,6 +158,12 @@
   let latest = $state<LatestPost[] | null>(null)
   let latestErr = $state('')
   let latestTotal = $state(0) // visible posts across ALL pages (drives the pager)
+  /* the feed fetch excludes hiddenFeedKeys; serialize it so the fetch effect
+     tracks the set's CONTENT, not the Set instance. A reindex swaps the
+     archive and re-derives hiddenFeedKeys on every sync — depending on the
+     fresh Set would blank the list to "Loading…" even though nothing the
+     feed asks for changed. */
+  const hiddenFeedParam = $derived([...hiddenFeedKeys].sort().join(','))
   /* the directory column's width — picks the pager's numbered-window size,
      same clientWidth binding the member list uses */
   let colW = $state(0)
@@ -176,7 +182,7 @@
       const site = ui.site
       const sort = ui.blogSort
       const page = ui.blogFeedPage
-      const exclude = [...hiddenFeedKeys]
+      const exclude = hiddenFeedParam ? hiddenFeedParam.split(',') : []
       latest = null
       latestErr = ''
       dirScreen?.scrollTo(0, 0) // a page/sort/site change lands at the top

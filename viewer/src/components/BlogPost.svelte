@@ -16,7 +16,7 @@
     type PostScale,
   } from '../lib/store.svelte'
   import { announce } from '../lib/announce.svelte'
-  import { tick } from 'svelte'
+  import { tick, untrack } from 'svelte'
   import { blogHash, memberHash } from '../lib/blog-hash'
   import { fmtFull } from '../lib/format'
   import { normalizeBlogContent, sanitizeBlogContent } from '../lib/blog-html'
@@ -171,51 +171,71 @@
   const navHref = (stub: NavStub) =>
     blogHash({ ...ui, blogMember: stub.key ?? key, blogPost: Number(stub.id) })
 
+  /* one load at a time: a chained post (or a from=/sort change) can start a
+     new fetch while the old one is still in flight — only the newest may
+     write entry/nav/error, or a slow response would paint the wrong post */
+  let loadSeq = 0
+
   $effect(() => {
+    const k = key
+    const id = postId
+    const inFeed = ui.blogPostFrom === 'feed'
+    const order = inFeed ? ui.blogSort : ui.blogMemberSort
+    /* the filter state is user action, not sync traffic — read it here so a
+       filter change still rebuilds the chain, then snapshot it below */
+    const hiddenGens = ui.blogHiddenGens
+    const hiddenMembers = ui.blogHiddenMembers
+    /* the archive-derived half of the request is frozen at open time. A
+       reindex swaps the archive under the running app on every sync; the
+       post being read doesn't change when messages land elsewhere, so a
+       reactive archive read here would blank it (entry = null) and refetch
+       on each swap. The prev/next chain keeps the directory as it was when
+       the post opened, which is exactly the listing the URL spells out. */
+    const { site, exclude } = untrack(() => {
+      const site = archive.blogs?.members.find((b) => b.key === k)?.site
+      /* the grad/relay filters grey members rather than remove them, so the
+         feed chain excludes gen-hidden AND individually hidden members — the
+         filter sheet writes both into blogHiddenMembers ("Hide graduates"/
+         "Hide relay" bulk-write member hides with no state of their own),
+         and the feed list fetch already excludes both (hiddenFeedKeys in
+         Blog.svelte). Without the member half, prev/next walked into posts
+         the feed itself excluded (B2). */
+      const exclude =
+        inFeed && site
+          ? (archive.blogs?.members ?? [])
+              .filter(
+                (b) =>
+                  b.site === site &&
+                  b.key &&
+                  (hiddenGens.includes(genSettingKey(site, b.gen_num)) ||
+                    hiddenMembers.includes(memberSettingKey(site, b.key))),
+              )
+              .map((b) => b.key as string)
+          : []
+      return { site, exclude }
+    })
+
     entry = null
     nav = null
     error = ''
     screen?.scrollTo(0, 0) // a chained post opens at the top, like a fresh tap
-    /* the URL's from= (mirrored in ui.blogPostFrom) picks the chain context: a
-       feed-origin post asks the site-scope route — prev/next walk the
-       whole site's feed chronologically (prev = older, next = newer, the
-       same convention the member scope follows) with the filters
-       riding as exclude= (the same mapping the feed list fetch uses).
-       Member/search origins keep the author-scoped chain in the member
-       list's order. */
-    const inFeed = ui.blogPostFrom === 'feed'
-    const site = archive.blogs?.members.find((b) => b.key === key)?.site
-    /* the grad/relay filters grey members rather than remove them, so the
-       feed chain excludes gen-hidden AND individually hidden members — the
-       filter sheet writes both into blogHiddenMembers ("Hide graduates"/
-       "Hide relay" bulk-write member hides with no state of their own),
-       and the feed list fetch already excludes both (hiddenFeedKeys in
-       Blog.svelte). Without the member half, prev/next walked into posts
-       the feed itself excluded (B2). */
-    const exclude =
-      inFeed && site
-        ? (archive.blogs?.members ?? [])
-            .filter(
-              (b) =>
-                b.site === site &&
-                b.key &&
-                (ui.blogHiddenGens.includes(genSettingKey(site, b.gen_num)) ||
-                  ui.blogHiddenMembers.includes(memberSettingKey(site, b.key))),
-            )
-            .map((b) => b.key as string)
-        : []
+    const seq = ++loadSeq
     const qp = new URLSearchParams()
-    if ((inFeed ? ui.blogSort : ui.blogMemberSort) === 'oldest') qp.set('order', 'asc')
+    if (order === 'oldest') qp.set('order', 'asc')
     if (inFeed && site) qp.set('scope', 'site')
     if (exclude.length) qp.set('exclude', exclude.join(','))
     const qs = qp.toString()
-    fetch(`/api/blog/${encodeURIComponent(key)}/${postId}${qs ? '?' + qs : ''}`)
+    fetch(`/api/blog/${encodeURIComponent(k)}/${id}${qs ? '?' + qs : ''}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then((d: { entry: BlogEntry; prev: NavStub | null; next: NavStub | null }) => {
+        if (seq !== loadSeq) return // a newer post/context took over
         entry = d.entry
         nav = d
       })
-      .catch((e) => (error = String(e)))
+      .catch((e) => {
+        if (seq !== loadSeq) return
+        error = String(e)
+      })
   })
 
   /* wire up image activation once the HTML lands — the shared lightbox shows
