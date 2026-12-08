@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import type { Archive, Member } from '../lib/types'
   import { toggleTheme, ui, unreadCount } from '../lib/store.svelte'
   import { siteDirectoryHref, threadHref } from '../lib/back-href'
@@ -7,7 +7,7 @@
   import { icon } from '../lib/icons'
   import { daysAgo, fmtFull } from '../lib/format'
   import { disp } from '../lib/display'
-  import { screenFocus } from '../lib/actions'
+  import { clickOutside, screenFocus } from '../lib/actions'
   import { enterOpensSearch, inputOpensSearch } from '../lib/searchField'
   import Scrollbar from './Scrollbar.svelte'
 
@@ -86,9 +86,27 @@
   let nameBusy = $state(false)
   let nameErr = $state('')
   let nameOk = $state('')
+  let settingsOpen = $state(false)
+  let settingsBtn = $state<HTMLButtonElement>()
+  let nameInput = $state<HTMLInputElement>()
   $effect(() => {
     if (auth.name) preferred = auth.name
   })
+  $effect(() => {
+    if (settingsOpen) void tick().then(() => nameInput?.focus())
+  })
+  function toggleSettings() {
+    settingsOpen = !settingsOpen
+    if (settingsOpen) {
+      preferred = auth.name ?? ''
+      nameErr = ''
+      nameOk = ''
+    }
+  }
+  function closeSettings() {
+    settingsOpen = false
+    settingsBtn?.focus({ preventScroll: true })
+  }
   const nameDirty = $derived(preferred.trim() !== (auth.name ?? '').trim())
   async function savePreferredName() {
     const name = preferred.trim()
@@ -141,18 +159,75 @@
   }
 </script>
 
-<header class="head">
+<header class="head home-head">
   <span class="sp"></span>
   <h1>Talk</h1>
-  <!-- dark-mode toggle: shows the icon you'd switch to (moon in light, sun
-       in dark); the 34px slot keeps the centered title balanced -->
-  <button
-    class="ic"
-    aria-label={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
-    onclick={toggleTheme}
-  >
-    {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
-  </button>
+  <div class="head-tools">
+    {#if auth.required && auth.authed && auth.user}
+      <div class="head-menu" use:clickOutside={() => (settingsOpen = false)}>
+        <button
+          class="ic"
+          bind:this={settingsBtn}
+          aria-label="reader settings"
+          aria-expanded={settingsOpen}
+          aria-controls="reader-menu"
+          onkeydown={(e) => {
+            if (e.key === 'Escape' && settingsOpen) closeSettings()
+          }}
+          onclick={toggleSettings}
+        >
+          {@html icon('gear')}
+        </button>
+        {#if settingsOpen}
+          <div
+            class="reader-menu"
+            id="reader-menu"
+            role="group"
+            aria-label="reader settings"
+          >
+            <form onsubmit={(e) => { e.preventDefault(); void savePreferredName() }}>
+              <label for="reader-name">Preferred name</label>
+              <div class="reader-name-row">
+                <input
+                  id="reader-name"
+                  bind:this={nameInput}
+                  bind:value={preferred}
+                  type="text"
+                  maxlength={40}
+                  autocomplete="nickname"
+                  disabled={nameBusy}
+                  aria-describedby={nameErr ? 'reader-name-err' : undefined}
+                  onkeydown={(e) => {
+                    if (e.key === 'Escape') closeSettings()
+                  }}
+                />
+                <button
+                  type="submit"
+                  disabled={nameBusy || !preferred.trim() || !nameDirty}
+                  onkeydown={(e) => {
+                    if (e.key === 'Escape') closeSettings()
+                  }}
+                >
+                  {nameBusy ? '…' : 'Save'}
+                </button>
+              </div>
+              {#if nameErr}<span class="reader-name-err" id="reader-name-err" role="alert">{nameErr}</span>{/if}
+              {#if nameOk}<span class="reader-name-ok" role="status">{nameOk}</span>{/if}
+            </form>
+          </div>
+        {/if}
+      </div>
+    {/if}
+    <!-- dark-mode toggle: shows the icon you'd switch to (moon in light, sun
+         in dark); the 34px slot keeps the centered title balanced -->
+    <button
+      class="ic"
+      aria-label={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
+      onclick={toggleTheme}
+    >
+      {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
+    </button>
+  </div>
 </header>
 
 <!-- the site pills are links: the site is part of every route here
@@ -230,27 +305,6 @@
         <span class="reader">
           Signed in as <strong>{auth.name ?? auth.user}</strong>{#if auth.name && auth.user && auth.name !== auth.user}<span class="handle"> ({auth.user})</span>{/if}
         </span>
-      {/if}
-      {#if auth.user}
-        <form class="reader-name" onsubmit={(e) => { e.preventDefault(); void savePreferredName() }}>
-          <label for="reader-name">Preferred name</label>
-          <div class="reader-name-row">
-            <input
-              id="reader-name"
-              bind:value={preferred}
-              type="text"
-              maxlength={40}
-              autocomplete="nickname"
-              disabled={nameBusy}
-              aria-describedby={nameErr ? 'reader-name-err' : undefined}
-            />
-            <button type="submit" disabled={nameBusy || !preferred.trim() || !nameDirty}>
-              {nameBusy ? '…' : 'Save'}
-            </button>
-          </div>
-          {#if nameErr}<span class="reader-name-err" id="reader-name-err" role="alert">{nameErr}</span>{/if}
-          {#if nameOk}<span class="reader-name-ok" role="status">{nameOk}</span>{/if}
-        </form>
       {/if}
       <button class="logout" disabled={logoutBusy} aria-busy={logoutBusy} onclick={doLogout}>
         Log out

@@ -46,6 +46,8 @@ ssh-creds.txt
 deploy.env
 # reader credentials (hashed passwords; mounted read-only by docker-compose)
 secrets/
+# local-only test reader credentials (kept outside the repo in practice)
+test-reader.txt
 
 # local-only dev tool (server cookie pull/push — not part of the repo)
 tools/pull-secrets.sh

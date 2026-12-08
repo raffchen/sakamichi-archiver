@@ -40,9 +40,28 @@ that uid (`chown 1000:1000`, mode 600/700). Generate an entry with the helper
 Set `VIEWER_AUTH_SECRET` (e.g. `openssl rand -hex 32`) and
 `VIEWER_OWNER=raff`; changing the auth secret logs everyone out, changing one
 account's password does not. The legacy `VIEWER_PASSWORD` still works and is
-ignored once `VIEWER_USERS_FILE` is set. Preferred names are changed in the
-UI (`POST /api/profile`) and stored in `reader-profiles.json` on the db
-volume; `display_name` in the credentials file is only the initial fallback.
+ignored once `VIEWER_USERS_FILE` is set. Preferred names are changed from the
+Talk home's gear menu (`POST /api/profile`) and stored in
+`reader-profiles.json` on the db volume; `display_name` in the credentials
+file is only the initial fallback.
+
+### Test reader account (agent)
+
+A long-lived test login exists for the assistant's live-site checks:
+
+| | |
+|---|---|
+| Username | `test-reader` |
+| Display name | `Test Reader` |
+| Public URL | `HEALTH_URL` from `deploy.env` |
+| Password | `~/.sakamichi/test-reader.txt` (mode 600, outside the repo) |
+
+The credentials file on the server has this account alongside `raff`. It has
+its own reader-state and preferred-name profile, so using it for blog reads,
+talk seen markers and name changes does not touch the owner's progress. The
+plaintext credential file is deliberately outside the repo; never copy it into
+the tree or commit it. Recreate the account with the normal hashed-credentials
+procedure if the local file is lost.
 
 ## 2. Daily loop (local)
 
