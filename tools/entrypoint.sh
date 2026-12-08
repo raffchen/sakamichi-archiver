@@ -57,7 +57,7 @@ PROBE_SECS=0
 # cookie exists for (nogi/saku today). SYNC_SITES may name more (hinata: blogs
 # + portraits only), so the media branch below is gated on this list.
 MEDIA_SITES=" $(python grab-media.py --list-sites 2>/dev/null | tr '\n' ' ') "
-last_blog=0   # epoch of the last blog pass; 0 = due immediately on start
+last_blog=0   # epoch the last blog round STARTED; 0 = due immediately on start
 last_full=0   # epoch of the last full round; 0 = due immediately on start
 last_probe=0  # epoch of the last probe round (only meaningful when PROBE_SECS > 0)
 PUSH_BASE="${PUSH_URL:-}"
@@ -95,7 +95,9 @@ except Exception as e:
 PY
 }
 
-echo "[syncer] sites='$SITES' full=$INTERVAL probe='$PROBE_INTERVAL' flags='$FLAGS' push='${PUSH_BASE:+on}'"
+BLOG_DESC=off
+[ "$BLOG" = "1" ] && BLOG_DESC="$BLOG_INTERVAL"
+echo "[syncer] sites='$SITES' full=$INTERVAL probe='$PROBE_INTERVAL' blog=$BLOG_DESC flags='$FLAGS' push='${PUSH_BASE:+on}'"
 write_state
 while :; do
   now=$(date +%s)
@@ -136,7 +138,11 @@ while :; do
       fi
     done
     if [ "$do_blog" = "1" ]; then
-      last_blog=$(date +%s)
+      # Stamp the round's START, not this instant: a blog pass that takes a
+      # few minutes would otherwise push its own due time past the next full
+      # round, so equal full/blog intervals silently became every-other-round
+      # (~1h for 30m/30m).
+      last_blog=$now
     fi
     last_full=$now
   elif [ "$PROBE_SECS" -gt 0 ] && [ $(( now - last_probe )) -ge "$PROBE_SECS" ]; then
