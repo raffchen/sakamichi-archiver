@@ -217,7 +217,9 @@ health 404s `/api/version` ("no index yet").
   runs come from `logs/<site>-session-status.json` (grab-media) and
   `logs/<site>-blog-status.json` (grab-blog); the schedule comes from
   `logs/sync-state.json`, written by `tools/sync-state.py` after every syncer
-  round. `/api/translation-status` returns the same payload as JSON.
+  round. `/api/translation-status` returns the same payload as JSON. The HTML
+  timestamps are emitted as UTC but a small inline script rewrites them to the
+  reader's browser timezone (the exact UTC stamp stays in the title).
 - **`/api/blog`** feed reads the DB (indexed) with the file scan as fallback.
   Post detail serves the archived HTML from `posts.content_html` (one indexed
   row), guarded by `src_mtime`; a stale/NULL copy falls back to parsing the

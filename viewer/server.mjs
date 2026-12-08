@@ -1133,7 +1133,7 @@ const app = http.createServer(async (req, res) => {
         : '<p class="muted">No sync records yet.</p>') +
       `<small>${
         sync.state?.updated_at
-          ? `schedule written ${esc(sync.state.updated_at)}`
+          ? `schedule written ${stamp(sync.state.updated_at)}`
           : 'the syncer has not written a schedule yet'
       }</small>`
     const gateList = data
@@ -1148,6 +1148,19 @@ const app = http.createServer(async (req, res) => {
           section('Posts', data.posts, 'total') +
           `<h2>Build gates</h2><ul>${gateList}</ul>`
         : `<h2>Translation coverage</h2><p>unavailable: ${esc(err)}</p>`)
+    const generated = new Date().toISOString()
+    /* The server renders UTC (timezone-agnostic, cache-safe); this tiny
+       script rewrites every <time> in the reader's own zone and keeps the
+       exact UTC stamp in the title. Without JS the page degrades to UTC. */
+    const localizeTimes =
+      `<script>(()=>{` +
+      `const f=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'long'});` +
+      `for(const t of document.querySelectorAll('time[datetime]')){` +
+      `const d=new Date(t.getAttribute('datetime'));if(isNaN(+d))continue;` +
+      `const u=t.textContent;t.textContent=f.format(d);t.title='UTC '+u;}` +
+      `const n=document.getElementById('tz-note');` +
+      `if(n)n.textContent='Times in '+Intl.DateTimeFormat().resolvedOptions().timeZone;` +
+      `})()</script>`
     return sendHtml(
       res,
       200,
@@ -1155,9 +1168,9 @@ const app = http.createServer(async (req, res) => {
         `body{font-family:system-ui,sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem;color:#e8e6e3;background:#141414}` +
         `table{border-collapse:collapse;margin:.5rem 0 1.5rem}th,td{border:1px solid #444;padding:.3rem .8rem;text-align:left}` +
         `th{font-weight:600;color:#bbb}td:last-child,th:last-child{text-align:right;font-variant-numeric:tabular-nums}` +
-        `time{font-variant-numeric:tabular-nums}.muted{color:#888}.bad{color:#e88}` +
+        `time{font-variant-numeric:tabular-nums;white-space:nowrap}.muted{color:#888}.bad{color:#e88}` +
         `h1{font-size:1.3rem}h2{font-size:1.05rem;margin-top:1.5rem}small{color:#888}ul{color:#aaa}</style></head><body>` +
-        `<h1>Archive status</h1><small>generated ${esc(new Date().toISOString())} — sync timings + translation coverage</small>${body}</body></html>`,
+        `<h1>Archive status</h1><small>generated <time datetime="${esc(generated)}">${esc(generated)}</time> — sync timings + translation coverage · <span id="tz-note">Times shown in UTC</span></small>${body}${localizeTimes}</body></html>`,
     )
   }
 
