@@ -32,8 +32,9 @@ the real Message apps. Deep dive: **`viewer/README.md`**.
   grouping relative to the newest archived message, romanized names under
   the Japanese ones, and a live "last synced" footer.
 - **Thread** — day separators, a `New` divider, inline video with poster,
-  voice bubbles with a scrub bar, per-message copy-link menu, and a
-  jump-to-newest chip.
+  voice bubbles with a scrub bar, per-message copy-link menu, a
+  **per-message 文A translation toggle** (the stored English translation
+  appears under the original), and a jump-to-newest chip.
 - **Lightbox** — every photo/video/voice has a shareable deep link
   (`#/media/<member>/<id>`). Steps are a two-layer slide/crossfade with
   neighbours pre-decoded; keyboard, chevrons, drag and swipe all step it.

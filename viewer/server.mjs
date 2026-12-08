@@ -150,6 +150,7 @@ const parseCookies = (req) => {
     thumbDirName) can't leak. Anything un-decodable stays gated. */
 function needsAuth(p, qp) {
   if (p.startsWith('/api/member/')) return true
+  if (p.startsWith('/api/translations/')) return true // translations of private messages
   if (p === '/api/search') return qp.get('type') !== 'blog' // blog search stays public
   /* the reader's state (blog read/unread + talk seen markers) — personal
      data, so it rides the login boundary even though the blog archive
@@ -1248,6 +1249,42 @@ const app = http.createServer(async (req, res) => {
     const mem = c.bySlug.get(slug) ?? null
     if (!mem) return sendJson(res, 404, { error: `unknown member: ${slug}` })
     return sendJson(res, 200, mem)
+  }
+
+  /* one member's message translations — the thread's per-message toggle
+     (search-db.md §7 item 8). This is exactly the text the routed EN search
+     index embeds, served read-only from message_trans: the same ja→en rows
+     the user would otherwise only reach through search. Stale rows (the
+     Japanese was edited after translating) are withheld — a translation must
+     always describe the bubble it sits under; the boot filler re-translates
+     them and the next request picks them up. */
+  if (p.startsWith('/api/translations/')) {
+    let slug
+    try {
+      slug = decodeURIComponent(p.slice('/api/translations/'.length)).replace(/\/$/, '')
+    } catch {
+      return sendJson(res, 400, { error: 'bad slug' })
+    }
+    if (!slug) return sendJson(res, 400, { error: 'member slug required' })
+    const db = getFeedDb()
+    if (!db) return sendJson(res, 503, { error: 'search DB not built yet' })
+    try {
+      const rows = db
+        .prepare(
+          `SELECT m.msg_id AS id, t.body_en AS en
+             FROM messages m JOIN message_trans t ON t.message_rowid = m.rowid
+            WHERE m.slug = ? AND t.body_md5 IS m.body_md5 AND length(trim(t.body_en)) > 0
+            ORDER BY m.msg_id`,
+        )
+        .all(slug)
+      return sendJson(res, 200, {
+        slug,
+        translations: Object.fromEntries(rows.map((r) => [String(r.id), r.en])),
+      })
+    } catch (e) {
+      say(`! /api/translations failed (${e.message})`)
+      return sendJson(res, 503, { error: 'translations unavailable' })
+    }
   }
 
   // search (stage 2): exact matches over messages + blog posts via FTS5.

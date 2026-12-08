@@ -18,6 +18,7 @@
     linked = false,
     whoLang,
     whoLabel,
+    en = null,
   }: {
     m: Msg
     member: Member
@@ -29,10 +30,20 @@
     linked?: boolean
     /* the displayed member name is Japanese (nogi uses the romanized name) */
     whoLang?: 'ja'
+    /* English translation of the message (search-db.md §7 item 8) — null
+       when the build has none yet, which keeps the toggle off the bubble */
+    en?: string | null
   } = $props()
 
   const style = $derived(m.ratio ? `aspect-ratio:${m.ratio};` : '')
   const body = $derived(expandReaderName(m.text))
+  /* translations keep the app's %%% placeholder too — expand with the same
+     reader name so both halves of the bubble address the reader */
+  const bodyEn = $derived(en ? expandReaderName(en) : '')
+
+  /* per-bubble translation toggle (the chat-app pattern): tap the 文A icon and
+     the English text appears under the original, still inside the bubble */
+  let showEn = $state(false)
 
   /* the ··· menu (official-app parity): copy a deep link to this message —
      #/talk/<site>/<member>?msg=<id> scrolls here on load, and media messages
@@ -59,6 +70,29 @@
     }, 900)
   }
 </script>
+
+{#snippet translateToggle(cls: string)}
+  {#if bodyEn}
+    <button
+      class="translate {cls}"
+      aria-label="Show English translation"
+      aria-pressed={showEn}
+      title={showEn ? 'Hide English translation' : 'Show English translation'}
+      onclick={() => (showEn = !showEn)}
+    >
+      {@html icon('translate')}
+    </button>
+  {/if}
+{/snippet}
+
+{#snippet translatedBody()}
+  {#if showEn && bodyEn}
+    <div class="bubble-en" lang="en">
+      <span class="bubble-en-label">Machine translation</span>
+      <span class="bubble-en-text">{bodyEn}</span>
+    </div>
+  {/if}
+{/snippet}
 
 <div class="msg {m.type}{linked ? ' linked' : ''}" id="m-{m.id}">
   <img class="ava" src={member.avatar ?? member.home ?? ''} alt="" loading="lazy" />
@@ -102,7 +136,13 @@
 
     {#if m.type === 'text'}
       {#if body}
-        <div class="bubble" lang="ja">{body}</div>
+        <div class="text-row">
+          <div class="bubble" lang="ja">
+            {body}
+            {@render translatedBody()}
+          </div>
+          {@render translateToggle('')}
+        </div>
       {:else}
         <div class="missing">Empty message</div>
       {/if}
@@ -119,7 +159,13 @@
         {:else}
           <div class="missing">📷 Image not archived</div>
         {/if}
-        {#if body}<div class="cap" lang="ja">{body}</div>{/if}
+        {#if body}
+          <div class="cap-row">
+            <div class="cap" lang="ja">{body}</div>
+            {@render translateToggle('cap-toggle')}
+          </div>
+          {@render translatedBody()}
+        {/if}
       </div>
     {:else if m.type === 'video'}
       <div class="bubble media">
@@ -142,7 +188,13 @@
         {:else}
           <div class="missing">🎬 Video not archived</div>
         {/if}
-        {#if body}<div class="cap" lang="ja">{body}</div>{/if}
+        {#if body}
+          <div class="cap-row">
+            <div class="cap" lang="ja">{body}</div>
+            {@render translateToggle('cap-toggle')}
+          </div>
+          {@render translatedBody()}
+        {/if}
       </div>
     {:else if m.type === 'voice'}
       <VoiceMsg {m} />

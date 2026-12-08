@@ -54,6 +54,16 @@ test('thread has no axe violations', async ({ page }) => {
   await scan(page, 'thread')
 })
 
+test('translated message has no axe violations', async ({ page }) => {
+  await open(page, '/#/talk/nogizaka46/test-member')
+  await page.locator('.msg').first().waitFor()
+  const toggle = page.getByRole('button', { name: 'Show English translation' }).first()
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.bubble-en-text').first()).toHaveText('Hello, this is a test.')
+  await scan(page, 'translated message')
+})
+
 test('gallery has no axe violations', async ({ page }) => {
   await open(page, '/#/talk/nogizaka46/test-member/gallery')
   await page.locator('.gbtn').first().waitFor()

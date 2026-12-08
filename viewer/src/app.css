@@ -923,6 +923,69 @@ img {
   line-height: 1.55;
   width: fit-content;
 }
+/* per-message English translation (search-db.md §7 item 8): the “文A” toggle
+   sits beside a text bubble like the official chat apps; a media caption keeps
+   it inside the bubble next to the caption instead. */
+.msg .text-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.msg .translate {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--muted);
+  background: var(--bubble);
+}
+.msg .translate svg {
+  width: 18px;
+  height: 18px;
+}
+.msg .translate:hover {
+  color: var(--ink);
+}
+.msg .translate[aria-pressed='true'] {
+  color: var(--accent-ink);
+}
+.bubble .bubble-en {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid color-mix(in srgb, var(--bubble-ink) 16%, transparent);
+}
+.bubble .bubble-en-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.bubble .bubble-en-text {
+  font-size: 15px;
+}
+.bubble .cap-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+}
+.bubble .cap-row .cap {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+}
+.bubble .cap-toggle {
+  width: 28px;
+  height: 28px;
+  margin-top: -2px;
+  background: color-mix(in srgb, var(--bubble-ink) 9%, transparent);
+}
 .bubble.media {
   /* flex column so Svelte's preserved whitespace text nodes can't create
      line-box struts (a stray line-height of empty space below the media);

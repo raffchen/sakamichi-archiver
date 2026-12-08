@@ -426,6 +426,50 @@ export function ensureFullTexts(member: Member) {
   )
 }
 
+/* per-message English translations (search-db.md §7 item 8)
+   The same ja→en text that backs the routed EN search index is the reader's
+   translation too: one fetch per member on thread open, keyed by message id.
+   The payload is small (a few KB for the whole archive), so it is fetched
+   eagerly — that is what lets the bubbles show the toggle only where a
+   translation actually exists. A rebuild can add messages AND translations,
+   so setArchive drops the cache (Thread's effect refetches it). */
+const translations = new Map<string, Record<string, string>>()
+const translationsInflight = new Map<string, Promise<void>>()
+let transGen = 0
+let transTick = $state(0)
+
+export function getTranslations(slug: string | null): Record<string, string> | null {
+  if (!slug) return null
+  void transTick // track cache fills/clears so callers re-derive
+  return translations.get(slug) ?? null
+}
+
+export function ensureTranslations(member: Member) {
+  const slug = member.slug
+  if (translations.has(slug) || translationsInflight.has(slug)) return
+  const gen = transGen
+  translationsInflight.set(
+    slug,
+    fetch(`/api/translations/${encodeURIComponent(slug)}`)
+      .then((r) => {
+        if (r.status === 401) {
+          requireLogin() // the talk side is gated — open the login screen
+          throw new Error('auth required')
+        }
+        return r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))
+      })
+      .then((d: { translations?: Record<string, string> } | null) => {
+        if (gen !== transGen) return // the archive moved while this was in flight
+        translations.set(slug, d?.translations ?? {})
+        transTick++
+      })
+      .catch(() => {
+        /* offline / old server / no search DB: bubbles render untranslated */
+      })
+      .finally(() => translationsInflight.delete(slug)),
+  )
+}
+
 /* archive: reactive, swappable in place (docs/inplace-reindex.md)
    main.ts polls /api/version and swaps a freshly fetched index into this
    state instead of reloading the page — playback, volume, scroll and the
@@ -451,6 +495,11 @@ function memberChanged(cached: Member, fresh: Member): boolean {
 }
 
 export function setArchive(next: Archive) {
+  /* translations follow the archive, not the member cache: an index swap
+     means the build ran, which may have added messages/translations */
+  transGen++
+  translations.clear()
+  transTick++
   for (const [slug, cached] of fullMembers) {
     const fresh = next.members.find((m) => m.slug === slug)
     if (!fresh || memberChanged(cached, fresh)) fullMembers.delete(slug)

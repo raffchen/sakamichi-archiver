@@ -2,7 +2,7 @@
   import { onMount, tick } from 'svelte'
   import { fade } from 'svelte/transition'
   import type { Archive, Member, Msg } from '../lib/types'
-  import { markSeen, seenAt, showLightbox, toggleTheme, ui, ensureFullTexts } from '../lib/store.svelte'
+  import { markSeen, seenAt, showLightbox, toggleTheme, ui, ensureFullTexts, ensureTranslations, getTranslations } from '../lib/store.svelte'
   import { galleryHref, memberMessageSearchHref, talkHomeHref } from '../lib/back-href'
   import { dayKey, fmtDayLabel } from '../lib/format'
   import { disp } from '../lib/display'
@@ -28,6 +28,15 @@
 
   /* stage 4: the slim index dropped old texts — fetch the full member once */
   $effect(() => ensureFullTexts(member))
+
+  /* per-message translations (search-db.md §7 item 8): fetched once per
+     member, alongside the thread. The map is read reactively so a cache
+     clear (an index swap added messages) refetches instead of leaving the
+     new bubbles without a toggle. */
+  const translations = $derived(getTranslations(member.slug))
+  $effect(() => {
+    if (!translations) ensureTranslations(member)
+  })
 
   const visible = $derived(member.messages.slice(-shown))
   const atStart = $derived(visible.length === member.messages.length)
@@ -165,7 +174,7 @@
         {:else if b.kind === 'new'}
           <div class="newsep">New</div>
         {:else}
-          <Message m={b.m} {member} {who} whoLabel={disp(member)} whoLang={jp ? 'ja' : undefined} onOpenMedia={openMedia} linked={linked === b.m.id} />
+          <Message m={b.m} {member} {who} whoLabel={disp(member)} whoLang={jp ? 'ja' : undefined} en={translations?.[b.m.id] ?? null} onOpenMedia={openMedia} linked={linked === b.m.id} />
         {/if}
       {/each}
     </div>

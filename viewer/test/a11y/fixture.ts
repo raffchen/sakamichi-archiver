@@ -218,3 +218,13 @@ export const searchHits = [
     snippet: 'こんにちは、テストです。',
   },
 ]
+
+/* the thread's per-message translation payload (/api/translations/<slug>) */
+export const translations = {
+  slug: 'test-member',
+  translations: {
+    '1': 'Hello, this is a test.',
+    '2': 'It is a photo.',
+    '3': 'See you.',
+  } as Record<string, string>,
+}

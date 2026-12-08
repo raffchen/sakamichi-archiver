@@ -215,10 +215,14 @@ thing; the whole UI renders at a responsive app zoom, `--app-zoom` in
   device's reading without a reload (the same 30 s poll as the blog side)
 - **Thread** — day separators, `New` divider, inline video with poster and
   play overlay, "no audio" badge for `is_silent`, voice bubbles with a scrub
-  bar. Playback **volume persists across reloads** (localStorage, a device
-  preference) while the **per-clip position is session-scoped** (in-memory —
-  closing the clip or reloading starts it fresh, and per-message memory
-  keeps `seen` marking honest)
+  bar. Every message with a stored English translation gets the chat-app
+  **文A toggle** beside it — one tap appends the machine translation under the
+  original (media captions get the same toggle inside the bubble), with the
+  original still visible and `%%%` expanded to the reader's name. Playback
+  **volume persists across reloads** (localStorage, a device preference)
+  while the **per-clip position is session-scoped** (in-memory — closing the
+  clip or reloading starts it fresh, and per-message memory keeps `seen`
+  marking honest)
 - **Gallery** — All / Photos / Videos / Voice tabs. Photos & videos are a
   4-per-row square grid grouped in ascending month sections, with duration
   badges on videos; the Voice tab is a flat list with unread dots and a
@@ -430,6 +434,7 @@ The docker viewer serves a few JSON routes alongside the static bundle
 | `GET /api/version` | index build stamp — clients poll it and reload when the index changes |
 | `GET /api/index` | the built `index.json`, **slimmed**: message texts for all but the 5 most recent messages per member are dropped (`textsTruncated` flags mark it) |
 | `GET /api/member/<slug>` | one member, full texts — thread/gallery fetch this when the slim index says `textsTruncated` |
+| `GET /api/translations/<slug>` | one member's message translations (`{translations: {"<msg id>": "<en>"}}`) — the thread's per-bubble 文A toggle; stale rows (Japanese edited after translating) are withheld |
 | `GET /api/search` | two-section search (`?q=&limit=&type=message\|blog&site=…`, optional `&member=<key>`) — FTS5 exact + semantic related; `SEMANTIC_LOG=1` logs score distributions |
 | `GET /api/blog` | newest-posts feed — served from the search DB when present (O(1)), file-scan fallback otherwise. Entries carry `thumbnail` (the archived original) plus `thumb` (the square `/thumbs/blog/...` crop list views should fetch) |
 | `GET /api/blog/<key>` | one member's posts, newest first, `content` stripped to a `lead`; paginated — `?limit=` (default 25, max 200) + `?offset=`, response includes `total`; entries carry `thumbnail` + `thumb` as above |

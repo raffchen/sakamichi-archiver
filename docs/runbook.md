@@ -203,6 +203,11 @@ health 404s `/api/version` ("no index yet").
 - **`/api/index`** serves a slim index (texts truncated except the 5 newest
   messages per member); threads/gallery fetch `/api/member/<slug>` on demand.
   Dev mode (`vite`) serves the raw file — full texts + client-scan fallback.
+- **`/api/translations/<slug>`** serves one member's stored message
+  translations (`{translations: {"<msg id>": "<en>"}}`) for the thread's
+  per-bubble 文A toggle; auth-gated like the messages themselves, read-only
+  over `message_trans`, and stale rows (edited after translating) are
+  withheld.
 - **`/api/blog`** feed reads the DB (indexed) with the file scan as fallback.
   Post detail serves the archived HTML from `posts.content_html` (one indexed
   row), guarded by `src_mtime`; a stale/NULL copy falls back to parsing the

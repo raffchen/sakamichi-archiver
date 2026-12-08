@@ -434,6 +434,58 @@ describe('ensureFullTexts / getMember', () => {
   })
 })
 
+describe('ensureTranslations / getTranslations', () => {
+  const payload = { slug: 'teresa-ikeda', translations: { '1': 'Hello', '2': 'See you' } }
+
+  it('has nothing before the fetch lands', () => {
+    expect(store.getTranslations(null)).toBeNull()
+    expect(store.getTranslations('teresa-ikeda')).toBeNull()
+  })
+
+  it('fetches one member once and serves the map by message id', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(payload)))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const member = makeMember()
+    store.ensureTranslations(member)
+    store.ensureTranslations(member) // cached/in-flight — no second request
+    await vi.waitFor(() => expect(store.getTranslations('teresa-ikeda')).toStrictEqual(payload.translations))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledWith('/api/translations/teresa-ikeda')
+    vi.unstubAllGlobals()
+  })
+
+  it('coalesces concurrent requests for the same member', async () => {
+    let resolve!: (r: Response) => void
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(() => new Promise<Response>((r) => (resolve = r))))
+
+    store.ensureTranslations(makeMember())
+    store.ensureTranslations(makeMember())
+    expect(fetch).toHaveBeenCalledTimes(1)
+    resolve(new Response(JSON.stringify(payload)))
+    await vi.waitFor(() => expect(store.getTranslations('teresa-ikeda')).toStrictEqual(payload.translations))
+    vi.unstubAllGlobals()
+  })
+
+  it('leaves bubbles untranslated when the server cannot answer', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+    store.ensureTranslations(makeMember())
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+    expect(store.getTranslations('teresa-ikeda')).toBeNull()
+    vi.unstubAllGlobals()
+  })
+
+  it('drops the cache on an archive swap so new translations are refetched', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(payload))))
+    store.ensureTranslations(makeMember())
+    await vi.waitFor(() => expect(store.getTranslations('teresa-ikeda')).toStrictEqual(payload.translations))
+
+    store.setArchive(archive([makeMember()]))
+    expect(store.getTranslations('teresa-ikeda')).toBeNull()
+    vi.unstubAllGlobals()
+  })
+})
+
 describe('setArchive (in-place swap, docs/inplace-reindex.md)', () => {
   /* a slim (truncated) member: same messages, old texts dropped */
   const slim = (msgs: Msg[]) =>

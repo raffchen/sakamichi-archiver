@@ -535,6 +535,12 @@ some of it later.
    rank 2 (cos 0.680). Live checks: EN `takoyaki` → the takoyaki
    message at rank 1 (cos 0.777); EN `thank you for always supporting me`
    → 7 genuinely-thankful messages; JA path + EN blog path unregressed.
+   **Reader toggle (2026-12):** the same `message_trans` rows now back a
+   per-bubble 文A button in the thread — `GET /api/translations/<slug>`
+   (auth-gated, stale `body_md5` rows withheld) returns `{msg_id: en}` once
+   per member, and the client shows the English under the original on tap.
+   No new translation work: the reader and the search index read the same
+   rows.
 7. [ ] **Whole-post variants for 97m/311m-r2** — started, aborted on GPU
    memory (long posts pad huge); the GPU harness's `--maxchars` cap addresses
    it. Re-run if the multilingual line is revisited.
