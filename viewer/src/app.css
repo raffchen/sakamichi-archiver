@@ -926,7 +926,7 @@ img {
 /* per-message English translation (search-db.md §7 item 8): the “文A” toggle
    sits beside a text bubble like the official chat apps; a media caption keeps
    it inside the bubble next to the caption instead. */
-.msg .text-row {
+.msg .bubble-row {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -969,22 +969,14 @@ img {
 .bubble .bubble-en-text {
   font-size: 15px;
 }
-.bubble .cap-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 10px;
+/* media bubbles: the toggle sits outside like a text bubble's, bottom-aligned
+   so it rides beside the caption instead of mid-image; the bubble can give up
+   the chip's width on narrow screens rather than overflow the row */
+.msg .media-row {
+  align-items: flex-end;
 }
-.bubble .cap-row .cap {
-  flex: 1;
+.msg .media-row > .bubble.media {
   min-width: 0;
-  margin-top: 0;
-}
-.bubble .cap-toggle {
-  width: 28px;
-  height: 28px;
-  margin-top: -2px;
-  background: color-mix(in srgb, var(--bubble-ink) 9%, transparent);
 }
 .bubble.media {
   /* flex column so Svelte's preserved whitespace text nodes can't create

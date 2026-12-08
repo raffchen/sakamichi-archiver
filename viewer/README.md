@@ -217,7 +217,8 @@ thing; the whole UI renders at a responsive app zoom, `--app-zoom` in
   play overlay, "no audio" badge for `is_silent`, voice bubbles with a scrub
   bar. Every message with a stored English translation gets the chat-app
   **文A toggle** beside it — one tap appends the machine translation under the
-  original (media captions get the same toggle inside the bubble), with the
+  original (media bubbles get the same toggle outside the bubble,
+  bottom-aligned so it rides beside the caption), with the
   original still visible and `%%%` expanded to the reader's name. Playback
   **volume persists across reloads** (localStorage, a device preference)
   while the **per-clip position is session-scoped** (in-memory — closing the
