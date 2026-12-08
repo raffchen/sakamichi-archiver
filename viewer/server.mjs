@@ -117,7 +117,10 @@ const resolvedDisplayName = (user) => {
 
 const sessionUser = (req) => {
   if (!AUTH_ENABLED) return null
-  return parseSessionCookie(parseCookies(req)[AUTH_COOKIE], AUTH_SECRET)
+  const user = parseSessionCookie(parseCookies(req)[AUTH_COOKIE], AUTH_SECRET)
+  /* stateless signature is not enough: removing an account must revoke its
+     old cookie after the restart that reloads the credentials file */
+  return user && authConfig.users.has(user) ? user : null
 }
 const isAuthed = (req) => !AUTH_ENABLED || !!sessionUser(req)
 
