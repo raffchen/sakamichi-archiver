@@ -223,8 +223,8 @@ export const searchHits = [
 export const translations = {
   slug: 'test-member',
   translations: {
-    '1': 'Hello, this is a test.',
-    '2': 'It is a photo.',
-    '3': 'See you.',
-  } as Record<string, string>,
+    '1': { en: 'Hello, this is a test.', src: 'gemma4' },
+    '2': { en: 'It is a photo.', src: 'fugumt' },
+    '3': { en: 'See you.', src: 'gemma4' },
+  } as Record<string, { en: string; src: string }>,
 }

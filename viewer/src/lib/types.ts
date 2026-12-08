@@ -3,6 +3,13 @@
 
 export type MessageType = 'text' | 'picture' | 'video' | 'voice'
 
+/** one stored English translation (+ the model that produced it) */
+export interface MsgTranslation {
+  en: string
+  /** message_trans.src — 'gemma4' (off-box backfill) or 'fugumt' (server filler) */
+  src?: string | null
+}
+
 export interface Msg {
   id: number
   type: MessageType

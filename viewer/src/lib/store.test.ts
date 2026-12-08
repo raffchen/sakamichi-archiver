@@ -435,7 +435,10 @@ describe('ensureFullTexts / getMember', () => {
 })
 
 describe('ensureTranslations / getTranslations', () => {
-  const payload = { slug: 'teresa-ikeda', translations: { '1': 'Hello', '2': 'See you' } }
+  const payload = {
+    slug: 'teresa-ikeda',
+    translations: { '1': { en: 'Hello', src: 'gemma4' }, '2': { en: 'See you', src: 'fugumt' } },
+  }
 
   it('has nothing before the fetch lands', () => {
     expect(store.getTranslations(null)).toBeNull()

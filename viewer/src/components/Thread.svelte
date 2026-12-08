@@ -174,7 +174,7 @@
         {:else if b.kind === 'new'}
           <div class="newsep">New</div>
         {:else}
-          <Message m={b.m} {member} {who} whoLabel={disp(member)} whoLang={jp ? 'ja' : undefined} en={translations?.[b.m.id] ?? null} onOpenMedia={openMedia} linked={linked === b.m.id} />
+          <Message m={b.m} {member} {who} whoLabel={disp(member)} whoLang={jp ? 'ja' : undefined} trans={translations?.[b.m.id] ?? null} onOpenMedia={openMedia} linked={linked === b.m.id} />
         {/if}
       {/each}
     </div>

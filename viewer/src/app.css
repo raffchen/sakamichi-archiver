@@ -977,9 +977,12 @@ img {
 .msg .bubble-en-label {
   font-size: 11.5px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
   color: var(--muted);
+}
+/* the model name keeps its brand casing and stays on one line */
+.msg .bubble-en-src {
+  white-space: nowrap;
 }
 .msg .bubble-en-text {
   font-size: 15px;

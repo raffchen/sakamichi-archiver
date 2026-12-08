@@ -1,6 +1,6 @@
 <script lang="ts">
   import { fade } from 'svelte/transition'
-  import type { Member, Msg } from '../lib/types'
+  import type { Member, Msg, MsgTranslation } from '../lib/types'
   import { fmtStamp } from '../lib/format'
   import { clickOutside } from '../lib/actions'
   import { announce } from '../lib/announce.svelte'
@@ -8,6 +8,7 @@
   import { icon } from '../lib/icons'
   import { threadHash } from '../lib/talk-hash'
   import { expandReaderName } from '../lib/readerName'
+  import { translationSourceLabel } from '../lib/translationSource'
   import VoiceMsg from './VoiceMsg.svelte'
 
   let {
@@ -18,7 +19,7 @@
     linked = false,
     whoLang,
     whoLabel,
-    en = null,
+    trans = null,
   }: {
     m: Msg
     member: Member
@@ -31,15 +32,17 @@
     /* the displayed member name is Japanese (nogi uses the romanized name) */
     whoLang?: 'ja'
     /* English translation of the message (search-db.md §7 item 8) — null
-       when the build has none yet, which keeps the toggle off the bubble */
-    en?: string | null
+       when the build has none yet, which keeps the toggle off the bubble.
+       Carries the source model so the label can name it. */
+    trans?: MsgTranslation | null
   } = $props()
 
   const style = $derived(m.ratio ? `aspect-ratio:${m.ratio};` : '')
   const body = $derived(expandReaderName(m.text))
   /* translations keep the app's %%% placeholder too — expand with the same
      reader name so both halves of the bubble address the reader */
-  const bodyEn = $derived(en ? expandReaderName(en) : '')
+  const bodyEn = $derived(trans?.en ? expandReaderName(trans.en) : '')
+  const transSource = $derived(translationSourceLabel(trans?.src))
 
   /* per-bubble translation toggle (the chat-app pattern): tap the 文A icon and
      the English text appears under the original, still inside the bubble */
@@ -88,7 +91,9 @@
 {#snippet translatedBody()}
   {#if showEn && bodyEn}
     <div class="bubble-en" lang="en">
-      <span class="bubble-en-label">Machine translation</span>
+      <span class="bubble-en-label">
+        Machine translation{#if transSource}{' · '}<span class="bubble-en-src">{transSource}</span>{/if}
+      </span>
       <span class="bubble-en-text">{bodyEn}</span>
     </div>
   {/if}

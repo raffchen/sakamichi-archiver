@@ -218,7 +218,8 @@ thing; the whole UI renders at a responsive app zoom, `--app-zoom` in
   bar. Every message with a stored English translation gets the chat-app
   **文A toggle** anchored to the original bubble's bottom-right corner — one
   tap appends the machine translation as its own block beneath (so the chip
-  never moves); with the
+  never moves) and the label names the model that produced it (Gemma 4
+  backfill vs FuguMT filler); with the
   original still visible and `%%%` expanded to the reader's name. Playback
   **volume persists across reloads** (localStorage, a device preference)
   while the **per-clip position is session-scoped** (in-memory — closing the
@@ -435,7 +436,7 @@ The docker viewer serves a few JSON routes alongside the static bundle
 | `GET /api/version` | index build stamp — clients poll it and reload when the index changes |
 | `GET /api/index` | the built `index.json`, **slimmed**: message texts for all but the 5 most recent messages per member are dropped (`textsTruncated` flags mark it) |
 | `GET /api/member/<slug>` | one member, full texts — thread/gallery fetch this when the slim index says `textsTruncated` |
-| `GET /api/translations/<slug>` | one member's message translations (`{translations: {"<msg id>": "<en>"}}`) — the thread's per-bubble 文A toggle; stale rows (Japanese edited after translating) are withheld |
+| `GET /api/translations/<slug>` | one member's message translations (`{translations: {"<msg id>": {en, src}}}`) — the thread's per-bubble 文A toggle; `src` names the model (`gemma4` / `fugumt`), stale rows (Japanese edited after translating) are withheld |
 | `GET /api/search` | two-section search (`?q=&limit=&type=message\|blog&site=…`, optional `&member=<key>`) — FTS5 exact + semantic related; `SEMANTIC_LOG=1` logs score distributions |
 | `GET /api/blog` | newest-posts feed — served from the search DB when present (O(1)), file-scan fallback otherwise. Entries carry `thumbnail` (the archived original) plus `thumb` (the square `/thumbs/blog/...` crop list views should fetch) |
 | `GET /api/blog/<key>` | one member's posts, newest first, `content` stripped to a `lead`; paginated — `?limit=` (default 25, max 200) + `?offset=`, response includes `total`; entries carry `thumbnail` + `thumb` as above |

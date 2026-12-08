@@ -1,0 +1,16 @@
+/* message_trans.src → the model name shown beside "Machine translation".
+   gemma4 is the off-box 26B backfill (correct names, better long-form text),
+   fugumt the always-on server filler (docs/search-db.md §7.1) — naming the
+   model lets the reader weigh an awkward sentence instead of assuming the
+   member wrote it. Unknown/unset sources fall back to the raw value, so a new
+   filler shows up honestly rather than as a blank label. */
+const SOURCE_LABELS: Record<string, string> = {
+  gemma4: 'Gemma 4',
+  fugumt: 'FuguMT',
+}
+
+export function translationSourceLabel(src: string | null | undefined): string | null {
+  const s = String(src ?? '').trim()
+  if (!s) return null
+  return SOURCE_LABELS[s] ?? s
+}

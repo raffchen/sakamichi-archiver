@@ -61,6 +61,7 @@ test('translated message has no axe violations', async ({ page }) => {
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.bubble-en-text').first()).toHaveText('Hello, this is a test.')
+  await expect(page.locator('.bubble-en-label').first()).toHaveText('Machine translation · Gemma 4')
   await scan(page, 'translated message')
 })
 

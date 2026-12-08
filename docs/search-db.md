@@ -537,8 +537,10 @@ some of it later.
    → 7 genuinely-thankful messages; JA path + EN blog path unregressed.
    **Reader toggle (2026-12):** the same `message_trans` rows now back a
    per-bubble 文A button in the thread — `GET /api/translations/<slug>`
-   (auth-gated, stale `body_md5` rows withheld) returns `{msg_id: en}` once
-   per member, and the client shows the English under the original on tap.
+   (auth-gated, stale `body_md5` rows withheld) returns
+   `{msg_id: {en, src}}` once per member, the client shows the English under
+   the original on tap, and `src` is surfaced in the label so the reader can
+   tell Gemma 4 backfill from FuguMT filler.
    No new translation work: the reader and the search index read the same
    rows.
 7. [ ] **Whole-post variants for 97m/311m-r2** — started, aborted on GPU

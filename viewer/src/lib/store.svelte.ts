@@ -1,4 +1,4 @@
-import type { Archive, Member, Msg } from './types'
+import type { Archive, Member, Msg, MsgTranslation } from './types'
 import { requireLogin } from './auth.svelte'
 import { loadFilterPrefs, saveFilterPrefs } from './blogFiltersPersist'
 import { recordOp, registerMerge } from './readSync.svelte'
@@ -433,12 +433,12 @@ export function ensureFullTexts(member: Member) {
    eagerly — that is what lets the bubbles show the toggle only where a
    translation actually exists. A rebuild can add messages AND translations,
    so setArchive drops the cache (Thread's effect refetches it). */
-const translations = new Map<string, Record<string, string>>()
+const translations = new Map<string, Record<string, MsgTranslation>>()
 const translationsInflight = new Map<string, Promise<void>>()
 let transGen = 0
 let transTick = $state(0)
 
-export function getTranslations(slug: string | null): Record<string, string> | null {
+export function getTranslations(slug: string | null): Record<string, MsgTranslation> | null {
   if (!slug) return null
   void transTick // track cache fills/clears so callers re-derive
   return translations.get(slug) ?? null
@@ -458,7 +458,7 @@ export function ensureTranslations(member: Member) {
         }
         return r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))
       })
-      .then((d: { translations?: Record<string, string> } | null) => {
+      .then((d: { translations?: Record<string, MsgTranslation> } | null) => {
         if (gen !== transGen) return // the archive moved while this was in flight
         translations.set(slug, d?.translations ?? {})
         transTick++

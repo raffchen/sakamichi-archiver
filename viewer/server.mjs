@@ -1257,7 +1257,8 @@ const app = http.createServer(async (req, res) => {
      the user would otherwise only reach through search. Stale rows (the
      Japanese was edited after translating) are withheld — a translation must
      always describe the bubble it sits under; the boot filler re-translates
-     them and the next request picks them up. */
+     them and the next request picks them up. `src` rides along so the UI can
+     name the model that produced the text (gemma4 backfill vs fugumt filler). */
   if (p.startsWith('/api/translations/')) {
     let slug
     try {
@@ -1271,7 +1272,7 @@ const app = http.createServer(async (req, res) => {
     try {
       const rows = db
         .prepare(
-          `SELECT m.msg_id AS id, t.body_en AS en
+          `SELECT m.msg_id AS id, t.body_en AS en, t.src AS src
              FROM messages m JOIN message_trans t ON t.message_rowid = m.rowid
             WHERE m.slug = ? AND t.body_md5 IS m.body_md5 AND length(trim(t.body_en)) > 0
             ORDER BY m.msg_id`,
@@ -1279,7 +1280,7 @@ const app = http.createServer(async (req, res) => {
         .all(slug)
       return sendJson(res, 200, {
         slug,
-        translations: Object.fromEntries(rows.map((r) => [String(r.id), r.en])),
+        translations: Object.fromEntries(rows.map((r) => [String(r.id), { en: r.en, src: r.src }])),
       })
     } catch (e) {
       say(`! /api/translations failed (${e.message})`)

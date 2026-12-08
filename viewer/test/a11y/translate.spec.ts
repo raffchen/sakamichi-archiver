@@ -36,3 +36,19 @@ test('the translation chip holds its corner when the translation appears', async
   const en = await translated.boundingBox()
   expect(en!.y).toBeGreaterThanOrEqual(before.bubble!.y + before.bubble!.height)
 })
+
+/* the label names which model produced the English, so the reader can tell
+   the off-box Gemma backfill from the server-side FuguMT filler */
+test('the translation label names the source model', async ({ page }) => {
+  await mockBackend(page)
+  await page.goto('/#/talk/nogizaka46/test-member')
+
+  const text = page.locator('.msg.text').first()
+  const picture = page.locator('.msg.picture').first()
+
+  await text.getByRole('button', { name: 'Show English translation' }).click()
+  await expect(text.locator('.bubble-en-label')).toHaveText('Machine translation · Gemma 4')
+
+  await picture.getByRole('button', { name: 'Show English translation' }).click()
+  await expect(picture.locator('.bubble-en-label')).toHaveText('Machine translation · FuguMT')
+})
