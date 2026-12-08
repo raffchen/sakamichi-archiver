@@ -234,7 +234,8 @@ thing; the whole UI renders at a responsive app zoom, `--app-zoom` in
   finds 光 and さくら finds 桜) with `<mark>`-highlighted snippets and
   bm25 ranking. A signed-in reader's exact preferred-name query is rewritten
   to the app's `%%%` placeholder before the search, so their name finds the
-  messages that address them (no reindex; mixed queries stay literal), and
+  messages that address them (no reindex; mixed queries stay literal; the
+  related section is skipped for that placeholder query), and
   **おすすめ / related** by embedding similarity (local
   ONNX granite-embedding-278m via sqlite-vec, whole corpus — English queries
   surface Japanese content; each blog post also gets a standalone

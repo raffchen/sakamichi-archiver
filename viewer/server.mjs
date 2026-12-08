@@ -1274,6 +1274,7 @@ const app = http.createServer(async (req, res) => {
        untouched. */
     const reader = sessionUser(req)
     const effectiveRaw = readerNameQuery(raw, reader ? resolvedDisplayName(reader) : '', scope)
+    const nameQuery = effectiveRaw !== raw
     const t0 = Date.now()
     /* Tier 1 gate (docs/perf-audit.md §4): cache → singleflight → semaphore.
        Identical queries share one computation, repeats answer from a 10-minute
@@ -1289,6 +1290,9 @@ const app = http.createServer(async (req, res) => {
         },
       )
       payload = r.source === 'computed' ? r.value : { ...r.value, took_ms: Date.now() - t0, cached: true }
+      /* a rewritten name query has no meaningful semantic form (the embedding
+         would search for the literal placeholder) — exact hits only */
+      if (nameQuery) payload = { ...payload, related: [] }
     } catch (e) {
       if (e && e.code === 'SEARCH_BUSY') {
         /* Refusal is a first-class answer: the client shows "search is busy"
