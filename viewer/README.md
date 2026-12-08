@@ -442,9 +442,13 @@ The docker viewer serves a few JSON routes alongside the static bundle
 | `GET /api/blog/<key>` | one member's posts, newest first, `content` stripped to a `lead`; paginated — `?limit=` (default 25, max 200) + `?offset=`, response includes `total`; entries carry `thumbnail` + `thumb` as above |
 | `GET /api/blog/<key>/<id>` | one full post (HTML content, images prefixed with `/media/<site>/blogs/...`) + `prev`/`next` neighbor stubs (chronological; `?scope=site` computes neighbors across the whole site's feed for posts opened from the cross-member feed) |
 | `GET/POST /api/blog-read` | **per-account** reader-state sync for logged-in devices (blog marks + talk seen markers, ops folded server-side into `reader-state/<user>.json`); `GET ?rev=N` answers `{rev, unchanged:true}` when that user's state hasn't moved, so the clients' 30 s poll is nearly free |
-| `GET /api/translation-status` | EN-index coverage (per-source counts of translated posts/messages) |
+| `GET /api/translation-status` | `/status` data: per-site Talk/Blog last-sync + next-sync timings plus EN-index coverage (per-source counts of translated posts/messages) |
 | `POST /api/secrets/session` | syncer uploads rotated session cookies here (guarded by `UPLOAD_TOKEN`) |
 | `GET /api/secrets/status` | token/cookie freshness for monitoring |
+
+The same data is rendered for humans at `/status`, alongside the syncer's
+schedule (`sync-state.json`, written after every round) and the per-site
+`<site>-session-status.json` / `<site>-blog-status.json` records.
 
 A `/thumbs/blog/<key>/<name>.jpg` URL whose crop hasn't been generated yet
 (`--no-thumbs` build, no ffmpeg, brand-new post before a re-index)

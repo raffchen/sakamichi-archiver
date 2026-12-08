@@ -212,6 +212,12 @@ health 404s `/api/version` ("no index yet").
   per-bubble 文A toggle; `src` names the model (`gemma4` / `fugumt`).
   Auth-gated like the messages themselves, read-only over `message_trans`,
   and stale rows (edited after translating) are withheld.
+- **`/status`** (public) shows when each site's Talk and Blog tabs last
+  synced plus the next Talk/Blog pass, then the translation coverage. Last
+  runs come from `logs/<site>-session-status.json` (grab-media) and
+  `logs/<site>-blog-status.json` (grab-blog); the schedule comes from
+  `logs/sync-state.json`, written by `tools/sync-state.py` after every syncer
+  round. `/api/translation-status` returns the same payload as JSON.
 - **`/api/blog`** feed reads the DB (indexed) with the file scan as fallback.
   Post detail serves the archived HTML from `posts.content_html` (one indexed
   row), guarded by `src_mtime`; a stale/NULL copy falls back to parsing the

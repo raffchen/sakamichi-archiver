@@ -167,6 +167,27 @@ def atomic_write(path: Path, data: str) -> None:
     tmp.replace(path)
 
 
+def record_blog_status(site_key: str, ok: bool, error: str | None = None,
+                       new_posts: int = 0) -> None:
+    """Per-site blog-pass outcome for the viewer's /status page.
+
+    Same shape as grab-media's <site>-session-status.json, so the server can
+    present Talk and Blog side by side. The syncer writes these into the
+    shared logs volume; a missing file simply means no pass has finished yet.
+    """
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    atomic_write(LOGS / f"{site_key}-blog-status.json", json.dumps({
+        "site": site_key,
+        "ok": ok,
+        "checked_at": now,
+        "last_error": error,
+        "new_posts": new_posts,
+    }, ensure_ascii=False))
+    state = "OK" if ok else "FAILED"
+    detail = f" ({error})" if error else ""
+    print(f"[status] {site_key}: blog {state}{detail}, +{new_posts} post(s)")
+
+
 def norm_name(s: str) -> str:
     # sites mix romaji and kanji; also normalize the 﨑/崎 variant (川﨑/山﨑)
     return s.replace("_", " ").replace("﨑", "崎").replace(" ", "").casefold()
@@ -680,7 +701,7 @@ def grab_member(site_key: str, site: dict, members: dict[str, dict],
             data = fetch_json(url)
         except Exception as e:
             print(f"  {member_key}: diary fetch failed ({e})")
-            return
+            return -1
         items = data.get("blog") or []
         if not items:
             break
@@ -722,6 +743,7 @@ def grab_member(site_key: str, site: dict, members: dict[str, dict],
         print(f"  {member_key}: +{new_total} -> {len(ordered)} total (blog/_blogs.json)")
     else:
         print(f"  {member_key}: up to date")
+    return new_total
 
 
 def main() -> None:
@@ -745,15 +767,22 @@ def main() -> None:
                 continue
             try:
                 members = load_members(site_key, site, gens)
-            except SystemExit as e:
+            except (SystemExit, Exception) as e:
                 print(e)
+                record_blog_status(site_key, False, str(e))
                 continue
             print(f"=== {site_key}: {len(members)} blog member(s) ===")
-            got = sync_singles(site_key, members)
+            try:
+                got = sync_singles(site_key, members)
+            except Exception as e:
+                print(f"  [singles] {site_key}: FAILED ({e})")
+                record_blog_status(site_key, False, f"portraits: {e}")
+                continue
             if got:
                 print(f"  [singles] {site_key}: {got} new portrait(s)")
             if singles_only:
-                continue
+                continue  # portrait backfill, not a blog pass — leave status alone
+            failed, first_error, new_posts = 0, None, 0
             for info in members.values():
                 key = info["display"].replace(" ", "_")
                 why = skip_reason(site_key, info["uuid"], key, gens, include_relays=relays)
@@ -761,10 +790,18 @@ def main() -> None:
                     print(f"  {key}: skipped ({why})")
                     continue
                 try:
-                    grab_member(site_key, site, members, key, info, only_new=not full)
+                    n = grab_member(site_key, site, members, key, info, only_new=not full)
+                    if n < 0:
+                        failed += 1
+                        first_error = first_error or f"{key}: diary fetch failed"
+                    else:
+                        new_posts += n
                 except Exception as e:
+                    failed += 1
+                    first_error = first_error or f"{key}: {e}"
                     print(f"  {key}: FAILED ({e}) — continuing")
                 time.sleep(SLEEP)
+            record_blog_status(site_key, failed == 0, first_error, new_posts)
     else:
         cfg = json.loads(CONFIG.read_text())
         members_cfg = cfg.get("members", {})
@@ -781,12 +818,19 @@ def main() -> None:
             print(f"=== {site_key}: {len(names)} member(s) ===")
             try:
                 members = load_members(site_key, site, gens)
-            except SystemExit as e:
+            except (SystemExit, Exception) as e:
                 print(e)
+                record_blog_status(site_key, False, str(e))
                 continue
-            sync_singles(site_key, members)
+            try:
+                sync_singles(site_key, members)
+            except Exception as e:
+                print(f"  [singles] {site_key}: FAILED ({e})")
+                record_blog_status(site_key, False, f"portraits: {e}")
+                continue
             if singles_only:
-                continue
+                continue  # portrait backfill, not a blog pass — leave status alone
+            failed, first_error, new_posts = 0, None, 0
             for name in names:
                 info = members.get(norm_name(members_cfg[name]["roman"])) or members.get(norm_name(name))
                 if info is None:
@@ -796,8 +840,19 @@ def main() -> None:
                 if why:
                     print(f"  {name}: skipped ({why})")
                     continue
-                grab_member(site_key, site, members, name, info, only_new=not full)
+                try:
+                    n = grab_member(site_key, site, members, name, info, only_new=not full)
+                    if n < 0:
+                        failed += 1
+                        first_error = first_error or f"{name}: diary fetch failed"
+                    else:
+                        new_posts += n
+                except Exception as e:
+                    failed += 1
+                    first_error = first_error or f"{name}: {e}"
+                    print(f"  {name}: FAILED ({e}) — continuing")
                 time.sleep(SLEEP)
+            record_blog_status(site_key, failed == 0, first_error, new_posts)
     print("done.")
 
 

@@ -657,6 +657,70 @@ function sessionStatus() {
   return sites
 }
 
+const SYNC_STATE_FILE = path.join(LOGS, 'sync-state.json')
+const readJsonFile = (file) => {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'))
+  } catch {
+    return null // missing/unreadable — the status page degrades to "no record"
+  }
+}
+
+/* the blog pass has its own per-site record (tools/grab-blog.py), the mirror
+   of grab-media's session-status file — same shape so the page can show Talk
+   and Blog rows side by side */
+function blogStatus() {
+  const sites = {}
+  let names = []
+  try {
+    names = fs.readdirSync(LOGS)
+  } catch {
+    return sites
+  }
+  for (const name of names) {
+    const m = /^(.+)-blog-status\.json$/.exec(name)
+    if (!m) continue
+    const status = readJsonFile(path.join(LOGS, name))
+    sites[m[1]] = {
+      ok: status?.ok ?? null,
+      checked_at: status?.checked_at ?? null,
+      last_error: status?.last_error ?? null,
+      new_posts: Number.isFinite(status?.new_posts) ? status.new_posts : null,
+    }
+  }
+  return sites
+}
+
+const earliestStamp = (...stamps) =>
+  stamps.filter((s) => typeof s === 'string' && s).sort()[0] ?? null
+
+/** The /status page's sync half: per-site Talk/Blog outcomes + the syncer's
+    next wake times (tools/sync-state.py). Kept separate from the translation
+    DB read so a broken search DB cannot hide the sync timings. */
+function syncSnapshot() {
+  const talk = sessionStatus()
+  const blog = blogStatus()
+  const state = readJsonFile(SYNC_STATE_FILE)
+  const configured = Array.isArray(state?.sites)
+    ? state.sites
+    : typeof state?.sites === 'string'
+      ? state.sites.split(/\s+/)
+      : []
+  const sites = [...new Set([...configured, ...Object.keys(talk), ...Object.keys(blog)].filter(Boolean))].sort()
+  const talkNext = earliestStamp(state?.next?.probe, state?.next?.full)
+  return {
+    state,
+    next: {
+      talk: talkNext,
+      talk_kind: talkNext ? (talkNext === state?.next?.full ? 'full' : 'probe') : null,
+      blog: state?.next?.blog ?? null,
+    },
+    sites: Object.fromEntries(
+      sites.map((site) => [site, { talk: talk[site] ?? null, blog: blog[site] ?? null }]),
+    ),
+  }
+}
+
 const say = (...a) => console.log(`[server]`, ...a)
 
 // reindex
@@ -975,10 +1039,11 @@ const app = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, lastError })
   }
 
-  /* translation coverage (search-db.md §5.7/§7 item 8): aggregate counts
-     only — no message or post content, so it stays public like health. The
-     HTML page at /status renders it for humans; the JSON endpoint is the
-     same data for scripts. ---- */
+  /* archive status: when each tab last synced, when the syncer's next Talk/
+     Blog pass is due, and the translation coverage (search-db.md §5.7/§7
+     item 8). Aggregate counts and timestamps only — no message or post
+     content, so it stays public like health. The HTML page at /status
+     renders it for humans; the JSON endpoint is the same data for scripts. */
   if (p === '/api/translation-status' || p === '/status') {
     let data = null
     let err = null
@@ -1021,9 +1086,10 @@ const app = http.createServer(async (req, res) => {
     } catch (e) {
       err = e.message
     }
+    const sync = syncSnapshot()
     if (p === '/api/translation-status') {
-      if (err) return sendJson(res, 503, { error: err })
-      return sendJson(res, 200, { ...data, generated_at: new Date().toISOString() })
+      if (err) return sendJson(res, 503, { error: err, sync })
+      return sendJson(res, 200, { ...data, sync, generated_at: new Date().toISOString() })
     }
     const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": '&#39;' })[c])
     const row = (label, c) => `<tr><td>${esc(label)}</td><td>${esc(c)}</td></tr>`
@@ -1040,25 +1106,58 @@ const app = http.createServer(async (req, res) => {
         '</table>'
       )
     }
+    const stamp = (v) =>
+      v ? `<time datetime="${esc(v)}">${esc(v)}</time>` : '<span class="muted">—</span>'
+    const result = (s, extra = '') => {
+      if (!s) return '<span class="muted">no record</span>'
+      if (s.ok === true) return `OK${extra}`
+      if (s.ok === false)
+        return `<span class="bad">failed${s.last_error ? `: ${esc(s.last_error)}` : ''}</span>`
+      return '<span class="muted">—</span>'
+    }
+    const syncRows = Object.entries(sync.sites)
+      .map(([site, s]) => {
+        return (
+          `<tr><td>${esc(site)}</td><td>Talk</td><td>${stamp(s.talk?.checked_at)}</td>` +
+          `<td>${stamp(sync.next.talk)}${sync.next.talk_kind ? ` <small>(${sync.next.talk_kind})</small>` : ''}</td>` +
+          `<td>${result(s.talk)}</td></tr>` +
+          `<tr><td></td><td>Blog</td><td>${stamp(s.blog?.checked_at)}</td><td>${stamp(sync.next.blog)}</td>` +
+          `<td>${result(s.blog, s.blog?.new_posts ? ` <small>(+${s.blog.new_posts} new)</small>` : '')}</td></tr>`
+        )
+      })
+      .join('')
+    const syncBody =
+      '<h2>Sync status</h2>' +
+      (syncRows
+        ? `<table><tr><th>Site</th><th>Tab</th><th>Last synced</th><th>Next sync</th><th>Result</th></tr>${syncRows}</table>`
+        : '<p class="muted">No sync records yet.</p>') +
+      `<small>${
+        sync.state?.updated_at
+          ? `schedule written ${esc(sync.state.updated_at)}`
+          : 'the syncer has not written a schedule yet'
+      }</small>`
     const gateList = data
       ? Object.entries(data.gates)
           .map(([k, v]) => `<li><code>${esc(k)}</code>: ${v ? 'pinned' : 'unset'}</li>`)
           .join('')
       : ''
-    const body = data
-      ? section('Messages (text-bearing)', data.messages, 'eligible') +
-        section('Posts', data.posts, 'total') +
-        `<h2>Build gates</h2><ul>${gateList}</ul>`
-      : `<p>unavailable: ${esc(err)}</p>`
+    const body =
+      syncBody +
+      (data
+        ? section('Messages (text-bearing)', data.messages, 'eligible') +
+          section('Posts', data.posts, 'total') +
+          `<h2>Build gates</h2><ul>${gateList}</ul>`
+        : `<h2>Translation coverage</h2><p>unavailable: ${esc(err)}</p>`)
     return sendHtml(
       res,
       200,
-      `<!doctype html><html><head><meta charset="utf-8"><title>Translation coverage</title><style>` +
-        `body{font-family:system-ui,sans-serif;max-width:640px;margin:2rem auto;padding:0 1rem;color:#e8e6e3;background:#141414}` +
-        `table{border-collapse:collapse;margin:.5rem 0 1.5rem}td{border:1px solid #444;padding:.3rem .8rem}` +
-        `td:last-child{text-align:right;font-variant-numeric:tabular-nums}` +
+      `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="60"><title>Archive status</title><style>` +
+        `body{font-family:system-ui,sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem;color:#e8e6e3;background:#141414}` +
+        `table{border-collapse:collapse;margin:.5rem 0 1.5rem}th,td{border:1px solid #444;padding:.3rem .8rem;text-align:left}` +
+        `th{font-weight:600;color:#bbb}td:last-child,th:last-child{text-align:right;font-variant-numeric:tabular-nums}` +
+        `time{font-variant-numeric:tabular-nums}.muted{color:#888}.bad{color:#e88}` +
         `h1{font-size:1.3rem}h2{font-size:1.05rem;margin-top:1.5rem}small{color:#888}ul{color:#aaa}</style></head><body>` +
-        `<h1>Translation coverage</h1><small>generated ${esc(new Date().toISOString())} — search-db.md §5.7/§7 item 8</small>${body}</body></html>`,
+        `<h1>Archive status</h1><small>generated ${esc(new Date().toISOString())} — sync timings + translation coverage</small>${body}</body></html>`,
     )
   }
 

@@ -63,6 +63,21 @@ last_probe=0  # epoch of the last probe round (only meaningful when PROBE_SECS >
 PUSH_BASE="${PUSH_URL:-}"
 PUSH_BASE="${PUSH_BASE%%\?*}"   # strip the sample query string from the URL
 
+# The viewer's /status page reads this snapshot to say when the next Talk and
+# Blog passes are due. It is advisory (timestamps, not outcomes): the per-tab
+# last-run results stay in <site>-session-status.json / <site>-blog-status.json.
+STATE_DIR="${LOGS_DIR:-./logs}"
+STATE_FILE="$STATE_DIR/sync-state.json"
+STATE_SCRIPT="$(dirname "$0")/sync-state.py"
+write_state() {
+  blog_secs=0
+  [ "$BLOG" = "1" ] && blog_secs="$BLOG_SECS"
+  python "$STATE_SCRIPT" --file "$STATE_FILE" --sites "$SITES" \
+    --full "$FULL_SECS" --probe "$PROBE_SECS" --blog "$blog_secs" \
+    --last-full "$last_full" --last-probe "$last_probe" --last-blog "$last_blog" \
+    2>/dev/null || echo "[syncer] warning: could not write $STATE_FILE" >&2
+}
+
 # $1=status(up|down) $2=msg $3=ping ms (optional). Heartbeat failures are
 # logged, never fatal — monitoring must not break syncing.
 kuma() {
@@ -81,6 +96,7 @@ PY
 }
 
 echo "[syncer] sites='$SITES' full=$INTERVAL probe='$PROBE_INTERVAL' flags='$FLAGS' push='${PUSH_BASE:+on}'"
+write_state
 while :; do
   now=$(date +%s)
   if [ $(( now - last_full )) -ge "$FULL_SECS" ]; then
@@ -151,6 +167,7 @@ while :; do
     [ "$p_wait" -lt "$wait" ] && wait=$p_wait
   fi
   [ "$wait" -lt 1 ] && wait=1
+  write_state
   echo "[syncer] sleeping ${wait}s"
   sleep "$wait"
 done
