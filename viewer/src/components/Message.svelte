@@ -147,7 +147,7 @@
         <div class="missing">Empty message</div>
       {/if}
     {:else if m.type === 'picture'}
-      <div class="bubble-row media-row">
+      <div class="bubble-row">
         <div class="bubble media">
           {#if m.file}
             <button
@@ -168,7 +168,7 @@
         {@render translateToggle('')}
       </div>
     {:else if m.type === 'video'}
-      <div class="bubble-row media-row">
+      <div class="bubble-row">
         <div class="bubble media">
           {#if m.file}
             <div class="video-wrap">

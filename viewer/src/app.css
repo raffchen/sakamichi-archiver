@@ -969,13 +969,10 @@ img {
 .bubble .bubble-en-text {
   font-size: 15px;
 }
-/* media bubbles: the toggle sits outside like a text bubble's, bottom-aligned
-   so it rides beside the caption instead of mid-image; the bubble can give up
-   the chip's width on narrow screens rather than overflow the row */
-.msg .media-row {
-  align-items: flex-end;
-}
-.msg .media-row > .bubble.media {
+/* media bubbles share the text bubbles' toggle row (chip outside, centred
+   like every other message); the bubble can give up the chip's width on narrow
+   screens rather than overflow the message column */
+.msg .bubble-row > .bubble.media {
   min-width: 0;
 }
 .bubble.media {
