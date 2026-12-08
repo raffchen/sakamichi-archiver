@@ -1268,10 +1268,10 @@ const app = http.createServer(async (req, res) => {
        request without one (older client, direct API use) keeps the previous
        cross-site behavior. */
     let site = qp.get('site') || null
-    /* A reader searching their own preferred name exactly is searching for the
-       app's %%% placeholder — rewrite at request time, before the cache key,
-       so no per-user index (or reindex) is needed. Blog-only search is
-       untouched. */
+    /* Occurrences of the reader's preferred name in a message query stand for
+       the app's %%% placeholder — rewrite at request time, before the cache
+       key, so no per-user index (or reindex) is needed. Surrounding text and
+       whitespace stay literal; blog-only search is untouched. */
     const reader = sessionUser(req)
     const effectiveRaw = readerNameQuery(raw, reader ? resolvedDisplayName(reader) : '', scope)
     const nameQuery = effectiveRaw !== raw
