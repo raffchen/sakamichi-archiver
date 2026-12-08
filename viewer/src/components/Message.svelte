@@ -71,10 +71,10 @@
   }
 </script>
 
-{#snippet translateToggle(cls: string)}
+{#snippet translateToggle()}
   {#if bodyEn}
     <button
-      class="translate {cls}"
+      class="translate"
       aria-label="Show English translation"
       aria-pressed={showEn}
       title={showEn ? 'Hide English translation' : 'Show English translation'}
@@ -137,12 +137,10 @@
     {#if m.type === 'text'}
       {#if body}
         <div class="bubble-row">
-          <div class="bubble" lang="ja">
-            {body}
-            {@render translatedBody()}
-          </div>
-          {@render translateToggle('')}
+          <div class="bubble" lang="ja">{body}</div>
+          {@render translateToggle()}
         </div>
+        {@render translatedBody()}
       {:else}
         <div class="missing">Empty message</div>
       {/if}
@@ -160,13 +158,11 @@
           {:else}
             <div class="missing">📷 Image not archived</div>
           {/if}
-          {#if body}
-            <div class="cap" lang="ja">{body}</div>
-            {@render translatedBody()}
-          {/if}
+          {#if body}<div class="cap" lang="ja">{body}</div>{/if}
         </div>
-        {@render translateToggle('')}
+        {@render translateToggle()}
       </div>
+      {@render translatedBody()}
     {:else if m.type === 'video'}
       <div class="bubble-row">
         <div class="bubble media">
@@ -189,13 +185,11 @@
           {:else}
             <div class="missing">🎬 Video not archived</div>
           {/if}
-          {#if body}
-            <div class="cap" lang="ja">{body}</div>
-            {@render translatedBody()}
-          {/if}
+          {#if body}<div class="cap" lang="ja">{body}</div>{/if}
         </div>
-        {@render translateToggle('')}
+        {@render translateToggle()}
       </div>
+      {@render translatedBody()}
     {:else if m.type === 'voice'}
       <VoiceMsg {m} />
     {:else}
