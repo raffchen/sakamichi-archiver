@@ -649,6 +649,26 @@ prompt; `--context-chars` (default 2,500) only exists so a pathological slug
 can never crowd a slot, trimming the farthest neighbours first (never observed
 to trigger on the current archive, where the widest ±6 window is 1,315 chars).
 
+**Member names (2026-12).** Gemma romanizes names mostly correctly, but had a
+persistent failure on **谷口 愛季**: within her own thread it produced "Manaka
+Taniguchi", "Aiki" and "Aki" — three different wrong names. The prompt now
+carries a glossary derived from `viewer/archive.config.json`
+(`tools/gemma-translate.py --names`, default): every member's canonical
+romanization, plus the thread author's own surname/given forms (a bare 愛季 in
+her thread is her). After each completion the client checks the names that
+actually occur in the source; a missing expected romanization retries with
+those forms **pre-romanized in the source** (longest first, only names ≥ 2
+characters so 桜-as-cherry-blossom is never rewritten), leaving nothing for the
+model to romanize. A second guard rejects completions that are still mostly
+Japanese: the re-run exposed that llama.cpp at temperature 0 can occasionally
+echo the user turn, and the pre-romanization retry made that visible. The
+re-run of all 1,330 message targets (8 slots, ~12.5 min at ~70 src chars/s)
+finished with **0 untranslated outputs, 0 missing expected names**; the merged
+`messages.jsonl` (1,330 rows, last wins) was mirrored into `message_trans` and
+re-embedded, taking the message corpus from mixed gemma4/fugumt to gemma4. The
+same glossary applies to posts on the next Gemma pass (`--names`), but the 37 k
+post corpus was not re-translated for this fix.
+
 
 ## 8. Translation quality — models measured on the 3090
 

@@ -54,7 +54,9 @@ for (const [slug, dir] of slugDirs) {
   if (!Array.isArray(messages)) continue
   for (const m of messages) {
     const text = String(m.text ?? '').trim()
-    if (text.length >= 2) targets++ // the translator's floor: media-only / 「ん」 stay context
+    // count like the Python client (code points, not UTF-16 units): an
+    // emoji-only message is one character and stays context, not a target
+    if ([...text].length >= 2) targets++ // the translator's floor: media-only / 「ん」 stay context
     out.write(JSON.stringify({
       k: `${slug}/${m.id}`,
       kind: 'message',

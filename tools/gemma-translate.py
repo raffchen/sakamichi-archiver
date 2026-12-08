@@ -85,6 +85,17 @@ reader-name placeholder), greedy decoding. The client enforces the placeholder:
 a dropped %%% triggers a context-free retry, and an unambiguous leading/trailing
 placeholder is restored automatically if the retry still drops it.
 
+Member names (--names, default viewer/archive.config.json): the prompt carries
+the canonical romanization of every configured member and, per request, the
+author's own name + surname/given forms (a message thread is written by one
+member, so 愛季/谷口 can be resolved without guessing). After a completion the
+client checks the names that actually occur in the target: a missing expected
+romanization triggers one retry with the *source* pre-romanized (longest form
+first), so the model copies "Airi" instead of inventing "Aiki"/"Aki". This is
+the repair for the 2026-12 finding that Gemma rendered 谷口 愛季 three different
+wrong ways within one thread; the glossary + pre-romanization fallback are
+deterministic where the prompt alone was not.
+
 CAUTION: append to translations/*.jsonl only when the local file is the
 complete current copy — `>>` on a partial local file silently truncates the
 server-side file tier (the DB keeps the rows, but the file must be rebuilt
@@ -106,6 +117,11 @@ INSTR_POST = ("Translate the following Japanese idol blog post into natural Engl
               "kaomoji as-is, keep the casual tone and the line breaks. Output only "
               "the translation.")
 
+# member names for the romanization glossary (see --names)
+NAME_CONFIG_DEFAULT = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "viewer", "archive.config.json")
+
 INSTR_MSG = ("Translate ONE message from a Japanese idol fan-message app into natural "
              "English. Anything above the --- line is other messages from the same "
              "conversation: reference material only, do not translate it, use it solely "
@@ -113,6 +129,85 @@ INSTR_MSG = ("Translate ONE message from a Japanese idol fan-message app into na
              "after the --- line. Keep member names romanized, keep emoji and kaomoji "
              "as-is, keep %%% exactly as-is (it is the reader's name), keep the casual "
              "tone and the line breaks. Output only the translation.")
+
+def load_names(path):
+    """slug -> canonical name pieces from archive.config.json.
+
+    `members.<slug>.roman` is western order ("Airi Taniguchi"), so the first
+    word is the given name and the rest the surname; `slug` is kanji western
+    order ("谷口_愛季"). Missing/unreadable config just disables the fix."""
+    if not path or not os.path.exists(path):
+        return {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            cfg = json.load(f)
+    except Exception:
+        return {}
+    out = {}
+    for slug, m in (cfg.get("members") or {}).items():
+        roman = (m.get("roman") or "").strip()
+        if not roman:
+            continue
+        surname, _, given = slug.partition("_")
+        words = roman.split()
+        given_ro = words[0]
+        surname_ro = " ".join(words[1:]) if len(words) > 1 else ""
+        out[slug] = {"name": f"{surname} {given}".strip(), "roman": roman,
+                     "surname": surname, "given": given,
+                     "surname_ro": surname_ro or roman, "given_ro": given_ro}
+    return out
+
+def name_prompt(names, slug):
+    """Compact glossary for the system prompt: all members, plus the author's
+    own surname/given forms (threads are written by one member, so a bare
+    愛季 in that thread is the author)."""
+    if not names:
+        return ""
+    author = names.get(slug)
+    lines = []
+    if author:
+        lines.append(f"The author is {author['name']} = {author['roman']}"
+                     + (f" ({author['surname']} = {author['surname_ro']}, "
+                        f"{author['given']} = {author['given_ro']})" if author['given'] else "")
+                     + ".")
+    others = [n for s, n in names.items() if s != slug]
+    if others:
+        lines.append("Member names — use exactly these romanizations: "
+                     + "; ".join(f"{n['name']} = {n['roman']}" for n in others) + ".")
+    return " ".join(lines)
+
+def name_forms(names, slug):
+    """(kanji, roman) pairs that matter for one target: every member's full
+    name (all spacing variants) and, for the author, the standalone surname and
+    given name when long enough to be unambiguous (a 1-char given name like 桜
+    is also the word "cherry blossom", so it stays prompt-only)."""
+    forms = {}
+    for s, n in names.items():
+        if n["surname"] and n["given"]:
+            for sep in ("", " ", "　"):
+                forms[f"{n['surname']}{sep}{n['given']}"] = n["roman"]
+        if s == slug:
+            if len(n["surname"]) >= 2:
+                forms[n["surname"]] = n["surname_ro"]
+            if len(n["given"]) >= 2:
+                forms[n["given"]] = n["given_ro"]
+    return sorted(forms.items(), key=lambda kv: -len(kv[0]))
+
+def romanize_names(text, forms):
+    """Replace known kanji names with their canonical romanization, longest
+    form first, so the model has nothing left to romanize."""
+    for kanji, roman in forms:
+        text = text.replace(kanji, roman)
+    return text
+
+def missing_names(src, en, forms):
+    """Names present in the source whose canonical romanization is absent from
+    the English. Only the names in `forms` (full names + author's own) are
+    checked, so a common word that happens to be another member's given name
+    cannot trigger a false repair."""
+    low = (en or "").lower()
+    return [(kanji, roman) for kanji, roman in forms
+            if kanji in (src or "") and roman.lower() not in low]
 
 def kind_of(r):
     """message vs post: explicit `kind` wins, else infer from the row's shape."""
@@ -129,33 +224,46 @@ def ctx_line(r):
     text = (r.get("text") or "").strip()
     return text if text else f"[{r.get('type') or 'media'}]"
 
-def post_prompt(r):
+def post_prompt(r, names, romanize=False):
+    slug = slug_of(r["k"])
+    forms = name_forms(names, slug)
     title = (r.get("title") or "").strip()
     text = (r.get("text") or "").strip()
-    return (f"{INSTR_POST}\n\n---\nTitle: {title}\n\n{text}" if title
-            else f"{INSTR_POST}\n\n---\n{text}")
+    if romanize:
+        title, text = romanize_names(title, forms), romanize_names(text, forms)
+    glossary = name_prompt(names, slug)
+    head = f"{INSTR_POST} {glossary}" if glossary else INSTR_POST
+    return (f"{head}\n\n---\nTitle: {title}\n\n{text}" if title
+            else f"{head}\n\n---\n{text}")
 
-def msg_messages(r, before, after):
+def msg_messages(r, before, after, names, romanize=False):
     """Messages always travel as [system = instructions, user = context + target]:
     the role boundary is what keeps a window from being translated along with the
     target (a flat prompt relies on the model obeying a '---' marker)."""
+    slug = slug_of(r["k"])
+    forms = name_forms(names, slug)
     text = (r.get("text") or "").strip()
+    if romanize:
+        text = romanize_names(text, forms)
+    glossary = name_prompt(names, slug)
+    system = f"{INSTR_MSG} {glossary}" if glossary else INSTR_MSG
     if not (before or after):
-        return [{"role": "system", "content": INSTR_MSG},
+        return [{"role": "system", "content": system},
                 {"role": "user", "content": text}]
-    block = "\n".join([f"[earlier] {ctx_line(x)}" for x in before]
-                      + [f"[later] {ctx_line(x)}" for x in after])
-    return [{"role": "system", "content": INSTR_MSG},
+    ctx = lambda x: romanize_names(ctx_line(x), forms) if romanize else ctx_line(x)
+    block = "\n".join([f"[earlier] {ctx(x)}" for x in before]
+                      + [f"[later] {ctx(x)}" for x in after])
+    return [{"role": "system", "content": system},
             {"role": "user", "content": f"Context — other messages from the same "
                                          f"conversation, in chronological order "
                                          f"(reference only, do not translate):\n"
                                          f"{block}\n\n---\n{text}"}]
 
-def request_messages(r, ctx):
+def request_messages(r, ctx, names, romanize=False):
     """chat-completions `messages` for one target; ctx = (before, after) neighbours."""
     if kind_of(r) != "message":
-        return [{"role": "user", "content": post_prompt(r)}]
-    return msg_messages(r, *ctx)
+        return [{"role": "user", "content": post_prompt(r, names, romanize)}]
+    return msg_messages(r, *ctx, names=names, romanize=romanize)
 
 def trim_window(before, after, cap):
     """Keep the nearest neighbours inside a character budget: drop the farthest
@@ -220,6 +328,24 @@ def repair_placeholder(src, en):
         return f"{e} {token}"
     return None
 
+CJK_RE = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]")
+# real Japanese letters (kana + ideographs) — punctuation-only kaomoji such as
+# "(՞˶･֊･˶՞)" contain a halfwidth katakana dot but have nothing to translate
+JAPANESE_RE = re.compile(r"[\u3041-\u3096\u30a1-\u30fa\u3400-\u4dbf\u4e00-\u9fff]")
+
+def looks_untranslated(en, src):
+    """A completion that is still (mostly) the Japanese source is a real Gemma
+    failure mode seen in the 2026-12 re-run (the model occasionally echoes the
+    user turn instead of translating it; temperature 0 is not bit-deterministic
+    across llama.cpp slots). An English translation may keep a name in kanji,
+    but not this much CJK, so reject and let the caller retry."""
+    if not en or not JAPANESE_RE.search(src or ""):
+        return False  # nothing Japanese to translate (emoji/kaomoji/ASCII)
+    if en.strip() == (src or "").strip():
+        return True
+    chars = [c for c in en if not c.isspace()]
+    return not chars or sum(1 for c in chars if CJK_RE.match(c)) / len(chars) > 0.35
+
 def looks_leaked(en, src):
     """Cheap guard against the window's failure mode — the model translating the
     context along with the target. Gemma preserves the target's line count (all
@@ -253,11 +379,19 @@ def main():
                     help="neighbouring messages on each side as translation context (0 = off)")
     ap.add_argument("--context-chars", type=int, default=2500,
                     help="cap on the context characters per request, farthest neighbours dropped first (0 = no cap)")
+    ap.add_argument("--names", default=NAME_CONFIG_DEFAULT,
+                    help="member names for the romanization glossary (default: viewer/archive.config.json; empty disables)")
     ap.add_argument("--max-tokens", type=int, default=8192)
     ap.add_argument("--retries", type=int, default=3)
     ap.add_argument("--dump-prompts", action="store_true",
                     help="print the prompt for every pending target and exit (no server needed)")
     args = ap.parse_args()
+
+    names = load_names(args.names)
+    if args.names:
+        print(f"names: {len(names)} members from {args.names}", flush=True)
+        if not names:
+            print("! no names loaded — continuing without the name glossary", flush=True)
 
     with open(args.in_file, encoding="utf-8") as f:
         items = [json.loads(line) for line in f if line.strip()]
@@ -282,8 +416,8 @@ def main():
         j = hit[1]
         return trim_window(rows[max(0, j - nctx):j], rows[j + 1:j + 1 + nctx], args.context_chars)
 
-    def prompt_with(r, use_ctx):
-        return request_messages(r, window(r) if use_ctx else ([], []))
+    def prompt_with(r, use_ctx, romanize=False):
+        return request_messages(r, window(r) if use_ctx else ([], []), names, romanize)
 
     if args.dump_prompts:
         for r in todo:
@@ -296,13 +430,16 @@ def main():
     count = [0]
     retried = [0]
     repaired = [0]
+    renamed = [0]
     t0 = time.time()
 
     def work(r):
         src = (r.get("text") or "").strip()
+        forms = name_forms(names, slug_of(r["k"]))
         use_ctx = bool(nctx and kind_of(r) == "message" and any(window(r)))
+        romanize = False
         for attempt in range(args.retries):
-            body = json.dumps({"messages": prompt_with(r, use_ctx),
+            body = json.dumps({"messages": prompt_with(r, use_ctx, romanize),
                                "temperature": 0.0, "max_tokens": args.max_tokens,
                                "cache_prompt": True}).encode()
             try:
@@ -312,6 +449,8 @@ def main():
                 en = resp["choices"][0]["message"]["content"].strip()
                 if not en:
                     raise ValueError("empty translation")
+                if looks_untranslated(en, src):
+                    raise ValueError("completion looks untranslated")
                 if use_ctx and looks_leaked(en, src):
                     raise ValueError("completion looks like the context leaked in")
                 if has_placeholder(src) and not has_placeholder(en):
@@ -323,6 +462,16 @@ def main():
                     en = fixed
                     with lock:
                         repaired[0] += 1
+                if not romanize:
+                    missing = missing_names(src, en, forms)
+                    if missing:
+                        romanize = True  # deterministic fallback: replace the kanji in the source
+                        with lock:
+                            renamed[0] += 1
+                            print(f"  ~ {r['k']}: name not romanized as "
+                                  + ", ".join(f"{k}→{v}" for k, v in missing)
+                                  + " — retrying with pre-romanized names", flush=True)
+                        continue
                 with lock:
                     with open(args.out_file, "a", encoding="utf-8") as f:
                         f.write(json.dumps({"k": r["k"], "en": en}, ensure_ascii=False) + "\n")
@@ -347,7 +496,8 @@ def main():
 
     with cf.ThreadPoolExecutor(max_workers=args.workers) as ex:
         list(ex.map(work, todo))
-    print(f"DONE ({retried[0]} retried without context, {repaired[0]} placeholder(s) restored)", flush=True)
+    print(f"DONE ({retried[0]} retried without context, {repaired[0]} placeholder(s) restored, "
+          f"{renamed[0]} name(s) repaired with pre-romanized sources)", flush=True)
 
 if __name__ == "__main__":
     sys.exit(main())
