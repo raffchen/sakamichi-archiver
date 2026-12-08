@@ -2,10 +2,12 @@
    the Gemma backfill file doesn't cover — new posts and edited fugumt rows.
    Runs inside the boot build (which is the DB's single writer), a few posts a
    day at ~55 src chars/s (measured in-container; E4 measured 103 cps on this
-   CPU batched). Names come out mangled (`五百城茉央` → "ishiro yu") — that is
-   the accepted filler trade: script-routed name queries hit the JA index
-   (§5.6), and opportunistic Gemma upgrades arrive through the translations
-   file and win at sync time (rows marked src='fugumt').
+   CPU batched). The model has no prompt, so the caller pre-romanizes known
+   member names first (scripts/names.mjs): without that, `愛季` became "season"
+   and `五百城茉央` "i'm in the castle"; with the romaji already in the source
+   it copies "Airi" / "Mao Ioki". Sentences around a Latin name can still
+   wobble — the filler is a stopgap, and opportunistic Gemma upgrades arrive
+   through the translations file and win at sync time (src='fugumt' rows).
 
    Segmentation mirrors the GPU backfill harness (translate_all.py): title
    prepended with 。, split after 。！？!?, hard-split long sentences at the

@@ -23,6 +23,7 @@ import { dbSignature, openSearchDb, readDbMeta } from './db.mjs'
 import { buildTokenizer } from './tokenize.mjs'
 import { buildEmbedder, EN_MODEL_ID } from './embed.mjs'
 import { buildFuguMT } from './translate-fugumt.mjs'
+import { buildNameForms, romanizeNames } from './names.mjs'
 import { fileURLToPath } from 'node:url'
 
 /* translations source for the routed EN index (search-db.md §5.7/§7.1): a
@@ -1006,6 +1007,12 @@ if (
       // minutes of translation, so MSG_FILLER_MAX just bounds a boot.
       let fillerTranslated = 0
       let msgFillerTranslated = 0
+      /* the filler has no prompt, so its only name lever is pre-romanization
+         (search-db.md §7.1): FuguMT rendered 愛季 as "season" and 谷口愛季 as
+         "taniguchi aki"; swapping the kanji for the canonical romaji before it
+         sees the sentence makes it copy the Latin names. Same conservative
+         rules as the off-box Gemma client. */
+      const nameFormsFor = buildNameForms(members)
       if (EN_FILLER) {
         const { todo, staleGemma } = db.enFillerTargets()
         const msgTodo = db.msgFillerTargets()
@@ -1030,7 +1037,11 @@ if (
               map.clear()
             }
             for (const p of work) {
-              const en = await filler(p.title, p.body).catch(() => null)
+              const forms = nameFormsFor(p.member_key)
+              const en = await filler(
+                romanizeNames(p.title, forms),
+                romanizeNames(p.body, forms),
+              ).catch(() => null)
               if (en) {
                 map.set(`${p.member_key}/${p.post_id}`, { en, src: 'fugumt' })
                 if (map.size >= FILLER_CHUNK || Date.now() - tChunk >= FILLER_CHUNK_MS) {
@@ -1059,7 +1070,8 @@ if (
               mmap.clear()
             }
             for (const m of msgWork) {
-              const en = await filler('', m.text).catch(() => null)
+              const forms = nameFormsFor(m.slug)
+              const en = await filler('', romanizeNames(m.text, forms)).catch(() => null)
               if (en) {
                 mmap.set(`${m.slug}/${m.msg_id}`, { en, src: 'fugumt' })
                 if (mmap.size >= 100 || Date.now() - tMsgChunk >= 2 * 60_000) {

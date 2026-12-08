@@ -669,6 +669,28 @@ re-embedded, taking the message corpus from mixed gemma4/fugumt to gemma4. The
 same glossary applies to posts on the next Gemma pass (`--names`), but the 37 k
 post corpus was not re-translated for this fix.
 
+**FuguMT filler (2026-12).** Of the two Gemma-pipeline ideas, only one
+transfers:
+
+- **Windowing: no.** FuguMT is a 61 M Marian encoder-decoder with no
+  instruction channel and a 512-token encoder. Neighbours cannot be marked
+  "reference only", so concatenating them either overflows the window or
+  produces a merged translation; the filler already segments to 160 chars for
+  exactly this reason. Context-dependent disambiguation is a Gemma-only lever.
+- **Pre-romanizing: yes.** The filler now substitutes the same conservative
+  name forms before `segJa` (`viewer/scripts/names.mjs`: every member's full
+  name in all spacing variants, plus the author's own surname/given when
+  ≥ 2 chars). Measured with the in-container q8 model: `今日の愛季は…` went from
+  "today's season is about 10 cm higher…" to "Airi is about 10 centimeters
+  taller…"; `谷口愛季` from "taniguchi aki" to "airi taniguchi"; `五百城茉央`
+  from "i'm in the castle" to "Mao Ioki". The small model still wobbles on the
+  grammar around a Latin name (`山川宇衣ちゃんと写真撮ったよ` → "Ui Yamakawa
+  Takes Photos"), which is acceptable for the handful of filler rows in flight
+  — the next Gemma pass replaces them, and the pre-romanized names already
+  improve romaji name queries against the EN index in the meantime. The
+  untranslated/echo guard does not apply (Marian always decodes something), so
+  pre-romanization is the only name lever the filler has.
+
 
 ## 8. Translation quality — models measured on the 3090
 

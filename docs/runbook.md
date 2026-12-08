@@ -173,6 +173,10 @@ health 404s `/api/version` ("no index yet").
   gate). Posts the file doesn't cover (new posts, edited fugumt rows) are
   translated in-build by the FuguMT filler (server-only: docker-compose sets
   `EN_FILLER=1`; local builds never translate; capped at 200 posts/build).
+  The filler has no prompt, so before translating it substitutes the known
+  member names with their canonical romaji (`viewer/scripts/names.mjs`, from
+  `archive.config.json`) — without that, `愛季` came back as "season" and
+  `谷口愛季` as "taniguchi aki".
   See `docs/search-db.md` §1/§5.7/§7.
   Everything derivable; delete the DB and it rebuilds.
 - **Search API** `/api/search?q=&limit=&type=message|blog`: `exact` (FTS5,
