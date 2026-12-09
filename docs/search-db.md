@@ -369,22 +369,29 @@ Vulkan is the only sensible path here: the APU is gfx1033, which ROCm does not
 support officially, and it would need a ROCm userspace for a smaller win.
 
 **Residency — the model does not have to be loaded at all times.** The filler
-only runs inside the viewer's boot build, in bursts of a few items (today's
-in-container FuguMT even re-loads its 138 MB model per boot in ~0.7 s), so a
-sidecar can be a one-shot job. Measured on the NAS (E2B, Vulkan, `-np 1`,
-one 650-char post):
+runs inside **every index rebuild**, not just the boot one: `server.mjs` keeps
+a debounced `fs.watch` on the media volume and rebuilds as the syncer lands
+files (6 h interval fallback where watching is unavailable), so the real
+cadence is **120 builds in 72 h, 30 of them with filler work** (~10/day) — and
+a build only loads the translator when `enFillerTargets()`/`msgFillerTargets()`
+returns rows, which is why today's FuguMT pays its 0.7 s model load on maybe a
+third of the builds and nothing on the rest. Measured on the NAS (E2B, Vulkan,
+`-np 1`, one 650-char post):
 
 | Shape | Idle footprint | Cost of the first request |
 |---|---|---|
-| One-shot `docker run --rm` per build | **0** (only reclaimable page cache) | **4.3 s** from `docker run` to healthy; the cold request equals the warm one (18.4 s vs 18.2 s after) |
-| Resident + `--sleep-idle-seconds N` | GTT **18 MB** vs 3,570 MB awake (sleep releases the weights) | **+2.9 s** on the first request after idle (21.1 s vs 18.2 s), i.e. the 3.4 GB re-upload |
+| One-shot `docker run --rm` per *filler-engaging* build | **0** (only reclaimable page cache) | **4.3 s** from `docker run` to healthy + the request; the cold request equals the warm one (18.4 s vs 18.2 s after). ~10 starts/day at this cadence |
+| Resident + `--sleep-idle-seconds 120` | GTT **18 MB** vs 3,570 MB awake (sleep releases the weights) | **+2.9 s** on the first request after idle (21.1 s vs 18.2 s), i.e. the 3.4 GB re-upload; a sync burst pays it once |
 | Resident, always awake | **3.4 GB** GTT (E2B) / ~5.4 GB (E4B), pinned until stop | none |
 
-So residency buys nothing for a filler that runs ~10 posts a day: start the
-container from the build (or run it resident with `--sleep-idle-seconds 120` so
-a burst pays the wake-up once) and let the memory go. Do **not** use `--mlock`.
-After `docker rm` the GTT allocation drops to ~12 MB and the leftover GGUF
-pages are ordinary page cache (`MemAvailable` recovers).
+So residency is a latency/memory trade, not a requirement: one-shot per
+filler-engaging build (~10 container starts a day) costs 4.3 s of startup and
+zero idle memory, and a resident server with `--sleep-idle-seconds 120` is the
+smoother shape because builds arrive in bursts minutes apart (it wakes once per
+burst instead of restarting). Neither pins RAM the way an always-awake E4B
+would. Do **not** use `--mlock`. After `docker rm` the GTT allocation drops to
+~12 MB and the leftover GGUF pages are ordinary page cache (`MemAvailable`
+recovers).
 
 **Harness (not committed, §5.1 convention):** `~/sakamichi-mt-eval` —
 `build-corpus.py` (samples the 53 items + references from `index.sqlite` and
@@ -660,7 +667,7 @@ some of it later.
    will bring; re-check after item 4 lands), `EN_GAP` 0.1 → **0.06** (JA
    parity). Residual junk in EN served lists (~90 % non-target for topical
    queries) is not cutoff-fixable — that's item 5 (reranker) territory.
-4. [x] **FuguMT filler for new posts** (§7.1): live — the boot build
+4. [x] **FuguMT filler for new posts** (§7.1): live — every index rebuild
    translates posts with no `post_trans` row (and edited fugumt rows) with
    FuguMT q8 via transformers.js, marks them `src='fugumt'`, and the same
    build's EN embed pass picks them up. Opportunistic Gemma upgrades ride
@@ -741,9 +748,9 @@ some of it later.
    /dev/dri --group-add 105 -ngl 99`, `:server-vulkan` image) — it is 16–40 %
    faster and takes the work off the 12 threads the viewer needs, at the cost
    of the model sitting in the same RAM pool. It does **not** need to be
-   resident: one-shot per boot build (4.3 s to healthy) or `--sleep-idle-seconds`
-   (idle GTT drops 3.4 GB → 18 MB, wake costs ~3 s) both fit a filler that
-   runs ~10 posts a day.
+   resident: one-shot per filler-engaging build (~10 starts/day, 4.3 s each)
+   or `--sleep-idle-seconds 120` (idle GTT drops 3.4 GB → 18 MB, wake costs
+   ~3 s) both fit a filler that translates ~10 posts a day.
 
 **Cheap rebuilds on the 3090 (for planning):** FuguMT at batch 256 runs
 ~9,000 src chars/s, so a full JA re-translation is ~1 h; Gemma 4 batched is
@@ -797,19 +804,22 @@ index.
 
 **Filler ladder (2026-12, E30/E31).** FuguMT is the floor, not the ceiling.
 The E-family closes most of the quality gap at a cost the NAS can pay: E2B
-q4_0 as a llama.cpp sidecar is ~1.9 h of boot-build time per month for
+q4_0 as a llama.cpp sidecar is ~1.9 h of build time per month for
 translations the blind judge rates 3.23/5 instead of 1.36/5, and E4B buys
 100 % name recall and no context-window leaks for ~4.4 h/month. Either is a
 much better use of the same wall-clock than the current ~1 h of FuguMT — the
-only reason FuguMT is still in the boot path is that it needs no second
+only reason FuguMT is still in the build path is that it needs no second
 container. If the sidecar lands, new rows are marked `src='e2b'`/`'e4b'` so a
 later 3090 pass can target them; the `en_md5` gate re-embeds automatically,
 exactly like the existing gemma4-upgrade flow.
 
-**Status:** live (2026-11-30). The filler runs inside the boot build —
-FuguMT q8 via transformers.js (`Kadonox/fugumt-ja-en-onnx`, ~55 src chars/s
-sequential), segmentation mirroring the backfill harness (title prepended,
-sentence split, 160-char cap). Rows are marked `src='fugumt'`; gemma4 file
+**Status:** live (2026-11-30). The filler runs inside every index rebuild —
+the boot build is just the first: the viewer's debounced `fs.watch` on the
+media volume rebuilds as the syncer lands files (measured 120 builds in 72 h,
+30 of them with filler work), and a build only loads a translator when there
+are uncovered rows — FuguMT q8 via transformers.js (`Kadonox/fugumt-ja-en-onnx`,
+~55 src chars/s sequential), segmentation mirroring the backfill harness (title
+prepended, sentence split, 160-char cap). Rows are marked `src='fugumt'`; gemma4 file
 rows always win at sync time, so an opportunistic 3090 upgrade is just a
 refreshed translations file — the `en_md5` gate re-embeds the upgraded
 posts automatically. `post_trans.body_md5` (schema v8) gates staleness:
@@ -822,7 +832,7 @@ same posts every build and blessed nothing (a forever-stale treadmill,
 hit live 2026-12-02 when the thumbnail repair moved 161 relay digests).
 `FILLER_MAX` (200 posts/build) caps the
 work so a missing file degrades to a gradual bootstrap instead of hanging
-the boot build. Work commits in chunks (25 posts / 5 min, 100 messages /
+a build. Work commits in chunks (25 posts / 5 min, 100 messages /
 2 min) so an interrupted build keeps finished translations. First
 production build: 34 posts translated, 0 failed,
 303 chunks embedded. (The 2026-12-02 incremental fill used the committed
