@@ -37,6 +37,9 @@ The container runs as uid 1000 (`node`), so the file/dir must be readable by
 that uid (`chown 1000:1000`, mode 600/700). Generate an entry with the helper
 (password on stdin, never argv):
 `read -rsp 'Password: ' PW; echo; printf '%s' "$PW" | node viewer/scripts/hash-password.mjs <user> "<Display Name>"; unset PW`.
+The helper writes argon2id hashes on Node 24.8+ (the viewer image pins
+`node:26.14-slim`) and scrypt with a note on older runtimes, e.g. the WSL host
+if it is still on Node 22 — either format verifies, so mixing hosts is fine.
 Set `VIEWER_AUTH_SECRET` (e.g. `openssl rand -hex 32`) and
 `VIEWER_OWNER=raff`; changing the auth secret logs everyone out, changing one
 account's password does not. The legacy `VIEWER_PASSWORD` still works and is
@@ -348,8 +351,10 @@ health 404s `/api/version` ("no index yet").
 5. **`/tmp` writes occasionally don't persist** (WSL/9p weirdness) — after
    writing a script, `stat`/`head` it before running; after a confusing
    failure, verify the file you ran is the file you wrote.
-6. **`node:sqlite` prints ExperimentalWarning** — use `--no-warnings` for
-   clean output; inside containers use `node --no-warnings -e "…"`.
+6. **`node:sqlite` printed ExperimentalWarning on Node 22** — the viewer image
+   is now `node:26.14-slim`, which no longer warns, so `--no-warnings` is
+   optional (harmless; the in-container `docker exec … node -e "…"` recipes
+   keep it). Hosts on Node 22 still need it.
 7. **SQL inside JS strings in db.mjs uses `--` comments**, not `//` (JS comment
    syntax inside SQL strings breaks the query).
 8. **server.mjs is plain JS** — no TS syntax (`null as string | null` crashes

@@ -157,7 +157,7 @@ src/lib/store.svelte.ts     shared $state: view/slug/site, lightbox, "seen" mark
 src/lib/auth.svelte.ts      login-gate state (user/name) — asks /api/auth once
 src/lib/readerScope.ts      per-reader localStorage namespace + guest adoption
 src/lib/readerName.ts       runtime %%% expansion with the preferred name
-scripts/auth.mjs            credential-file loading, scrypt hashes, signed sessions
+scripts/auth.mjs            credential-file loading, argon2id/scrypt hashes, signed sessions
 scripts/profiles.mjs        preferred-name sidecar (reader-profiles.json)
 scripts/hash-password.mjs   CLI: password on stdin → one VIEWER_USERS_FILE entry
 src/lib/mediaPersist.ts     playback volume → localStorage (persists), per-clip
@@ -371,12 +371,12 @@ browsable** — no basic-auth popup, the SPA renders its own login screen
 (`src/components/Login.svelte`, state in `src/lib/auth.svelte.ts`).
 
 Preferred setup: `VIEWER_USERS_FILE` points at a mounted JSON file of reader
-accounts with **scrypt password hashes** (never plaintext):
+accounts with **argon2id password hashes** (never plaintext):
 
 ```json
 { "v": 1, "users": {
-  "raff":   { "password_hash": "scrypt$ln=15,r=8,p=1$…$…", "display_name": "raff" },
-  "friend": { "password_hash": "scrypt$ln=15,r=8,p=1$…$…", "display_name": "Mio" }
+  "raff":   { "password_hash": "argon2id$m=19456,t=2,p=1$…$…", "display_name": "raff" },
+  "friend": { "password_hash": "argon2id$m=19456,t=2,p=1$…$…", "display_name": "Mio" }
 } }
 ```
 
@@ -387,6 +387,12 @@ read -rsp 'Password: ' PW; echo
 printf '%s' "$PW" | node scripts/hash-password.mjs friend "Mio"
 unset PW
 ```
+
+`hash-password.mjs` writes **argon2id** (`crypto.argon2`, Node 24.8+; OWASP
+baseline m=19456 KiB, t=2, p=1) and falls back to scrypt with a note on older
+runtimes (`--scrypt` forces it). Legacy `scrypt$ln=…` entries in an existing
+file keep verifying, so no rotation is needed — a runtime too old for argon2
+refuses to boot on an argon2id file instead of silently rejecting logins.
 
 The file lives outside git, mode `0600`, mounted read-only at the path named by
 `VIEWER_USERS_FILE`. `docs/runbook.md` has the server-side mount/deploy steps.

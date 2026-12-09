@@ -3,8 +3,9 @@
    The login gate has two modes:
    - legacy: VIEWER_PASSWORD is a single owner account (plaintext env, kept for
      existing deployments);
-   - accounts: VIEWER_USERS_FILE points at a JSON file of username → scrypt
-     password hash. No plaintext password is accepted in that file.
+   - accounts: VIEWER_USERS_FILE points at a JSON file of username → argon2id
+     (or legacy scrypt) password hash. No plaintext password is accepted in
+     that file.
 
    Sessions carry the username plus an expiry, signed with a stable secret
    (VIEWER_AUTH_SECRET when set; otherwise derived from the configured
@@ -21,7 +22,19 @@ export const DEFAULT_LEGACY_USER = 'owner'
 export const RESERVED_USERNAMES = new Set(['guest'])
 
 const scryptAsync = promisify(crypto.scrypt)
-const PHC_RE = /^scrypt\$ln=(\d{1,2}),r=(\d{1,2}),p=(\d{1,2})\$([A-Za-z0-9_-]+)\$([A-Za-z0-9_-]+)$/
+
+/* Node 24.8+ ships Argon2 (RFC 9106) as crypto.argon2/crypto.argon2Sync; older
+   runtimes only have scrypt. New hashes use argon2id where the runtime has it,
+   scrypt otherwise, and verification accepts either format — so scrypt entries
+   written before the upgrade keep working without a rotation. */
+const argon2Async = typeof crypto.argon2 === 'function' ? promisify(crypto.argon2) : null
+export const HAS_ARGON2 = Boolean(argon2Async)
+export const DEFAULT_HASH_ALGO = HAS_ARGON2 ? 'argon2id' : 'scrypt'
+/* OWASP's argon2id baseline (19 MiB, 2 passes, 1 lane ≈ 25 ms here). */
+export const ARGON2_DEFAULTS = Object.freeze({ memory: 19456, passes: 2, parallelism: 1, tagLength: 32 })
+
+const SCRYPT_RE = /^scrypt\$ln=(\d{1,2}),r=(\d{1,2}),p=(\d{1,2})\$([A-Za-z0-9_-]+)\$([A-Za-z0-9_-]+)$/
+const ARGON2_RE = /^argon2id\$m=(\d+),t=(\d+),p=(\d+)\$([A-Za-z0-9_-]+)\$([A-Za-z0-9_-]+)$/
 
 /** fixed-length constant-time string comparison (hash both sides first) */
 export function safeEqStr(a, b) {
@@ -30,10 +43,35 @@ export function safeEqStr(a, b) {
   return crypto.timingSafeEqual(ha, hb)
 }
 
-/** parse a PHC-style scrypt hash into usable parameters, or null */
+const saltSizeOk = (salt) => salt.length >= 8 && salt.length <= 64
+const hashSizeOk = (hash) => hash.length >= 16 && hash.length <= 64
+
+/* accepted argon2id cost range — bounded so a hostile/typo'd hash cannot make
+   a login burn gigabytes, and matching what the Argon2 spec (RFC 9106) allows */
+function argon2ParamsOk(memory, passes, parallelism) {
+  return (
+    Number.isSafeInteger(memory) && memory >= 8 && memory <= 1048576 &&
+    Number.isSafeInteger(passes) && passes >= 1 && passes <= 16 &&
+    Number.isSafeInteger(parallelism) && parallelism >= 1 && parallelism <= 16 &&
+    memory >= 8 * parallelism
+  )
+}
+
+/** parse a PHC-style hash (argon2id or scrypt) into usable parameters, or null */
 export function parsePasswordHash(value) {
   if (typeof value !== 'string') return null
-  const m = PHC_RE.exec(value)
+  const a = ARGON2_RE.exec(value)
+  if (a) {
+    const memory = Number(a[1])
+    const passes = Number(a[2])
+    const parallelism = Number(a[3])
+    if (!argon2ParamsOk(memory, passes, parallelism)) return null
+    const salt = Buffer.from(a[4], 'base64url')
+    const hash = Buffer.from(a[5], 'base64url')
+    if (!saltSizeOk(salt) || !hashSizeOk(hash)) return null
+    return { algo: 'argon2id', memory, passes, parallelism, tagLength: hash.length, salt, hash }
+  }
+  const m = SCRYPT_RE.exec(value)
   if (!m) return null
   const ln = Number(m[1])
   const r = Number(m[2])
@@ -43,9 +81,8 @@ export function parsePasswordHash(value) {
   if (!Number.isInteger(p) || p < 1 || p > 16) return null
   const salt = Buffer.from(m[4], 'base64url')
   const hash = Buffer.from(m[5], 'base64url')
-  if (salt.length < 8 || salt.length > 64) return null
-  if (hash.length < 16 || hash.length > 64) return null
-  return { ln, r, p, N: 2 ** ln, salt, hash }
+  if (!saltSizeOk(salt) || !hashSizeOk(hash)) return null
+  return { algo: 'scrypt', ln, r, p, N: 2 ** ln, salt, hash }
 }
 
 function scryptMaxmem(N, r) {
@@ -54,9 +91,38 @@ function scryptMaxmem(N, r) {
 }
 
 /** hash a password for storage; the CLI helper uses this too */
-export function hashPassword(password, { ln = 15, r = 8, p = 1 } = {}) {
+export function hashPassword(password, opts = {}) {
+  const { algo = DEFAULT_HASH_ALGO } = opts
   if (typeof password !== 'string' || !password) throw new Error('password must not be empty')
   if (Buffer.byteLength(password, 'utf8') > 1024) throw new Error('password is too long')
+  if (algo === 'argon2id') {
+    const {
+      memory = ARGON2_DEFAULTS.memory,
+      passes = ARGON2_DEFAULTS.passes,
+      parallelism = ARGON2_DEFAULTS.parallelism,
+      tagLength = ARGON2_DEFAULTS.tagLength,
+    } = opts
+    if (!HAS_ARGON2)
+      throw new Error(
+        `argon2id hashing needs Node 24.8+ (crypto.argon2); ${process.version} only has scrypt — pass algo: 'scrypt'`,
+      )
+    if (!argon2ParamsOk(memory, passes, parallelism))
+      throw new Error('invalid argon2id memory/passes/parallelism')
+    if (!Number.isInteger(tagLength) || tagLength < 16 || tagLength > 64)
+      throw new Error('invalid argon2id tagLength')
+    const salt = crypto.randomBytes(16)
+    const hash = crypto.argon2Sync('argon2id', {
+      message: Buffer.from(password, 'utf8'),
+      nonce: salt,
+      parallelism,
+      tagLength,
+      memory,
+      passes,
+    })
+    return `argon2id$m=${memory},t=${passes},p=${parallelism}$${salt.toString('base64url')}$${hash.toString('base64url')}`
+  }
+  if (algo !== 'scrypt') throw new Error(`unknown hash algo ${JSON.stringify(algo)}`)
+  const { ln = 15, r = 8, p = 1 } = opts
   if (!Number.isInteger(ln) || ln < 10 || ln > 20) throw new Error('invalid scrypt ln')
   if (!Number.isInteger(r) || r < 1 || r > 32) throw new Error('invalid scrypt r')
   if (!Number.isInteger(p) || p < 1 || p > 16) throw new Error('invalid scrypt p')
@@ -66,18 +132,31 @@ export function hashPassword(password, { ln = 15, r = 8, p = 1 } = {}) {
   return `scrypt$ln=${ln},r=${r},p=${p}$${salt.toString('base64url')}$${hash.toString('base64url')}`
 }
 
-/** verify a password against a stored PHC hash */
+/** verify a password against a stored PHC hash (argon2id or scrypt) */
 export async function verifyPassword(password, stored) {
   const parsed = parsePasswordHash(stored)
   if (!parsed || typeof password !== 'string' || !password) return false
   try {
-    const got = await scryptAsync(password, parsed.salt, parsed.hash.length, {
-      N: parsed.N,
-      r: parsed.r,
-      p: parsed.p,
-      maxmem: scryptMaxmem(parsed.N, parsed.r),
-    })
-    return got.length === parsed.hash.length && crypto.timingSafeEqual(got, parsed.hash)
+    const got =
+      parsed.algo === 'argon2id'
+        ? // a runtime without crypto.argon2 cannot check these; makeAuthConfig
+          // refuses to load such a users file, so this only guards stray calls
+          argon2Async &&
+          (await argon2Async('argon2id', {
+            message: Buffer.from(password, 'utf8'),
+            nonce: parsed.salt,
+            parallelism: parsed.parallelism,
+            tagLength: parsed.tagLength,
+            memory: parsed.memory,
+            passes: parsed.passes,
+          }))
+        : await scryptAsync(password, parsed.salt, parsed.hash.length, {
+            N: parsed.N,
+            r: parsed.r,
+            p: parsed.p,
+            maxmem: scryptMaxmem(parsed.N, parsed.r),
+          })
+    return Boolean(got) && got.length === parsed.hash.length && crypto.timingSafeEqual(got, parsed.hash)
   } catch {
     return false
   }
@@ -151,6 +230,14 @@ export function makeAuthConfig({
   const usernameRequired = Boolean(usersFile)
   if (usersFile) {
     for (const [user, account] of readUsersFile(usersFile)) users.set(user, account)
+    if (!HAS_ARGON2) {
+      for (const [user, account] of users) {
+        if (parsePasswordHash(account.passwordHash)?.algo === 'argon2id')
+          throw new Error(
+            `account ${JSON.stringify(user)} has an argon2id hash, but ${process.version} has no crypto.argon2 — run Node 24.8+`,
+          )
+      }
+    }
   } else if (legacyPassword) {
     const user = legacyUser || DEFAULT_LEGACY_USER
     if (!USERNAME_RE.test(user)) throw new Error(`invalid VIEWER_OWNER ${JSON.stringify(user)}`)

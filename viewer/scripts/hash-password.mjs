@@ -8,14 +8,18 @@
      printf '%s' "$PW" | node scripts/hash-password.mjs raff "Raff"
      unset PW
 
-   Output is a JSON object ready to paste under "users". */
+   Output is a JSON object ready to paste under "users". Hashes are argon2id on
+   Node 24.8+ and scrypt on older runtimes (pass --scrypt to force scrypt);
+   both verify fine either way. */
 
 import fs from 'node:fs'
-import { hashPassword, RESERVED_USERNAMES, USERNAME_RE } from './auth.mjs'
+import { DEFAULT_HASH_ALGO, HAS_ARGON2, hashPassword, RESERVED_USERNAMES, USERNAME_RE } from './auth.mjs'
 
-const [username, displayName = ''] = process.argv.slice(2)
+const args = process.argv.slice(2)
+const forceScrypt = args[0] === '--scrypt'
+const [username, displayName = ''] = forceScrypt ? args.slice(1) : args
 if (!username || !USERNAME_RE.test(username) || RESERVED_USERNAMES.has(username)) {
-  console.error('usage: printf %s "$PASSWORD" | node scripts/hash-password.mjs <username> [display-name]')
+  console.error('usage: printf %s "$PASSWORD" | node scripts/hash-password.mjs [--scrypt] <username> [display-name]')
   console.error('username: A-Z, a-z, 0-9, _ or -; max 32 characters')
   process.exit(2)
 }
@@ -34,6 +38,10 @@ if (!password) {
   process.exit(2)
 }
 
-const account = { password_hash: hashPassword(password) }
+const algo = forceScrypt ? 'scrypt' : DEFAULT_HASH_ALGO
+if (!forceScrypt && !HAS_ARGON2)
+  console.error(`note: ${process.version} has no crypto.argon2 — writing a scrypt hash (verifies fine, Node 24.8+ preferred)`)
+
+const account = { password_hash: hashPassword(password, { algo }) }
 if (displayName) account.display_name = displayName
 process.stdout.write(`${JSON.stringify({ [username]: account }, null, 2)}\n`)

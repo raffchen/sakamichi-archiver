@@ -1,4 +1,4 @@
-FROM node:22-slim
+FROM node:26.14-slim
 
 # ffmpeg: poster/thumb generation at container startup (index build needs it).
 # Nothing else is installed at build time — the image contains no data.
