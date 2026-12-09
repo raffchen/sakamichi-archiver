@@ -368,6 +368,24 @@ needing it (none today — the box is headless via QEMU stdvga) would contend.
 Vulkan is the only sensible path here: the APU is gfx1033, which ROCm does not
 support officially, and it would need a ROCm userspace for a smaller win.
 
+**Residency — the model does not have to be loaded at all times.** The filler
+only runs inside the viewer's boot build, in bursts of a few items (today's
+in-container FuguMT even re-loads its 138 MB model per boot in ~0.7 s), so a
+sidecar can be a one-shot job. Measured on the NAS (E2B, Vulkan, `-np 1`,
+one 650-char post):
+
+| Shape | Idle footprint | Cost of the first request |
+|---|---|---|
+| One-shot `docker run --rm` per build | **0** (only reclaimable page cache) | **4.3 s** from `docker run` to healthy; the cold request equals the warm one (18.4 s vs 18.2 s after) |
+| Resident + `--sleep-idle-seconds N` | GTT **18 MB** vs 3,570 MB awake (sleep releases the weights) | **+2.9 s** on the first request after idle (21.1 s vs 18.2 s), i.e. the 3.4 GB re-upload |
+| Resident, always awake | **3.4 GB** GTT (E2B) / ~5.4 GB (E4B), pinned until stop | none |
+
+So residency buys nothing for a filler that runs ~10 posts a day: start the
+container from the build (or run it resident with `--sleep-idle-seconds 120` so
+a burst pays the wake-up once) and let the memory go. Do **not** use `--mlock`.
+After `docker rm` the GTT allocation drops to ~12 MB and the leftover GGUF
+pages are ordinary page cache (`MemAvailable` recovers).
+
 **Harness (not committed, §5.1 convention):** `~/sakamichi-mt-eval` —
 `build-corpus.py` (samples the 53 items + references from `index.sqlite` and
 `translations/messages.jsonl`), `run-llamacpp.py`, `run-transformers.py`,
@@ -722,7 +740,10 @@ some of it later.
    (~5.6 with the iGPU). Deploy as the **Vulkan** container (E32: `--device
    /dev/dri --group-add 105 -ngl 99`, `:server-vulkan` image) — it is 16–40 %
    faster and takes the work off the 12 threads the viewer needs, at the cost
-   of the model sitting in the same RAM pool.
+   of the model sitting in the same RAM pool. It does **not** need to be
+   resident: one-shot per boot build (4.3 s to healthy) or `--sleep-idle-seconds`
+   (idle GTT drops 3.4 GB → 18 MB, wake costs ~3 s) both fit a filler that
+   runs ~10 posts a day.
 
 **Cheap rebuilds on the 3090 (for planning):** FuguMT at batch 256 runs
 ~9,000 src chars/s, so a full JA re-translation is ~1 h; Gemma 4 batched is
