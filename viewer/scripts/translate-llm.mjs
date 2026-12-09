@@ -73,6 +73,18 @@ export function looksUntranslated(en, src) {
   return chars.filter((c) => CJK_RE.test(c)).length / chars.length > 0.35
 }
 
+const THINKING_RE =
+  /(the user wants me to|target translation|drafting the translation|^\s*analysis:|^\s*source (message|text):|let me (translate|break))/im
+
+/** A completion that is the model's reasoning trace instead of a translation.
+    Seen whenever the template's thinking mode is on (llama-server's --jinja
+    enables it and --reasoning-budget does not switch it off for gemma-4 E):
+    English prose defeats the CJK-ratio check, so the opening is checked
+    explicitly. The request also sends enable_thinking:false — this is the net. */
+export function looksLikeThinking(en) {
+  return THINKING_RE.test(String(en ?? '').slice(0, 600))
+}
+
 const nonBlank = (s) => String(s ?? '').split('\n').filter((l) => l.trim()).length
 
 /** The window's failure mode: the model translated the context along with it. */
@@ -324,6 +336,7 @@ export function buildLlmFiller({
       try {
         let en = await complete(build({ useCtx, romanize }))
         if (!en) throw new Error('empty translation')
+        if (looksLikeThinking(en)) throw new Error('completion is a thinking trace')
         if (looksUntranslated(en, srcText)) throw new Error('completion looks untranslated')
         if (useCtx && looksLeaked(en, srcText)) throw new Error('context leaked into the translation')
         if (hasPlaceholder(srcText) && !hasPlaceholder(en)) {

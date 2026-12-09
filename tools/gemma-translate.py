@@ -47,8 +47,13 @@ End-to-end recipe (as run for the 2026-12 incremental fill, ~550 posts +
      title, text} JSONL; messages: `node viewer/scripts/export-messages.mjs`
      (every message, chronologically per slug — media-only and sub-2-char rows
      included, they are context but never targets).
-  2. Serve the model (8 slots; --jinja + --reasoning-budget 0 — without the
-     latter the thinking phase eats the token budget on casual texts):
+  2. Serve the model (8 slots; --jinja + --reasoning-budget 0). Note that on
+     the gemma-4 E-family (E2B/E4B) `--reasoning-budget 0` alone does NOT stop
+     the model thinking: the template's thinking mode is enabled by --jinja and
+     the completion opens with "The user wants me to translate…". The client
+     therefore sends `chat_template_kwargs: {enable_thinking: false}` with every
+     request (and rejects a trace that still comes back), and the server flag is
+     kept for the 26B:
 
        ~/llama.cpp/llama-b11552/llama-server \
          -m ~/models/gguf/gemma-4-26B-A4B-it-UD-Q4_K_M.gguf \
@@ -333,6 +338,18 @@ CJK_RE = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]")
 # "(՞˶･֊･˶՞)" contain a halfwidth katakana dot but have nothing to translate
 JAPANESE_RE = re.compile(r"[\u3041-\u3096\u30a1-\u30fa\u3400-\u4dbf\u4e00-\u9fff]")
 
+THINKING_RE = re.compile(
+    r"(the user wants me to|target translation|drafting the translation|"
+    r"^\s*analysis:|^\s*source (message|text):|let me (translate|break))", re.I)
+
+def looks_like_thinking(en):
+    """A completion that is the model's reasoning trace instead of a translation.
+
+    Seen when the chat template's thinking mode is left on: gemma-4 answers with
+    "The user wants me to translate… / Analysis: … / Drafting…". The English-only
+    text defeats looks_untranslated (no CJK), so check the opening explicitly."""
+    return bool(THINKING_RE.search((en or "")[:600]))
+
 def looks_untranslated(en, src):
     """A completion that is still (mostly) the Japanese source is a real Gemma
     failure mode seen in the 2026-12 re-run (the model occasionally echoes the
@@ -441,7 +458,13 @@ def main():
         for attempt in range(args.retries):
             body = json.dumps({"messages": prompt_with(r, use_ctx, romanize),
                                "temperature": 0.0, "max_tokens": args.max_tokens,
-                               "cache_prompt": True}).encode()
+                               "cache_prompt": True,
+                               # gemma-4 E-family: llama-server's --jinja leaves the
+                               # template's thinking mode ON and --reasoning-budget 0
+                               # only *bounds* it, so the completion opens with a
+                               # visible "The user wants me to translate…" analysis.
+                               # Turn it off per request (harmless for the 26B).
+                               "chat_template_kwargs": {"enable_thinking": False}}).encode()
             try:
                 req = urllib.request.Request(args.endpoint, data=body,
                                              headers={"Content-Type": "application/json"})
@@ -449,6 +472,8 @@ def main():
                 en = resp["choices"][0]["message"]["content"].strip()
                 if not en:
                     raise ValueError("empty translation")
+                if looks_like_thinking(en):
+                    raise ValueError("completion is a thinking trace, not a translation")
                 if looks_untranslated(en, src):
                     raise ValueError("completion looks untranslated")
                 if use_ctx and looks_leaked(en, src):

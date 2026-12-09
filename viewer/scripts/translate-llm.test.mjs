@@ -19,6 +19,7 @@ import {
   INSTR_POST,
   buildLlmFiller,
   looksLeaked,
+  looksLikeThinking,
   looksUntranslated,
   messageMessages,
   nameGlossary,
@@ -113,6 +114,13 @@ describe('guards', () => {
   it('flags a completion that swallowed the window', () => {
     expect(looksLeaked('a\nb\nc\nd', 'x')).toBe(true) // 4 lines vs 1 target line
     expect(looksLeaked('a\nb', 'x')).toBe(false) // one extra line is Gemma's licence
+  })
+
+  it('flags a thinking trace even though it is English', () => {
+    expect(looksLikeThinking('The user wants me to translate a Japanese message…')).toBe(true)
+    expect(looksLikeThinking('Analysis:\n- 青ねぎ = green onions')).toBe(true)
+    expect(looksLikeThinking('Drafting the translation:\n"Green onions…"')).toBe(true)
+    expect(looksLikeThinking('Green onions, white sesame, and kelp broth. This is it.')).toBe(false)
   })
 
   it('flags untranslated echoes but not names kept in kanji', () => {
