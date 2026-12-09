@@ -49,6 +49,12 @@
   **The Gemma backfill is complete** (one-off, ~430 src chars/s with 8 slots
   over whole-post segments — ~2× E15's sentence-level estimate; see §8).
   New posts fill with server-side FuguMT (§7.1).
+- **Gemma 4 E-family measured (E30/E31):** the on-device tier (E2B 2.3 B / E4B
+  4.5 B effective, QAT Q4_0) is a **large step above FuguMT** (chrF 58.6/65.5
+  vs 42.1; blind fidelity 3.23/3.81 vs 1.36 out of 5) and — unlike every other
+  model in §3.1 — **fits the server CPU**: as a llama.cpp sidecar, E2B runs
+  ~57 src chars/s (3.2 GB RAM) and E4B ~25 cps (4.4 GB), i.e. a month's backlog
+  in ~2–4 h. Still clearly behind the 26B backfill; see §3.2.
 
 ## 1. Current stack (schema v14)
 
@@ -203,6 +209,8 @@ throughput are measured — see §8.
 | `QuantTrio/Qwen3.5-9B-AWQ` | 9.7 B | 12.4 GB (4-bit AWQ) | reasoning model — emits a visible "Thinking Process:" preamble; 2 src chars/s, unusable as-is |
 | `Qwen/Qwen3.8-27B` (GGUF `unsloth/Qwen3.8-27B-GGUF`) | 27 B | 16.56 GB (UD-Q4_K_M) | **excellent content quality**; still slips on names (`五百城茉央`→"Igo Moe"); 43 cps single / **77 cps batched** (16 slots) |
 | `google/gemma-4-26B-A4B-it` (GGUF `unsloth/gemma-4-26B-A4B-it-GGUF`) | 26 B / 4 B active | 16.95 GB (UD-Q4_K_M) | **best measured: names correct** (`五百城茉央`→"Mao Ioki", `川﨑桜`→"Sakura Kawasaki") and **~3.3× faster** than Qwen3.8; 124 cps single / **258 cps batched** (16 slots) |
+| `google/gemma-4-E4B-it-qat-q4_0-gguf` (also `-E4B-it-qat-mobile-transformers`) | 4.5 B eff (8 B with embeddings) | 5.15 GB Q4_0 QAT (3.53 GB wNa8o8) | **the small-model sweet spot**: names/terms right, 65.5 chrF, 3.81/5 blind fidelity; **24.5 cps on the server CPU** at 4 slots (4.4 GB RAM) — see §3.2 |
+| `google/gemma-4-E2B-it-qat-q4_0-gguf` (also `-E2B-it-qat-mobile-transformers`) | 2.3 B eff (5.1 B with embeddings) | 3.35 GB Q4_0 QAT (2.46 GB wNa8o8) | one tier below E4B (58.6 chrF, 3.23/5, some name misses and message loops) but **57.4 cps on the server CPU** with 3.2 GB RAM — the cheapest big jump over FuguMT (§3.2) |
 
 No ONNX build was used for NLLB here. The GGUF Q4_K_M quants fit the 24 GB
 3090 with an 8 k context (`-c 8192`, 4 server slots) and are the reason the
@@ -217,8 +225,119 @@ iterate on or to re-index frequently — see the batching numbers in §8.
 **Model availability:** with Gemma 4 selected, the other translation models
 were dropped from the working machine (opus-mt-ja-en, fugumt-ja-en,
 NLLB-600M/1.3B, Qwen2.5-7B-AWQ, Qwen3.5-9B/27B-AWQ, the two Gemma-4 AWQ
-quants, and the Qwen3.8-27B GGUF). All are listed above with exact HF repo ids
+quants, and the Qwen3.8-27B GGUF). The four E-family checkpoints of §3.2 are
+kept on the desktop (`~/models/gguf/gemma4-E{2,4}B-gguf/`,
+`~/models/gemma4-E{2,4}B-mobile/`). All are listed above with exact HF repo ids
 and quants, so re-downloading for a re-test is straightforward.
+
+### 3.2 Gemma 4 E-family (2.3 B / 4.5 B QAT) — measured
+
+The on-device tier of the family, in two packagings of the same
+quantisation-aware-trained weights (QAT, so the 4-bit models behave like the
+bf16 one, not like a post-hoc quant):
+
+| Checkpoint | Runtime | Weights | Notes |
+|---|---|---|---|
+| `google/gemma-4-E4B-it-qat-q4_0-gguf` | llama.cpp | 5.15 GB | plain Q4_0 GGUF; text-only use needs no mmproj |
+| `google/gemma-4-E2B-it-qat-q4_0-gguf` | llama.cpp | 3.35 GB | ditto |
+| `google/gemma-4-E4B-it-qat-mobile-transformers` | transformers | 3.53 GB | wNa8o8 mobile schema — 2-bit MLPs, 4-bit attention, per-layer-block embedding scales |
+| `google/gemma-4-E2B-it-qat-mobile-transformers` | transformers | 2.46 GB | ditto |
+
+**Evaluation (E30):** 53 items from the local archive — 8 short / 10 medium /
+10 long posts, 6 name-dense, 6 term-dense, one 7.4 k-char post, 12 real
+messages — with the production prompt (`tools/gemma-translate.py`), greedy
+decoding, thinking disabled. Three independent readings: **chrF** against the
+production Gemma 4 26B translation, deterministic **name/placeholder/loop**
+checks, and a **blind reference-free judge** (Qwen3.8-27B: source + anonymous
+candidate only, no reference in the prompt, 1–5 fidelity/fluency).
+
+| Model | chrF | fidelity | fluency | names | `%%%` kept | 3090 cps |
+|---|---|---|---|---|---|---|
+| Gemma 4 26B A4B (production backfill) | 81.3 | 4.26 | 4.30 | 95 % | 100 % | 123 |
+| **E4B q4_0 GGUF** | **65.5** | **3.81** | 4.25 | **100 %** | 100 % | 179 |
+| E4B mobile-transformers | 64.7 | 3.72 | 4.28 | 100 % | 100 % | 9.7 |
+| **E2B q4_0 GGUF** | **58.6** | **3.23** | 4.00 | 86 % | 100 % | 285 |
+| E2B mobile-transformers | 54.9 | 2.96 | 3.72 | 95 % | 50 % | 12.5 |
+| FuguMT q8 (production filler) | 42.1 | 1.36 | 1.57 | 91 %* | 0 % | — |
+
+\* FuguMT's name score is by construction — the filler pre-romanises the
+member glossary before the model sees the text (§7.1). Everything *around* the
+names is still wrong, which is what the judge and chrF punish: `乃木坂46
+6期生` → "Kizaka 46 … a sixth-year student", `オンラインミート&グリート` →
+"the online meat and greetings", `日向坂四期生` → "the fourth year student of
+Hyugazaka", `おひさま` (the fan name) → "my favorite ladies", `カイロ` →
+"the cairo I put on", and a negation flip — `痛みがひかなかった` ("the pain
+didn't go away") became "the next day I did not feel any pain", i.e. the
+post's central fact inverted.
+
+**What the E models actually fix** (verified on the same sentences):
+`櫻坂46四期生` → "4th generation of Sakurazaka46"; `松葉杖` → "crutches"
+(all four); `貼るカイロ` → "heating pads" / "warming patches"; member names
+romanised correctly (`川﨑桜` → "Sakura Kawasaki", `山川宇衣` → "Ui Yamakawa");
+`たこ焼き` → "takoyaki"; the 7.4 k-char post stays coherent end-to-end in all
+four (every model also reproduces its closing line; that item's chrF is
+excluded from the table because its stored reference is FuguMT's own output,
+so only the deterministic checks apply to it).
+
+**Failure modes to design around:**
+
+- **E2B loops on messages.** With the production ±6-message context window,
+  E2B translated the *whole window* for 5 of 12 messages (one 62-char target
+  became a 9,030-char essay). With the target alone it is clean (58.6 chrF
+  overall). The client's line-count retry guard (§7.1) is mandatory for E2B.
+  E4B leaked 0/12; the mobile E2B 3/12.
+- **E2B names slip** more often than E4B's (86 % vs 100 % recall on the 22
+  expected mentions; e.g. `瑶季` → "Yoko" where E4B wrote "Yōki").
+- **E2B mobile drops the `%%%` placeholder** in one of two placeholder items;
+  the other three models keep it (FuguMT never keeps it — it has no notion of
+  placeholders).
+- **E4B leaves rare Japanese in place**: one leftover line in the long post
+  (`以上、れんたんでした！`) and a title half-translated (`Unhappy birthday構文`).
+  Cosmetic for retrieval, but it is the kind of thing the 26B does not do.
+
+**The mobile-transformers packagings are a runtime science project, not a
+shortcut.** Under transformers 5.24 the wNa8o8 checkpoints fail to load at all:
+`QuantizedEmbedding` allocates **one** dequant scale per embedding row
+(`[vocab, 1]`) while the checkpoint stores one per 256-dim block
+(`embed_tokens_per_layer` → `[vocab, 35]`), so the load raises a size mismatch
+(or, with `ignore_mismatched_sizes=True`, silently re-initialises the scale to
+ones and the per-layer embeddings come out garbage). `_dequantize_weights`
+already supports block scales, so a ten-line patch that resizes the parameter
+at quant-layer-swap time is enough (research harness
+`gemma_quant_mobilescale.py`, not committed). Throughput is then **9.7–12.5
+src chars/s** — 23×/30× slower than the same weights in llama.cpp, because the
+quant layers unpack their weights inside every forward (caching the
+dequantised weights per dtype recovers only part of it). Verdict: use the
+GGUF for these weights; the mobile schema buys VRAM, not speed, and it needs
+torchvision-free text-only plumbing to boot.
+
+**Server CPU (E31):** llama.cpp `server` container
+(`ghcr.io/ggml-org/llama.cpp:server`, no GPU), 10 threads, `-np 4`, the same
+8 prompts (5,953 src chars) run twice with 4 concurrent requests:
+
+| Model | src chars/s | tok/s aggregate | RSS | month's backlog (~385 k chars) | full 32.3 M chars |
+|---|---|---|---|---|---|
+| **E2B q4_0** | **57.4** | 9.8 | **3.2 GB** | **~1.9 h** | ~6.5 days |
+| **E4B q4_0** | **24.5** | 4.5 | 4.4 GB | **~4.4 h** | ~15 days |
+
+E2B is the one that clears the FuguMT filler's in-container 55 src chars/s
+(57.4 vs 55) at a quality two judged tiers better; E4B is ~2× slower than the
+filler but never mangles a name, inverts a negation or leaks a message window.
+The cost is an extra container and ~3–5 GB of RAM, and throughput is
+prompt+decode bound: `-np 1` gives E2B 28.9 cps (24 s for a 650-char post), so
+4 slots is the right shape (2× aggregate at the same latency the current
+filler already has on its worst posts). The server's remaining headroom
+(~9 GB free, 12 threads) fits either; E4B's prompt processing (52 tok/s vs
+E2B's 193) is what costs it the extra time.
+
+**Harness (not committed, §5.1 convention):** `~/sakamichi-mt-eval` —
+`build-corpus.py` (samples the 53 items + references from `index.sqlite` and
+`translations/messages.jsonl`), `run-llamacpp.py`, `run-transformers.py`,
+`run-fugumt.mjs` (production filler path), `score.py` (chrF + failure modes),
+`judge.py` (blind Qwen3.8-27B scoring), `bench.py` + `server-bench.sh` (the
+server-CPU run in the llama.cpp container), `gemma_quant_mobilescale.py` (the
+wNa8o8 loader patch). Re-running the whole thing is ~2 h of 3090 time
+(mobile-transformers ~1.7 h of it) plus ~20 min of NAS time.
 
 ## 4. English embedding options
 
@@ -436,6 +555,8 @@ some of it later.
 | E27 | **Site-partitioned KNN** | a copy of the production vectors rebuilt with `site text partition key` (211,138 JA rows), then KNN 450 timed filtered vs unfiltered and the served post-level top-20 compared on four query vectors; the shipped migration re-measured in place | **the scan was the floor of every search**: JA KNN 424 ms unpartitioned → **115 ms** for `nogizaka46` (58k rows), 64 ms for `sakurazaka46` (33k), 228 ms for `hinatazaka46` (120k, i.e. 57 % of the corpus — the win is proportional to the partition). EN (`vec_posts_en`, 405k rows) 476 → 139 ms. Served top-20 **identical in content and order** in the copy test, and all six live queries compared before/after the migration returned byte-identical payloads (partitioning changes no distances). End to end: CJK 0.53 s → **0.26 s** (nogi) / 0.21 s (sakura), EN 1.05 s → **0.80 s**; with four concurrent searchers the reader probes dropped again, from a 0.62 s worst case to **≤0.23 s** (`/api/health`), feed and `/api/index` 5–40 ms. Migration notes: vec0 tables cannot be ALTERed and `ALTER TABLE RENAME` leaves the shadow tables behind (verified — it corrupts the table), so v14 stages the vectors in a plain table, drops, recreates partitioned and copies back row for row — **rowids preserved, zero re-embeds** (41298/83745 vectors locally, 211138/405238 on prod; 132 s + 116 s there, inside one transaction so readers stay on the old snapshot until commit) |
 | E28 | **Search on a worker thread** (Tier 2) | the computation moved to `scripts/search-worker.mjs` behind `scripts/search-pool.mjs`; measured on prod: reader latency during a 4-searcher burst, single-search latency, four concurrent searches individually timed, then the same with 2 workers | **readers are decoupled**: `/api/health` 0.6–6.9 ms, feed 6–14 ms, `/api/index` 1–16 ms during a 4-searcher burst — versus 6.9 s/4.8 s/10.2 s before the gate and 0.6–232 ms with the gate alone; the 700 KB media path is unaffected. Single-search latency unchanged (CJK 0.23–0.25 s, EN 0.72–0.86 s) — the work moved, it did not shrink. **Two workers made things worse**: 4 concurrent EN searches 0.78/1.70/2.40/3.11 s (1 worker) vs 3.60/3.85/6.38/6.59 s (2 workers), because onnxruntime's intra-op threads already spread one rerank across every core, so a second session oversubscribes them; CJK did improve slightly (1.69 → 1.36 s total) and RSS grew 1.03 → 1.92 GiB. Pool default therefore stays 1 (SEARCH_WORKERS/SEARCH_CONCURRENCY), with per-session thread caps the only way to make >1 sensible — which would slow a single search to buy parallel ones |
 | E29 | **`EN_RERANK_K` sweep** | all 213 EN-routed v3 queries replayed against the live index in-container, mirroring serving: bge-small query embedding → site-scoped KNN 450 → dedupe per post → `EN_MIN_COS` 0.6 → top-K reranked (ms-marco, batch 1, real model) → served in logit order. Scores computed once for 20 candidates and re-sliced per K (exact: a pair's score is batch-independent). K in {4,6,8,10,12,15,20}, plus a *partial rerank* variant that appends the un-reranked remainder in cosine order so the list stays 20 | **K=10 is a real quality loss, not a free 360 ms.** Truncating the served list to the reranked top-10 drops the only target for **10/213 queries (4.7 %)** — a paired difference (10 lost, 0 gained, McNemar p≈0.002) — with served MRR@10 **0.3570 vs 0.3634** (−1.8 %) and hits@10 0.437 vs 0.479. The candidate pool never binds (median and p90 are exactly 20 posts above the cutoff), so K is purely a rerank budget: ~36 ms per pair, i.e. K=10 saves ~360 ms of a ~720 ms rerank (EN search 0.72–0.86 s → ~0.40–0.50 s). Group deltas: v1 −0.017, shortEn −0.006, member +0.002 (noise). **Partial rerank is the better knob**: with top-K reranked and the rest appended by cosine, recall stays at the K=20 value (0.361) for every K — no answer leaves the page — while MRR@10/hits@10 sit at the truncation values (K=10: 0.3570/0.437; K=15: 0.3624/0.469). K=15 truncation costs only 3 queries and −0.3 % MRR. Reranking is still worth its cost: cosine-only serving is MRR@10 0.2885, i.e. −21 % vs K=20 |
+| E30 | **Gemma 4 E-family translation quality** | 3090, 53-item corpus from the local archive (8 short / 10 medium / 10 long posts, 6 name-dense, 6 term-dense, 1 7.4 k-char post, 12 real messages), production prompt (`tools/gemma-translate.py`), greedy, thinking off; four E checkpoints in both packagings (Q4_0 GGUF via llama-server, wNa8o8 mobile via transformers) plus FuguMT q8 (production filler path, names pre-romanised) and a fresh Gemma 4 26B A4B run as the anchor; scored by chrF vs the 26B translation, deterministic name/placeholder/loop checks, and a blind reference-free Qwen3.8-27B 1–5 judge | **all four beat FuguMT by a wide margin** — chrF 54.9–65.5 vs 42.1, blind fidelity 2.96–3.81 vs **1.36** (49/53 items judged ≤ 2 for FuguMT, its negations and names are simply wrong). Ranking E4B (3.81) > E2B (3.23) ≈ E4B mobile (3.72) > E2B mobile (2.96); the 26B anchor stays ahead (4.26). E4B: 100 % name recall, `松葉杖`→"crutches", `貼るカイロ`→"warming patches", no loops. E2B: 86 % names and it translates the *whole* ±6-message context window on 5/12 messages (a 62-char target became 9,030 chars), so the client's line-count retry guard is mandatory; alone it is clean. Mobile wNa8o8 packagings needed a harness patch to load (per-block embedding scales) and run 9.7–12.5 cps vs 179–285 cps for the same weights as GGUF — use the GGUF |
+| E31 | **E-family on the server CPU** | `ghcr.io/ggml-org/llama.cpp:server` container on the production box (Ryzen 5 6600H, 6C/12T, 17.5 GiB), `-t 10 -np 4`, 8 frozen prompts (5,953 src chars = 2 short / 3 medium / 3 long posts) ×2, 4 concurrent clients; RSS from `docker stats` | **the first Gemma models that fit the server**: E2B q4_0 **57.4 src chars/s** (9.8 tok/s aggregate, 193 tok/s prompt processing, **3.2 GB RSS**) and E4B **24.5 cps** (4.5 tok/s, 52 tok/s pp, 4.4 GB) ⇒ a month's backlog (~385 k chars) in **~1.9 h / ~4.4 h**, full 32.3 M-char corpus in ~6.5 / ~15 days. `-np 1` is 28.9 cps (24 s for a 650-char post) — 4 slots doubles aggregate throughput at the same latency budget the FuguMT filler already has. E2B clears the FuguMT filler's in-container 55 cps at a far better quality (E30); E4B pays ~2× the filler's time for the quality tier that keeps names right |
 ## 7. Open items / next steps
 
 ### Settled (evidence in §5–§8)
@@ -546,6 +667,18 @@ some of it later.
 7. [ ] **Whole-post variants for 97m/311m-r2** — started, aborted on GPU
    memory (long posts pad huge); the GPU harness's `--maxchars` cap addresses
    it. Re-run if the multilingual line is revisited.
+8. [ ] **E-tier filler sidecar (E30/E31)** — measured, not built. Two steps,
+   in order: (a) run the server with the E2B (or E4B) Q4_0 GGUF as a
+   llama.cpp sidecar and point a new `enFillerTargets` path at it, mirroring
+   `translate-fugumt.mjs` (same title/body prep, same `src` column,
+   `src='e2b'`); E2B needs the client-side line-count guard from
+   `tools/gemma-translate.py` because it translates the whole message window
+   on 5/12 messages. (b) re-run the v3 EN-routed eval (E20 harness) with
+   E-tier filler rows to check the retrieval gain — translation quality is
+   not the metric that matters for search, and the FuguMT chunks currently
+   sit *inside* the gemma cosine band (E20), so the expected win is
+   shortEn/topical serving quality, not the score band. Do (b) before
+   re-translating history: the whole-corpus E2B pass is ~6.5 days on the NAS.
 
 **Cheap rebuilds on the 3090 (for planning):** FuguMT at batch 256 runs
 ~9,000 src chars/s, so a full JA re-translation is ~1 h; Gemma 4 batched is
@@ -566,6 +699,12 @@ a big model is the only multi-hour step.
   future regressions: routed chunk-MRR 0.328, EN side 0.262, JA side 0.550.
 - Any EN index stores ~1.9× more chunk vectors than JA (English expansion,
   373 k vs 196 k texts), so plan ~0.5 GB of extra vectors at 384 d.
+- **The E-tier numbers (E30) are translation quality only.** No EN-index
+  retrieval eval has been re-run on E-tier translations, and retrieval is the
+  metric the stack is tuned for — FuguMT's filler chunks already land inside
+  the gemma cosine band (E20), so better wording is expected to help
+  *ranking* (shortEn, topical) rather than the cutoff. Measure before
+  switching the filler (§7 item 8).
 
 ### 7.1 Incremental operation (new posts after a one-off backfill)
 
@@ -576,7 +715,9 @@ in the last 30 days), i.e. ~10 posts / ~11 k chars per day.
 
 | Option | Cost | Assessment |
 |---|---|---|
-| FuguMT on the server CPU (q8) | 103 cps ⇒ **~11 s/post, <1 h/month** | **recommended filler** — offline, no external dependency, measured on this box (E4) |
+| FuguMT on the server CPU (q8) | 103 cps ⇒ **~11 s/post, < 1 h/month** | current filler — offline, no extra container, measured on this box (E4). **Quality is the problem**: blind fidelity 1.36/5 (E30) |
+| **Gemma 4 E2B q4_0 GGUF sidecar** | 57.4 cps at 4 slots ⇒ **~1.9 h/month**, 3.2 GB RAM (E31) | **recommended upgrade** — same order of cost as the boot build already spends, no desktop dependency, and a two-tier quality jump (fidelity 3.23/5). Needs a line-count/length guard: E2B translates the whole context window on messages |
+| Gemma 4 E4B q4_0 GGUF sidecar | 24.5 cps ⇒ **~4.4 h/month**, 4.4 GB RAM (E31) | the quality pick if the NAS has the headroom (fidelity 3.81/5, 100 % names, no window leaks) — 2× the E2B time for ~0.6 more fidelity |
 | Gemma 4 upgrade on the 3090 | 258 cps ⇒ a month's backlog is **~21 min** | optional upgrade job whenever the desktop happens to be on; store `src` per translation so upgrades are targeted |
 | `googletrans` | free, but unofficial | **avoid** — scrapes Google's web endpoint (breaks on token changes / 429s), needs outbound internet + a runtime dep, and its name romanization is no better than FuguMT's |
 | Official Google Translate API | ~$4/month at this volume | viable fallback if server-side FuguMT proves painful |
@@ -588,6 +729,17 @@ with FuguMT server-side, and upgrade opportunistically. Mixed-source quality
 is acceptable because names — FuguMT's weak spot — are handled by routing
 (§5.6): romaji name queries hit the EN index, kanji name queries hit the JA
 index.
+
+**Filler ladder (2026-12, E30/E31).** FuguMT is the floor, not the ceiling.
+The E-family closes most of the quality gap at a cost the NAS can pay: E2B
+q4_0 as a llama.cpp sidecar is ~1.9 h of boot-build time per month for
+translations the blind judge rates 3.23/5 instead of 1.36/5, and E4B buys
+100 % name recall and no context-window leaks for ~4.4 h/month. Either is a
+much better use of the same wall-clock than the current ~1 h of FuguMT — the
+only reason FuguMT is still in the boot path is that it needs no second
+container. If the sidecar lands, new rows are marked `src='e2b'`/`'e4b'` so a
+later 3090 pass can target them; the `en_md5` gate re-embeds automatically,
+exactly like the existing gemma4-upgrade flow.
 
 **Status:** live (2026-11-30). The filler runs inside the boot build —
 FuguMT q8 via transformers.js (`Kadonox/fugumt-ja-en-onnx`, ~55 src chars/s
@@ -716,7 +868,9 @@ numbers.
 | `Qwen/Qwen2.5-7B-Instruct-AWQ` | 7 B | strong: "5th generation group's song", "walking cane", "Meiji Jingu Baseball Stadium"; minor slips ("heat continues to subside") | 43 cps |
 | `QuantTrio/Qwen3.5-9B-AWQ` | 9 B | reasoning model — emits a visible "Thinking Process:" preamble; needs thinking-stripping | 2 cps |
 | **`Qwen/Qwen3.8-27B`** (Q4_K_M GGUF) | 27 B | **excellent content**: "transitions between attack and defense… momentum shifting every second"; `松葉杖`→"crutches"; **but names slip** (`五百城茉央`→"Igo Moe", `川﨑桜`→"Kawasakizakura") | 43–44 cps single (whole-post 537 chars: 8.6 s) |
-| **`google/gemma-4-26B-A4B-it`** (Q4_K_M GGUF) | 26 B / 4 B active | **best measured**: same content quality, and **names correct** (`五百城茉央`→"Mao Ioki", `川﨑桜`→"Sakura Kawasaki", `松葉杖`→"crutches"); clean whole-post, no loops | 106 cps (Q set) / 124 cps (400-sentence bench); whole-post 537 chars: 3.3 s |
+| **`google/gemma-4-26B-A4B-it`** (Q4_K_M GGUF) | 26 B / 4 B active | **best measured**: same content quality, and **names correct** (`五百城茉央`→"Mao Ioki", `川﨑桜`→"Sakura Kawasaki", `松葉杖`→"crutches"); clean whole-post, no loops; blind fidelity **4.26/5** on the 53-item set (E30) | 106 cps (Q set) / 124 cps (400-sentence bench); whole-post 537 chars: 3.3 s |
+| **`google/gemma-4-E4B-it-qat-q4_0-gguf`** | 4.5 B eff (8 B) | one tier down from the 26B and clearly above FuguMT: **all 22 expected member names right**, `松葉杖`→"crutches", `貼るカイロ`→"warming patches", no loops, chrF 65.5 / blind fidelity **3.81** (E30). Slips: occasional leftover Japanese line, half-translated titles | **179 cps** (3090) / **24.5 cps on the server CPU** at 4 slots, 4.4 GB RSS (E31) |
+| **`google/gemma-4-E2B-it-qat-q4_0-gguf`** | 2.3 B eff (5.1 B) | the cheapest big jump: chrF 58.6, blind fidelity **3.23**, names 86 %. Fails like a small model when the prompt is hard: translates a ±6-message context window wholesale (5/12) and loops (9 k chars from a 62-char target), so a length/line guard is mandatory | **285 cps** (3090) / **57.4 cps on the server CPU** at 4 slots, 3.2 GB RSS (E31) |
 
 **Reading:** quality is a real, monotonic axis up to the 26–27 B class, and
 the two GGUF 4-bit models are the clear leaders — a step above Qwen2.5-7B,
@@ -752,3 +906,17 @@ re-translating only name-heavy posts) — not for frequent re-indexing.
 hurting *name* queries but leaving thematic retrieval intact. Gemma 4 fixes
 names and long-input looping; use it if name queries matter, accepting the
 **~29 h batched one-off** (16 slots) — or ~1 h with FuguMT if names don't.
+
+**The E-tier (E30/E31, 2026-12) fills the gap in between:** 4.5 B/2.3 B
+QAT-Q4 models that are *big enough to translate* (correct names, negations,
+cultural terms, no loops on whole posts) and *small enough for the server CPU*
+— 24.5 / 57.4 src chars/s in a llama.cpp sidecar. They do not replace the 26B
+backfill (chrF 65.5/58.6 vs 81.3, fidelity 3.81/3.23 vs 4.26) and they are
+~1.5–2 orders of magnitude slower than FuguMT on the 3090, but they are the
+right tool for the **incremental** path: E2B costs ~1.9 h/month on the NAS for
+translations the blind judge rates far above the current filler's, and E4B
+trades 2× that time for name recall and clean message windows. Both are
+pre-quantised QAT builds, so there is no quality cliff from quantising them
+yourself. The wNa8o8 "mobile" packagings of the same weights are **not** a
+cheaper route on this hardware: they need a transformers patch to load and
+run at 9.7–12.5 cps on the 3090 (≈23–30× slower than the GGUF).
