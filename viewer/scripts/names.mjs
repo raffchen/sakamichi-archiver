@@ -61,3 +61,14 @@ export function romanizeNames(text, forms) {
   for (const [kanji, roman] of forms) out = out.split(kanji).join(roman)
   return out
 }
+
+/** Names present in the source whose canonical romanization the translation is
+ *  missing — the signal for the pre-romanization retry (both clients).
+ *  Case-insensitive: Gemma writes "Teresa" but also "teresa" in lowercase
+ *  fragments. */
+export function missingNames(src, en, forms) {
+  const low = String(en ?? '').toLowerCase()
+  return (forms ?? []).filter(
+    ([kanji, roman]) => String(src ?? '').includes(kanji) && !low.includes(String(roman).toLowerCase()),
+  )
+}

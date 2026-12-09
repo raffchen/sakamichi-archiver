@@ -22,8 +22,8 @@ import path from 'node:path'
 import { dbSignature, openSearchDb, readDbMeta } from './db.mjs'
 import { buildTokenizer } from './tokenize.mjs'
 import { buildEmbedder, EN_MODEL_ID } from './embed.mjs'
-import { buildFuguMT } from './translate-fugumt.mjs'
-import { buildNameForms, romanizeNames } from './names.mjs'
+import { buildFuguMTFiller } from './translate-fugumt.mjs'
+import { buildLlmFiller, probeTranslator } from './translate-llm.mjs'
 import { fileURLToPath } from 'node:url'
 
 /* translations source for the routed EN index (search-db.md §5.7/§7.1): a
@@ -45,6 +45,34 @@ const TRANSLATIONS_MSG = process.env.TRANSLATIONS_MSG ?? ''
    corpus is 36k posts and an uncapped filler would hang the boot build for
    days — the cap turns a missing file into a gradual bootstrap instead. */
 const EN_FILLER = process.env.EN_FILLER === '1'
+/* LLM filler (search-db.md §3.2/§7.1): with TRANSLATE_URL set, new rows are
+   translated by the Gemma E-tier sidecar instead of FuguMT — E30 puts that a
+   judged two tiers above FuguMT on the same prompt, at ~28 s per average post
+   on the NAS and nothing while idle (`--sleep-idle-seconds`). TRANSLATE_SRC is
+   the src label written to post_trans/message_trans ('e2b' by default); a
+   stronger label (e4b) automatically re-translates the weaker filler's rows,
+   which is how swapping the model upgrades history gradually.
+   Unset TRANSLATE_URL ⇒ the previous behaviour, FuguMT only. An unreachable
+   endpoint does NOT fall back to FuguMT for rows that already have a Gemma
+   translation (that would ping-pong every build) — those rows just wait. */
+const TRANSLATE_URL = process.env.TRANSLATE_URL ?? ''
+const TRANSLATE_SRC = (process.env.TRANSLATE_SRC ?? 'e2b').trim() || 'e2b'
+const TRANSLATE_MODEL_NOTE = process.env.TRANSLATE_MODEL ?? ''
+const TRANSLATE_TIMEOUT_MS = Number(process.env.TRANSLATE_TIMEOUT_MS ?? 240000)
+const TRANSLATE_MAX_TOKENS = Number(process.env.TRANSLATE_MAX_TOKENS ?? 3000)
+/* per-request source cap: the sidecar runs -c 32768 -np 4 (8 k tokens/slot),
+   so ~5 k Japanese chars + the glossary + the completion fit comfortably;
+   longer posts go through in sentence-boundary parts (translate-llm.mjs) */
+const TRANSLATE_MAX_CHARS = Number(process.env.TRANSLATE_MAX_CHARS ?? 5000)
+const TRANSLATE_CONTEXT = Number(process.env.TRANSLATE_CONTEXT ?? 6)
+const TRANSLATE_CONTEXT_CHARS = Number(process.env.TRANSLATE_CONTEXT_CHARS ?? 2500)
+/* filler ranking: a filler may upgrade rows from lower-ranked fillers, never
+   from a higher one (gemma4 is the file tier and is never a filler target) */
+const FILLER_RANK = { fugumt: 1, e2b: 2, e4b: 3 }
+const FILLER_SRC = TRANSLATE_URL ? TRANSLATE_SRC : 'fugumt'
+const UPGRADE_FROM = Object.keys(FILLER_RANK).filter(
+  (s) => (FILLER_RANK[s] ?? 0) < (FILLER_RANK[FILLER_SRC] ?? 0),
+)
 const FILLER_MAX = 200
 /* commit filler work in chunks (by count and elapsed time) so a killed build
    keeps its finished translations instead of redoing the whole batch — a full
@@ -1000,31 +1028,49 @@ if (
           `db: msg EN translations mirrored (+${mts.added}/~${mts.updated}, ${mts.unchanged} unchanged, ${mts.reconfirmed} reconfirmed, ${mts.orphans} unmatched)`,
         )
       }
-      // FuguMT filler (§7.1) for posts, and (§7 item 8) for messages: one
-      // model load serves both. File rows win for posts; stale gemma4 rows are
-      // left to the next file refresh — the filler must not downgrade them.
+      // EN filler (§7.1) for posts, and (§7 item 8) for messages: with
+      // TRANSLATE_URL set that is the Gemma E-tier sidecar (search-db.md §3.2),
+      // otherwise FuguMT. One translator serves both kinds; the file tier
+      // (gemma4) always wins, and a stronger filler re-translates a weaker
+      // one's rows through UPGRADE_FROM.
       // Messages are short casual texts (avg ~40 chars) — the whole corpus is
-      // minutes of translation, so MSG_FILLER_MAX just bounds a boot.
+      // minutes of translation, so MSG_FILLER_MAX just bounds one build.
       let fillerTranslated = 0
       let msgFillerTranslated = 0
-      /* the filler has no prompt, so its only name lever is pre-romanization
-         (search-db.md §7.1): FuguMT rendered 愛季 as "season" and 谷口愛季 as
-         "taniguchi aki"; swapping the kanji for the canonical romaji before it
-         sees the sentence makes it copy the Latin names. Same conservative
-         rules as the off-box Gemma client. */
-      const nameFormsFor = buildNameForms(members)
       if (EN_FILLER) {
-        const { todo, staleGemma } = db.enFillerTargets()
-        const msgTodo = db.msgFillerTargets()
+        const { todo, staleGemma } = db.enFillerTargets({ upgradeFrom: UPGRADE_FROM })
+        const msgTodo = db.msgFillerTargets({ upgradeFrom: UPGRADE_FROM })
         if (staleGemma) say(`en filler: ${staleGemma} stale gemma4 rows left to the next file refresh`)
-        // targets first — the model (~140 MB, seconds to load) is only worth
-        // loading when there is actually something to translate
+        // targets first — a filler is only worth loading when there is work
         if (todo.length || msgTodo.length) {
-          const filler = await buildFuguMT(say)
+          /* the sidecar may still be loading its GGUF when the viewer boots
+             (and it may be asleep): wait for /health before the first request,
+             else a boot-order race would leave a whole build untranslated */
+          const ready = TRANSLATE_URL ? await probeTranslator(TRANSLATE_URL, say) : true
+          const filler = !ready
+            ? null
+            : TRANSLATE_URL
+            ? buildLlmFiller({
+                endpoint: TRANSLATE_URL,
+                src: FILLER_SRC,
+                members,
+                contextChars: TRANSLATE_CONTEXT_CHARS,
+                maxChars: TRANSLATE_MAX_CHARS,
+                maxTokens: TRANSLATE_MAX_TOKENS,
+                timeoutMs: TRANSLATE_TIMEOUT_MS,
+                log: say,
+              })
+            : await buildFuguMTFiller({ say, members })
           if (!filler) {
-            fillerPending = todo.length // translator unavailable — retry next build
+            // no downgrade, no partial writes: the rows stay targets and the
+            // next rebuild (minutes away) retries with the filler available
+            fillerPending = todo.length
             msgFillerPending = msgTodo.length
           } else {
+            const model = TRANSLATE_MODEL_NOTE ? ` (${TRANSLATE_MODEL_NOTE})` : ''
+            say(
+              `en filler: ${filler.src}${model} — ${todo.length} posts, ${msgTodo.length} messages to translate`,
+            )
             const work = todo.slice(0, FILLER_MAX)
             if (todo.length > work.length) say(`en filler: capping at ${work.length}/${todo.length} posts this build`)
             const map = new Map()
@@ -1036,14 +1082,13 @@ if (
               fillerTranslated += fst.added + fst.updated + fst.reconfirmed
               map.clear()
             }
+            const t0 = Date.now()
+            let chars = 0
             for (const p of work) {
-              const forms = nameFormsFor(p.member_key)
-              const en = await filler(
-                romanizeNames(p.title, forms),
-                romanizeNames(p.body, forms),
-              ).catch(() => null)
-              if (en) {
-                map.set(`${p.member_key}/${p.post_id}`, { en, src: 'fugumt' })
+              const r = await filler.post(p)
+              chars += (p.body?.length ?? 0) + (p.title?.length ?? 0)
+              if (r?.en) {
+                map.set(`${p.member_key}/${p.post_id}`, { en: r.en, src: r.src })
                 if (map.size >= FILLER_CHUNK || Date.now() - tChunk >= FILLER_CHUNK_MS) {
                   flushChunk()
                   tChunk = Date.now()
@@ -1052,7 +1097,10 @@ if (
             }
             flushChunk()
             if (fillerTranslated || failed) {
-              say(`en filler: ${fillerTranslated} posts translated (${failed} failed)`)
+              const cps = chars / Math.max(1, (Date.now() - t0) / 1000)
+              say(
+                `en filler: ${fillerTranslated} posts translated (${failed} failed, ~${cps.toFixed(0)} src chars/s)`,
+              )
             }
             // anything not translated this build (failures + cap leftover)
             // must retry — keep the file gate unpinned so the next build reruns
@@ -1070,10 +1118,16 @@ if (
               mmap.clear()
             }
             for (const m of msgWork) {
-              const forms = nameFormsFor(m.slug)
-              const en = await filler('', romanizeNames(m.text, forms)).catch(() => null)
-              if (en) {
-                mmap.set(`${m.slug}/${m.msg_id}`, { en, src: 'fugumt' })
+              // the LLM filler uses the neighbouring messages as reference
+              // material; FuguMT ignores the window (no prompt to carry it)
+              const r = await filler.message(
+                m,
+                TRANSLATE_URL && TRANSLATE_CONTEXT
+                  ? db.messageWindow(m.slug, m.msg_id, TRANSLATE_CONTEXT)
+                  : undefined,
+              )
+              if (r?.en) {
+                mmap.set(`${m.slug}/${m.msg_id}`, { en: r.en, src: r.src })
                 if (mmap.size >= 100 || Date.now() - tMsgChunk >= 2 * 60_000) {
                   flushMsgChunk()
                   tMsgChunk = Date.now()

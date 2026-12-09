@@ -1,0 +1,261 @@
+// @vitest-environment node
+/* translate-llm.mjs — the server-side Gemma filler (search-db.md §3.2/§7.1).
+
+   Two things matter here and are pinned deliberately:
+
+   1. **Prompt parity with the off-box tool.** tools/gemma-translate.py wrote
+      the 36 k-post backfill with these exact instructions; the filler must not
+      drift into a different prompt, or the same model starts producing a
+      differently-styled corpus. The test reads the python source and compares.
+   2. **The guards that keep a small model honest**: window-leak retry,
+      pre-romanization retry, the %%% placeholder, untranslated echoes, and
+      long-post chunking. Each is a measured failure mode (§7.1), not a guess. */
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  INSTR_MSG,
+  INSTR_POST,
+  buildLlmFiller,
+  looksLeaked,
+  looksUntranslated,
+  messageMessages,
+  nameGlossary,
+  postMessages,
+  probeTranslator,
+  repairPlaceholder,
+  splitSentences,
+  trimWindow,
+} from './translate-llm.mjs'
+
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+const PY = path.resolve(HERE, '../../tools/gemma-translate.py')
+
+const members = [
+  { slug: '谷口_愛季', roman: 'Airi Taniguchi' },
+  { slug: '川﨑_桜', roman: 'Sakura Kawasaki' },
+  { slug: '山川_宇衣', roman: 'Ui Yamakawa' },
+]
+
+/** --- prompt parity ------------------------------------------------------ */
+const pyConst = (name) => {
+  const src = fs.readFileSync(PY, 'utf8')
+  const m = src.match(new RegExp(`${name} = \\(([\\s\\S]*?)\\)\\n`))
+  if (!m) throw new Error(`could not find ${name} in ${PY}`)
+  return m[1]
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.startsWith('"') || l.startsWith("'"))
+    .map((l) => l.replace(/^[("']+/, '').replace(/["')]+$/, ''))
+    .join('')
+}
+
+describe('prompt parity with tools/gemma-translate.py', () => {
+  it('post instructions are byte-identical', () => {
+    expect(INSTR_POST).toBe(pyConst('INSTR_POST'))
+  })
+  it('message instructions are byte-identical', () => {
+    expect(INSTR_MSG).toBe(pyConst('INSTR_MSG'))
+  })
+})
+
+/** --- prompt shape ------------------------------------------------------- */
+describe('postMessages / messageMessages', () => {
+  it('puts the title first, then a blank line, then the body, with no label other than Title:', () => {
+    const [m] = postMessages({ title: 'ドキドキ', text: '本文です', slug: '谷口_愛季', members })
+    expect(m.role).toBe('user')
+    expect(m.content).toContain('---\nTitle: ドキドキ\n\n本文です')
+    expect(m.content.startsWith(INSTR_POST)).toBe(true)
+  })
+
+  it('omits the Title line when the post has no title', () => {
+    const [m] = postMessages({ title: '  ', text: '本文', slug: '谷口_愛季', members })
+    expect(m.content).toContain('---\n本文')
+    // (the instructions themselves mention the label they must not emit)
+    expect(m.content.split('---\n')[1]).not.toContain('Title:')
+  })
+
+  it('carries the per-author glossary (author line + every member)', () => {
+    const g = nameGlossary(members, '谷口_愛季')
+    expect(g).toContain('The author is 谷口 愛季 = Airi Taniguchi')
+    expect(g).toContain('川﨑 桜 = Sakura Kawasaki')
+    expect(g).toContain('山川 宇衣 = Ui Yamakawa')
+    // the author's own parts are named explicitly, others only in full
+    expect(g).toContain('谷口 = Taniguchi, 愛季 = Airi')
+    expect(g).not.toContain('川﨑 = Kawasaki')
+  })
+
+  it('splits the message prompt into system instructions and a user window', () => {
+    const msgs = messageMessages({
+      text: 'たこ焼きもおいしかった',
+      slug: '谷口_愛季',
+      members,
+      before: [{ text: '昨日も楽しかった' }],
+      after: [{ type: 'picture', text: null }, { text: 'また行こうね' }],
+    })
+    expect(msgs.map((m) => m.role)).toEqual(['system', 'user'])
+    expect(msgs[0].content.startsWith(INSTR_MSG)).toBe(true)
+    expect(msgs[1].content).toContain('[earlier] 昨日も楽しかった')
+    expect(msgs[1].content).toContain('[later] [picture]')
+    expect(msgs[1].content).toContain('[later] また行こうね')
+    expect(msgs[1].content.endsWith('---\nたこ焼きもおいしかった')).toBe(true)
+  })
+
+  it('drops the role boundary when there is no window', () => {
+    const msgs = messageMessages({ text: 'おつかれ〜', slug: '谷口_愛季', members })
+    expect(msgs[1]).toEqual({ role: 'user', content: 'おつかれ〜' })
+  })
+})
+
+/** --- guards ------------------------------------------------------------- */
+describe('guards', () => {
+  it('flags a completion that swallowed the window', () => {
+    expect(looksLeaked('a\nb\nc\nd', 'x')).toBe(true) // 4 lines vs 1 target line
+    expect(looksLeaked('a\nb', 'x')).toBe(false) // one extra line is Gemma's licence
+  })
+
+  it('flags untranslated echoes but not names kept in kanji', () => {
+    expect(looksUntranslated('昨日は楽しかったです', '昨日は楽しかったです')).toBe(true)
+    expect(looksUntranslated('Yesterday was fun 昨日', '昨日は楽しかったです')).toBe(false)
+    expect(looksUntranslated('♡', '♡')).toBe(false) // nothing Japanese to translate
+  })
+
+  it('restores an unambiguous leading/trailing %%% and refuses a mid-message one', () => {
+    expect(repairPlaceholder('%%%ありがとう', 'Thanks')).toBe('%%% Thanks')
+    expect(repairPlaceholder('ありがとう%%%', 'Thanks')).toBe('Thanks %%%')
+    expect(repairPlaceholder('%%%ありがとう%%%', 'Thanks')).toBeNull()
+    expect(repairPlaceholder('今日は%%%と', 'with %% today')).toBeNull()
+    expect(repairPlaceholder('no placeholder', 'x')).toBe('x')
+  })
+
+  it('splits long posts at sentence boundaries and keeps every char', () => {
+    const text = 'あ'.repeat(40) + '。' + 'い'.repeat(40) + '。' + 'う'.repeat(40) + '。'
+    const parts = splitSentences(text, 50)
+    expect(parts.length).toBeGreaterThan(1)
+    expect(parts.join('')).toBe(text)
+    parts.forEach((p) => expect(p.length).toBeLessThanOrEqual(50))
+  })
+
+  it('trims the window nearest-first to the char budget', () => {
+    const w = {
+      before: [{ text: 'b1' }, { text: 'b2' }],
+      after: [{ text: 'a1' }, { text: 'a2' }],
+    }
+    expect(trimWindow(w, 4)).toEqual({ before: [{ text: 'b2' }], after: [{ text: 'a1' }] })
+    expect(trimWindow(w, 0)).toEqual({ before: [], after: [] })
+  })
+})
+
+/** --- retry behaviour ---------------------------------------------------- */
+const ok = (content) =>
+  new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 })
+
+describe('buildLlmFiller retries', () => {
+  let calls
+  let replies
+  beforeEach(() => {
+    calls = []
+    replies = []
+    globalThis.fetch = vi.fn(async (url, init) => {
+      calls.push(JSON.parse(init.body))
+      const next = replies.shift()
+      if (next instanceof Error) throw next
+      return next ?? ok('fallback')
+    })
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  const mk = () => buildLlmFiller({ endpoint: 'http://x/v1/chat/completions', src: 'e2b', members })
+  const post = { member_key: '谷口_愛季', post_id: '1', title: '題', body: '本文' }
+
+  it('retries on the target alone when the window leaks into the completion', async () => {
+    replies = [ok('one\ntwo\nthree\nfour'), ok('target only')]
+    const f = mk()
+    const r = await f.message(
+      { slug: '谷口_愛季', msg_id: 7, text: 'ひとこと' },
+      { before: [{ text: 'まえ' }], after: [] },
+    )
+    expect(r).toEqual({ en: 'target only', src: 'e2b' })
+    expect(calls).toHaveLength(2)
+    expect(calls[0].messages[1].content).toContain('[earlier] まえ')
+    expect(calls[1].messages[1].content).not.toContain('[earlier]')
+  })
+
+  it('retries with the source pre-romanized when a name is missing', async () => {
+    replies = [ok('The author writes.'), ok('Airi Taniguchi writes.')]
+    const f = mk()
+    const r = await f.post({ ...post, body: '谷口愛季が書きました' })
+    expect(r.en).toBe('Airi Taniguchi writes.')
+    expect(calls[1].messages[0].content).toContain('Airi Taniguchiが書きました')
+    expect(calls[1].messages[0].content).not.toContain('谷口愛季が書きました')
+  })
+
+  it('keeps a repaired placeholder row and refuses an unrecoverable one', async () => {
+    replies = [ok('Thanks for today')]
+    const f = mk()
+    const r = await f.message({ slug: '谷口_愛季', msg_id: 8, text: '%%%ありがとう' }, {})
+    expect(r.en).toBe('%%% Thanks for today')
+
+    replies = [ok('today was fun'), ok('today was fun'), ok('today was fun')]
+    const f2 = mk()
+    expect(await f2.message({ slug: '谷口_愛季', msg_id: 9, text: '今日は%%%と' }, {})).toBeNull()
+  })
+
+  it('chunks a long post, title on the first part only', async () => {
+    replies = [ok('part one'), ok('part two')]
+    const f = buildLlmFiller({ endpoint: 'http://x/v1/chat/completions', src: 'e2b', members, maxChars: 40 })
+    const body = 'あ'.repeat(30) + '。' + 'い'.repeat(30) + '。'
+    const r = await f.post({ ...post, body })
+    expect(r.en).toBe('part one\n\npart two')
+    expect(calls).toHaveLength(2)
+    expect(calls[0].messages[0].content.split('---\n')[1]).toContain('Title: 題')
+    expect(calls[1].messages[0].content.split('---\n')[1]).not.toContain('Title:')
+  })
+
+  it('returns null instead of throwing when the endpoint is down', async () => {
+    replies = [new Error('fetch failed'), new Error('fetch failed'), new Error('fetch failed')]
+    const f = mk()
+    expect(await f.post(post)).toBeNull()
+    expect(f.stat.failed).toBe(1)
+  })
+
+  it('never sends thinking or sampling noise', async () => {
+    replies = [ok('fine')]
+    const f = mk()
+    await f.post({ ...post, body: '本文' })
+    expect(calls[0].temperature).toBe(0)
+    expect(calls[0].chat_template_kwargs).toEqual({ enable_thinking: false })
+  })
+})
+
+describe('probeTranslator', () => {
+  it('gives up quickly when nothing is listening', async () => {
+    globalThis.fetch = vi.fn(async () => {
+      throw new Error('ECONNREFUSED')
+    })
+    const log = vi.fn()
+    const t0 = Date.now()
+    const ready = await probeTranslator('http://127.0.0.1:9/v1/chat/completions', log, {
+      budgetMs: 300,
+      everyMs: 50,
+    })
+    expect(ready).toBe(false)
+    expect(Date.now() - t0).toBeLessThan(2000)
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('not reachable'))
+    vi.restoreAllMocks()
+  })
+
+  it('reports ready as soon as /health answers', async () => {
+    const urls = []
+    globalThis.fetch = vi.fn(async (url) => {
+      urls.push(url)
+      return new Response('{"status":"ok"}', { status: 200 })
+    })
+    expect(await probeTranslator('http://translate:8080/v1/chat/completions')).toBe(true)
+    expect(urls[0]).toBe('http://translate:8080/health')
+    vi.restoreAllMocks()
+  })
+})

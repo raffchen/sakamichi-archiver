@@ -427,6 +427,26 @@ health 404s `/api/version` ("no index yet").
   and read the PNG. Gotchas: the `--profile` dir must exist beforehand and
   is **required** — without it, a running desktop Firefox makes the run
   exit 0 while silently writing no PNG; use Windows paths for both files.
+- **Translation sidecar** (`translate`, docs/search-db.md §3.2/§7.1): the
+  viewer's build translates new posts/messages with a Gemma 4 E2B GGUF served
+  by llama.cpp when `TRANSLATE_URL` is set, and falls back to FuguMT when it is
+  not. It needs the weights at `<APP_DIR>/models/` (gitignored, ~3.35 GB) and
+  the `translate` compose profile — `COMPOSE_PROFILES=translate` plus
+  `TRANSLATE_URL=http://translate:8080/v1/chat/completions` in the server
+  `.env`. Checks:
+  `docker ps --filter name=translate` (healthy),
+  `docker compose logs translate | tail` (model + Vulkan device line),
+  `docker compose exec viewer env | grep TRANSLATE`, and after a build
+  `docker compose logs viewer | grep -E "en filler|msg filler"` — expect
+  `en filler: e2b (…) — N posts, M messages to translate`, then
+  `src='e2b'` rows via §6's in-container DB recipe
+  (`select src, count(*) from post_trans group by src`). The sidecar sleeps
+  after `TRANSLATE_SLEEP` s idle: its GTT allocation drops to ~18 MB
+  (`cat /sys/class/drm/card1/device/mem_info_gtt_used`) and the first request
+  of the next build pays ~3 s to wake — do **not** read that as "translation
+  stopped". GPU-less machines: drop the compose `devices`/`group_add` lines and
+  set `TRANSLATE_IMAGE=ghcr.io/ggml-org/llama.cpp:server` + `TRANSLATE_NGL=0`
+  (57 instead of 67 src chars/s, both fine for ~10 posts a day).
 - **Sync health**: `ssh … docker logs sakamichiarchive-syncer-1 --tail 20`
   (per-site rounds every 30 min); one-off backfills log to their
   `sakamichiarchive-syncer-run-*` container — `docker logs -f` it.

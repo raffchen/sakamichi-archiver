@@ -759,13 +759,13 @@ some of it later.
 7. [ ] **Whole-post variants for 97m/311m-r2** — started, aborted on GPU
    memory (long posts pad huge); the GPU harness's `--maxchars` cap addresses
    it. Re-run if the multilingual line is revisited.
-8. [ ] **E-tier filler sidecar (E30/E31/E32)** — measured, not built. Two steps,
-   in order: (a) run the server with the E2B (or E4B) Q4_0 GGUF as a
-   llama.cpp sidecar and point a new `enFillerTargets` path at it, mirroring
-   `translate-fugumt.mjs` (same title/body prep, same `src` column,
-   `src='e2b'`); E2B needs the client-side line-count guard from
-   `tools/gemma-translate.py` because it translates the whole message window
-   on 5/12 messages. (b) re-run the v3 EN-routed eval (E20 harness) with
+8. [x] **E-tier filler sidecar (E30/E31/E32)** — live (2026-12-09) as E2B.
+   `viewer/scripts/translate-llm.mjs` is the server-side sibling of
+   `tools/gemma-translate.py` (same prompt/glossary/guards, parity-pinned by
+   `translate-llm.test.mjs`), selected by `TRANSLATE_URL` and labelled
+   `src='e2b'`; the sidecar is the compose `translate` service (Vulkan image,
+   `--sleep-idle-seconds 120`). Post-reading note: (b) is still open — re-run
+   the v3 EN-routed eval (E20 harness) with
    E-tier filler rows to check the retrieval gain — translation quality is
    not the metric that matters for search, and the FuguMT chunks currently
    sit *inside* the gemma cosine band (E20), so the expected win is
@@ -775,9 +775,9 @@ some of it later.
    /dev/dri --group-add 105 -ngl 99`, `:server-vulkan` image) — it is 16–40 %
    faster and takes the work off the 12 threads the viewer needs, at the cost
    of the model sitting in the same RAM pool. It does **not** need to be
-   resident: one-shot per filler-engaging build (~10 starts/day, 4.3 s each)
-   or `--sleep-idle-seconds 120` (idle GTT drops 3.4 GB → 18 MB, wake costs
-   ~3 s) both fit a filler that translates ~10 posts a day.
+   resident, so the shipped service sleeps: `--sleep-idle-seconds 120` drops
+   the GTT allocation 3.4 GB → 18 MB between builds and pays ~3 s to wake on
+   the first request of the next one.
 
 **Cheap rebuilds on the 3090 (for planning):** FuguMT at batch 256 runs
 ~9,000 src chars/s, so a full JA re-translation is ~1 h; Gemma 4 batched is
@@ -836,9 +836,21 @@ translations the blind judge rates 3.23/5 instead of 1.36/5, and E4B buys
 100 % name recall and no context-window leaks for ~4.4 h/month. Either is a
 much better use of the same wall-clock than the current ~1 h of FuguMT — the
 only reason FuguMT is still in the build path is that it needs no second
-container. If the sidecar lands, new rows are marked `src='e2b'`/`'e4b'` so a
-later 3090 pass can target them; the `en_md5` gate re-embeds automatically,
-exactly like the existing gemma4-upgrade flow.
+container.
+
+**Shipped (2026-12-09):** the sidecar is wired in as `viewer/scripts/
+translate-llm.mjs` (the server-side sibling of `tools/gemma-translate.py` —
+same instructions, glossary and guards, asserted byte-identical by a test) and
+selected by `TRANSLATE_URL`. Defaults: E2B Q4_0, Vulkan, `-np 4`, `--sleep-idle
+-seconds 120`, `TRANSLATE_SRC=e2b`. Two operational differences from the off-box
+tool: posts longer than `TRANSLATE_MAX_CHARS` (5 k) are translated in
+sentence-boundary parts, and an unreachable/asleep sidecar makes the build skip
+translation entirely (rows stay targets for the next rebuild, minutes later)
+rather than downgrade them to FuguMT. Changing `TRANSLATE_SRC`/`TRANSLATE_MODEL_FILE`
+to `e4b` upgrades the `fugumt`/`e2b` rows a few per build through the same
+`upgradeFrom` ranking — the 134 FuguMT-era posts and the message rows are
+re-translated on the first build after the switch. The `en_md5` gate re-embeds
+automatically, exactly like the gemma4-upgrade flow.
 
 **Status:** live (2026-11-30). The filler runs inside every index rebuild —
 the boot build is just the first: the viewer's debounced `fs.watch` on the

@@ -15,6 +15,7 @@
    runs that only need segJa never touch onnxruntime. */
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { buildNameForms, romanizeNames } from './names.mjs'
 
 const VIEWER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -55,5 +56,33 @@ export async function buildFuguMT(log = () => {}) {
   } catch (e) {
     log(`! fugumt translator unavailable (${e.message}) — uncovered posts stay untranslated until the next build`)
     return null
+  }
+}
+
+/**
+ * FuguMT behind the same post()/message() shape as scripts/translate-llm.mjs,
+ * so build-index has one translation loop regardless of the filler. FuguMT has
+ * no prompt and no context window: the only helpful move is pre-romanizing the
+ * member names it would otherwise invent (see the header note).
+ *
+ * @param {{say: Function, members: Array}} o
+ * @returns {Promise<{src: string, post: Function, message: Function} | null>}
+ */
+export async function buildFuguMTFiller({ say, members = [] }) {
+  const filler = await buildFuguMT(say)
+  if (!filler) return null
+  const formsFor = buildNameForms(members)
+  return {
+    src: 'fugumt',
+    async post(p) {
+      const forms = formsFor(String(p.member_key ?? ''))
+      const en = await filler(romanizeNames(p.title, forms), romanizeNames(p.body, forms)).catch(() => null)
+      return en ? { en, src: 'fugumt' } : null
+    },
+    async message(m) {
+      const forms = formsFor(String(m.slug ?? ''))
+      const en = await filler('', romanizeNames(m.text, forms)).catch(() => null)
+      return en ? { en, src: 'fugumt' } : null
+    },
   }
 }

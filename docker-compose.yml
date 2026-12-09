@@ -58,7 +58,17 @@ services:
       VIEWER_PASSWORD: ${VIEWER_PASSWORD:-}  # legacy single-owner login (ignored when VIEWER_USERS_FILE is set)
       TRANSLATIONS_EN: /data/translations/en.jsonl   # routed EN index source (§5.7)
       TRANSLATIONS_MSG: /data/translations/messages.jsonl   # message translation file, same tier (§7 item 8); absent = FuguMT filler only
-      EN_FILLER: ${EN_FILLER:-1}   # =0 disables the server-side FuguMT filler for uncovered posts (§7.1)
+      EN_FILLER: ${EN_FILLER:-1}   # =0 disables the server-side filler for uncovered posts (§7.1)
+      # ja→en filler (search-db.md §3.2): with the `translate` profile up this
+      # is the Gemma E2B sidecar; unset ⇒ FuguMT (the pre-E-tier behaviour)
+      TRANSLATE_URL: ${TRANSLATE_URL:-}
+      TRANSLATE_SRC: ${TRANSLATE_SRC:-e2b}
+      TRANSLATE_MODEL: ${TRANSLATE_MODEL:-gemma-4-E2B-q4_0}
+      TRANSLATE_TIMEOUT_MS: ${TRANSLATE_TIMEOUT_MS:-240000}
+      TRANSLATE_MAX_TOKENS: ${TRANSLATE_MAX_TOKENS:-3000}
+      TRANSLATE_MAX_CHARS: ${TRANSLATE_MAX_CHARS:-5000}
+      TRANSLATE_CONTEXT: ${TRANSLATE_CONTEXT:-6}
+      TRANSLATE_CONTEXT_CHARS: ${TRANSLATE_CONTEXT_CHARS:-2500}
       EN_RERANK: ${EN_RERANK:-}   # =0 disables the EN cross-encoder reranker (§7 item 5)
       # search gate (docs/perf-audit.md §4, Tier 1): a search is 0.5-1.5 s of
       # blocked event loop, so let one compute at a time. SEARCH_QUEUE bounds
@@ -98,6 +108,45 @@ services:
       NOTIFY_URL: ${NOTIFY_URL:-}   # optional push on failure/recovery (ntfy/SMTP/webhook)
       PUSH_URL: ${PUSH_URL:-}       # optional Uptime Kuma push monitor (heartbeat per sync round)
     restart: unless-stopped
+
+  # ja→en filler sidecar (docs/search-db.md §3.2/§7.1): Gemma 4 E2B QAT Q4_0 in
+  # llama.cpp, serving the viewer's build at translate:8080. Enabled by the
+  # `translate` compose profile (COMPOSE_PROFILES=translate in .env) so a
+  # machine without the GPU device or the GGUF still comes up — the build then
+  # falls back to the FuguMT filler, which is the default either way when
+  # TRANSLATE_URL is unset.
+  #
+  # Measured on the server (E31/E32): 57 src chars/s on CPU, 67 on the iGPU;
+  # an average post (940 chars) takes ~28 s, an average message ~2 s.
+  # --sleep-idle-seconds releases the weights between builds (3.4 GB GTT while
+  # awake, 18 MB asleep, ~3 s to wake), so the sidecar costs nothing idle.
+  translate:
+    image: ${TRANSLATE_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-vulkan}
+    profiles: ["translate"]
+    restart: unless-stopped
+    # iGPU (Vulkan/RADV). Drop both lines to run CPU-only — it needs no device,
+    # only a matching base image (`…/llama.cpp:server`) and TRANSLATE_NGL=0.
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "${RENDER_GID:-105}"   # host `render` group; group_add takes the gid
+    volumes:
+      - ./models:/models:ro    # place the GGUF here (gitignored, ~3.35 GB)
+    command: >
+      -m ${TRANSLATE_MODEL_FILE:-/models/gemma-4-E2B_q4_0-it.gguf}
+      -c ${TRANSLATE_CTX:-32768}
+      -np ${TRANSLATE_SLOTS:-4}
+      -t ${TRANSLATE_THREADS:-10}
+      -ngl ${TRANSLATE_NGL:-99}
+      --jinja --reasoning-budget 0
+      --sleep-idle-seconds ${TRANSLATE_SLEEP:-120}
+      --host 0.0.0.0 --port 8080
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
 
 volumes:
   media: {}

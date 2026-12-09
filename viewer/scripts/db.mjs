@@ -871,20 +871,28 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
       },
       /**
        * Posts needing filler translation (search-db.md §7.1): no post_trans
-       * row, or a fugumt row whose recorded body_md5 no longer matches the
-       * post (edited after translating). Stale gemma4 rows are counted but
-       * NOT returned — the filler must not downgrade them; the next Gemma
-       * file refresh re-confirms them via syncTranslations.
+       * row, a filler row whose recorded body_md5 no longer matches the post
+       * (edited after translating), or — when the caller has upgraded its
+       * filler — a row from a weaker filler to re-translate. Stale gemma4 rows
+       * are counted but NOT returned: the file tier must not be downgraded;
+       * the next Gemma file refresh re-confirms them via syncTranslations.
+       *
+       * `upgradeFrom` names the srcs the current filler outranks (e.g. an e2b
+       * sidecar upgrades ['fugumt']); passing [] never re-translates a current
+       * row, which is what the FuguMT fallback must do.
        */
-      enFillerTargets() {
+      enFillerTargets({ upgradeFrom = [] } = {}) {
+        const up = (upgradeFrom ?? []).filter(Boolean)
         const todo = db
           .prepare(
             `SELECT p.rowid, p.member_key, p.post_id, p.title, p.body
              FROM posts p LEFT JOIN post_trans t ON t.post_rowid = p.rowid
-             WHERE t.post_rowid IS NULL OR (t.body_md5 IS NOT p.body_md5 AND t.src = 'fugumt')
+             WHERE t.post_rowid IS NULL
+                OR (t.body_md5 IS NOT p.body_md5 AND t.src != 'gemma4')
+                ${up.length ? `OR (t.body_md5 IS p.body_md5 AND t.src IN (${up.map(() => '?').join(',')}))` : ''}
              ORDER BY p.rowid`,
           )
-          .all()
+          .all(...up)
         const staleGemma = db
           .prepare(
             `SELECT COUNT(*) c FROM post_trans t JOIN posts p ON p.rowid = t.post_rowid
@@ -966,19 +974,42 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
        * the message (edited after translating). Media-only messages (no text)
        * are never targets; single-character texts (「ん」,「♡」) are skipped —
        * FuguMT returns empty for them and they carry no retrieval value.
-       * Only the filler writes this table today, so src is always 'fugumt' —
-       * the stale check stays src-scoped for symmetry with enFillerTargets.
+       * Only fillers write this table (src 'fugumt' | 'e2b' | 'e4b'); gemma4
+       * file rows are never stale-targeted, and `upgradeFrom` re-translates a
+       * weaker filler's rows exactly like enFillerTargets.
        */
-      msgFillerTargets() {
+      msgFillerTargets({ upgradeFrom = [] } = {}) {
+        const up = (upgradeFrom ?? []).filter(Boolean)
         return db
           .prepare(
             `SELECT m.rowid, m.slug, m.msg_id, m.text, m.body_md5
              FROM messages m LEFT JOIN message_trans t ON t.message_rowid = m.rowid
              WHERE m.text IS NOT NULL AND length(trim(m.text)) >= 2
-               AND (t.message_rowid IS NULL OR (t.body_md5 IS NOT m.body_md5 AND t.src = 'fugumt'))
+               AND (t.message_rowid IS NULL
+                    OR (t.body_md5 IS NOT m.body_md5 AND t.src != 'gemma4')
+                    ${up.length ? `OR (t.body_md5 IS m.body_md5 AND t.src IN (${up.map(() => '?').join(',')}))` : ''})
              ORDER BY m.rowid`,
           )
-          .all()
+          .all(...up)
+      },
+      /**
+       * ±radius chronological neighbours of one message, for the LLM filler's
+       * context window (search-db.md §7.1): { before, after } oldest-first.
+       * Media-only rows are included — they travel as [picture]/[video].
+       */
+      messageWindow(slug, msgId, radius = 6) {
+        if (!radius) return { before: [], after: [] }
+        const rows = db
+          .prepare(
+            `SELECT msg_id, at, type, text FROM messages WHERE slug = ? ORDER BY at, msg_id`,
+          )
+          .all(slug)
+        const i = rows.findIndex((r) => Number(r.msg_id) === Number(msgId))
+        if (i < 0) return { before: [], after: [] }
+        return {
+          before: rows.slice(Math.max(0, i - radius), i),
+          after: rows.slice(i + 1, i + 1 + radius),
+        }
       },
       /**
        * Mirror filler message translations. rowsByKey: Map<'${slug}/${msg_id}',

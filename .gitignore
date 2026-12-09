@@ -60,6 +60,8 @@ logs/chrome-blog-profile/
 
 # routed EN index translations (off-box Gemma backfill — docs/search-db.md)
 translations/
+# local GGUF weights for the `translate` sidecar (docs/search-db.md §3.2)
+models/
 
 # agent skills
 .agents/

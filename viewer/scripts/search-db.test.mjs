@@ -481,3 +481,85 @@ describe('site-partitioned vectors — schema v14', () => {
     })
   })
 })
+
+describe('filler targets — src ranking and the message window (§7.1/§3.2)', () => {
+  const blog = (body, extra = {}) =>
+    new Map([
+      [
+        'member_a',
+        {
+          site: 'nogizaka46',
+          uuid: '1',
+          name: 'A',
+          src_mtime: 1000,
+          posts: [{ id: 1, title: 't', at: '2026/11/01 10:00:00', body, content: `<p>${body}</p>`, thumb: null, ...extra }],
+        },
+      ],
+    ])
+  const postKeys = () => new Map([['member_a/1', { en: 'hello', src: 'fugumt' }]])
+  const msgRows = (texts) =>
+    new Map([['member_a', texts.map((t, i) => ({ id: i + 1, at: `2026/11/0${i + 1} 10:00:00`, type: 'text', text: t }))]])
+
+  it('a fresh post is a target; a current filler row is only re-translated when outranked', async () => {
+    const p = newDb()
+    const db = await openSearchDb(p, noop)
+    await db.syncBlogPosts(blog('hello'))
+
+    let targets = db.enFillerTargets().todo
+    expect(targets.map((t) => t.post_id)).toEqual(['1'])
+
+    await db.syncTranslations(postKeys())
+    /* same filler ⇒ nothing to do; a stronger filler upgrades it */
+    expect(db.enFillerTargets().todo).toHaveLength(0)
+    expect(db.enFillerTargets({ upgradeFrom: ['fugumt'] }).todo.map((t) => t.post_id)).toEqual(['1'])
+    db.close()
+  })
+
+  it('an edited post is a target again; an edited gemma4 row is left to the file tier', async () => {
+    const p = newDb()
+    const db = await openSearchDb(p, noop)
+    await db.syncBlogPosts(blog('hello'))
+    await db.syncTranslations(new Map([['member_a/1', { en: 'hello', src: 'gemma4' }]]))
+
+    await db.syncBlogPosts(blog('hello again'))
+    const r = db.enFillerTargets()
+    /* the file row is stale, but the filler must not downgrade it */
+    expect(r.todo).toHaveLength(0)
+    expect(r.staleGemma).toBe(1)
+
+    /* a filler-owned row IS re-translated when it goes stale */
+    await db.syncTranslations(new Map([['member_a/1', { en: 'hello again', src: 'fugumt' }]]))
+    await db.syncBlogPosts(blog('hello a third time'))
+    expect(db.enFillerTargets().todo.map((t) => t.post_id)).toEqual(['1'])
+    db.close()
+  })
+
+  it('message targets follow the same ranking, and 1-char / media-only rows never qualify', async () => {
+    const p = newDb()
+    const db = await openSearchDb(p, noop)
+    await db.syncMessages(msgRows(['こんにちは', 'ん', '♡']), sites())
+    /* syncMessages keeps only text-bearing rows the archive has; 「ん」 and ♡ are
+       filtered by the filler query, not by the sync */
+    const targets = db.msgFillerTargets()
+    expect(targets.map((t) => t.msg_id)).toEqual([1])
+
+    await db.syncMessageTranslations(new Map([['member_a/1', { en: 'hello', src: 'fugumt' }]]))
+    expect(db.msgFillerTargets()).toHaveLength(0)
+    expect(db.msgFillerTargets({ upgradeFrom: ['fugumt'] }).map((t) => t.msg_id)).toEqual([1])
+    db.close()
+  })
+
+  it('messageWindow returns the ±N neighbours oldest-first and excludes the target', async () => {
+    const p = newDb()
+    const db = await openSearchDb(p, noop)
+    await db.syncMessages(msgRows(['m1', 'm2', 'm3', 'm4', 'm5']), sites())
+    const w = db.messageWindow('member_a', 3, 1)
+    expect(w.before.map((r) => r.text)).toEqual(['m2'])
+    expect(w.after.map((r) => r.text)).toEqual(['m4'])
+    expect(db.messageWindow('member_a', 1, 6).before).toEqual([])
+    expect(db.messageWindow('member_a', 1, 6).after.map((r) => r.text)).toEqual(['m2', 'm3', 'm4', 'm5'])
+    expect(db.messageWindow('member_a', 3, 0)).toEqual({ before: [], after: [] })
+    expect(db.messageWindow('member_a', 99, 2)).toEqual({ before: [], after: [] })
+    db.close()
+  })
+})
