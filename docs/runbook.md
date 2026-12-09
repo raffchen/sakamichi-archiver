@@ -75,14 +75,17 @@ npm run index            # run twice: 2nd run must print "index unchanged —
                          # skipped write + db sync" (content-hash no-op check)
 npm run check            # svelte-check, expect 0 errors
 npm test                 # vitest (format/display/store/actions)
+npm run test:a11y        # playwright/axe suite — 48 specs, builds + serves static
 npm run build            # vite production build
 cd ..
 docker compose build viewer && docker compose up -d viewer
 # then test the BUILT app at http://127.0.0.1:8080 (see §5 for why not localhost)
 ```
 
-`npm run index` writes `viewer/public/` (gitignored: index.json, thumbs/,
-index.sqlite). The **container has its own DB copy** in the `viewer-db` named
+`npm test` and `npm run test:a11y` are different suites and both matter: the
+playwright specs under `viewer/test/a11y/` assert real rendered text (the
+translation label name, for instance), so a UI copy change breaks *them*, not
+vitest — running only `npm test` will look green and still land a red suite. The **container has its own DB copy** in the `viewer-db` named
 volume, built by the image's own code at boot — a local `npm run index` does
 NOT update the container. Testing a scripts/ fix in Docker always needs
 `docker compose build viewer` first.

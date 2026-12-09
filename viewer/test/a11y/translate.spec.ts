@@ -47,7 +47,7 @@ test('the translation label names the source model', async ({ page }) => {
   const picture = page.locator('.msg.picture').first()
 
   await text.getByRole('button', { name: 'Show English translation' }).click()
-  await expect(text.locator('.bubble-en-label')).toHaveText('Machine translation · Gemma 4')
+  await expect(text.locator('.bubble-en-label')).toHaveText('Machine translation · Gemma 4 26B A4B')
 
   await picture.getByRole('button', { name: 'Show English translation' }).click()
   await expect(picture.locator('.bubble-en-label')).toHaveText('Machine translation · FuguMT')
