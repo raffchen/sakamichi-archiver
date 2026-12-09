@@ -368,6 +368,33 @@ needing it (none today — the box is headless via QEMU stdvga) would contend.
 Vulkan is the only sensible path here: the APU is gfx1033, which ROCm does not
 support officially, and it would need a ROCm userspace for a smaller win.
 
+**Per-item latency (E32, np=1, greedy, one item per request).** Two
+representative sizes, taken from the corpus itself: the **average message**
+(39.9 chars, mean over the 1,381 text-bearing messages) and the **average
+post** (941-char body, mean over 37,322 posts). Three real items per class ×2
+reps, production prompts (the message carries its ±6-message window, so 545
+prompt tokens; the post is 699):
+
+| Model / device | avg message (40 chars) | avg post (940 chars) |
+|---|---|---|
+| E2B, 3090 | **0.3 s** (TTFT 0.10 s) | **2.9 s** (0.12 s) |
+| E4B, 3090 | 0.5 s (0.14 s) | 4.4 s (0.17 s) |
+| E2B, NAS iGPU | **2.0 s** (0.54 s) | **28 s** (0.70 s) |
+| E4B, NAS iGPU | 5.0 s (1.78 s) | 59 s (2.2 s) |
+| E2B, NAS CPU | 3.4 s (1.78 s) | 32 s (2.2 s) |
+| E4B, NAS CPU | 9.8 s (6.3 s) | 66 s (7.9 s) |
+| FuguMT q8 in-container (today's filler) | 0.3–0.5 s | 8–14 s (median 8.3) |
+
+Reading: a **message is prefill-bound** (545 prompt tokens of window + glossary
+vs ~30 output tokens), which is exactly what the iGPU accelerates — E4B's
+9.8 s → 5.0 s is almost all prefill (6.2 s → 1.7 s). A **post is decode-bound**
+(~500 output tokens), so the iGPU buys it only ~13–15 %. FuguMT remains ~3×
+faster per post than E2B and ~8× faster than E4B — the price of the quality
+tier in E30. At the filler's real volume (~10 posts/day, ~9.2 k chars) a
+4-slot sidecar spends **~2.3 min (E2B, iGPU) / ~2.7 min (E2B, CPU) /
+~4.5 min (E4B, iGPU) / ~6.3 min (E4B, CPU)** of wall time, against ~1.3 min
+for FuguMT; messages are seconds either way.
+
 **Residency — the model does not have to be loaded at all times.** The filler
 runs inside **every index rebuild**, not just the boot one: `server.mjs` keeps
 a debounced `fs.watch` on the media volume and rebuilds as the syncer lands
