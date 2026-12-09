@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { translationSourceLabel } from './translationSource'
 
 describe('translationSourceLabel', () => {
-  it('names the two translation sources', () => {
+  it('names every translation source', () => {
     expect(translationSourceLabel('gemma4')).toBe('Gemma 4')
+    expect(translationSourceLabel('e2b')).toBe('Gemma 4 E2B')
+    expect(translationSourceLabel('e4b')).toBe('Gemma 4 E4B')
     expect(translationSourceLabel('fugumt')).toBe('FuguMT')
   })
 

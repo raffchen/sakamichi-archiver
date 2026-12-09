@@ -444,7 +444,15 @@ health 404s `/api/version` ("no index yet").
   after `TRANSLATE_SLEEP` s idle: its GTT allocation drops to ~18 MB
   (`cat /sys/class/drm/card1/device/mem_info_gtt_used`) and the first request
   of the next build pays ~3 s to wake — do **not** read that as "translation
-  stopped". GPU-less machines: drop the compose `devices`/`group_add` lines and
+  stopped". If a translation reads like an analysis ("The user wants me to
+  translate…", "Analysis:", "Drafting the translation"), the client let the
+  model think: gemma-4's template turns thinking on under `--jinja` and
+  `--reasoning-budget 0` does not switch it off — every request must carry
+  `chat_template_kwargs: {enable_thinking: false}` (both clients do, and both
+  reject a trace that still comes back). Finishing a backlog off-box: export
+  the targets, run `tools/gemma-translate.py` against the 3090 and append the
+  rows to `translations/{en,messages}.jsonl` with `"src": "e2b"` — the next
+  build mirrors them and the sidecar never re-translates them. GPU-less machines: drop the compose `devices`/`group_add` lines and
   set `TRANSLATE_IMAGE=ghcr.io/ggml-org/llama.cpp:server` + `TRANSLATE_NGL=0`
   (57 instead of 67 src chars/s, both fine for ~10 posts a day).
 - **Sync health**: `ssh … docker logs sakamichiarchive-syncer-1 --tail 20`

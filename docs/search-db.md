@@ -298,6 +298,15 @@ so only the deterministic checks apply to it).
   (`以上、れんたんでした！`) and a title half-translated (`Unhappy birthday構文`).
   Cosmetic for retrieval, but it is the kind of thing the 26B does not do.
 
+**Serving gotcha (cost us a bad off-box run):** llama-server's `--jinja` leaves
+gemma-4's chat template in **thinking mode**, and `--reasoning-budget 0` — the
+flag the 26B recipe relies on — only *bounds* it. The completion then opens
+with "The user wants me to translate…" / "Analysis: …" / "Drafting the
+translation" instead of English; 135 of the first 159 rows of one off-box run
+were traces. Both clients now send `chat_template_kwargs:
+{"enable_thinking": false}` per request *and* reject a completion that opens
+like a trace (the CJK-ratio guard cannot see it — it is English prose).
+
 **The mobile-transformers packagings are a runtime science project, not a
 shortcut.** Under transformers 5.24 the wNa8o8 checkpoints fail to load at all:
 `QuantizedEmbedding` allocates **one** dequant scale per embedding row
@@ -649,7 +658,7 @@ some of it later.
 | E30 | **Gemma 4 E-family translation quality** | 3090, 53-item corpus from the local archive (8 short / 10 medium / 10 long posts, 6 name-dense, 6 term-dense, 1 7.4 k-char post, 12 real messages), production prompt (`tools/gemma-translate.py`), greedy, thinking off; four E checkpoints in both packagings (Q4_0 GGUF via llama-server, wNa8o8 mobile via transformers) plus FuguMT q8 (production filler path, names pre-romanised) and a fresh Gemma 4 26B A4B run as the anchor; scored by chrF vs the 26B translation, deterministic name/placeholder/loop checks, and a blind reference-free Qwen3.8-27B 1–5 judge | **all four beat FuguMT by a wide margin** — chrF 54.9–65.5 vs 42.1, blind fidelity 2.96–3.81 vs **1.36** (49/53 items judged ≤ 2 for FuguMT, its negations and names are simply wrong). Ranking E4B (3.81) > E2B (3.23) ≈ E4B mobile (3.72) > E2B mobile (2.96); the 26B anchor stays ahead (4.26). E4B: 100 % name recall, `松葉杖`→"crutches", `貼るカイロ`→"warming patches", no loops. E2B: 86 % names and it translates the *whole* ±6-message context window on 5/12 messages (a 62-char target became 9,030 chars), so the client's line-count retry guard is mandatory; alone it is clean. Mobile wNa8o8 packagings needed a harness patch to load (per-block embedding scales) and run 9.7–12.5 cps vs 179–285 cps for the same weights as GGUF — use the GGUF |
 | E31 | **E-family on the server CPU** | `ghcr.io/ggml-org/llama.cpp:server` container on the production box (Ryzen 5 6600H, 6C/12T, 17.5 GiB), `-t 10 -np 4`, 8 frozen prompts (5,953 src chars = 2 short / 3 medium / 3 long posts) ×2, 4 concurrent clients; RSS from `docker stats` | **the first Gemma models that fit the server**: E2B q4_0 **57.4 src chars/s** (9.8 tok/s aggregate, 193 tok/s prompt processing, **3.2 GB RSS**) and E4B **24.5 cps** (4.5 tok/s, 52 tok/s pp, 4.4 GB) ⇒ a month's backlog (~385 k chars) in **~1.9 h / ~4.4 h**, full 32.3 M-char corpus in ~6.5 / ~15 days. `-np 1` is 28.9 cps (24 s for a 650-char post) — 4 slots doubles aggregate throughput at the same latency budget the FuguMT filler already has. E2B clears the FuguMT filler's in-container 55 cps at a far better quality (E30); E4B pays ~2× the filler's time for the quality tier that keeps names right |
 | E32 | **E-family on the NAS iGPU** | `ghcr.io/ggml-org/llama.cpp:server-vulkan` with `--device /dev/dri --group-add 105 -ngl 99`, the same 16-request bench as E31, plus an `-np 1` one-post run and a text comparison against the CPU run; host/driver state audited (`lspci`, `lsmod`, `/dev/dri`, Mesa ICDs) | **works out of the box and is worth taking.** The guest has the host APU passed through (`amdgpu` bound, `card1` + `renderD128`, Debian's `mesa-vulkan-drivers`/RADV already installed — nothing to install, no ROCm needed) and the Vulkan image bundles its own ICD; `--list-devices` reports `Vulkan0: Radeon 660M (RADV REMBRANDT) (9213 MiB, 9198 MiB free)` via GTT, so the 3 GB BIOS carve-out is not the limit and E4B fits. E2B 57.4 → **66.6 src chars/s** (+16 %), E4B 24.5 → **34.4** (+40 %); prefill 2.8–3.6× (E2B 531 tok/s, E4B 190), decode +13 %/+30 %; at `-np 1` E2B is 32.7 cps (vs 25.6–28.9). Output near-identical to the CPU run (fp-only differences). Costs: the model memory still comes out of the 17.5 GB system pool (GTT — `docker stats` under-reports it as ~250–540 MB), `-t` only sizes prefill once layers are offloaded, and ROCm is a dead end for gfx1033 |
-## 7. Open items / next steps
+| E33 | **E2B filler rollout** | switched the build's filler to the E2B sidecar (`translate-llm.mjs`, `TRANSLATE_SRC=e2b`), which re-translated the 134 FuguMT-era posts + 60 messages through `upgradeFrom` ranking; 103 posts on the NAS sidecar, the rest off-box on the 3090 via `tools/gemma-translate.py`; EN re-embed by the same build | **the FuguMT tier is gone** — `post_trans` fugumt 134 → **0**, `message_trans` fugumt 60 → **0**, everything now `e2b` (37,188 rows stay `gemma4`); EN index re-embedded 600 chunks + 60 message vectors; search serves normally throughout. Quality jump on identical posts: `3期生リレー/35979` went from "Kizaki 46 … it was reasonable" to "Ryou Ito, Nogizaka46, Omitate-kai…". Two operational findings: (a) the off-box client was emitting gemma-4 **thinking traces** as translations (135/159 rows) because `--reasoning-budget 0` does not disable the template's thinking mode — fixed by per-request `chat_template_kwargs {enable_thinking:false}` plus a trace guard in both clients; (b) the NAS sidecar costs ~35–55 s per long relay post, so a backlog is best finished on the 3090 (~440 src chars/s, 10×) and appended to the translation file. Sidecar idle: GTT 3.86 GB awake → ~45 MB asleep |## 7. Open items / next steps
 
 ### Settled (evidence in §5–§8)
 
@@ -851,6 +860,20 @@ to `e4b` upgrades the `fugumt`/`e2b` rows a few per build through the same
 `upgradeFrom` ranking — the 134 FuguMT-era posts and the message rows are
 re-translated on the first build after the switch. The `en_md5` gate re-embeds
 automatically, exactly like the gemma4-upgrade flow.
+
+**Rollout (2026-12-09, E33).** The switch re-translated the FuguMT-era backlog:
+134 posts (70 k chars of old relay blogs) + 60 messages, `fugumt` rows now 0.
+The NAS sidecar did 103 of the posts at ~35–55 s each (long relay posts are
+decode-bound), so the remainder — and every message — was finished **off-box on
+the 3090**: export the targets from the DB, run `tools/gemma-translate.py`
+against an 8-slot server (~440 src chars/s, ~5 min for 70 k chars), append the
+rows to `translations/en.jsonl` / `messages.jsonl` with `"src": "e2b"` and let
+the next build mirror them (the file tier and the sidecar share a rank, so
+nothing is re-translated). Useful when a backlog appears: the 3090 is ~10× the
+NAS. Guard telemetry from that run: 0 thinking traces after the fix, 204
+window-leak retries, 11 `%%%` restorations, 5 name repairs — i.e. the guards
+earn their keep on roughly a third of messages. EN re-embed afterwards: 600
+post chunks + 60 message vectors; the sidecar slept back to ~45 MB GTT.
 
 **Status:** live (2026-11-30). The filler runs inside every index rebuild —
 the boot build is just the first: the viewer's debounced `fs.watch` on the

@@ -1,11 +1,14 @@
 /* message_trans.src → the model name shown beside "Machine translation".
    gemma4 is the off-box 26B backfill (correct names, better long-form text),
-   fugumt the always-on server filler (docs/search-db.md §7.1) — naming the
-   model lets the reader weigh an awkward sentence instead of assuming the
-   member wrote it. Unknown/unset sources fall back to the raw value, so a new
-   filler shows up honestly rather than as a blank label. */
+   e2b/e4b the server's on-device-tier sidecar (docs/search-db.md §3.2/§7.1),
+   fugumt the legacy always-on filler — naming the model lets the reader weigh
+   an awkward sentence instead of assuming the member wrote it. Unknown/unset
+   sources fall back to the raw value, so a new filler shows up honestly rather
+   than as a blank label. */
 const SOURCE_LABELS: Record<string, string> = {
   gemma4: 'Gemma 4',
+  e2b: 'Gemma 4 E2B',
+  e4b: 'Gemma 4 E4B',
   fugumt: 'FuguMT',
 }
 

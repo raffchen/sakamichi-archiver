@@ -6,7 +6,8 @@ export type MessageType = 'text' | 'picture' | 'video' | 'voice'
 /** one stored English translation (+ the model that produced it) */
 export interface MsgTranslation {
   en: string
-  /** message_trans.src — 'gemma4' (off-box backfill) or 'fugumt' (server filler) */
+  /** message_trans.src — 'gemma4' (26B backfill), 'e2b'/'e4b' (server
+      sidecar, docs/search-db.md §3.2) or the legacy 'fugumt' filler */
   src?: string | null
 }
 
