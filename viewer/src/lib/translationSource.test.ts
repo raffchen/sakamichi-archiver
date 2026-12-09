@@ -3,7 +3,7 @@ import { translationSourceLabel } from './translationSource'
 
 describe('translationSourceLabel', () => {
   it('names every translation source', () => {
-    expect(translationSourceLabel('gemma4')).toBe('Gemma 4')
+    expect(translationSourceLabel('gemma4')).toBe('Gemma 4 26B A4B')
     expect(translationSourceLabel('e2b')).toBe('Gemma 4 E2B')
     expect(translationSourceLabel('e4b')).toBe('Gemma 4 E4B')
     expect(translationSourceLabel('fugumt')).toBe('FuguMT')

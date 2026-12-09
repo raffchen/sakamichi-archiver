@@ -6,7 +6,10 @@
    sources fall back to the raw value, so a new filler shows up honestly rather
    than as a blank label. */
 const SOURCE_LABELS: Record<string, string> = {
-  gemma4: 'Gemma 4',
+  /* name the actual checkpoint, not just the family: the reader can then tell
+     the off-box 26B backfill (37 k posts, 1.3 k messages) from the E2B sidecar
+     the build now uses for new rows. */
+  gemma4: 'Gemma 4 26B A4B',
   e2b: 'Gemma 4 E2B',
   e4b: 'Gemma 4 E4B',
   fugumt: 'FuguMT',
