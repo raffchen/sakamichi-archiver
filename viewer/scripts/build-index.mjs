@@ -64,7 +64,14 @@ const TRANSLATE_MAX_TOKENS = Number(process.env.TRANSLATE_MAX_TOKENS ?? 3000)
    so ~5 k Japanese chars + the glossary + the completion fit comfortably;
    longer posts go through in sentence-boundary parts (translate-llm.mjs) */
 const TRANSLATE_MAX_CHARS = Number(process.env.TRANSLATE_MAX_CHARS ?? 5000)
-const TRANSLATE_CONTEXT = Number(process.env.TRANSLATE_CONTEXT ?? 6)
+/* ±N neighbour messages in a message prompt. Measured for E2B (search-db.md
+   E34): ±6 bleeds neighbour facts into the target (fidelity 3.67 vs 3.85 with
+   no window, 17 vs 13 bad rows) because the model grafts a neighbour's content
+   as a single extra line, which the line-count leak guard cannot see; ±2 is
+   level with no window (3.92/4.42 vs 3.85/4.45, 15 wins/15 losses) and keeps
+   the referential wins (「果物」 disambiguating a pronoun, 1→5 fidelity).
+   TRANSLATE_CONTEXT=0 disables it. */
+const TRANSLATE_CONTEXT = Number(process.env.TRANSLATE_CONTEXT ?? 2)
 const TRANSLATE_CONTEXT_CHARS = Number(process.env.TRANSLATE_CONTEXT_CHARS ?? 2500)
 /* filler ranking: a filler may upgrade rows from lower-ranked fillers, never
    from a higher one (gemma4 is the file tier and is never a filler target) */

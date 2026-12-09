@@ -67,7 +67,7 @@ services:
       TRANSLATE_TIMEOUT_MS: ${TRANSLATE_TIMEOUT_MS:-240000}
       TRANSLATE_MAX_TOKENS: ${TRANSLATE_MAX_TOKENS:-3000}
       TRANSLATE_MAX_CHARS: ${TRANSLATE_MAX_CHARS:-5000}
-      TRANSLATE_CONTEXT: ${TRANSLATE_CONTEXT:-6}
+      TRANSLATE_CONTEXT: ${TRANSLATE_CONTEXT:-2}   # ±neighbour messages; 6 measured worse (E34)
       TRANSLATE_CONTEXT_CHARS: ${TRANSLATE_CONTEXT_CHARS:-2500}
       EN_RERANK: ${EN_RERANK:-}   # =0 disables the EN cross-encoder reranker (§7 item 5)
       # search gate (docs/perf-audit.md §4, Tier 1): a search is 0.5-1.5 s of

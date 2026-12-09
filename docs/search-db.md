@@ -659,6 +659,7 @@ some of it later.
 | E31 | **E-family on the server CPU** | `ghcr.io/ggml-org/llama.cpp:server` container on the production box (Ryzen 5 6600H, 6C/12T, 17.5 GiB), `-t 10 -np 4`, 8 frozen prompts (5,953 src chars = 2 short / 3 medium / 3 long posts) ×2, 4 concurrent clients; RSS from `docker stats` | **the first Gemma models that fit the server**: E2B q4_0 **57.4 src chars/s** (9.8 tok/s aggregate, 193 tok/s prompt processing, **3.2 GB RSS**) and E4B **24.5 cps** (4.5 tok/s, 52 tok/s pp, 4.4 GB) ⇒ a month's backlog (~385 k chars) in **~1.9 h / ~4.4 h**, full 32.3 M-char corpus in ~6.5 / ~15 days. `-np 1` is 28.9 cps (24 s for a 650-char post) — 4 slots doubles aggregate throughput at the same latency budget the FuguMT filler already has. E2B clears the FuguMT filler's in-container 55 cps at a far better quality (E30); E4B pays ~2× the filler's time for the quality tier that keeps names right |
 | E32 | **E-family on the NAS iGPU** | `ghcr.io/ggml-org/llama.cpp:server-vulkan` with `--device /dev/dri --group-add 105 -ngl 99`, the same 16-request bench as E31, plus an `-np 1` one-post run and a text comparison against the CPU run; host/driver state audited (`lspci`, `lsmod`, `/dev/dri`, Mesa ICDs) | **works out of the box and is worth taking.** The guest has the host APU passed through (`amdgpu` bound, `card1` + `renderD128`, Debian's `mesa-vulkan-drivers`/RADV already installed — nothing to install, no ROCm needed) and the Vulkan image bundles its own ICD; `--list-devices` reports `Vulkan0: Radeon 660M (RADV REMBRANDT) (9213 MiB, 9198 MiB free)` via GTT, so the 3 GB BIOS carve-out is not the limit and E4B fits. E2B 57.4 → **66.6 src chars/s** (+16 %), E4B 24.5 → **34.4** (+40 %); prefill 2.8–3.6× (E2B 531 tok/s, E4B 190), decode +13 %/+30 %; at `-np 1` E2B is 32.7 cps (vs 25.6–28.9). Output near-identical to the CPU run (fp-only differences). Costs: the model memory still comes out of the 17.5 GB system pool (GTT — `docker stats` under-reports it as ~250–540 MB), `-t` only sizes prefill once layers are offloaded, and ROCm is a dead end for gfx1033 |
 | E33 | **E2B filler rollout** | switched the build's filler to the E2B sidecar (`translate-llm.mjs`, `TRANSLATE_SRC=e2b`), which re-translated the 134 FuguMT-era posts + 60 messages through `upgradeFrom` ranking; 103 posts on the NAS sidecar, the rest off-box on the 3090 via `tools/gemma-translate.py`; EN re-embed by the same build | **the FuguMT tier is gone** — `post_trans` fugumt 134 → **0**, `message_trans` fugumt 60 → **0**, everything now `e2b` (37,188 rows stay `gemma4`); EN index re-embedded 600 chunks + 60 message vectors; search serves normally throughout. Quality jump on identical posts: `3期生リレー/35979` went from "Kizaki 46 … it was reasonable" to "Ryou Ito, Nogizaka46, Omitate-kai…". Two operational findings: (a) the off-box client was emitting gemma-4 **thinking traces** as translations (135/159 rows) because `--reasoning-budget 0` does not disable the template's thinking mode — fixed by per-request `chat_template_kwargs {enable_thinking:false}` plus a trace guard in both clients; (b) the NAS sidecar costs ~35–55 s per long relay post, so a backlog is best finished on the 3090 (~440 src chars/s, 10×) and appended to the translation file. Sidecar idle: GTT 3.86 GB awake → ~45 MB asleep |## 7. Open items / next steps
+| E34 | **Message context window for E2B** | 60 real production messages (`src='e2b'`), three arms — no window, ±2, ±6 neighbours — through `tools/gemma-translate.py` at temperature 0, blind-judged by Qwen3.8-27B (source + anonymised candidate only); paired per message | **±6 hurts E2B, ±2 is level.** fidelity/fluency 3.85/4.45 (none) vs **3.92/4.42 (±2)** vs 3.67/4.38 (±6); rows judged ≤2: 13 / 13 / 17. Paired vs none: ±2 +0.02 (15 wins, 15 losses), ±6 −0.12 (13 / 16). The ±6 failure mode is **content bleed** — a neighbour's fact grafted into the target as one line, invisible to the line-count leak guard (which did fire 204× over the batch, so the model also translates windows outright). ±2 keeps the referential win (bare pronoun + neighbour 「果物」: 1 → 5) with a fifth of the bleed. Shipped `TRANSLATE_CONTEXT=2` |
 
 ### Settled (evidence in §5–§8)
 
@@ -874,6 +875,27 @@ NAS. Guard telemetry from that run: 0 thinking traces after the fix, 204
 window-leak retries, 11 `%%%` restorations, 5 name repairs — i.e. the guards
 earn their keep on roughly a third of messages. EN re-embed afterwards: 600
 post chunks + 60 message vectors; the sidecar slept back to ~45 MB GTT.
+
+**Message window, re-measured for E2B (E34).** The ±6 neighbour window came
+from the 26B client and was ported to `translate-llm.mjs` unchanged, so it ran
+on the 60 backlog messages. On real production messages, blind-judged
+(Qwen3.8-27B, same protocol as E30):
+
+| window | fidelity | fluency | rows judged ≤2 | vs no window (paired) |
+|---|---|---|---|---|
+| none | 3.85 | 4.45 | 13/60 | — |
+| **±2** | **3.92** | 4.42 | 13/60 | +0.02 (15 wins / 15 losses) |
+| ±6 | 3.67 | 4.38 | 17/60 | **−0.12** (13 wins / 16 losses) |
+
+±6 is a net negative for E2B because its failure mode is not "translates the
+window" (the line-count guard catches that — 204 retries over the batch) but
+**content bleed**: it grafts a neighbour's fact into the target as one line,
+which no line guard can see (`また明日〜おやすみ！` → "I'm getting hungry for hot
+pot again. I want to eat Mapo Tofu", `舞茸` → "king oyster mushroom", a
+member's `エク大衆` → "EX big audience"). ±2 is level with no window but keeps
+the case the window exists for — a bare pronoun disambiguated by the previous
+message (`手に取るだけで可愛いつもりになる` + neighbour 「果物」: fidelity 1 → 5).
+Shipped default: **±2** (`TRANSLATE_CONTEXT=2`), `0` disables.
 
 **Status:** live (2026-11-30). The filler runs inside every index rebuild —
 the boot build is just the first: the viewer's debounced `fs.watch` on the
