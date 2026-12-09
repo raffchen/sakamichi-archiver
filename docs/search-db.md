@@ -54,7 +54,10 @@
   vs 42.1; blind fidelity 3.23/3.81 vs 1.36 out of 5) and — unlike every other
   model in §3.1 — **fits the server CPU**: as a llama.cpp sidecar, E2B runs
   ~57 src chars/s (3.2 GB RAM) and E4B ~25 cps (4.4 GB), i.e. a month's backlog
-  in ~2–4 h. Still clearly behind the 26B backfill; see §3.2.
+  in ~2–4 h. Still clearly behind the 26B backfill; see §3.2. **The NAS iGPU
+  works too (E32)**: the Vulkan build with `-ngl 99` adds +16 % (E2B, 66.6 cps)
+  to +40 % (E4B, 34.4 cps) and 3–4× the prompt-processing rate, off the 12 CPU
+  threads.
 
 ## 1. Current stack (schema v14)
 
@@ -330,12 +333,48 @@ filler already has on its worst posts). The server's remaining headroom
 (~9 GB free, 12 threads) fits either; E4B's prompt processing (52 tok/s vs
 E2B's 193) is what costs it the extra time.
 
+**Server iGPU (E32) — the Radeon 660M is usable, via Vulkan.** The box is a KVM
+guest with the host APU passed through: `amdgpu` is loaded, `/dev/dri/card1` +
+`renderD128` exist, and the host already ships Debian's `mesa-vulkan-drivers`
+(RADV) — **nothing had to be installed or configured**. What a container needs
+is `--device /dev/dri --group-add 105` (the host's `render` gid; the `raff`
+user is only in `video`) and the **Vulkan** llama.cpp image, which bundles its
+own RADV ICD:
+
+```
+docker run -d --device /dev/dri --group-add 105 \
+  ghcr.io/ggml-org/llama.cpp:server-vulkan \
+  -m gemma-4-E2B_q4_0-it.gguf -ngl 99 -np 4 -t 10 -c 16384 --jinja --reasoning-budget 0
+```
+
+`--list-devices` then reports `Vulkan0: AMD Radeon 660M (RADV REMBRANDT)
+(9213 MiB, 9198 MiB free)` — i.e. it allocates through GTT, so the 3 GB BIOS
+carve-out is not the limit and both E models fit. Sampled with the same 16
+requests, `-np 4`, `-t 10`:
+
+| Model | CPU-only | iGPU (`-ngl 99`) | gain | prompt tok/s | decode tok/s |
+|---|---|---|---|---|---|
+| E2B q4_0 | 57.4 cps | **66.6 cps** | +16 % | 193 → **531** | 9.8 → 11.1 |
+| E4B q4_0 | 24.5 cps | **34.4 cps** | **+40 %** | 52 → **190** | 4.5 → 5.8 |
+
+At `-np 1` (one 650-char post) E2B goes 25.6–28.9 → **32.7 cps**, decode
+14.4–16.8 → 18.1 tok/s. Generated text is near-identical to the CPU run
+(single-token floating-point differences, same quality), so this is free
+speed. Three caveats: the model still lives in **system RAM** (GTT shares the
+17.5 GB pool — `docker stats` under-reports it as ~250–540 MB); with `-ngl 99`
+the CPU threads are idle during decode, so `-t` only sizes the prefill and
+should stay modest; and the iGPU is the guest's only real GPU, so anything else
+needing it (none today — the box is headless via QEMU stdvga) would contend.
+Vulkan is the only sensible path here: the APU is gfx1033, which ROCm does not
+support officially, and it would need a ROCm userspace for a smaller win.
+
 **Harness (not committed, §5.1 convention):** `~/sakamichi-mt-eval` —
 `build-corpus.py` (samples the 53 items + references from `index.sqlite` and
 `translations/messages.jsonl`), `run-llamacpp.py`, `run-transformers.py`,
 `run-fugumt.mjs` (production filler path), `score.py` (chrF + failure modes),
-`judge.py` (blind Qwen3.8-27B scoring), `bench.py` + `server-bench.sh` (the
-server-CPU run in the llama.cpp container), `gemma_quant_mobilescale.py` (the
+`judge.py` (blind Qwen3.8-27B scoring), `bench.py` + `server-bench.sh` /
+`server-bench-vk.sh` (the server CPU and iGPU runs in the llama.cpp
+containers), `gemma_quant_mobilescale.py` (the
 wNa8o8 loader patch). Re-running the whole thing is ~2 h of 3090 time
 (mobile-transformers ~1.7 h of it) plus ~20 min of NAS time.
 
@@ -557,6 +596,7 @@ some of it later.
 | E29 | **`EN_RERANK_K` sweep** | all 213 EN-routed v3 queries replayed against the live index in-container, mirroring serving: bge-small query embedding → site-scoped KNN 450 → dedupe per post → `EN_MIN_COS` 0.6 → top-K reranked (ms-marco, batch 1, real model) → served in logit order. Scores computed once for 20 candidates and re-sliced per K (exact: a pair's score is batch-independent). K in {4,6,8,10,12,15,20}, plus a *partial rerank* variant that appends the un-reranked remainder in cosine order so the list stays 20 | **K=10 is a real quality loss, not a free 360 ms.** Truncating the served list to the reranked top-10 drops the only target for **10/213 queries (4.7 %)** — a paired difference (10 lost, 0 gained, McNemar p≈0.002) — with served MRR@10 **0.3570 vs 0.3634** (−1.8 %) and hits@10 0.437 vs 0.479. The candidate pool never binds (median and p90 are exactly 20 posts above the cutoff), so K is purely a rerank budget: ~36 ms per pair, i.e. K=10 saves ~360 ms of a ~720 ms rerank (EN search 0.72–0.86 s → ~0.40–0.50 s). Group deltas: v1 −0.017, shortEn −0.006, member +0.002 (noise). **Partial rerank is the better knob**: with top-K reranked and the rest appended by cosine, recall stays at the K=20 value (0.361) for every K — no answer leaves the page — while MRR@10/hits@10 sit at the truncation values (K=10: 0.3570/0.437; K=15: 0.3624/0.469). K=15 truncation costs only 3 queries and −0.3 % MRR. Reranking is still worth its cost: cosine-only serving is MRR@10 0.2885, i.e. −21 % vs K=20 |
 | E30 | **Gemma 4 E-family translation quality** | 3090, 53-item corpus from the local archive (8 short / 10 medium / 10 long posts, 6 name-dense, 6 term-dense, 1 7.4 k-char post, 12 real messages), production prompt (`tools/gemma-translate.py`), greedy, thinking off; four E checkpoints in both packagings (Q4_0 GGUF via llama-server, wNa8o8 mobile via transformers) plus FuguMT q8 (production filler path, names pre-romanised) and a fresh Gemma 4 26B A4B run as the anchor; scored by chrF vs the 26B translation, deterministic name/placeholder/loop checks, and a blind reference-free Qwen3.8-27B 1–5 judge | **all four beat FuguMT by a wide margin** — chrF 54.9–65.5 vs 42.1, blind fidelity 2.96–3.81 vs **1.36** (49/53 items judged ≤ 2 for FuguMT, its negations and names are simply wrong). Ranking E4B (3.81) > E2B (3.23) ≈ E4B mobile (3.72) > E2B mobile (2.96); the 26B anchor stays ahead (4.26). E4B: 100 % name recall, `松葉杖`→"crutches", `貼るカイロ`→"warming patches", no loops. E2B: 86 % names and it translates the *whole* ±6-message context window on 5/12 messages (a 62-char target became 9,030 chars), so the client's line-count retry guard is mandatory; alone it is clean. Mobile wNa8o8 packagings needed a harness patch to load (per-block embedding scales) and run 9.7–12.5 cps vs 179–285 cps for the same weights as GGUF — use the GGUF |
 | E31 | **E-family on the server CPU** | `ghcr.io/ggml-org/llama.cpp:server` container on the production box (Ryzen 5 6600H, 6C/12T, 17.5 GiB), `-t 10 -np 4`, 8 frozen prompts (5,953 src chars = 2 short / 3 medium / 3 long posts) ×2, 4 concurrent clients; RSS from `docker stats` | **the first Gemma models that fit the server**: E2B q4_0 **57.4 src chars/s** (9.8 tok/s aggregate, 193 tok/s prompt processing, **3.2 GB RSS**) and E4B **24.5 cps** (4.5 tok/s, 52 tok/s pp, 4.4 GB) ⇒ a month's backlog (~385 k chars) in **~1.9 h / ~4.4 h**, full 32.3 M-char corpus in ~6.5 / ~15 days. `-np 1` is 28.9 cps (24 s for a 650-char post) — 4 slots doubles aggregate throughput at the same latency budget the FuguMT filler already has. E2B clears the FuguMT filler's in-container 55 cps at a far better quality (E30); E4B pays ~2× the filler's time for the quality tier that keeps names right |
+| E32 | **E-family on the NAS iGPU** | `ghcr.io/ggml-org/llama.cpp:server-vulkan` with `--device /dev/dri --group-add 105 -ngl 99`, the same 16-request bench as E31, plus an `-np 1` one-post run and a text comparison against the CPU run; host/driver state audited (`lspci`, `lsmod`, `/dev/dri`, Mesa ICDs) | **works out of the box and is worth taking.** The guest has the host APU passed through (`amdgpu` bound, `card1` + `renderD128`, Debian's `mesa-vulkan-drivers`/RADV already installed — nothing to install, no ROCm needed) and the Vulkan image bundles its own ICD; `--list-devices` reports `Vulkan0: Radeon 660M (RADV REMBRANDT) (9213 MiB, 9198 MiB free)` via GTT, so the 3 GB BIOS carve-out is not the limit and E4B fits. E2B 57.4 → **66.6 src chars/s** (+16 %), E4B 24.5 → **34.4** (+40 %); prefill 2.8–3.6× (E2B 531 tok/s, E4B 190), decode +13 %/+30 %; at `-np 1` E2B is 32.7 cps (vs 25.6–28.9). Output near-identical to the CPU run (fp-only differences). Costs: the model memory still comes out of the 17.5 GB system pool (GTT — `docker stats` under-reports it as ~250–540 MB), `-t` only sizes prefill once layers are offloaded, and ROCm is a dead end for gfx1033 |
 ## 7. Open items / next steps
 
 ### Settled (evidence in §5–§8)
@@ -667,7 +707,7 @@ some of it later.
 7. [ ] **Whole-post variants for 97m/311m-r2** — started, aborted on GPU
    memory (long posts pad huge); the GPU harness's `--maxchars` cap addresses
    it. Re-run if the multilingual line is revisited.
-8. [ ] **E-tier filler sidecar (E30/E31)** — measured, not built. Two steps,
+8. [ ] **E-tier filler sidecar (E30/E31/E32)** — measured, not built. Two steps,
    in order: (a) run the server with the E2B (or E4B) Q4_0 GGUF as a
    llama.cpp sidecar and point a new `enFillerTargets` path at it, mirroring
    `translate-fugumt.mjs` (same title/body prep, same `src` column,
@@ -678,7 +718,11 @@ some of it later.
    not the metric that matters for search, and the FuguMT chunks currently
    sit *inside* the gemma cosine band (E20), so the expected win is
    shortEn/topical serving quality, not the score band. Do (b) before
-   re-translating history: the whole-corpus E2B pass is ~6.5 days on the NAS.
+   re-translating history: the whole-corpus E2B pass is ~6.5 days on the NAS
+   (~5.6 with the iGPU). Deploy as the **Vulkan** container (E32: `--device
+   /dev/dri --group-add 105 -ngl 99`, `:server-vulkan` image) — it is 16–40 %
+   faster and takes the work off the 12 threads the viewer needs, at the cost
+   of the model sitting in the same RAM pool.
 
 **Cheap rebuilds on the 3090 (for planning):** FuguMT at batch 256 runs
 ~9,000 src chars/s, so a full JA re-translation is ~1 h; Gemma 4 batched is
@@ -716,8 +760,8 @@ in the last 30 days), i.e. ~10 posts / ~11 k chars per day.
 | Option | Cost | Assessment |
 |---|---|---|
 | FuguMT on the server CPU (q8) | 103 cps ⇒ **~11 s/post, < 1 h/month** | current filler — offline, no extra container, measured on this box (E4). **Quality is the problem**: blind fidelity 1.36/5 (E30) |
-| **Gemma 4 E2B q4_0 GGUF sidecar** | 57.4 cps at 4 slots ⇒ **~1.9 h/month**, 3.2 GB RAM (E31) | **recommended upgrade** — same order of cost as the boot build already spends, no desktop dependency, and a two-tier quality jump (fidelity 3.23/5). Needs a line-count/length guard: E2B translates the whole context window on messages |
-| Gemma 4 E4B q4_0 GGUF sidecar | 24.5 cps ⇒ **~4.4 h/month**, 4.4 GB RAM (E31) | the quality pick if the NAS has the headroom (fidelity 3.81/5, 100 % names, no window leaks) — 2× the E2B time for ~0.6 more fidelity |
+| **Gemma 4 E2B q4_0 GGUF sidecar** | 57.4 cps CPU / **66.6 cps on the iGPU** at 4 slots ⇒ **~1.6–1.9 h/month**, 3.2 GB RAM (E31/E32) | **recommended upgrade** — same order of cost as the boot build already spends, no desktop dependency, and a two-tier quality jump (fidelity 3.23/5). Needs a line-count/length guard: E2B translates the whole context window on messages |
+| Gemma 4 E4B q4_0 GGUF sidecar | 24.5 cps CPU / **34.4 cps on the iGPU** ⇒ **~3.1–4.4 h/month**, 4.4 GB RAM (E31/E32) | the quality pick if the NAS has the headroom (fidelity 3.81/5, 100 % names, no window leaks) — 2× the E2B time for ~0.6 more fidelity |
 | Gemma 4 upgrade on the 3090 | 258 cps ⇒ a month's backlog is **~21 min** | optional upgrade job whenever the desktop happens to be on; store `src` per translation so upgrades are targeted |
 | `googletrans` | free, but unofficial | **avoid** — scrapes Google's web endpoint (breaks on token changes / 429s), needs outbound internet + a runtime dep, and its name romanization is no better than FuguMT's |
 | Official Google Translate API | ~$4/month at this volume | viable fallback if server-side FuguMT proves painful |
@@ -910,7 +954,8 @@ names and long-input looping; use it if name queries matter, accepting the
 **The E-tier (E30/E31, 2026-12) fills the gap in between:** 4.5 B/2.3 B
 QAT-Q4 models that are *big enough to translate* (correct names, negations,
 cultural terms, no loops on whole posts) and *small enough for the server CPU*
-— 24.5 / 57.4 src chars/s in a llama.cpp sidecar. They do not replace the 26B
+— 24.5 / 57.4 src chars/s in a llama.cpp sidecar (34.4 / 66.6 on the NAS
+iGPU, E32). They do not replace the 26B
 backfill (chrF 65.5/58.6 vs 81.3, fidelity 3.81/3.23 vs 4.26) and they are
 ~1.5–2 orders of magnitude slower than FuguMT on the 3090, but they are the
 right tool for the **incremental** path: E2B costs ~1.9 h/month on the NAS for
