@@ -319,9 +319,16 @@ at quant-layer-swap time is enough (research harness
 `gemma_quant_mobilescale.py`, not committed). Throughput is then **9.7–12.5
 src chars/s** — 23×/30× slower than the same weights in llama.cpp, because the
 quant layers unpack their weights inside every forward (caching the
-dequantised weights per dtype recovers only part of it). Verdict: use the
-GGUF for these weights; the mobile schema buys VRAM, not speed, and it needs
-torchvision-free text-only plumbing to boot.
+dequantised weights per dtype recovers only part of it). The VRAM story is
+only half right either: the file is smaller (2.46/3.53 GB vs 3.35/5.15 GB) and
+the model sits at 2.2/3.2 GiB after load, but the dequantised-weight cache that
+makes it usable at all pushes the process to **~23.8 GB reserved** for E2B —
+nearly the whole 3090 — so it is also the *more* memory-hungry runtime in
+practice. Verdict: use the GGUF for these weights. wNa8o8 targets phone
+runtimes (2-bit decode, int8 static activations, KV/slot tricks) and neither
+llama.cpp (no such format) nor a torch path on the NAS (no GPU stack, and the
+iGPU is gfx1033, which PyTorch/ROCm does not support) can exploit it; it also
+needs torchvision-free text-only plumbing to boot.
 
 **Server CPU (E31):** llama.cpp `server` container
 (`ghcr.io/ggml-org/llama.cpp:server`, no GPU), 10 threads, `-np 4`, the same
