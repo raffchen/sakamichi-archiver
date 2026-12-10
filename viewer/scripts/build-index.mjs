@@ -24,6 +24,7 @@ import { buildTokenizer } from './tokenize.mjs'
 import { buildEmbedder, EN_MODEL_ID } from './embed.mjs'
 import { buildFuguMTFiller } from './translate-fugumt.mjs'
 import { buildLlmFiller, probeTranslator } from './translate-llm.mjs'
+import { mapPool } from './pool.mjs'
 import { fileURLToPath } from 'node:url'
 
 /* translations source for the routed EN index (search-db.md §5.7/§7.1): a
@@ -72,6 +73,17 @@ const TRANSLATE_MAX_CHARS = Number(process.env.TRANSLATE_MAX_CHARS ?? 5000)
    the referential wins (「果物」 disambiguating a pronoun, 1→5 fidelity).
    TRANSLATE_CONTEXT=0 disables it. */
 const TRANSLATE_CONTEXT = Number(process.env.TRANSLATE_CONTEXT ?? 2)
+/* in-flight requests. The sidecar serves -np slots, so 1 at a time left most of
+   them idle: 4 concurrent requests are ~2x the throughput of 1 on the NAS
+   (search-db.md E31/E32, 28.9 -> 57.4 src chars/s CPU, 32.7 -> 66.6 iGPU).
+   Defaults to the slot count; FuguMT stays sequential (one onnxruntime session,
+   concurrency just queues inside it). */
+const TRANSLATE_SLOTS = Math.max(1, Number(process.env.TRANSLATE_SLOTS ?? 4))
+const TRANSLATE_CONCURRENCY = Math.max(
+  1,
+  Math.min(TRANSLATE_SLOTS, Number(process.env.TRANSLATE_CONCURRENCY ?? TRANSLATE_SLOTS)),
+)
+const FILLER_CONCURRENCY = TRANSLATE_URL ? TRANSLATE_CONCURRENCY : 1
 const TRANSLATE_CONTEXT_CHARS = Number(process.env.TRANSLATE_CONTEXT_CHARS ?? 2500)
 /* filler ranking: a filler may upgrade rows from lower-ranked fillers, never
    from a higher one (gemma4 is the file tier and is never a filler target) */
@@ -1091,8 +1103,8 @@ if (
             }
             const t0 = Date.now()
             let chars = 0
-            for (const p of work) {
-              const r = await filler.post(p)
+            let done = 0
+            for await (const { item: p, res: r } of mapPool(work, FILLER_CONCURRENCY, (p) => filler.post(p))) {
               chars += (p.body?.length ?? 0) + (p.title?.length ?? 0)
               if (r?.en) {
                 map.set(`${p.member_key}/${p.post_id}`, { en: r.en, src: r.src })
@@ -1101,6 +1113,11 @@ if (
                   tChunk = Date.now()
                 }
               } else failed++
+              done++
+              if (done % 25 === 0) {
+                const cps = chars / Math.max(1, (Date.now() - t0) / 1000)
+                say(`en filler: ${done}/${work.length} posts, ~${cps.toFixed(0)} src chars/s`)
+              }
             }
             flushChunk()
             if (fillerTranslated || failed) {
@@ -1124,15 +1141,18 @@ if (
               msgFillerTranslated += mst.added + mst.updated + mst.reconfirmed
               mmap.clear()
             }
-            for (const m of msgWork) {
-              // the LLM filler uses the neighbouring messages as reference
-              // material; FuguMT ignores the window (no prompt to carry it)
-              const r = await filler.message(
+            let msgDone = 0
+            const tMsg0 = Date.now()
+            for await (const { item: m, res: r } of mapPool(msgWork, FILLER_CONCURRENCY, (m) =>
+              filler.message(
                 m,
+                // the LLM filler uses the neighbouring messages as reference
+                // material; FuguMT ignores the window (no prompt to carry it)
                 TRANSLATE_URL && TRANSLATE_CONTEXT
                   ? db.messageWindow(m.slug, m.msg_id, TRANSLATE_CONTEXT)
                   : undefined,
-              )
+              ),
+            )) {
               if (r?.en) {
                 mmap.set(`${m.slug}/${m.msg_id}`, { en: r.en, src: r.src })
                 if (mmap.size >= 100 || Date.now() - tMsgChunk >= 2 * 60_000) {
@@ -1140,6 +1160,12 @@ if (
                   tMsgChunk = Date.now()
                 }
               } else msgFailed++
+              msgDone++
+              if (msgDone % 100 === 0) {
+                say(
+                  `msg filler: ${msgDone}/${msgWork.length} messages — ${((Date.now() - tMsg0) / 1000).toFixed(0)}s`,
+                )
+              }
             }
             flushMsgChunk()
             if (msgFillerTranslated || msgFailed) {
