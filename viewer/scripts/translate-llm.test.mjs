@@ -116,6 +116,14 @@ describe('guards', () => {
     expect(looksLeaked('a\nb', 'x')).toBe(false) // one extra line is Gemma's licence
   })
 
+  it('flags an echoed }---{ separator even when the line count looks fine', () => {
+    /* the shape E2B produced on 2 of 19 production messages: the previous
+       message's sentence, the prompt marker, then the real translation */
+    expect(looksLeaked('What about the sailor uniform?\n\n---\nRadio with Mitsuki!', 'ラジオだー')).toBe(true)
+    expect(looksLeaked('a\n----\nb', 'x')).toBe(true)
+    expect(looksLeaked('a — b --- c', 'x')).toBe(false) // inline dashes are prose
+  })
+
   it('flags a thinking trace even though it is English', () => {
     expect(looksLikeThinking('The user wants me to translate a Japanese message…')).toBe(true)
     expect(looksLikeThinking('Analysis:\n- 青ねぎ = green onions')).toBe(true)

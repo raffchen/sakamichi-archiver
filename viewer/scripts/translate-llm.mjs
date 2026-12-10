@@ -87,8 +87,15 @@ export function looksLikeThinking(en) {
 
 const nonBlank = (s) => String(s ?? '').split('\n').filter((l) => l.trim()).length
 
-/** The window's failure mode: the model translated the context along with it. */
+/** The window's failure mode: the model translated the context along with it.
+    The line-count test allows one extra line (Gemma legitimately splits long
+    sentences), which is exactly why the *other* shape of a leak slips through:
+    the model answers with the prompt's own `---` separator plus a neighbour's
+    sentence, adding one line. Measured on 19 production messages (E35): 2/19
+    E2B rows carried `---` and a neighbour's sentence and passed this check;
+    E4B 0/19. So an echoed separator is a leak on its own. */
 export function looksLeaked(en, src) {
+  if (/^\s*-{3,}\s*$/m.test(String(en ?? ''))) return true
   return nonBlank(en) > nonBlank(src) + 1
 }
 
