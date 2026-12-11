@@ -431,9 +431,11 @@ health 404s `/api/version` ("no index yet").
   is **required** — without it, a running desktop Firefox makes the run
   exit 0 while silently writing no PNG; use Windows paths for both files.
 - **Translation sidecar** (`translate`, docs/search-db.md §3.2/§7.1): the
-  viewer's build translates new posts/messages with a Gemma 4 E2B GGUF served
-  by llama.cpp when `TRANSLATE_URL` is set, and falls back to FuguMT when it is
-  not. It needs the weights at `<APP_DIR>/models/` (gitignored, ~3.35 GB) and
+  viewer's build translates new posts/messages with a Gemma 4 **E4B QAT 4-bit**
+  GGUF (`gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf`, 4.0 GB) served by llama.cpp when
+  `TRANSLATE_URL` is set, and falls back to FuguMT when it is not. It needs the
+  weights at `<APP_DIR>/models/` (gitignored; the E2B file is kept there too, so
+  the swap is an `.env` edit) and
   the `translate` compose profile — `COMPOSE_PROFILES=translate` plus
   `TRANSLATE_URL=http://translate:8080/v1/chat/completions` in the server
   `.env`. Checks:
@@ -441,21 +443,26 @@ health 404s `/api/version` ("no index yet").
   `docker compose logs translate | tail` (model + Vulkan device line),
   `docker compose exec viewer env | grep TRANSLATE`, and after a build
   `docker compose logs viewer | grep -E "en filler|msg filler"` — expect
-  `en filler: e2b (…) — N posts, M messages to translate`, then
-  `src='e2b'` rows via §6's in-container DB recipe
+  `en filler: e4b (…) — N posts, M messages to translate`, then
+  `src='e4b'` rows via §6's in-container DB recipe
   (`select src, count(*) from post_trans group by src`). The sidecar sleeps
   after `TRANSLATE_SLEEP` s idle: its GTT allocation drops to ~18 MB
   (`cat /sys/class/drm/card1/device/mem_info_gtt_used`) and the first request
   of the next build pays ~3 s to wake — do **not** read that as "translation
-  stopped". If a translation reads like an analysis ("The user wants me to
+  stopped". E4B is ~4 tok/s per slot, so `TRANSLATE_TIMEOUT_MS=900000` is set
+  (the 240 s default fails long relay posts) and a build that translates can
+  push the box into swap for a few minutes — available RAM ~0.9 GB is normal
+  there, not a crash (E39). If a translation reads like an analysis ("The user wants me to
   translate…", "Analysis:", "Drafting the translation"), the client let the
   model think: gemma-4's template turns thinking on under `--jinja` and
   `--reasoning-budget 0` does not switch it off — every request must carry
   `chat_template_kwargs: {enable_thinking: false}` (both clients do, and both
   reject a trace that still comes back). Finishing a backlog off-box: export
   the targets, run `tools/gemma-translate.py` against the 3090 and append the
-  rows to `translations/{en,messages}.jsonl` with `"src": "e2b"` — the next
-  build mirrors them and the sidecar never re-translates them. GPU-less machines: drop the compose `devices`/`group_add` lines and
+  rows to `translations/{en,messages}.jsonl` with `"src": "e4b"` — the next
+  build mirrors them and the sidecar never re-translates them. The exporter
+  marks context-only rows with `"target": false`; `tools/gemma-translate.py`
+  skips them (it used to re-translate the whole conversation). GPU-less machines: drop the compose `devices`/`group_add` lines and
   set `TRANSLATE_IMAGE=ghcr.io/ggml-org/llama.cpp:server` + `TRANSLATE_NGL=0`
   (57 instead of 67 src chars/s, both fine for ~10 posts a day).
 - **Sync health**: `ssh … docker logs sakamichiarchive-syncer-1 --tail 20`

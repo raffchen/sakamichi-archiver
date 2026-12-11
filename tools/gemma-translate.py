@@ -303,6 +303,12 @@ def msg_groups(items):
     return groups, pos
 
 def is_target(r):
+    # exporters (scripts/export-messages.mjs, the eval harness) ship the whole
+    # conversation so the client can build ±N windows, and mark the rows that
+    # actually need translating. Without this an explicit `false` was ignored
+    # and every context-only row got re-translated.
+    if r.get("target") is False:
+        return False
     text = (r.get("text") or "").strip()
     if kind_of(r) == "message":
         return len(text) >= 2  # matches the filler floor: media-only / 「ん」 never translate
