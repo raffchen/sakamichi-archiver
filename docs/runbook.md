@@ -452,7 +452,12 @@ health 404s `/api/version` ("no index yet").
   stopped". E4B is ~4 tok/s per slot, so `TRANSLATE_TIMEOUT_MS=900000` is set
   (the 240 s default fails long relay posts) and a build that translates can
   push the box into swap for a few minutes — available RAM ~0.9 GB is normal
-  there, not a crash (E39). If a translation reads like an analysis ("The user wants me to
+  there, not a crash (E39). **Never load a second copy of the model on this
+  box**: a benchmark container running the same 4.9 GB GGUF alongside the
+  production sidecar pushed the machine into a hang/reboot (2026-12-11, ~19 GB
+  of RAM with Immich/MariaDB/Affine resident). Benchmark off-box, or
+  `docker compose stop translate` first and watch
+  `/sys/class/drm/card1/device/mem_info_gtt_used` — E4B alone is 5 GB of it. If a translation reads like an analysis ("The user wants me to
   translate…", "Analysis:", "Drafting the translation"), the client let the
   model think: gemma-4's template turns thinking on under `--jinja` and
   `--reasoning-budget 0` does not switch it off — every request must carry
