@@ -463,7 +463,9 @@ health 404s `/api/version` ("no index yet").
   `--reasoning-budget 0` does not switch it off — every request must carry
   `chat_template_kwargs: {enable_thinking: false}` (both clients do, and both
   reject a trace that still comes back). Finishing a backlog off-box: export
-  the targets, run `tools/gemma-translate.py` against the 3090 and append the
+  the targets, run `tools/gemma-translate.py` against the 3090 (use
+  `~/models/gguf-26b/gemma-4-26B-A4B-it-UD-IQ4_XS.gguf` — E42: level with the
+  old UD-Q4_K_M on the blind judge, 3 GB less VRAM) and append the
   rows to `translations/{en,messages}.jsonl` with `"src": "e4b"` — the next
   build mirrors them and the sidecar never re-translates them. The exporter
   marks context-only rows with `"target": false`; `tools/gemma-translate.py`
