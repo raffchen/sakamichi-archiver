@@ -2728,21 +2728,24 @@ a.vthumb,
   color: var(--accent-ink);
   font-weight: 600;
   font-size: 12.5px;
-  /* the name is a link to the member's blog list, not to the post: it wears
-     the pill shape of the count strip's actions ("First unread" / "Mark all
-     read") at all times — outline only, so a screenful of rows gains a
-     silhouette rather than a second surface. The vertical negative margin
-     cancels the padding+border, keeping the by-line's height and the
-     name/stamp baseline alignment as they were; the horizontal padding pushes
-     the text left inside the pill instead, so the pill's right edge still
-     meets the 8px gap to the stamp. The hairline mixes from --ink rather than
-     --line (the strip's own border): --line against the card is barely a
-     shade, and there is no fill here to carry the shape in dark mode. The
-     fill stays transparent so the row's own wash shows through the pill.
-     Hover takes the strip's accent outline. */
+  /* the name is a link to the member's blog list, not to the post, so it
+     wears the pill shape of the count strip's actions ("First unread" /
+     "Mark all read") at all times — the two now rhyme on screen, which is
+     what tells the by-line apart from the card's own target. The fill is one
+     step of ink over the card rather than --raise: that surface exists in
+     light but sits within a shade of --bubble in dark, so a token fill would
+     vanish in one theme. --press lands on the same colours, but its job is
+     hover feedback; this is a resting surface.
+     The vertical negative margin cancels the padding+border, keeping the
+     by-line's height and the name/stamp baseline alignment as they were; the
+     horizontal padding pushes the text left inside the pill instead, so the
+     pill's right edge still meets the 8px gap to the stamp. The rest border
+     is transparent, not absent: hover swaps the colour, so the pill cannot
+     grow a pixel and nudge the stamp. */
   padding: 2px 8px;
-  border: 1px solid color-mix(in srgb, var(--ink) 22%, var(--bubble));
+  border: 1px solid transparent;
   border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 8%, var(--bubble));
   margin: -3px 0;
   transition: border-color 0.15s ease;
 }
