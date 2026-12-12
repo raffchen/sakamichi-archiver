@@ -2703,6 +2703,7 @@ a.vthumb,
   cursor: pointer;
   align-items: stretch;
   min-width: 0;
+  transition: background-color 0.15s ease;
 }
 .blog-post-row .row-thumb {
   grid-column: 1;
@@ -2884,19 +2885,27 @@ a.vthumb,
    each gets its own tell from the vocabulary the rest of the app already
    speaks — nothing on this site underlines on hover (underlines are the
    permanent mark of the quiet text buttons, .logout / .undo-btn). The row
-   (thumb + text) opens the post, so the card lifts with a wash — the same
-   wash selection mode uses. The name keeps the pill and takes the count
-   strip's own hover tell, an accent hairline.
+   (thumb + text) opens the post, so it takes a wash — the same wash
+   selection mode uses. The name keeps the pill and takes the count strip's
+   own hover tell, an accent hairline. Both list views (member list and
+   cross-member feed) use the same row, so the wash lives on the row class.
 
    Gated to hover-capable pointers: an ungated :hover sticks to a tap on
    touch. */
 @media (hover: hover) {
-  .blog-latest .blog-post-row:not(.sel):hover {
+  .blog-post-row:not(.sel):hover {
     background: color-mix(in srgb, var(--ink) 5%, var(--bubble));
   }
   .blog-post-row .by .nm:hover {
     border-color: var(--accent);
   }
+}
+/* press: the row is a div, so it has no :active state of its own — mirror
+   the pressed post link (thumb or text, the row's primary destination) onto
+   the row. The byline's member link is a different destination and keeps only
+   its own hover tell. */
+.blog-post-row:has(.row-thumb:active, .row-text:active) {
+  background: color-mix(in srgb, var(--ink) 10%, var(--bubble));
 }
 .blog-post-row .by .dt {
   margin-top: 0;
