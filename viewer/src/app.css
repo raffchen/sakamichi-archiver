@@ -1373,14 +1373,32 @@ img {
 .tabs-row {
   flex: none;
   display: flex;
-  justify-content: space-around;
   border-bottom: 1px solid var(--line);
   background: var(--page);
 }
 .tabs-row button {
+  /* full-width targets like the bottom tab bar: the whole quarter of the bar
+     is clickable/hoverable, not just the icon's padded box */
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   position: relative;
-  padding: 10px 22px 9px;
+  padding: 10px 0 9px;
   color: var(--tab-ink);
+  border-radius: 10px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+/* same hover language as the bottom tab bar: every icon tab is a real
+   control, so hovering lifts it to the accent ink over a faint accent wash. */
+@media (hover: hover) {
+  .tabs-row button:hover {
+    color: var(--accent-ink);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+}
+.tabs-row button:active {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 .tabs-row button svg {
   width: 26px;
@@ -1427,12 +1445,14 @@ img {
   display: block;
   width: 100%;
   height: 100%;
+  transition: transform 0.1s ease;
 }
 .mgrid .gbtn img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   cursor: pointer;
+  transition: transform 0.15s ease, filter 0.15s ease;
 }
 .mgrid .dur {
   position: absolute;
@@ -1471,6 +1491,7 @@ img {
   color: #fff;
   display: grid;
   place-items: center;
+  transition: transform 0.15s ease;
 }
 .mgrid .vplay svg {
   width: 18px;
@@ -1484,6 +1505,7 @@ img {
   width: 100%;
   height: 100%;
   background: var(--ava-bg);
+  transition: filter 0.15s ease, transform 0.1s ease;
 }
 .vthumb i {
   width: 40px;
@@ -1493,10 +1515,31 @@ img {
   color: #fff;
   display: grid;
   place-items: center;
+  transition: transform 0.15s ease;
 }
 .vthumb svg {
   width: 22px;
   height: 22px;
+}
+/* the tiles are one big anchor each: a gentle zoom + brightness reads as
+   "open this" without a ring, and the overlay glyphs scale with the tile so
+   video/voice cells get the same cue as photos. figure clips the overflow. */
+@media (hover: hover) {
+  .mgrid figure:hover .gbtn img {
+    transform: scale(1.04);
+    filter: brightness(1.06);
+  }
+  .mgrid figure:hover .vplay i,
+  .mgrid figure:hover .vthumb i {
+    transform: scale(1.08);
+  }
+  .mgrid figure:hover .vthumb {
+    filter: brightness(1.06);
+  }
+}
+.mgrid .gbtn:active,
+.mgrid .vthumb:active {
+  transform: scale(0.97);
 }
 /* lightbox */
 .lb {
