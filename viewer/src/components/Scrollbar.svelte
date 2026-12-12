@@ -49,7 +49,14 @@
     const ch = screen.clientHeight
     const sh = screen.scrollHeight
     railH = ch
-    has = sh > ch + 1
+    /* clientHeight/scrollHeight are integers while the zoomed layout is
+       fractional, so a scrollport can report a pixel or two of overflow the
+       content doesn't actually have. Treating that as "fits" keeps the rail
+       from offering a scroll range whose only effect is wiggling the content
+       a couple of pixels — a real overflow that small is not a target either
+       way (the wheel still moves it). */
+    const OVERFLOW_EPS = 2
+    has = sh - ch > OVERFLOW_EPS
     if (!has) return
     thumbH = Math.max(48, (ch / sh) * ch)
     const maxScroll = sh - ch

@@ -1928,13 +1928,21 @@ img {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 2px 0 6px;
-  /* the custom rail (Scrollbar.svelte, nested) replaces the native bar the
-     same way it does in .screen — hide it and keep no gutter reservation */
+  /* no padding on the scroller itself: the nested rail (Scrollbar.svelte)
+     starts at the padding-box top and is exactly clientHeight tall, so any
+     padding here would push it past the scrollport and hand the region a
+     phantom pixel or two of scroll (the rail's bottom is part of the
+     scrollable overflow). The region's insets live on .bfs-body instead. */
+  /* the custom rail replaces the native bar the same way it does in
+     .screen — hide it and keep no gutter reservation */
   scrollbar-width: none;
 }
 .bfs-scroll::-webkit-scrollbar {
   display: none;
+}
+/* the accordion content's own insets, inside the rail's scrollplane */
+.bfs-body {
+  padding: 2px 0 6px;
 }
 .bfs-head {
   display: flex;
