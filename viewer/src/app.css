@@ -2728,37 +2728,40 @@ a.vthumb,
   color: var(--accent-ink);
   font-weight: 600;
   font-size: 12.5px;
+  /* the name is a link to the member's blog list, not to the post: it wears
+     the pill shape of the count strip's actions ("First unread" / "Mark all
+     read") at all times, so the split reads before anyone hovers. The
+     vertical negative margin cancels the padding+border, keeping the
+     by-line's height and the name/stamp baseline alignment as they were; the
+     horizontal padding pushes the text left inside the pill instead, so the
+     pill's right edge still meets the 8px gap to the stamp. The hairline
+     mixes from --ink rather than --line (the strip's own border): in dark
+     mode --raise and --bubble sit within a shade of each other, so the ring
+     has to carry the pill there, not the fill. Hover takes the strip's
+     accent outline. */
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--ink) 22%, var(--raise));
+  border-radius: 999px;
+  background: var(--raise);
+  margin: -3px 0;
+  transition: border-color 0.15s ease;
 }
 /* hover: the row and the by-line name are two DIFFERENT destinations, so
    each gets its own tell from the vocabulary the rest of the app already
    speaks — nothing on this site underlines on hover (underlines are the
    permanent mark of the quiet text buttons, .logout / .undo-btn). The row
    (thumb + text) opens the post, so the card lifts with a wash — the same
-   wash selection mode uses. The name goes to the member's blog list, so it
-   reads as a separate control: a small raised chip, the surface the filter
-   sheet's pills wear. One gesture therefore lights two different kinds of
-   thing, which is what makes the split legible.
+   wash selection mode uses. The name keeps the pill and takes the count
+   strip's own hover tell, an accent hairline.
 
    Gated to hover-capable pointers: an ungated :hover sticks to a tap on
-   touch. The padded box is drawn back over the line box with a matching
-   negative margin, so nothing in the by-line moves when the chip appears
-   (the flex baseline keeps aligning the name and the stamp). */
+   touch. */
 @media (hover: hover) {
   .blog-latest .blog-post-row:not(.sel):hover {
     background: color-mix(in srgb, var(--ink) 5%, var(--bubble));
   }
-  .blog-post-row .by .nm {
-    padding: 2px 5px;
-    margin: -2px -5px;
-    border-radius: 6px;
-    transition: background 0.15s ease, box-shadow 0.15s ease;
-  }
   .blog-post-row .by .nm:hover {
-    background: var(--raise);
-    /* the hairline mixes from the ink (not --line): in dark mode --raise and
-       --bubble sit within a shade of each other, so the ring carries the chip
-       there while the fill carries it on the light themes */
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent);
+    border-color: var(--accent);
   }
 }
 .blog-post-row .by .dt {
