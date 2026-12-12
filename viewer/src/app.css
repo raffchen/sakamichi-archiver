@@ -523,6 +523,23 @@ img {
   color: var(--pill-ink);
   text-decoration: none;
   position: relative; /* anchors the unread badge */
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+/* hover feedback for the inactive pills: they are real navigation links, so
+   they take a quiet surface wash (--ink mixed into the pill background, which
+   lightens in dark mode and darkens in light). The current pill keeps its
+   accent fill — the fill already IS the state marker — but every pill gets
+   the same press scale. */
+@media (hover: hover) {
+  .sites a:not(.on):hover {
+    background: color-mix(in srgb, var(--ink) 8%, var(--pill-bg));
+  }
+}
+.sites a:not(.on):active {
+  background: color-mix(in srgb, var(--ink) 14%, var(--pill-bg));
+}
+.sites a:active {
+  transform: scale(0.98);
 }
 .sites a.on {
   background: var(--accent);
