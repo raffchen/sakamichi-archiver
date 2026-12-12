@@ -1929,6 +1929,12 @@ img {
   min-height: 0;
   overflow-y: auto;
   padding: 2px 0 6px;
+  /* the custom rail (Scrollbar.svelte, nested) replaces the native bar the
+     same way it does in .screen — hide it and keep no gutter reservation */
+  scrollbar-width: none;
+}
+.bfs-scroll::-webkit-scrollbar {
+  display: none;
 }
 .bfs-head {
   display: flex;

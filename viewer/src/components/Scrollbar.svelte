@@ -5,11 +5,19 @@
      to the column. The native scroller stays in charge of all scrolling
      (wheel, touch, keyboard, autoscroll); this only mirrors and drives it.
      Rendered inside .col: a sticky wrapper pins the rail to the visible
-     screen area while the column scrolls underneath it. */
+     screen area while the column scrolls underneath it.
+
+     `nested` scopes the rail to an inner scroll region instead — the blog
+     filter sheet's .bfs-scroll, which sits outside .screen/.col. There the
+     rail hangs over the region's own content, so the track is a pass-through
+     indicator (no click-jump band over the rows) and the grab area only has
+     to cover the rail; dragging the thumb still works. */
   import { onMount } from 'svelte'
 
+  let { nested = false }: { nested?: boolean } = $props()
+
   let host = $state<HTMLElement | null>(null) // sticky wrapper (inside .col)
-  let screen = $state<HTMLElement | null>(null) // the .screen scroll plane
+  let screen = $state<HTMLElement | null>(null) // the scroll plane
 
   let has = $state(false) // content overflows
   let visible = $state(false) // thumb currently shown
@@ -54,6 +62,20 @@
     hideTimer = setTimeout(() => {
       if (!dragging && !hovering) visible = false
     }, IDLE)
+  }
+
+  /* hover feedback lives on the wrapper, not the rail: in a nested region
+     the rail is a pass-through (pointer-events: none), so only the thumb can
+     hold the rail open there — and pointerenter/leave on the wrapper fire
+     for either descendant, so the thumb keeps it alive without dropping the
+     rail's own hover reveal in the screens */
+  function hoverIn() {
+    hovering = true
+    flash()
+  }
+  function hoverOut() {
+    hovering = false
+    flash()
   }
 
   /* .phone applies CSS zoom; pointer deltas are viewport px while the
@@ -157,19 +179,25 @@
   }
 
   onMount(() => {
-    screen = host?.closest('.screen') ?? null
+    /* a nested rail takes its parent as the scroll plane — the component is
+       placed as the region's first child; the screens resolve .screen instead */
+    screen = (nested ? host?.parentElement : host?.closest('.screen')) ?? null
     if (!screen) return
     /* some screens put the padding on .col itself (blog member/directory);
        the sticky wrapper then spans the content box, so the rail must shift
        out by that padding to reach the column's true edge */
-    const col = host?.closest('.col')
+    const col = nested ? null : host?.closest('.col')
     if (col) padR = parseFloat(getComputedStyle(col).paddingRight) || 0
     screen.addEventListener('scroll', onScroll, { passive: true })
-    /* the column's height changes as images load and content streams in;
-       the screen's own height changes on window resize / zoom */
+    /* the content's height changes as images load and content streams in —
+       follow every child except this wrapper (the .col in a screen, the
+       content div in a nested region); the plane's own height changes on
+       resize / zoom */
     ro = new ResizeObserver(measure)
     ro.observe(screen)
-    ro.observe(screen.firstElementChild as HTMLElement)
+    for (const child of Array.from(screen.children)) {
+      if (child !== host) ro.observe(child)
+    }
     /* the thumb is the drag surface: claim touches at the touch level too
        (see onTouchStart) — these must be non-passive to reach preventDefault */
     thumbEl?.addEventListener('touchstart', onTouchStart, { passive: false })
@@ -193,20 +221,17 @@
 
   <!-- decorative: the native scroller remains the accessible surface -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="sb" class:on={has && visible} class:drag={dragging} bind:this={host} aria-hidden="true">
-    <div
-      class="sb-rail"
-      style="height: {railH}px; right: -{padR}px"
-      onpointerdown={trackDown}
-      onpointerenter={() => {
-        hovering = true
-        flash()
-      }}
-      onpointerleave={() => {
-        hovering = false
-        flash()
-      }}
-    >
+  <div
+    class="sb"
+    class:on={has && visible}
+    class:drag={dragging}
+    class:nested
+    bind:this={host}
+    aria-hidden="true"
+    onpointerenter={hoverIn}
+    onpointerleave={hoverOut}
+  >
+    <div class="sb-rail" style="height: {railH}px; right: -{padR}px" onpointerdown={trackDown}>
       <div
         class="sb-thumb"
         style="height: {thumbH}px; transform: translateY({thumbTop}px)"
@@ -271,6 +296,12 @@
   .sb:not(.on) .sb-thumb {
     pointer-events: none;
   }
+  /* nested region (blog filter sheet): the rail overlays the sheet's rows, so
+     a 14px click-jump band would eat the right edge of every generation row's
+     checkbox — the track stays a pass-through indicator there */
+  .sb.nested .sb-rail {
+    pointer-events: none;
+  }
   /* invisible hit-area extension: fingers need ~40px targets and the thumb
      is 5px wide. On touch phones the thumb hugs the screen edge, inside the
      system back-gesture zone — touches that START there are eaten by the
@@ -284,7 +315,15 @@
     inset: -8px -10px -8px -32px;
     touch-action: none;
   }
+  /* nested regions shrink the grab area to the rail plus a small cushion: the
+     ~30px inboard reach exists for touch's screen-edge back gesture, which a
+     rail drawn inside the sheet doesn't face — and the band sits over the
+     rows' own controls there */
+  .sb.nested .sb-hit {
+    inset: -8px -2px -8px -10px;
+  }
   .sb-rail:hover .sb-thumb,
+  .sb-thumb:hover,
   .sb.drag .sb-thumb {
     width: 7px;
     right: 2px;

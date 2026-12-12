@@ -27,6 +27,7 @@
   import { fade, slide } from 'svelte/transition'
   import { motionDuration } from '../lib/motion.svelte'
   import { icon } from '../lib/icons'
+  import Scrollbar from './Scrollbar.svelte'
 
   let { archive, onclose }: { archive: Archive; onclose: () => void } = $props()
 
@@ -447,6 +448,13 @@
     </div>
 
     <div class="bfs-scroll">
+    <!-- the sheet's own rail, nested: the scroll region is this div, not a
+         .screen/.col pair, so the component pins to it and keeps the track a
+         pass-through (see Scrollbar.svelte's `nested`) -->
+    <Scrollbar nested />
+    <!-- one box around the scrollable content: the rail's ResizeObserver
+         follows it to resize the thumb as accordions expand and collapse -->
+    <div class="bfs-body">
     {#each sections as s (s.label)}
       {@const matched = matchedIn(s)}
       {#if matched.length}
@@ -521,6 +529,7 @@
         <button class="bfs-search-empty-clear" onclick={() => setSearch('')}>Clear search</button>
       </div>
     {/if}
+    </div>
     </div>
 
     <!-- clears this site's filters AND its saved default (Reset means
