@@ -3018,11 +3018,22 @@ a.vthumb,
   font-weight: 600;
   font-size: 12.5px;
   cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
 }
 .bp-textsize .ts-pill[aria-pressed='true'] {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--on-accent, #fff);
+}
+/* the unpressed pills take the count strip's accent hairline on hover; press
+   gives every pill a small scale (the current one keeps its accent fill). */
+@media (hover: hover) {
+  .bp-textsize .ts-pill:not([aria-pressed='true']):hover {
+    border-color: var(--accent);
+  }
+}
+.bp-textsize .ts-pill:active {
+  transform: scale(0.96);
 }
 .bp-textsize .ts-pill:focus-visible {
   outline: 2px solid var(--focus-ring);
