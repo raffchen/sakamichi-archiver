@@ -2730,19 +2730,19 @@ a.vthumb,
   font-size: 12.5px;
   /* the name is a link to the member's blog list, not to the post: it wears
      the pill shape of the count strip's actions ("First unread" / "Mark all
-     read") at all times, so the split reads before anyone hovers. The
-     vertical negative margin cancels the padding+border, keeping the
-     by-line's height and the name/stamp baseline alignment as they were; the
-     horizontal padding pushes the text left inside the pill instead, so the
-     pill's right edge still meets the 8px gap to the stamp. The hairline
-     mixes from --ink rather than --line (the strip's own border): in dark
-     mode --raise and --bubble sit within a shade of each other, so the ring
-     has to carry the pill there, not the fill. Hover takes the strip's
-     accent outline. */
+     read") at all times — outline only, so a screenful of rows gains a
+     silhouette rather than a second surface. The vertical negative margin
+     cancels the padding+border, keeping the by-line's height and the
+     name/stamp baseline alignment as they were; the horizontal padding pushes
+     the text left inside the pill instead, so the pill's right edge still
+     meets the 8px gap to the stamp. The hairline mixes from --ink rather than
+     --line (the strip's own border): --line against the card is barely a
+     shade, and there is no fill here to carry the shape in dark mode. The
+     fill stays transparent so the row's own wash shows through the pill.
+     Hover takes the strip's accent outline. */
   padding: 2px 8px;
-  border: 1px solid color-mix(in srgb, var(--ink) 22%, var(--raise));
+  border: 1px solid color-mix(in srgb, var(--ink) 22%, var(--bubble));
   border-radius: 999px;
-  background: var(--raise);
   margin: -3px 0;
   transition: border-color 0.15s ease;
 }
