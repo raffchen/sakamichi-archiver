@@ -118,7 +118,10 @@
     flash()
   }
 
+  /* left button only: pointerdown also fires for middle (1) and right (2),
+     and a right-drag on the rail should open the context menu, not scroll */
   function thumbDown(e: PointerEvent) {
+    if (e.button !== 0) return
     beginDrag(e, e.currentTarget as HTMLElement)
   }
 
@@ -140,6 +143,7 @@
      dragging from there (so a click-drag never jumps back) */
   function trackDown(e: PointerEvent) {
     if (!screen || !host) return
+    if (e.button !== 0) return // left button only, same as thumbDown
     if ((e.target as HTMLElement).closest('.sb-thumb')) return // thumb handles it
     e.preventDefault()
     const r = host.getBoundingClientRect()
