@@ -3077,11 +3077,30 @@ a.vthumb,
   cursor: pointer;
   min-width: 0;
   text-align: left;
+  transition: background-color 0.15s ease, transform 0.1s ease;
 }
 .bp-nav-btn i {
   color: var(--accent-ink);
   font-size: 12px;
   flex: none;
+  transition: transform 0.15s ease;
+}
+/* the cards are the post's sibling links: take the feed-row wash, and nudge
+   the chevron toward the direction it already points. */
+@media (hover: hover) {
+  .bp-nav-btn:hover {
+    background: color-mix(in srgb, var(--ink) 5%, var(--bubble));
+  }
+  .bp-nav-btn:not(.right):hover i {
+    transform: translateX(-2px);
+  }
+  .bp-nav-btn.right:hover i {
+    transform: translateX(2px);
+  }
+}
+.bp-nav-btn:active {
+  background: color-mix(in srgb, var(--ink) 10%, var(--bubble));
+  transform: scale(0.98);
 }
 .bp-nav-btn .txt {
   display: flex;
