@@ -1965,9 +1965,18 @@ img {
   color: var(--ink);
   text-align: left;
   cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.1s ease;
 }
-.blog-sort-menu button:active {
-  background: var(--bubble);
+/* the sort/settings rows take the same bubble wash the right-click row menu
+   already uses; disabled gen rows stay inert. */
+@media (hover: hover) {
+  .blog-sort-menu button:not(:disabled):hover {
+    background: var(--bubble);
+  }
+}
+.blog-sort-menu button:not(:disabled):active {
+  background: color-mix(in srgb, var(--ink) 8%, var(--bubble));
+  transform: scale(0.98);
 }
 .blog-sort-menu button.on {
   color: var(--accent-ink);
