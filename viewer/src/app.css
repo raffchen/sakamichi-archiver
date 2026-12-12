@@ -686,6 +686,7 @@ img {
   gap: 8px;
   text-align: center;
   position: relative;
+  transition: transform 0.1s ease;
 }
 .cell .ava {
   width: 100%;
@@ -695,6 +696,22 @@ img {
   object-fit: cover;
   object-position: 50% 18%;
   background: var(--ava-bg);
+  transition: transform 0.15s ease;
+}
+/* the directory cards are anchors. The avatar takes a small scale (the card's
+   own target), while the romanized name steps up from muted ink so the whole
+   cell reads as live without a hover wash fighting the grid's gaps or a ring
+   competing with the unread badge. */
+@media (hover: hover) {
+  .cell:hover .ava {
+    transform: scale(1.03);
+  }
+  .cell:hover .sub {
+    color: var(--ink);
+  }
+}
+.cell:active {
+  transform: scale(0.98);
 }
 .cell .nm {
   color: var(--accent-ink);
@@ -709,6 +726,7 @@ img {
 .cell .sub {
   color: var(--muted);
   font-size: 11.5px;
+  transition: color 0.15s ease;
 }
 .pill {
   position: absolute;
