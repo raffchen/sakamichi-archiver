@@ -805,6 +805,18 @@ img {
   border-bottom: 1px solid var(--line);
   width: 100%;
   text-align: left;
+  transition: background-color 0.15s ease;
+}
+/* result rows are full-width links on the page surface, so the wash mixes ink
+   into --page (the row equivalent of the blog feed's row hover) rather than
+   using --press, which is tuned for the chrome surfaces. */
+@media (hover: hover) {
+  .hit:hover {
+    background: color-mix(in srgb, var(--ink) 4%, var(--page));
+  }
+}
+.hit:active {
+  background: color-mix(in srgb, var(--ink) 8%, var(--page));
 }
 .hit .ava {
   width: 44px;
