@@ -1923,16 +1923,23 @@ img {
   overflow: hidden;
 }
 /* the accordion region — the sheet's one scrollable part; everything above
-   (header) and below (Reset) sits outside it */
+   (header) and below (Reset) sits outside it. The wrapper is what the nested
+   rail positions itself in (Scrollbar.svelte): the rail is a sibling of the
+   scroller so nothing it draws can join the region's scrollable overflow. */
+.bfs-scrollwrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  /* the scroller is a flex item so it takes its height from the wrapper — a
+     percentage height here would resolve to auto (the flexed wrapper has no
+     definite height for its in-flow children) and the region would grow past
+     the card instead of scrolling */
+  display: flex;
+}
 .bfs-scroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  /* no padding on the scroller itself: the nested rail (Scrollbar.svelte)
-     starts at the padding-box top and is exactly clientHeight tall, so any
-     padding here would push it past the scrollport and hand the region a
-     phantom pixel or two of scroll (the rail's bottom is part of the
-     scrollable overflow). The region's insets live on .bfs-body instead. */
   /* the custom rail replaces the native bar the same way it does in
      .screen — hide it and keep no gutter reservation */
   scrollbar-width: none;
@@ -1940,7 +1947,7 @@ img {
 .bfs-scroll::-webkit-scrollbar {
   display: none;
 }
-/* the accordion content's own insets, inside the rail's scrollplane */
+/* the accordion content's own insets, inside the region's scrollplane */
 .bfs-body {
   padding: 2px 0 6px;
 }

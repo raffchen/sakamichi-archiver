@@ -31,6 +31,10 @@
 
   let { archive, onclose }: { archive: Archive; onclose: () => void } = $props()
 
+  /* the accordion scroller, handed to the rail (see the .bfs-scrollwrap
+     markup: the rail is a sibling so it can't affect the region's scrolling) */
+  let scrollEl = $state<HTMLElement>()
+
   /* dialog focus: the card itself takes focus on open (a screen reader
      announces the dialog; a phone keyboard doesn't pop open), and Tab is
      trapped inside the sheet while it's modal */
@@ -447,11 +451,14 @@
       </span>
     </div>
 
-    <div class="bfs-scroll">
-    <!-- the sheet's own rail, nested: the scroll region is this div, not a
-         .screen/.col pair, so the component pins to it and keeps the track a
-         pass-through (see Scrollbar.svelte's `nested`) -->
-    <Scrollbar nested />
+    <!-- the accordion region and its rail: the rail is a SIBLING of the
+         scroller, not a child — anything drawn inside the scroller joins its
+         scrollable overflow, and a rail whose bottom (or grab band) reached
+         past a near-fitting region handed the sheet a phantom few-pixel
+         scroll. The wrapper is the rail's containing block; the scroller is
+         handed to the component (see Scrollbar.svelte's `nested`). -->
+    <div class="bfs-scrollwrap">
+    <div class="bfs-scroll" bind:this={scrollEl}>
     <!-- one box around the scrollable content: the rail's ResizeObserver
          follows it to resize the thumb as accordions expand and collapse -->
     <div class="bfs-body">
@@ -530,6 +537,8 @@
       </div>
     {/if}
     </div>
+    </div>
+    <Scrollbar nested scroller={scrollEl} />
     </div>
 
     <!-- clears this site's filters AND its saved default (Reset means

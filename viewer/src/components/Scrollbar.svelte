@@ -8,13 +8,21 @@
      screen area while the column scrolls underneath it.
 
      `nested` scopes the rail to an inner scroll region instead — the blog
-     filter sheet's .bfs-scroll, which sits outside .screen/.col. There the
-     rail hangs over the region's own content, so the track is a pass-through
-     indicator (no click-jump band over the rows) and the grab area only has
-     to cover the rail; dragging the thumb still works. */
+     filter sheet's accordion area, which is not a .screen/.col pair. There
+     the component renders *beside* the region (a sibling inside a
+     position:relative wrapper, taking the region from `scroller`), so the
+     rail, its grab band and its thumb can never become part of the region's
+     scrollable overflow; an in-region rail did exactly that and handed a
+     sheet that fits a phantom pixel or two of scroll. The track is also a
+     pass-through indicator there (no click-jump band over the sheet's rows),
+     the grab area only has to cover the rail, and there is no arrival flash:
+     a modal that opens shouldn't announce a scrollbar. */
   import { onMount } from 'svelte'
 
-  let { nested = false }: { nested?: boolean } = $props()
+  let {
+    nested = false,
+    scroller = null,
+  }: { nested?: boolean; scroller?: HTMLElement | null } = $props()
 
   let host = $state<HTMLElement | null>(null) // sticky wrapper (inside .col)
   let screen = $state<HTMLElement | null>(null) // the scroll plane
@@ -49,14 +57,15 @@
     const ch = screen.clientHeight
     const sh = screen.scrollHeight
     railH = ch
-    /* clientHeight/scrollHeight are integers while the zoomed layout is
-       fractional, so a scrollport can report a pixel or two of overflow the
-       content doesn't actually have. Treating that as "fits" keeps the rail
-       from offering a scroll range whose only effect is wiggling the content
-       a couple of pixels — a real overflow that small is not a target either
-       way (the wheel still moves it). */
-    const OVERFLOW_EPS = 2
-    has = sh - ch > OVERFLOW_EPS
+    /* A couple of pixels of range is not a scrollbar: the thumb would be
+       almost rail-height, so dragging it moves the content a few px and
+       reads as a jiggle. clientHeight/scrollHeight are also integers while
+       the (zoomed) layout is fractional, so a scrollport can report a pixel
+       or two of overflow the content doesn't have. Below a thumb-grab's
+       worth of travel, leave the rail out — the wheel/touch still moves such
+       a region, as any native scroller would. */
+    const MIN_OVERFLOW = 16
+    has = sh - ch > MIN_OVERFLOW
     if (!has) return
     thumbH = Math.max(48, (ch / sh) * ch)
     const maxScroll = sh - ch
@@ -186,9 +195,12 @@
   }
 
   onMount(() => {
-    /* a nested rail takes its parent as the scroll plane — the component is
-       placed as the region's first child; the screens resolve .screen instead */
-    screen = (nested ? host?.parentElement : host?.closest('.screen')) ?? null
+    /* a nested rail is a sibling of its region, so the plane is passed in (the
+       previous sibling is the same element — `bind:this` timing is the only
+       reason to keep the fallback); the screens resolve .screen instead */
+    screen = (
+      scroller ?? (nested ? host?.previousElementSibling : host?.closest('.screen'))
+    ) as HTMLElement | null
     if (!screen) return
     /* some screens put the padding on .col itself (blog member/directory);
        the sticky wrapper then spans the content box, so the rail must shift
@@ -210,7 +222,11 @@
     thumbEl?.addEventListener('touchstart', onTouchStart, { passive: false })
     thumbEl?.addEventListener('touchmove', onTouchMove, { passive: false })
     measure()
-    flash() // show once on arrival so the custom rail is discoverable
+    /* screens announce the rail once on arrival so it is discoverable; a
+       modal that opens under the pointer doesn't need that, and the intro
+       animation's transient heights would flash a rail for a sheet that ends
+       up not scrolling at all */
+    if (!nested) flash()
     return () => {
       thumbEl?.removeEventListener('touchstart', onTouchStart)
       thumbEl?.removeEventListener('touchmove', onTouchMove)
@@ -303,9 +319,22 @@
   .sb:not(.on) .sb-thumb {
     pointer-events: none;
   }
-  /* nested region (blog filter sheet): the rail overlays the sheet's rows, so
-     a 14px click-jump band would eat the right edge of every generation row's
-     checkbox — the track stays a pass-through indicator there */
+  /* nested region (blog filter sheet): the rail sits beside the scroll
+     region, not inside it, so its box, grab band and thumb stay out of the
+     region's scrollable overflow (an in-region rail that reached past the
+     scrollport — or its grab band hanging below a bottomed-out thumb — used
+     to add a phantom scroll range). pointer-events: none on the root keeps
+     its 14px strip a pass-through except for the thumb (which opts back in),
+     and the track stays an indicator: a click-jump band there would eat the
+     right edge of every generation row's checkbox. */
+  .sb.nested {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 14px;
+    height: 100%;
+    pointer-events: none;
+  }
   .sb.nested .sb-rail {
     pointer-events: none;
   }
