@@ -3615,6 +3615,23 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
   border-radius: 999px;
   font-size: 13.5px;
   font-weight: 700;
+  transition: background-color 0.15s ease, filter 0.15s ease, transform 0.1s ease;
+}
+@media (hover: hover) {
+  .confirm-cancel:hover {
+    background: color-mix(in srgb, var(--ink) 8%, var(--bubble));
+  }
+  .confirm-ok:hover {
+    filter: brightness(1.06);
+  }
+}
+.confirm-cancel:active {
+  background: color-mix(in srgb, var(--ink) 14%, var(--bubble));
+  transform: scale(0.96);
+}
+.confirm-ok:active {
+  filter: brightness(0.94);
+  transform: scale(0.96);
 }
 .confirm-cancel {
   background: var(--bubble);
