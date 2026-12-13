@@ -231,6 +231,15 @@
     padding: 13px 14px;
     border-bottom: 1px solid var(--line);
     text-align: left;
+    transition: background-color 0.15s ease;
+  }
+  @media (hover: hover) {
+    .vrow:hover {
+      background: color-mix(in srgb, var(--ink) 4%, var(--page));
+    }
+  }
+  .vrow:active {
+    background: color-mix(in srgb, var(--ink) 8%, var(--page));
   }
   .vava {
     position: relative;
