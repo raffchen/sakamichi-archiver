@@ -28,7 +28,14 @@
      one-line controls; strip its chat-bubble chrome so it blends into the bar */
   .vplayer {
     flex: none;
-    background: #f1f1f4;
+    /* match the column chrome: the gallery's header/tab bars cap at the
+       phone width, so the bottom player must center with them instead of
+       spanning the whole window. */
+    width: min(100%, var(--phone-w));
+    margin-inline: auto;
+    /* --bar follows the theme (light #f8f8f9 / dark #202026); the old
+       hard-coded light fill stayed white in dark mode. */
+    background: var(--bar);
     border-top: 1px solid var(--line);
     padding: 10px 16px 12px;
   }
