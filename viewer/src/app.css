@@ -2095,8 +2095,15 @@ img {
   color: var(--on-accent);
   font-weight: 700;
   font-size: 13.5px;
+  transition: filter 0.15s ease, transform 0.1s ease;
+}
+@media (hover: hover) {
+  .bfs-done:hover {
+    filter: brightness(1.06);
+  }
 }
 .bfs-done:active {
+  filter: brightness(0.94);
   transform: scale(0.96);
 }
 .bfs-note {
@@ -2171,9 +2178,18 @@ img {
   color: var(--pill-ink);
   font-size: 18px;
   line-height: 1;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+@media (hover: hover) {
+  .bfs-search-clear:hover {
+    background: var(--press);
+    color: var(--ink);
+  }
 }
 .bfs-search-clear:active {
-  background: var(--press);
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--ink);
+  transform: scale(0.92);
 }
 /* live match count under the field; collapses away when not searching */
 .bfs-search-status {
@@ -2210,6 +2226,16 @@ img {
   color: var(--on-accent);
   font-weight: 700;
   font-size: 13px;
+  transition: filter 0.15s ease, transform 0.1s ease;
+}
+@media (hover: hover) {
+  .bfs-search-empty-clear:hover {
+    filter: brightness(1.06);
+  }
+}
+.bfs-search-empty-clear:active {
+  filter: brightness(0.94);
+  transform: scale(0.96);
 }
 
 /* accordion helpers — a quiet line between the group toggles and the
@@ -2240,10 +2266,20 @@ img {
   font-size: 11.5px;
   font-weight: 600;
   white-space: nowrap;
+  transition: color 0.15s ease, opacity 0.15s ease;
 }
 .bfs-aux-link:disabled {
   opacity: 0.35;
   cursor: default;
+}
+@media (hover: hover) {
+  .bfs-aux-link:not(:disabled):hover {
+    color: var(--ink);
+  }
+}
+.bfs-aux-link:not(:disabled):active {
+  color: var(--ink);
+  opacity: 0.7;
 }
 
 /* the graduated/relay toggles — the filter sheet's chip styling:
@@ -2273,7 +2309,12 @@ img {
   font-weight: 600;
   font-size: 12.5px;
   white-space: nowrap;
-  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background 0.15s ease,
+    filter 0.15s ease,
+    transform 0.1s ease;
 }
 /* 40px visual height, 44px touch target */
 .bfs-apply::after {
@@ -2284,6 +2325,15 @@ img {
 .bfs-apply:disabled {
   opacity: 0.35;
   cursor: default;
+}
+@media (hover: hover) {
+  .bfs-apply:not(:disabled):not(.on):hover {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 6%, var(--raise));
+  }
+  .bfs-apply.on:not(:disabled):hover {
+    filter: brightness(1.06);
+  }
 }
 /* how many members the toggle covers — a mini-pill behind the count so the
    number reads as data, not as more label text; color-mix over currentColor
@@ -2308,12 +2358,15 @@ img {
   /* 0.9 keeps the count a touch quieter while white-on-nogi stays ≥4.5 */
   opacity: 0.9;
 }
-.bfs-apply:active {
+.bfs-apply:not(:disabled):not(.on):active {
   background: var(--bubble);
+  transform: scale(0.97);
 }
-.bfs-apply.on:active {
+.bfs-apply.on:not(:disabled):active {
   background: var(--badge);
   border-color: var(--badge);
+  filter: none;
+  transform: scale(0.97);
 }
 /* the toggle rows: checkbox-look rows, check leading like the old menu's
    setting-rows — reuse the same visual contract (on = accent, off = greyed
@@ -2329,9 +2382,16 @@ img {
   color: var(--ink);
   text-align: left;
   cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+@media (hover: hover) {
+  .bfs-row:hover {
+    background: var(--bubble);
+  }
 }
 .bfs-row:active {
-  background: var(--bubble);
+  background: color-mix(in srgb, var(--ink) 8%, var(--bubble));
+  transform: scale(0.98);
 }
 .bfs-row.on {
   color: var(--accent-ink);
@@ -2366,11 +2426,17 @@ img {
   border-radius: 10px;
   font-size: 14.5px;
   font-weight: 700;
-  color: var(--ink);
+  color: var(--accent-ink);
   text-align: left;
+  transition: background-color 0.15s ease;
+}
+@media (hover: hover) {
+  .bfs-gen-title:hover {
+    background: var(--bubble);
+  }
 }
 .bfs-gen-title:active {
-  background: var(--bubble);
+  background: color-mix(in srgb, var(--ink) 8%, var(--bubble));
 }
 /* chevron-down points down while open; rotate -90° (→ right) when closed */
 .bfs-gen-title .chev {
@@ -2451,6 +2517,7 @@ img {
      tap lands on picture + name, not on dead space beside them */
   width: max-content;
   text-align: center;
+  transition: transform 0.1s ease;
 }
 .bfs-chip img,
 .bfs-chip .ph {
@@ -2465,9 +2532,19 @@ img {
   object-position: 50% 18%;
   background: var(--ava-bg);
   display: block;
+  transition: transform 0.15s ease;
+}
+@media (hover: hover) {
+  .bfs-chip:not(.empty):hover img,
+  .bfs-chip:not(.empty):hover .ph {
+    transform: scale(1.05);
+  }
+}
+.bfs-chip:not(.empty):active {
+  transform: scale(0.96);
 }
 .bfs-chip .nm {
-  color: var(--ink);
+  color: var(--accent-ink);
   font-size: 11px;
   font-weight: 600; /* the blog card's name weight — reads through the sheet's zoom */
   white-space: nowrap;
@@ -2494,6 +2571,12 @@ img {
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
+  transition: color 0.15s ease;
+}
+@media (hover: hover) {
+  .bfs-chip:not(.empty):hover .sub {
+    color: var(--ink);
+  }
 }
 /* hidden chips go the .blog-card.empty route: dim + grayscale — the check
    state lives in the headers, the chips show membership */
@@ -2529,6 +2612,15 @@ img {
   font-size: 14px;
   color: var(--ink);
   text-align: center;
+  transition: background-color 0.15s ease;
+}
+@media (hover: hover) {
+  .bfs-reset:not(:disabled):hover {
+    background: var(--press);
+  }
+}
+.bfs-reset:not(:disabled):active {
+  background: color-mix(in srgb, var(--ink) 8%, var(--raise));
 }
 .bfs-reset:disabled {
   color: var(--ink);
