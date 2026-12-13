@@ -3653,8 +3653,25 @@ a.vthumb,
   cursor: pointer;
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--t-state);
+  transition:
+    opacity var(--t-state),
+    border-color var(--t-state),
+    transform var(--t-move);
   z-index: 2;
+}
+/* hover: the count strip's accent hairline, the same "this is the control"
+   tell .mark-all and the text-size pills use. Never on the checked box — it
+   already wears the accent fill, and state beats hover. */
+@media (hover: hover) {
+  .blog-post-row .row-check:not(:checked):hover {
+    border-color: var(--accent);
+  }
+}
+/* press: the box shrinks under the finger like every other control of its
+   size. The row's press wash can't stand in for this — the checkbox sits on
+   top of the row and only takes pointers while it is showing. */
+.blog-post-row .row-check:active {
+  transform: scale(var(--tap));
 }
 /* selection mode lives in BOTH list views (member list + cross-member
    feed), so the gates key on the shared .col.selmode, not the view class */
@@ -3663,7 +3680,9 @@ a.vthumb,
   opacity: 1;
   pointer-events: auto;
 }
-@media (pointer: fine) {
+/* revealed on a pointer that can hover — the same (hover: hover) gate every
+   other hover-driven rule uses, so a tap cannot leave the box showing */
+@media (hover: hover) {
   .blog-post-row:hover .row-check {
     opacity: 1;
     pointer-events: auto;
