@@ -79,6 +79,10 @@
       .filter((b) => !genHidden.has(genSettingKey(ui.site, b.gen_num)))
       .filter((b) => !memberHidden.has(b.key)),
   )
+  /* Empty directory cards (no archived posts) are not listed: they read as
+     a blank square rather than a member. The filter sheet keeps the full
+     roster, so a missing member can still be found/hidden there. */
+  const listedMembers = $derived(siteMembers.filter((b) => (b.count ?? 0) > 0))
   /* member keys hidden for THIS site (gen checkboxes + individually hidden
      members), sent to /api/blog as ?exclude= — the feed is capped at 60
      posts, and with oldest-first the 60 oldest all come from the oldest
@@ -112,7 +116,7 @@
   const sections = $derived.by(() => {
     const byNum = new Map<number, BlogMemberInfo[]>()
     const other: BlogMemberInfo[] = []
-    for (const b of siteMembers) {
+    for (const b of listedMembers) {
       if (b.gen_num == null) {
         other.push(b)
         continue
@@ -134,7 +138,7 @@
      (sibling relays in relay-start order, so 新4期生 follows 4期生 here too). */
   const ja = new Intl.Collator('ja')
   const byName = $derived(
-    [...siteMembers].sort(
+    [...listedMembers].sort(
       (a, b) =>
         (b.relay ? 1 : 0) - (a.relay ? 1 : 0) ||
         (a.relay && b.relay
@@ -624,6 +628,10 @@
     {:else if !siteMembers.length}
       <p class="muted-note">
         Every generation is hidden
+      </p>
+    {:else if !listedMembers.length}
+      <p class="muted-note">
+        No archived blogs to show
       </p>
     {:else if ui.blogSort === 'latest' || ui.blogSort === 'oldest'}
       {#if latestErr}
