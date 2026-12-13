@@ -97,7 +97,7 @@
       aria-label="position"
     />
     <span class="dur">{started ? (cur ? fmtDur(cur) : '0:00') : fmtDur(dur || null)}</span>
-    <div class="vol-wrap">
+    <div class="vol-wrap" class:silent>
       <div class="vol-pop">
         <input
           class="vol-slider"
@@ -106,6 +106,11 @@
           max="1"
           step="0.01"
           bind:value={vol}
+          oninput={() => {
+            /* moving the level is a request for sound: un-silence the player
+               rather than leave the slider driving a muted element */
+            if (muted) muted = false
+          }}
           style="--v: {Math.round(vol * 100)}%"
           aria-label="volume"
         />

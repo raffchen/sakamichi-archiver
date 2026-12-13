@@ -1308,6 +1308,19 @@ img {
   outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
 }
+/* silent (muted, or a level persisted at zero): the level cannot be heard, so
+   the track drops its accent fill and the thumb goes grey — "not in use".
+   Dragging an accent-less slider is exactly how you ask for sound again, so
+   the accent returns with the first step (VoiceMsg unmutes on input). */
+.vol-wrap.silent .vol-slider {
+  background: var(--track);
+}
+.vol-wrap.silent .vol-slider::-webkit-slider-thumb {
+  background: var(--muted);
+}
+.vol-wrap.silent .vol-slider::-moz-range-thumb {
+  background: var(--muted);
+}
 .vol-toggle:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
