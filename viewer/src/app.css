@@ -1292,9 +1292,15 @@ img {
   bottom: -10px;
   height: 10px;
 }
-.vol-wrap:hover .vol-pop {
-  opacity: 1;
-  visibility: visible;
+/* the popover opens on hover — a pointer affordance, gated like every other
+   hover in the file. Behind (hover: none) it is display:none anyway; the
+   gate matters for a fine pointer that cannot hover, where a stuck popover
+   would leave the volume slider on screen with nothing to dismiss it. */
+@media (hover: hover) {
+  .vol-wrap:hover .vol-pop {
+    opacity: 1;
+    visibility: visible;
+  }
 }
 /* keyboard: focusing the speaker button (or the slider) opens the popover —
    :hover alone left the slider out of the tab order (visibility:hidden);
@@ -1914,7 +1920,7 @@ img {
   color: #fff;
   opacity: 0.65;
   border-radius: 50%;
-  transition: opacity var(--t-state), background var(--t-state);
+  transition: opacity var(--t-state), background-color var(--t-state), transform var(--t-move);
 }
 .lb-glyph svg {
   width: 22px;
@@ -1928,11 +1934,24 @@ img {
   right: 6px;
 }
 /* hovering anywhere in the click zone: full brightness + the round fill,
-   the same overlay wash .lb-top .dl/.x take */
-.lb-nav.l:hover ~ .lb-glyph.l,
-.lb-nav.r:hover ~ .lb-glyph.r {
+   the same overlay wash .lb-top .dl/.x take. Gated like every other hover:
+   the zones are display:none on coarse pointers, but a pen can be a fine
+   pointer that cannot hover, and there the press below is the feedback. */
+@media (hover: hover) {
+  .lb-nav.l:hover ~ .lb-glyph.l,
+  .lb-nav.r:hover ~ .lb-glyph.r {
+    opacity: 1;
+    background: var(--overlay-wash);
+  }
+}
+/* press: the zone is what takes the press and the glyph is what the reader
+   sees, so it reaches the glyph through the same sibling selector the hover
+   uses. translateY stays — it is the glyph's vertical centring, not motion. */
+.lb-nav.l:active ~ .lb-glyph.l,
+.lb-nav.r:active ~ .lb-glyph.r {
   opacity: 1;
-  background: var(--overlay-wash);
+  background: var(--overlay-wash-press);
+  transform: translateY(-50%) scale(var(--tap));
 }
 /* touch devices navigate purely by swipe (Lightbox.svelte), so the whole
    arrow apparatus is display:none — the chips (which smeared the photo) AND
