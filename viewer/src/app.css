@@ -1250,6 +1250,7 @@ img {
   border-radius: 50%;
   background: var(--accent);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: width 0.15s ease, height 0.15s ease;
 }
 .vol-slider::-moz-range-thumb {
   width: 12px;
@@ -1258,9 +1259,28 @@ img {
   border-radius: 50%;
   background: var(--accent);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: width 0.15s ease, height 0.15s ease;
 }
 .vol-slider::-moz-range-track {
   background: transparent;
+}
+@media (hover: hover) {
+  .vol-slider:hover::-webkit-slider-thumb {
+    width: 14px;
+    height: 14px;
+  }
+  .vol-slider:hover::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+  }
+}
+.vol-slider:active::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+}
+.vol-slider:active::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
 }
 /* touch: the slider stays out — the device's hardware buttons own the level
    (and pause/stop already satisfies WCAG 1.4.2). The speaker button stays:
@@ -1279,6 +1299,17 @@ img {
   display: grid;
   place-items: center;
   flex: none;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+@media (hover: hover) {
+  .voice .go:hover {
+    transform: scale(1.06);
+    filter: brightness(1.06);
+  }
+}
+.voice .go:active {
+  transform: scale(0.94);
+  filter: brightness(0.94);
 }
 .voice .go svg {
   width: 15px;
@@ -1305,6 +1336,7 @@ img {
   border-radius: 50%;
   background: var(--accent);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: width 0.15s ease, height 0.15s ease;
 }
 .voice .scrub::-moz-range-thumb {
   width: 12px;
@@ -1313,9 +1345,28 @@ img {
   border-radius: 50%;
   background: var(--accent);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: width 0.15s ease, height 0.15s ease;
 }
 .voice .scrub::-moz-range-track {
   background: transparent;
+}
+@media (hover: hover) {
+  .voice .scrub:hover::-webkit-slider-thumb {
+    width: 14px;
+    height: 14px;
+  }
+  .voice .scrub:hover::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+  }
+}
+.voice .scrub:active::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+}
+.voice .scrub:active::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
 }
 .voice .dur {
   color: var(--muted);
