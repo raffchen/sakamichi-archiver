@@ -57,6 +57,8 @@ Defined in `viewer/src/app.css` `:root`, next to `--press`.
 | `--chip` | `0.96` | press scale for chips, buttons, menu rows, tablets |
 | `--card` | `0.98` | press scale for cards, tiles, rows-as-links |
 | `--press` | `rgba(0,0,0,.05)` / `rgba(255,255,255,.08)` | hover/press wash on chrome surfaces |
+| `--overlay-wash` | `rgba(255,255,255,.14)` | hover wash on coloured chrome (site headers, lightbox) |
+| `--overlay-wash-press` | `rgba(255,255,255,.22)` | press wash on the same surfaces |
 
 A control whose hover *and* press move the same `transform` (`.jump-bottom`,
 `.voice .go`) takes `--t-move` for both: a held tap has to answer as fast as
@@ -70,7 +72,7 @@ every other button, and the hover growth at 0.1s is not perceptibly harder.
 | Menu row | `--bubble` | ink 8 % + `scale(--card)` | `.msg .menu button`, `.row-ctx button`, `.blog-sort-menu button`, `.bfs-row` |
 | Chip / button | state colour or accent wash | wash deepened + `scale(--chip)` | `.sel-btn`, `.confirm-cancel`, `.mark-all`, `.bfs-apply` |
 | Accent CTA | `brightness(1.06)` | `brightness(0.94)` + `scale(--chip)` | `.confirm-ok`, `.sel-btn.primary`, `.bfs-done`, `.reader-menu button[type=submit]` |
-| Icon button | `--press` (or the white overlay wash) | same wash + `scale(--tap)` | `.msg .kebab`, `.sel-x`, `.info .close`, `.head .ic`, `.lb-top .dl` |
+| Icon button | `--press` (chrome) or `--overlay-wash` (header/lightbox) | same wash, `--overlay-wash-press` on the overlay | `scale(--tap)` | `.msg .kebab`, `.sel-x`, `.info .close`, `.head .ic`, `.lb-top .dl` |
 | Tab | accent ink + accent 8 % | accent 14 % + `scale(--chip)` on the face | `.tabs`, `.tabs-row` |
 | Card / tile | lift, artwork zoom or brightness, muted ink → ink | `scale(--card)` | `.blog-card`, `.cell`, `.mgrid figure`, `.bp-nav-btn`, `.sites a` |
 | Text button | ink colour step | `opacity: 0.7` | `.clear`, `.bfs-aux-link` |

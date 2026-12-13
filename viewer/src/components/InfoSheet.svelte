@@ -716,8 +716,13 @@
   tr.cur td {
     font-weight: 600;
   }
+  /* the charted site is a persistent state, so it wears the accent tint the
+     rest of the app gives a selection (.pg-num.cur, .ts-pill[aria-pressed],
+     .sites a.on) — not the grey --press, which is what a hover is. 8% is the
+     ceiling the muted 12px labels allow: it keeps --muted at 4.69:1 on
+     nogi's accent, where 12% dropped it to 4.4:1 (AA needs 4.5). */
   tr.sel td {
-    background: var(--press);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
   }
   tbody tr {
     cursor: pointer;

@@ -47,6 +47,10 @@
   --filter-ink: #5c5c62;
   /* pressed/hover feedback on chrome */
   --press: rgba(0, 0, 0, 0.05);
+  /* the same wash on coloured chrome (site headers, lightbox): a white fill
+     that would be invisible on the page, so those surfaces share one pair */
+  --overlay-wash: rgba(255, 255, 255, 0.14);
+  --overlay-wash-press: rgba(255, 255, 255, 0.22);
   /* interaction feedback vocabulary — the whole app's hover/press timings and
      press scales, documented in docs/interaction.md. Every state change
      (colour, surface, border, filter, size, a growing transform) eases over
@@ -341,20 +345,20 @@ img {
   transition: background-color var(--t-state), transform var(--t-move);
 }
 /* header controls sit on the coloured site gradient in both themes, so their
-   hover/press feedback is a white wash (the lightbox chrome's language), not
-   --press, which is tuned for the light/dark page surfaces. The open-menu
-   state keeps the same wash so a tapped icon stays visibly engaged. */
+   hover/press feedback is the overlay's white wash, not --press, which is
+   tuned for the light/dark page surfaces. The open-menu state keeps the same
+   wash so a tapped icon stays visibly engaged. */
 .head .ic[aria-expanded='true'] {
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--overlay-wash);
 }
 @media (hover: hover) {
   .head .ic:hover {
-    background: rgba(255, 255, 255, 0.16);
+    background: var(--overlay-wash);
   }
 }
 .head .ic:active {
-  background: rgba(255, 255, 255, 0.24);
-  transform: scale(0.94);
+  background: var(--overlay-wash-press);
+  transform: scale(var(--tap));
 }
 /* Font Awesome header buttons */
 .head .ic .fa-solid {
@@ -690,7 +694,7 @@ img {
   }
 }
 .jump-bottom:active {
-  transform: scale(0.94);
+  transform: scale(var(--tap));
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
 }
 
@@ -1016,7 +1020,7 @@ img {
   border-radius: 7px;
   text-align: left;
   white-space: nowrap;
-  transition: background-color var(--t-state);
+  transition: background-color var(--t-state), transform var(--t-move);
 }
 @media (hover: hover) {
   .msg .menu button:hover {
@@ -1348,7 +1352,7 @@ img {
   }
 }
 .voice .go:active {
-  transform: scale(0.94);
+  transform: scale(var(--tap));
   filter: brightness(0.94);
 }
 .voice .go svg {
@@ -1500,23 +1504,32 @@ img {
   border-radius: 10px;
   transition: color var(--t-state), background-color var(--t-state);
 }
-/* same hover language as the bottom tab bar: every icon tab is a real
-   control, so hovering lifts it to the accent ink over a faint accent wash. */
+/* same language as the bottom tab bar: every icon tab is a real control, so
+   hovering lifts it to the accent ink over the bar's faint accent wash. The
+   current tab keeps its own marker (accent ink + the underline) and is
+   excluded from the hover and press wash, exactly like the site pills and
+   the pager's current page. */
 @media (hover: hover) {
-  .tabs-row button:hover {
+  .tabs-row button:not(.on):hover {
     color: var(--accent-ink);
     background: color-mix(in srgb, var(--accent) 8%, transparent);
   }
 }
-.tabs-row button:active {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
+.tabs-row button:not(.on):active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
+/* the press scale lives on the glyph: the active underline is a pseudo-element
+   of the button and must keep its size (the bottom bar's .face rule) */
 .tabs-row button svg {
   width: 26px;
   height: 26px;
   stroke: currentColor;
   fill: none;
   display: block;
+  transition: transform var(--t-move);
+}
+.tabs-row button:active svg {
+  transform: scale(var(--chip));
 }
 .tabs-row button.on {
   color: var(--accent-ink);
@@ -1550,6 +1563,7 @@ img {
   overflow: hidden;
   background: var(--ph);
   aspect-ratio: 1;
+  transition: transform var(--t-move);
 }
 .mgrid .gbtn {
   /* a real <a>: the UA's inline box would leave the tile short of the figure */
@@ -1648,9 +1662,13 @@ img {
     filter: brightness(1.06);
   }
 }
-.mgrid .gbtn:active,
-.mgrid .vthumb:active {
-  transform: scale(0.97);
+/* press: the figure takes it, not the anchor inside it. The figure clips its
+   overflow and paints the placeholder, so shrinking the full-bleed anchor
+   would flash a strip of --ph around the artwork on every tap; shrinking the
+   whole tile into the grid gap is the card language the rest of the app
+   uses. */
+.mgrid figure:has(.gbtn:active, .vthumb:active) {
+  transform: scale(var(--chip));
 }
 /* lightbox */
 .lb {
@@ -1719,17 +1737,18 @@ img {
   width: 21px;
   height: 21px;
 }
-/* the lightbox chrome's two round controls share one hover/press language */
+/* the lightbox's round controls and the header's icon buttons are the same
+   control on the same kind of surface: one wash pair, one press scale */
 :is(.lb-top .dl, .lb-top .x) {
   transition: background-color var(--t-state), transform var(--t-move);
 }
 @media (hover: hover) {
   :is(.lb-top .dl, .lb-top .x):hover {
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--overlay-wash);
   }
 }
 :is(.lb-top .dl, .lb-top .x):active {
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--overlay-wash-press);
   transform: scale(var(--tap));
 }
 .lb-body {
@@ -1858,11 +1877,11 @@ img {
   right: 6px;
 }
 /* hovering anywhere in the click zone: full brightness + the round fill,
-   matching .lb-top .dl:hover / .lb-top .x:hover */
+   the same overlay wash .lb-top .dl/.x take */
 .lb-nav.l:hover ~ .lb-glyph.l,
 .lb-nav.r:hover ~ .lb-glyph.r {
   opacity: 1;
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--overlay-wash);
 }
 /* touch devices navigate purely by swipe (Lightbox.svelte), so the whole
    arrow apparatus is display:none — the chips (which smeared the photo) AND
@@ -1980,18 +1999,20 @@ img {
   border-radius: 0 0 3px 3px;
   background: var(--accent-ink);
 }
-/* hover feedback on every tab (no tab is ever inert now) */
+/* hover feedback on every tab that is not the current one: the current tab's
+   accent ink and marker already are its state, and doubling the wash on it
+   would read as a second, weaker selected state (the site pills' rule) */
 @media (hover: hover) {
-  .tabs button:hover,
-  .tabs a:hover {
+  .tabs button:not(.on):hover,
+  .tabs a:not(.on):hover {
     color: var(--accent-ink);
     background: color-mix(in srgb, var(--accent) 8%, transparent);
     border-radius: 10px;
   }
 }
 /* touch has no hover, so the press gives the tab its feedback */
-.tabs button:active,
-.tabs a:active {
+.tabs button:not(.on):active,
+.tabs a:not(.on):active {
   color: var(--accent-ink);
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   border-radius: 10px;
@@ -2499,15 +2520,18 @@ img {
   /* 0.9 keeps the count a touch quieter while white-on-nogi stays ≥4.5 */
   opacity: 0.9;
 }
+/* press: keep the accent tint and deepen it, like every other outlined chip
+   (a neutral fill would drop the tint exactly while the finger is down) */
 .bfs-apply:not(:disabled):not(.on):active {
-  background: var(--bubble);
-  transform: scale(0.97);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--raise));
+  transform: scale(var(--chip));
 }
+/* the on-chip is an accent fill like every other CTA: it darkens rather than
+   swapping tokens */
 .bfs-apply.on:not(:disabled):active {
-  background: var(--badge);
-  border-color: var(--badge);
-  filter: none;
-  transform: scale(0.97);
+  filter: brightness(0.94);
+  transform: scale(var(--chip));
 }
 /* the toggle rows: checkbox-look rows, check leading like the old menu's
    setting-rows — reuse the same visual contract (on = accent, off = greyed
@@ -2860,8 +2884,10 @@ a.vthumb,
     color: var(--ink);
   }
 }
+/* press: drop the lift and shrink in one transform, so the card reads as
+   pushed down rather than as a card that jumped and then shrank */
 .blog-card:not(.empty):active {
-  transform: scale(var(--card));
+  transform: translateY(0) scale(var(--card));
 }
 .blog-card .nm {
   color: var(--accent-ink);
@@ -3084,7 +3110,7 @@ a.vthumb,
     background: color-mix(in srgb, var(--accent) 8%, var(--bubble));
   }
   .blog-pager .pg-num:not(.cur):hover {
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
   }
 }
 .blog-pager .pg-btn:not(.off):active {
@@ -3093,7 +3119,7 @@ a.vthumb,
   transform: scale(var(--tap));
 }
 .blog-pager .pg-num:not(.cur):active {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
   transform: scale(var(--tap));
 }
 .blog-pager .pg-dots {
@@ -3266,11 +3292,13 @@ a.vthumb,
   border-color: var(--accent);
   color: var(--on-accent, #fff);
 }
-/* the unpressed pills take the count strip's accent hairline on hover; press
-   gives every pill a small scale (the current one keeps its accent fill). */
+/* the unpressed pills take the count strip's accent hairline and the same
+   faint accent fill the filter sheet's outlined chips take; press gives every
+   pill a small scale (the current one keeps its accent fill). */
 @media (hover: hover) {
   .bp-textsize .ts-pill:not([aria-pressed='true']):hover {
     border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 6%, var(--raise));
   }
 }
 .bp-textsize .ts-pill:active {
@@ -3732,16 +3760,18 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
   border-radius: 8px;
   cursor: pointer;
   text-align: left;
-  transition: background-color var(--t-state);
+  transition: background-color var(--t-state), transform var(--t-move);
 }
 @media (hover: hover) {
   .row-ctx button:hover {
     background: var(--bubble);
   }
 }
-/* menu-like rows share one press wash */
+/* menu-like rows share one press: the wash plus the chip scale, so the right-
+   click menu, the message kebab menu and the blog sort menu move alike */
 :is(.msg .menu button, .row-ctx button):active {
   background: color-mix(in srgb, var(--ink) 8%, var(--bubble));
+  transform: scale(var(--card));
 }
 
 /* selection-mode hover feedback: a faint wash shows what a tap would grab
