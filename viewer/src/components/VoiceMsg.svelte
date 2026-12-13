@@ -33,6 +33,19 @@
      persisted from another input mode — it always brings sound back, using a
      comfortable level when the slider sits at 0 */
   const silent = $derived(muted || vol === 0)
+  /* three levels rather than two: the slider's thirds. Below a third is the
+     one-wave speaker, the middle third the two-wave one, and the top the
+     three-wave one — so a level persisted at 0.5 or 0.8 looks like the level
+     it is instead of flipping straight from low to high */
+  const volIcon = $derived(
+    silent
+      ? 'fa-volume-xmark'
+      : vol < 1 / 3
+        ? 'fa-volume-low'
+        : vol < 2 / 3
+          ? 'fa-volume-medium'
+          : 'fa-volume-high',
+  )
   function toggleMute() {
     if (!silent) {
       muted = true
@@ -121,9 +134,7 @@
         aria-label={silent ? 'unmute' : 'mute'}
         title={silent ? 'unmute' : 'mute'}
       >
-        <i
-          class="fa-solid {silent ? 'fa-volume-xmark' : vol < 0.5 ? 'fa-volume-low' : 'fa-volume-high'}"
-        ></i>
+        <i class="fa-solid {volIcon}"></i>
       </button>
     </div>
   </div>
