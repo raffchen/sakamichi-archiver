@@ -217,7 +217,7 @@
         were written by members who have since graduated
       </p>
 
-      <table>
+      <table class="site-table">
         <thead>
           <tr>
             <th></th>
@@ -455,13 +455,34 @@
 <style>
   .close {
     position: absolute;
-    top: 10px;
-    right: 12px;
+    top: 17px;
+    right: 2px;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
     font-size: 20px;
     color: var(--muted);
+    transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+  }
+  @media (hover: hover) {
+    .close:hover {
+      background: var(--press);
+      color: var(--ink);
+    }
+  }
+  .close:active {
+    background: var(--press);
+    color: var(--ink);
+    transform: scale(0.92);
   }
   .card {
     position: relative;
+    /* reserve the scrollbar gutter even when a panel fits, so the absolutely
+       positioned close button sits the same distance from the right edge in
+       every panel (matching its 17px top offset). */
+    scrollbar-gutter: stable;
   }
   .big {
     font-size: 15px;
@@ -483,6 +504,16 @@
     font-weight: 600;
     font-size: 12.5px;
     cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+  }
+  @media (hover: hover) {
+    .range:not([aria-pressed='true']):hover {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 6%, var(--raise));
+    }
+  }
+  .range:active {
+    transform: scale(0.96);
   }
   .range[aria-pressed='true'] {
     background: var(--accent);
@@ -688,6 +719,14 @@
   tbody tr {
     cursor: pointer;
   }
+  .site-table td {
+    transition: background-color 0.15s ease;
+  }
+  @media (hover: hover) {
+    .site-table tbody tr:not(.sel):hover td {
+      background: var(--press);
+    }
+  }
   .chartcap {
     color: var(--muted);
     font-size: 13px;
@@ -697,6 +736,16 @@
     color: var(--accent-ink, var(--ink));
     font-size: 13px;
     margin-left: 6px;
+    transition: color 0.15s ease, opacity 0.15s ease;
+  }
+  @media (hover: hover) {
+    .clear:hover {
+      color: var(--ink);
+    }
+  }
+  .clear:active {
+    color: var(--ink);
+    opacity: 0.7;
   }
   .pulse {
     color: var(--muted);
@@ -762,7 +811,18 @@
     text-align: left;
     cursor: pointer;
     /* background eases between pill and accent while the detail slides */
-    transition: background 150ms;
+    transition: background 150ms, filter 150ms, transform 100ms;
+  }
+  @media (hover: hover) {
+    .chip:not(.open):hover {
+      background: color-mix(in srgb, var(--ink) 8%, var(--pill-bg));
+    }
+    .chip.open:hover {
+      filter: brightness(1.06);
+    }
+  }
+  .chip:active {
+    transform: scale(0.96);
   }
   /* always a column: the header span holds name + count on one line, the
      detail block slots underneath when open */
