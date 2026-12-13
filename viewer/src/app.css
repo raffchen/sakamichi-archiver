@@ -646,8 +646,10 @@ img {
   right: max(14px, calc((100% - var(--phone-w)) / 2 + 14px));
   bottom: 78px;
   /* over the custom scrollbar's hit band (.sb-hit reaches ~40px inboard of
-     the thumb, which overlaps this chip's right edge) — see .msg .menu-anchor */
-  z-index: 24;
+     the thumb, which overlaps this chip's right edge) — see .msg .menu-anchor.
+     Also above the message kebab menus (30): the jump control keeps
+     precedence, so a kebab underneath it cannot be opened. */
+  z-index: 31;
   width: 48px;
   height: 48px;
   border-radius: 50%;
@@ -656,6 +658,7 @@ img {
   display: grid;
   place-items: center;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 .jump-bottom svg {
   width: 28px;
@@ -663,8 +666,15 @@ img {
   /* arrows read better nudged toward the direction they point */
   transform: translateY(2px);
 }
+@media (hover: hover) {
+  .jump-bottom:hover {
+    transform: scale(1.04);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.34);
+  }
+}
 .jump-bottom:active {
   transform: scale(0.94);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
 }
 
 /* home grid */
