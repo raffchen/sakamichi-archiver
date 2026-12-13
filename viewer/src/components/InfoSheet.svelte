@@ -543,11 +543,10 @@
     padding: 0;
     text-align: left;
     cursor: pointer;
-  }
-  @media (hover: hover) {
-    .row-filter:hover {
-      text-decoration: underline;
-    }
+    /* no hover/press of its own: the label and the row are one destination, and
+       the row's wash is the cue for both. Underline on hover is the one thing
+       the vocabulary forbids (underlines mark the quiet text buttons), so this
+       label has no hover tell at all — the row it lives in has the wash. */
   }
   .row-filter:focus-visible {
     outline: 2px solid var(--focus-ring);
@@ -734,6 +733,21 @@
     .site-table tbody tr:not(.sel):hover td {
       background: var(--press);
     }
+  }
+  /* press: the label and the row it sits in are one destination — both toggle
+     this site's chart — so the press belongs to the whole row rather than to
+     the label. One step clearly deeper than the hover wash: the row is wide, so
+     the same 8% the narrow .hit rows take reads as almost nothing here.
+     :active reaches the tr while the pointer is down anywhere in it. */
+  .site-table tbody tr:not(.sel):active td {
+    background: color-mix(in srgb, var(--ink) 14%, transparent);
+  }
+  /* the charted row presses too — clicking it is how you turn it off — and it
+     keeps its accent hue while deepening, so a press never looks like a
+     different row's state. Both press rules sit after the hover at the same
+     weight, so the deeper wash wins while the pointer is still on the row. */
+  .site-table tbody tr.sel:active td {
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
   }
   .chartcap {
     color: var(--muted);
