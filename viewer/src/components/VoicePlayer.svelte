@@ -48,7 +48,7 @@
   }
   .vp-name {
     font-weight: 700;
-    color: var(--ink);
+    color: var(--accent-ink);
     font-size: 15.5px;
   }
   .vp-date {

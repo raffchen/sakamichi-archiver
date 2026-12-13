@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Member, Msg } from '../lib/types'
-  import { showLightbox, seen, ui, ensureFullTexts } from '../lib/store.svelte'
+  import { showLightbox, seen, ui, ensureFullTexts, toggleTheme } from '../lib/store.svelte'
   import { mediaHref, threadHref } from '../lib/back-href'
   import { fmtDur, fmtMediaStamp, fmtMonth } from '../lib/format'
   import { disp } from '../lib/display'
@@ -108,6 +108,15 @@
   <a class="ic" aria-label="open thread" title="thread" href={threadHref(ui, member.slug)}>
     <i class="fa-solid fa-comment-dots"></i>
   </a>
+  <!-- dark-mode toggle, rightmost like the other screens' headers -->
+  <button
+    class="ic"
+    title={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
+    aria-label={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
+    onclick={toggleTheme}
+  >
+    {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
+  </button>
 </header>
 
 <div class="tabs-row">
