@@ -37,7 +37,7 @@
   import { askConfirm } from '../lib/confirm.svelte'
   import { showUndo } from '../lib/undo.svelte'
   import { blogFilter, closeBlogFilterSheet, openBlogFilterSheet, restoreBlogFilterOpener } from '../lib/store.svelte'
-  import { screenFocus } from '../lib/actions'
+  import { fitGap, screenFocus } from '../lib/actions'
   import { enterOpensSearch, inputOpensSearch } from '../lib/searchField'
   import { onDestroy, tick } from 'svelte'
   import Scrollbar from './Scrollbar.svelte'
@@ -571,7 +571,7 @@
   {/if}
 
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-  <div id="main" class="screen" role="main" tabindex="0" use:screenFocus bind:this={dirScreen}>
+  <div id="main" class="screen" role="main" tabindex="0" use:screenFocus use:fitGap bind:this={dirScreen}>
     {#if feedSel.traceEnabled}
       <div
         style="position:fixed;top:8px;left:50%;translate:-50% 0;z-index:999;background:#000c;color:#5f5;font:12px/1.5 monospace;padding:6px 10px;white-space:pre;pointer-events:none;border-radius:4px"

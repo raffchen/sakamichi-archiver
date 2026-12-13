@@ -34,6 +34,12 @@
   let thumbTop = $state(0)
   let railH = $state(0) // visible screen height, in layout px
   let padR = $state(0) // column's own padding-right, in layout px
+  /* column's padding-top: the sticky wrapper's flow position, i.e. how far
+     below the scrollport's top edge the rail would land. Cancelled out below
+     so the rail spans exactly the visible screen — a rail hanging even 16px
+     past the content end hands a page that fits a phantom scroll of its own
+     (the same leak the nested sheet had). */
+  let padT = $state(0)
 
   let hideTimer: ReturnType<typeof setTimeout> | undefined
   let ro: ResizeObserver | undefined
@@ -185,7 +191,10 @@
     if ((e.target as HTMLElement).closest('.sb-thumb')) return // thumb handles it
     e.preventDefault()
     const r = host.getBoundingClientRect()
-    const y = (e.clientY - r.top) / layoutZoom()
+    /* the rail hangs `padT` above the sticky wrapper's own box (see padT), so
+       the click's distance from the RAIL's top is the wrapper offset plus
+       that lift */
+    const y = (e.clientY - r.top) / layoutZoom() + padT
     const ch = screen.clientHeight
     const maxScroll = screen.scrollHeight - ch
     const track = ch - thumbH
@@ -204,9 +213,15 @@
     if (!screen) return
     /* some screens put the padding on .col itself (blog member/directory);
        the sticky wrapper then spans the content box, so the rail must shift
-       out by that padding to reach the column's true edge */
+       out by that padding to reach the column's true edge — and up by the
+       top padding so its own box ends at the scrollport's bottom instead of
+       padding-top px below it */
     const col = nested ? null : host?.closest('.col')
-    if (col) padR = parseFloat(getComputedStyle(col).paddingRight) || 0
+    if (col) {
+      const cs = getComputedStyle(col)
+      padR = parseFloat(cs.paddingRight) || 0
+      padT = parseFloat(cs.paddingTop) || 0
+    }
     screen.addEventListener('scroll', onScroll, { passive: true })
     /* the content's height changes as images load and content streams in —
        follow every child except this wrapper (the .col in a screen, the
@@ -251,10 +266,11 @@
     class:nested
     bind:this={host}
     aria-hidden="true"
+    style:top={`${padT}px`}
     onpointerenter={hoverIn}
     onpointerleave={hoverOut}
   >
-    <div class="sb-rail" style="height: {railH}px; right: -{padR}px" onpointerdown={trackDown}>
+    <div class="sb-rail" style="height: {railH}px; right: -{padR}px; top: -{padT}px" onpointerdown={trackDown}>
       <div
         class="sb-thumb"
         style="height: {thumbH}px; transform: translateY({thumbTop}px)"

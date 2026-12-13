@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { armScreenFocus, clickOutside, keynav, screenFocus, sentinel } from './actions'
+import { armScreenFocus, clickOutside, fitGap, keynav, screenFocus, sentinel } from './actions'
 
 /* Svelte's ActionReturn is `void | { update?, destroy? }`; tests always want
    the object half. */
@@ -113,6 +113,59 @@ describe('screenFocus', () => {
     expect(spy).toHaveBeenCalledWith({ preventScroll: true })
     expect(document.activeElement).toBe(node)
     node.remove()
+  })
+})
+
+describe('fitGap', () => {
+  /* happy-dom does no layout, so the two metrics the action reads are faked:
+     the plane is 500px tall and its scrollHeight follows the column's inline
+     bottom padding (exactly what the action toggles to take its measurement).
+     The column's `min-height: 100%` is emulated by the floor at the viewport. */
+  const mount = (contentH: number, gap = 40) => {
+    const plane = document.createElement('div')
+    plane.className = 'screen'
+    const col = document.createElement('div')
+    col.className = 'col'
+    if (gap) col.style.paddingBottom = `${gap}px`
+    plane.appendChild(col)
+    document.body.appendChild(plane)
+    Object.defineProperty(plane, 'clientHeight', { configurable: true, get: () => 500 })
+    Object.defineProperty(plane, 'scrollHeight', {
+      configurable: true,
+      get: () => Math.max(contentH + (parseFloat(col.style.paddingBottom) || 0), 500),
+    })
+    return { plane, col }
+  }
+
+  it('drops the column gap when the content already fits, so nothing scrolls', () => {
+    const { plane, col } = mount(480)
+    fitGap(plane)
+    expect(col.style.paddingBottom).toBe('0px')
+    expect(plane.scrollHeight).toBe(500) // the viewport — no range to scroll
+    plane.remove()
+  })
+
+  it('keeps the gap when the content really runs past the fold', () => {
+    const { plane, col } = mount(600)
+    fitGap(plane)
+    expect(col.style.paddingBottom).toBe('40px') // breathing room at the end of a scroll
+    expect(plane.scrollHeight).toBe(640)
+    plane.remove()
+  })
+
+  it('leaves a column without its own bottom padding alone', () => {
+    const { plane, col } = mount(600, 0)
+    fitGap(plane)
+    expect(col.style.paddingBottom).toBe('')
+    plane.remove()
+  })
+
+  it('does nothing before the plane has been laid out', () => {
+    const { plane, col } = mount(480)
+    Object.defineProperty(plane, 'clientHeight', { configurable: true, get: () => 0 })
+    fitGap(plane)
+    expect(col.style.paddingBottom).toBe('40px')
+    plane.remove()
   })
 })
 

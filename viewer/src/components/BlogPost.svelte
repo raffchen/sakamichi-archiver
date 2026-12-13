@@ -28,7 +28,7 @@
     READ_PCT,
   } from '../lib/blogRead.svelte'
   import { icon } from '../lib/icons'
-  import { screenFocus } from '../lib/actions'
+  import { fitGap, screenFocus } from '../lib/actions'
   import Scrollbar from './Scrollbar.svelte'
 
   let { archive }: { archive: Archive } = $props()
@@ -424,7 +424,7 @@
 </div>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div id="main" class="screen" role="main" tabindex="0" use:screenFocus bind:this={screen}>
+<div id="main" class="screen" role="main" tabindex="0" use:screenFocus use:fitGap bind:this={screen}>
   <div class="col blog-post">
     <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{loadStatus}</p>
     <Scrollbar />
