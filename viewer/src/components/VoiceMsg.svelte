@@ -111,6 +111,21 @@
     />
     <span class="dur">{started ? (cur ? fmtDur(cur) : '0:00') : fmtDur(dur || null)}</span>
     <div class="vol-wrap" class:silent>
+      <!-- the speaker comes first in the DOM even though the popover sits above
+           it on screen. The popover is absolutely positioned, so the visual
+           stacking does not care; the reading and tab order does. Emitting the
+           popover first put the slider before the button that reveals it: a
+           screen reader announced "volume, slider" before the mute button, and
+           forward Tab from the speaker left the group without ever reaching
+           the slider (Shift+Tab was the only way in). -->
+      <button
+        class="vol-toggle"
+        onclick={toggleMute}
+        aria-label={silent ? 'unmute' : 'mute'}
+        title={silent ? 'unmute' : 'mute'}
+      >
+        <i class="fa-solid {volIcon}"></i>
+      </button>
       <div class="vol-pop">
         <input
           class="vol-slider"
@@ -128,14 +143,6 @@
           aria-label="volume"
         />
       </div>
-      <button
-        class="vol-toggle"
-        onclick={toggleMute}
-        aria-label={silent ? 'unmute' : 'mute'}
-        title={silent ? 'unmute' : 'mute'}
-      >
-        <i class="fa-solid {volIcon}"></i>
-      </button>
     </div>
   </div>
 </div>
