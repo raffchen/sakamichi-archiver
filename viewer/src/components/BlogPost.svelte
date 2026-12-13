@@ -44,18 +44,45 @@
 
   /* read/unread + scroll-depth tracking (lib/blogRead.svelte)
      An unread post reads when its scroll depth reaches READ_PCT (95%) — or
-     immediately when it can't scroll at all (short posts, metadata-only
-     backfill entries with empty bodies). Below that, the depth is recorded
-     so reopening resumes where you left off. Manual marking lives in the
-     member list (long-press selection bar). Read posts stop tracking. */
+     immediately when the whole article is already on screen (short posts,
+     metadata-only backfill entries with empty bodies). Below that, the depth
+     is recorded so reopening resumes where you left off. Manual marking lives
+     in the member list (long-press selection bar). Read posts stop tracking. */
   const isRead = $derived(isBlogRead(key, postId))
   let barPct = $state<number | null>(null) // live progress-bar width, null = hidden
   let resumePct: number | null = null // the depth this open is resuming to
   let restoring = false // a programmatic (resume) scroll is in flight
   let userMoved = false // any real scroll since the resume landed
   let scrollRaf = 0
+  let endMark = $state<HTMLElement | null>(null) // the "— end —" line, i.e. where reading stops
 
-  const maxScroll = (el: HTMLElement) => el.scrollHeight - el.clientHeight
+  /* the post's own reading range, in layout px: how far the reader has to
+     scroll before the article (everything up to the "— end —" line) is
+     fully on screen. The column's bottom padding and the prev/next footer
+     live BELOW the end line and are chrome, not content — on a short post
+     they are the only overflow, so measuring scrollHeight − clientHeight
+     left a scrollbar (and ~33px of scroll) over a post that already fit,
+     and READ_PCT could only be reached by scrolling nothing.
+     <= 0 means the whole article is visible as it stands. Null when there's
+     no end line yet (no entry / still loading) — callers fall back to the
+     plain scroll range. Zoom-safe: rects are rendered px, scrollTop and
+     clientHeight are layout px, so the two are reconciled through the
+     rendered/ layout height ratio (the custom scrollbar's layoutZoom idea). */
+  function postMax(el: HTMLElement): number | null {
+    if (!endMark) return null
+    const r = el.getBoundingClientRect()
+    const zoom = el.clientHeight > 0 && r.height > 0 ? r.height / el.clientHeight : 1
+    const endBottom = (endMark.getBoundingClientRect().bottom - r.top) / zoom + el.scrollTop
+    return endBottom - el.clientHeight
+  }
+
+  /* images with no intrinsic size yet report zero height, so a post whose
+     pictures haven't loaded can look like it already fits — don't call that
+     one read until they're in */
+  const imagesSettled = () =>
+    [...(body?.querySelectorAll('img') ?? [])].every((img) => img.complete)
+
+  const maxScroll = (el: HTMLElement) => postMax(el) ?? el.scrollHeight - el.clientHeight
 
   /* text size (the Aa menu). A scale flip re-flows the whole post, so px
      scrollTop would land the reader somewhere else: before the change we
@@ -99,7 +126,13 @@
       scrollRaf = 0
       if (!screen) return
       const max = maxScroll(screen)
-      if (max <= 0) return
+      if (max <= 0) {
+        /* the whole article is on screen and the reader moved anyway (the
+           column's chrome still scrolls): nothing left to deepen */
+        barPct = 100
+        setBlogProgress(key, postId, 100)
+        return
+      }
       const pct = Math.min(100, (screen.scrollTop / max) * 100)
       barPct = pct
       /* >= READ_PCT marks the post read inside lib/blogRead */
@@ -120,24 +153,41 @@
     resumePct = null
     const frame = requestAnimationFrame(() => {
       if (key !== k || postId !== id || !screen) return // raced
-      const max = maxScroll(screen)
-      if (max <= 4) {
-        /* nothing to scroll (short post / empty backfill body) — the whole
-           post is on screen, so it reads on open */
-        if (!isBlogRead(k, id)) markBlogRead(k, id)
+      const range = postMax(screen) // null: no end line laid out yet
+      const max = range ?? screen.scrollHeight - screen.clientHeight
+      const saved = blogProgress(k, id)
+      const unread = !isBlogRead(k, id)
+      /* nothing left to read (short post / empty backfill body): the whole
+         article is on screen, so it reads on open */
+      if (range != null ? range <= 0 : max <= 4) {
+        if (!imagesSettled()) {
+          /* lazy images with no size yet can still grow the post under this
+             measurement — keep any saved fraction for onImgLoad to apply if
+             they do, and decide the read after they land */
+          if (saved != null && unread) resumePct = saved
+          return
+        }
+        if (unread) markBlogRead(k, id)
         return
       }
-      const saved = blogProgress(k, id)
-      if (saved == null || isBlogRead(k, id)) return // fresh open: start at top
+      if (saved == null || !unread) return // fresh open: start at top
       resumePct = saved
       restoring = true
       screen.scrollTop = (saved / 100) * max
       requestAnimationFrame(() => (restoring = false))
     })
-    /* lazy images landing under a not-yet-moved reader: keep the fraction */
+    /* lazy images landing under a not-yet-moved reader: keep the fraction
+       (and re-check the fits-on-screen case the not-yet-loaded images may
+       have been hiding) */
     const onImgLoad = () => {
-      if (userMoved || resumePct == null || !screen || isBlogRead(k, id)) return
-      const max = maxScroll(screen)
+      if (userMoved || !screen || isBlogRead(k, id)) return
+      const range = postMax(screen)
+      if (range != null && range <= 0) {
+        if (imagesSettled()) markBlogRead(k, id)
+        return
+      }
+      if (resumePct == null) return
+      const max = range ?? screen.scrollHeight - screen.clientHeight
       if (max <= 0) return
       restoring = true
       screen.scrollTop = (resumePct / 100) * max
@@ -145,11 +195,13 @@
     }
     screen.addEventListener('scroll', onScroll, { passive: true })
     screen.addEventListener('load', onImgLoad, true) // img load doesn't bubble
+    screen.addEventListener('error', onImgLoad, true) // a broken image settles too
     return () => {
       cancelAnimationFrame(frame)
       if (scrollRaf) cancelAnimationFrame(scrollRaf)
       screen?.removeEventListener('scroll', onScroll)
       screen?.removeEventListener('load', onImgLoad, true)
+      screen?.removeEventListener('error', onImgLoad, true)
       scrollRaf = 0
     }
   })
@@ -384,7 +436,7 @@
     <h2 class="bp-title" lang="ja">{entry.title || '(Untitled)'}</h2>
     <div class="bp-date">{fmtFull(entry.at)}</div>
     <div bind:this={body} class="bp-body" lang="ja">{@html sanitizeBlogContent(normalizeBlogContent(entry.content ?? ''))}</div>
-    <div class="bp-end">— end —</div>
+    <div class="bp-end" bind:this={endMark}>— end —</div>
     {#if nav && (nav.prev || nav.next)}
       <nav class="bp-nav" aria-label="post navigation">
         {#if nav.prev}
