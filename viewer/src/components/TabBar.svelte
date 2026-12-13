@@ -64,8 +64,10 @@
 </script>
 
 {#snippet face(t: Tab)}
-  {@html icon(t.ic)}
-  <span>{t.label}</span>
+  <span class="face">
+    {@html icon(t.ic)}
+    <span>{t.label}</span>
+  </span>
 {/snippet}
 
 <nav class="tabs" aria-label="Sections">

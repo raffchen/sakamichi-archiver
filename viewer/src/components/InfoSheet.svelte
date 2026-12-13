@@ -544,8 +544,10 @@
     text-align: left;
     cursor: pointer;
   }
-  .row-filter:hover {
-    text-decoration: underline;
+  @media (hover: hover) {
+    .row-filter:hover {
+      text-decoration: underline;
+    }
   }
   .row-filter:focus-visible {
     outline: 2px solid var(--focus-ring);
@@ -655,7 +657,7 @@
     color: var(--ink);
     white-space: nowrap;
     opacity: 0;
-    transition: opacity 100ms;
+    transition: opacity 0.1s ease;
     pointer-events: none;
     z-index: 1;
   }
@@ -811,7 +813,7 @@
     text-align: left;
     cursor: pointer;
     /* background eases between pill and accent while the detail slides */
-    transition: background 150ms, filter 150ms, transform 100ms;
+    transition: background-color 0.15s ease, filter 0.15s ease, transform 0.1s ease;
   }
   @media (hover: hover) {
     .chip:not(.open):hover {

@@ -209,6 +209,10 @@ button {
   padding: 0;
   cursor: pointer;
 }
+/* Interaction motion convention: colour/background/border transitions use
+   0.15s ease, transforms 0.1s ease. Hover feedback is gated with
+   (hover: hover); :active carries the same feedback on touch, where hover
+   never fires. */
 img {
   display: block;
 }
@@ -800,8 +804,10 @@ img {
   text-decoration: underline;
   cursor: pointer;
 }
-.logout:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  .logout:hover {
+    color: var(--ink);
+  }
 }
 .logout:focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -952,15 +958,26 @@ img {
   align-items: center;
   border-radius: 6px;
   line-height: 0;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
 }
 .msg .kebab svg {
   width: 19px;
   height: 19px;
 }
-.msg .kebab:hover,
 .msg .kebab[aria-expanded='true'] {
   color: var(--ink);
   background: var(--press);
+}
+@media (hover: hover) {
+  .msg .kebab:hover {
+    color: var(--ink);
+    background: var(--press);
+  }
+}
+.msg .kebab:active {
+  color: var(--ink);
+  background: var(--press);
+  transform: scale(0.92);
 }
 .msg .menu {
   position: absolute;
@@ -986,9 +1003,12 @@ img {
   border-radius: 7px;
   text-align: left;
   white-space: nowrap;
+  transition: background-color 0.15s ease;
 }
-.msg .menu button:hover {
-  background: var(--bubble);
+@media (hover: hover) {
+  .msg .menu button:hover {
+    background: var(--bubble);
+  }
 }
 .msg .menu svg {
   width: 16px;
@@ -1027,13 +1047,20 @@ img {
   border-radius: 50%;
   color: var(--muted);
   background: var(--bubble);
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
 }
 .msg .translate svg {
   width: 18px;
   height: 18px;
 }
-.msg .translate:hover {
+@media (hover: hover) {
+  .msg .translate:hover {
+    color: var(--ink);
+  }
+}
+.msg .translate:active {
   color: var(--ink);
+  transform: scale(0.92);
 }
 .msg .translate[aria-pressed='true'] {
   color: var(--accent-ink);
@@ -1657,9 +1684,6 @@ img {
   color: #fff;
   border-radius: 50%;
 }
-.lb-top .dl:hover {
-  background: rgba(255, 255, 255, 0.12);
-}
 .lb-top .dl svg {
   width: 21px;
   height: 21px;
@@ -1682,8 +1706,18 @@ img {
   width: 21px;
   height: 21px;
 }
-.lb-top .x:hover {
-  background: rgba(255, 255, 255, 0.12);
+/* the lightbox chrome's two round controls share one hover/press language */
+:is(.lb-top .dl, .lb-top .x) {
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+@media (hover: hover) {
+  :is(.lb-top .dl, .lb-top .x):hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
+}
+:is(.lb-top .dl, .lb-top .x):active {
+  background: rgba(255, 255, 255, 0.2);
+  transform: scale(0.92);
 }
 .lb-body {
   flex: 1;
@@ -1897,6 +1931,16 @@ img {
   position: relative;
   /* the tabs are anchors now: the UA sheet would underline the label */
   text-decoration: none;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+/* the press scale lives on the icon+label face, not the whole tab: the
+   active marker is a pseudo-element of the tab and must keep its size */
+.tabs .face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  transition: transform 0.1s ease;
 }
 .tabs svg {
   width: 22px;
@@ -1909,26 +1953,39 @@ img {
 .tabs a.on {
   color: var(--accent-ink);
 }
-/* M1: the active tab also gets a non-colour marker — a short bar on the
-   nav's top edge, so "current" is not conveyed by hue alone */
+/* M1: the active tab also gets a non-colour marker — a bar spanning the
+   tab like the gallery tabs' active underline, so "current" is not conveyed
+   by hue alone */
 .tabs button.on::before,
 .tabs a.on::before {
   content: '';
   position: absolute;
   top: -6px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 26px;
+  left: 14px;
+  right: 14px;
   height: 3px;
   border-radius: 0 0 3px 3px;
   background: var(--accent-ink);
 }
 /* hover feedback on every tab (no tab is ever inert now) */
-.tabs button:hover,
-.tabs a:hover {
+@media (hover: hover) {
+  .tabs button:hover,
+  .tabs a:hover {
+    color: var(--accent-ink);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    border-radius: 10px;
+  }
+}
+/* touch has no hover, so the press gives the tab its feedback */
+.tabs button:active,
+.tabs a:active {
   color: var(--accent-ink);
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
   border-radius: 10px;
+}
+.tabs button:active .face,
+.tabs a:active .face {
+  transform: scale(0.96);
 }
 
 /* info sheet */
@@ -3080,7 +3137,10 @@ a.vthumb,
   border-radius: 999px;
   background: color-mix(in srgb, var(--ink) 8%, var(--bubble));
   margin: -3px 0;
-  transition: border-color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    transform 0.1s ease;
 }
 /* hover: the row and the by-line name are two DIFFERENT destinations, so
    each gets its own tell from the vocabulary the rest of the app already
@@ -3100,6 +3160,11 @@ a.vthumb,
   .blog-post-row .by .nm:hover {
     border-color: var(--accent);
   }
+}
+.blog-post-row .by .nm:active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--ink) 14%, var(--bubble));
+  transform: scale(0.96);
 }
 /* press: the row is a div, so it has no :active state of its own — mirror
    the pressed post link (thumb or text, the row's primary destination) onto
@@ -3445,9 +3510,17 @@ a.vthumb,
   border-radius: 999px;
   cursor: pointer;
   white-space: nowrap;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
 }
-.blog-count-strip .mark-all:hover {
+@media (hover: hover) {
+  .blog-count-strip .mark-all:hover {
+    border-color: var(--accent);
+  }
+}
+.blog-count-strip .mark-all:active {
   border-color: var(--accent);
+  background: color-mix(in srgb, var(--ink) 8%, var(--bubble));
+  transform: scale(0.96);
 }
 .blog-count-strip .mark-all:disabled {
   cursor: default;
@@ -3646,9 +3719,16 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
   border-radius: 8px;
   cursor: pointer;
   text-align: left;
+  transition: background-color 0.15s ease;
 }
-.row-ctx button:hover {
-  background: var(--bubble);
+@media (hover: hover) {
+  .row-ctx button:hover {
+    background: var(--bubble);
+  }
+}
+/* menu-like rows share one press wash */
+:is(.msg .menu button, .row-ctx button):active {
+  background: color-mix(in srgb, var(--ink) 8%, var(--bubble));
 }
 
 /* selection-mode hover feedback: a faint wash shows what a tap would grab
