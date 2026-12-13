@@ -169,7 +169,6 @@ with `tools/session-upload.py` — no shell access needed.
 | `keep-alive.py` | token renewal via `/v2/update_token` between syncs (`--loop 45m` for daemon mode) |
 | `harvest-session.py` | browser-level cookie read after a login (once per login) |
 | `cdp.py` | Chrome DevTools Protocol helper used by the grabbers (auto-probes IPv4/IPv6 loopback) |
-| `migrate-media-layout.py` | one-shot migration to the group-first `media/<site>/…` layout (dry-run by default) |
 | `session-upload.py` | `harvest-session.py` + upload step into the viewer's `logs/` volume |
 
 ## 6. Troubleshooting
