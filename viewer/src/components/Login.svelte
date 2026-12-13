@@ -198,9 +198,20 @@
     font-weight: 500;
     text-decoration: underline;
     cursor: pointer;
+    transition: opacity var(--t-state);
   }
-  .browse:hover {
-    opacity: 0.85;
+  /* white on the site gradient: there is no darker ink to step to, so the
+     quiet text button's colour step is a dim (the toast's white-on-ink button
+     dims the same way). Gated like every other hover — an ungated one pinned
+     the link at 0.85 after a tap. */
+  @media (hover: hover) {
+    .browse:hover {
+      opacity: 0.85;
+    }
+  }
+  /* press: the text-button press — the same 0.7 .clear and .bfs-aux-link use */
+  .browse:active {
+    opacity: 0.7;
   }
   .browse:focus-visible {
     outline: 2px solid var(--focus-ring-overlay);
