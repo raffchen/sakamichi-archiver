@@ -3680,6 +3680,8 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
   color: var(--page);
   font-weight: 700;
   text-decoration: underline;
+  border-radius: 6px;
+  transition: background-color 0.15s ease, transform 0.1s ease;
 }
 .undo-close {
   flex: none;
@@ -3687,8 +3689,30 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
   place-items: center;
   width: 30px;
   height: 30px;
+  border-radius: 50%;
   color: var(--page);
   opacity: 0.75;
+  transition: background-color 0.15s ease, opacity 0.15s ease, transform 0.1s ease;
+}
+/* the toast is inverted (ink fill, page ink), so the hover wash is mixed from
+   --page: it brightens the dark toast and deepens the light one. */
+@media (hover: hover) {
+  .undo-btn:hover {
+    background: color-mix(in srgb, var(--page) 14%, transparent);
+  }
+  .undo-close:hover {
+    background: color-mix(in srgb, var(--page) 14%, transparent);
+    opacity: 1;
+  }
+}
+.undo-btn:active {
+  background: color-mix(in srgb, var(--page) 22%, transparent);
+  transform: scale(0.96);
+}
+.undo-close:active {
+  background: color-mix(in srgb, var(--page) 22%, transparent);
+  opacity: 1;
+  transform: scale(0.92);
 }
 .undo-toast :where(.undo-btn, .undo-close):focus-visible {
   outline-color: var(--focus-ring-overlay);
