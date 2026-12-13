@@ -25,6 +25,19 @@
    it, and re-verify on the emulator (runbook §8). */
 import { prefersReducedMotion } from './motion.svelte'
 
+/* the link a Gecko tap should re-click: the topmost element under the
+   finger that lives inside a row, climbed to its own anchor. Exported for
+   the unit test — the engine's pointer plumbing needs the live Gecko/APZ
+   pipeline (runbook §8), which happy-dom cannot fake. */
+export function rowLinkAt(points: Element[]): HTMLAnchorElement | null {
+  for (const n of points) {
+    if (!(n instanceof HTMLElement) || n.closest('.blog-post-row') == null) continue
+    const a = n.closest('a[href]')
+    if (a) return a as HTMLAnchorElement
+  }
+  return null
+}
+
 export type RowSelectionOpts = {
   /* the scrolling .screen element (bind:this) — the brush's edge
      auto-scroll and the Gecko manual pan drive its scrollTop */
@@ -447,18 +460,21 @@ export function createRowSelection(opts: RowSelectionOpts) {
          deal GeckoView drives — see touchStartBlock) — so a tap that never
          left the long-press tolerance clicks the anchor under the finger
          here, exactly what the suppressed native click would have done.
-         pointercancel is the browser taking the gesture, not a tap. */
+         pointercancel is the browser taking the gesture, not a tap.
+
+         ANY link inside a row qualifies, not just the post links: the feed
+         row's member name (.nm) is its own anchor to the member's list, and
+         a hard-coded a.row-thumb/a.row-text lookup left that one dead on
+         Fenix (Chrome's native click survives, so it worked there). The row
+         scope keeps a gap tap from reaching the pager or the header, and
+         climbing from the topmost hit means the tap lands on whichever link
+         the native click would have. */
       if (
         isGecko &&
         e.type === 'pointerup' &&
         Math.hypot(e.clientX - pressX, e.clientY - pressY) <= 12
       ) {
-        const el = document
-          .elementsFromPoint(pressX, pressY)
-          .find(
-            (n) => n instanceof HTMLElement && n.closest('a.row-thumb, a.row-text'),
-          ) as HTMLAnchorElement | null
-        el?.click()
+        rowLinkAt(document.elementsFromPoint(pressX, pressY))?.click()
       }
     }
   }
@@ -503,6 +519,8 @@ export function createRowSelection(opts: RowSelectionOpts) {
     const t = ev.target as HTMLElement
     if (!t.closest?.('.blog-post-row')) return // gaps, pager, header stay native
     if (t.closest('input, button')) return // the checkbox keeps its own click
+    /* every row link loses its synthesized click here — gestureUp re-clicks
+       whichever one the tap hit (all of them, not just the post links) */
     ev.preventDefault()
   }
   document.addEventListener('touchstart', touchStartBlock, { passive: false })
