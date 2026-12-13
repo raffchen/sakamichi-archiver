@@ -136,6 +136,7 @@ verification recipes: **`docs/runbook.md`**.
 | `docs/downloading.md` | running the archivers: login/cookie harvesting, flags, on-disk layouts, the syncer, troubleshooting |
 | `docs/api.md` | the reverse-engineered Message API (auth, endpoints, schemas, quirks) |
 | `docs/accessibility.md` | the accessibility statement and known limitations |
+| `docs/interaction.md` | the hover/press feedback vocabulary: tokens, families, how to add feedback |
 | `docs/search-db.md` | the search stack (FTS5 + semantic) design tracker |
 | `docs/runbook.md` | environment (WSL + OMV), deploy flow, verification recipes, gotchas |
 

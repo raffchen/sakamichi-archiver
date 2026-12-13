@@ -1,0 +1,104 @@
+# Interaction feedback
+
+Hover and press feedback in the viewer is one vocabulary, not a per-component
+decision. This document records it: the rules, the tokens, and which recipe a
+new control should take. It exists because the feedback pass (`3013d3d` …
+`5fdfa4f`) derived the same handful of answers over and over, one commit per
+surface, and the drift between the answers was invisible until it was written
+down.
+
+Two neighbouring contracts are documented elsewhere and are assumed here:
+the keyboard focus ring and the `prefers-reduced-motion` collapse live in
+`docs/accessibility.md` (L2/H5, M11).
+
+## The rules
+
+1. **Hover is gated, press is not.** Every `:hover` sits inside
+   `@media (hover: hover)`, because an ungated one sticks to a tap on a touch
+   screen and never clears. `:active` carries the same feedback on touch,
+   where hover never fires, so it is never gated.
+2. **State beats hover.** A control that carries a persistent state —
+   `aria-pressed`, `aria-expanded`, `.on`, `.cur`, `.sel`, `:disabled` — is
+   excluded from the hover wash with `:not(…)`, or keeps its own colour. The
+   accent fill is the *state* marker (the current site pill, the current page
+   number, the pressed text-size pill); hover is an ink wash. A hover that
+   repaints the current item reads as "click me again".
+3. **Press scales step with the size of the target.** `--tap` for icon
+   buttons, `--chip` for chips, buttons and menu rows, `--card` for cards,
+   tiles and rows-as-links. Full-bleed content rows (search hits, gallery
+   voice rows, blog post rows) get the wash only: a row that shrinks looks
+   like it moved rather than was pushed. Where the press scale would fight a
+   hover transform, it goes on a different element (the gallery tile's image
+   is hovered, the tile is pressed).
+4. **The wash is mixed into the surface it sits on**, never taken from one
+   global grey. `--press` covers chrome (menus, sheet cards, popovers);
+   `--ink` mixed into `--page`, `--bubble` or `--pill-bg` covers page
+   surfaces; `--accent` covers accent-tinted controls; `--page` mixed into
+   the inverted undo toast; the white `--overlay-wash` covers the coloured
+   site headers and the lightbox. A fixed grey either vanishes in one theme
+   or doubles up on a surface that is already tinted — the feed byline's
+   pill needed two commits (`8fe2268`, `ac82618`) to settle that.
+5. **Nothing underlines on hover.** Underlines are the permanent mark of the
+   quiet text buttons (`.logout`, `.undo-btn`). A link-shaped control gets a
+   wash, a pill, or a colour step instead.
+6. **Feedback is never the only signal.** Hover/press is a pointer extra; the
+   state it implies stays in `aria-current`/`aria-pressed`/`aria-expanded`,
+   and the focus ring stays the keyboard path.
+
+## Tokens
+
+Defined in `viewer/src/app.css` `:root`, next to `--press`.
+
+| Token | Value | Used for |
+| --- | --- | --- |
+| `--t-state` | `0.15s ease` | every state change: colour, background, border, filter, box-shadow, opacity, size, and transforms that only *grow* on hover |
+| `--t-move` | `0.1s ease` | a transform that answers a press |
+| `--tap` | `0.92` | press scale for icon buttons (≤36px) |
+| `--chip` | `0.96` | press scale for chips, buttons, menu rows, tablets |
+| `--card` | `0.98` | press scale for cards, tiles, rows-as-links |
+| `--press` | `rgba(0,0,0,.05)` / `rgba(255,255,255,.08)` | hover/press wash on chrome surfaces |
+
+A control whose hover *and* press move the same `transform` (`.jump-bottom`,
+`.voice .go`) takes `--t-move` for both: a held tap has to answer as fast as
+every other button, and the hover growth at 0.1s is not perceptibly harder.
+
+## The families
+
+| Family | Hover | Press | Examples |
+| --- | --- | --- | --- |
+| Content row | ink 4–5 % into its base | ink 8–10 % into its base | `.hit`, `.vrow`, `.blog-post-row` |
+| Menu row | `--bubble` | ink 8 % + `scale(--card)` | `.msg .menu button`, `.row-ctx button`, `.blog-sort-menu button`, `.bfs-row` |
+| Chip / button | state colour or accent wash | wash deepened + `scale(--chip)` | `.sel-btn`, `.confirm-cancel`, `.mark-all`, `.bfs-apply` |
+| Accent CTA | `brightness(1.06)` | `brightness(0.94)` + `scale(--chip)` | `.confirm-ok`, `.sel-btn.primary`, `.bfs-done`, `.reader-menu button[type=submit]` |
+| Icon button | `--press` (or the white overlay wash) | same wash + `scale(--tap)` | `.msg .kebab`, `.sel-x`, `.info .close`, `.head .ic`, `.lb-top .dl` |
+| Tab | accent ink + accent 8 % | accent 14 % + `scale(--chip)` on the face | `.tabs`, `.tabs-row` |
+| Card / tile | lift, artwork zoom or brightness, muted ink → ink | `scale(--card)` | `.blog-card`, `.cell`, `.mgrid figure`, `.bp-nav-btn`, `.sites a` |
+| Text button | ink colour step | `opacity: 0.7` | `.clear`, `.bfs-aux-link` |
+
+Rows are the one place where the percentages differ by base: an ink mix is
+relative, so a row on `--bubble` (already a shade off the page) takes 5/10 to
+land on the same luminance step as a row on `--page` at 4/8.
+
+## Adding feedback to a new control
+
+1. Pick the family from the table above — the visual shape of the control,
+   not the screen it is on, decides the recipe.
+2. Add the transition to the resting rule, not to the `:hover` rule, or the
+   state will snap back. List only the properties the states touch.
+3. Gate the hover in `@media (hover: hover)`; add the `:active` arm outside
+   that block.
+4. Check the state guards: `:not(:disabled)`, `:not(.on)`, `:not(.cur)`,
+   `:not(.sel)`, `:not([aria-pressed='true'])`.
+5. Check the press does not reveal a clipped edge — if the control has an
+   `overflow: hidden` parent with a placeholder background, press the parent
+   or an inner element instead of the full-bleed anchor.
+6. Verify in both themes. If the control sits on the coloured header, the
+   lightbox, or the inverted toast, it needs the overlay/page wash rather
+   than `--press`.
+
+## Verifying
+
+`./deploy.sh` ships what is in git; the viewer has no CSS tests, so the check
+is visual: one pass in light and dark, one at the 430px floor, and one with
+`prefers-reduced-motion: reduce` (the transitions collapse, the states must
+still read). The runbook's CDP recipes cover the headless route.

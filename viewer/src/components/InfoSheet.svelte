@@ -464,7 +464,7 @@
     border-radius: 50%;
     font-size: 20px;
     color: var(--muted);
-    transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+    transition: background-color var(--t-state), color var(--t-state), transform var(--t-move);
   }
   @media (hover: hover) {
     .close:hover {
@@ -475,7 +475,7 @@
   .close:active {
     background: var(--press);
     color: var(--ink);
-    transform: scale(0.92);
+    transform: scale(var(--tap));
   }
   .card {
     position: relative;
@@ -504,7 +504,7 @@
     font-weight: 600;
     font-size: 12.5px;
     cursor: pointer;
-    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+    transition: border-color var(--t-state), background-color var(--t-state), color var(--t-state), transform var(--t-move);
   }
   @media (hover: hover) {
     .range:not([aria-pressed='true']):hover {
@@ -513,7 +513,7 @@
     }
   }
   .range:active {
-    transform: scale(0.96);
+    transform: scale(var(--chip));
   }
   .range[aria-pressed='true'] {
     background: var(--accent);
@@ -657,7 +657,8 @@
     color: var(--ink);
     white-space: nowrap;
     opacity: 0;
-    transition: opacity 0.1s ease;
+    /* a reveal, not a press: state timing like every other hover fade */
+    transition: opacity var(--t-state);
     pointer-events: none;
     z-index: 1;
   }
@@ -722,7 +723,7 @@
     cursor: pointer;
   }
   .site-table td {
-    transition: background-color 0.15s ease;
+    transition: background-color var(--t-state);
   }
   @media (hover: hover) {
     .site-table tbody tr:not(.sel):hover td {
@@ -738,7 +739,7 @@
     color: var(--accent-ink, var(--ink));
     font-size: 13px;
     margin-left: 6px;
-    transition: color 0.15s ease, opacity 0.15s ease;
+    transition: color var(--t-state), opacity var(--t-state);
   }
   @media (hover: hover) {
     .clear:hover {
@@ -813,7 +814,7 @@
     text-align: left;
     cursor: pointer;
     /* background eases between pill and accent while the detail slides */
-    transition: background-color 0.15s ease, filter 0.15s ease, transform 0.1s ease;
+    transition: background-color var(--t-state), filter var(--t-state), transform var(--t-move);
   }
   @media (hover: hover) {
     .chip:not(.open):hover {
@@ -824,7 +825,7 @@
     }
   }
   .chip:active {
-    transform: scale(0.96);
+    transform: scale(var(--chip));
   }
   /* always a column: the header span holds name + count on one line, the
      detail block slots underneath when open */

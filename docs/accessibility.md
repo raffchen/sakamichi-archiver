@@ -76,6 +76,8 @@ the same IDs commit messages have always used.
 - `prefers-reduced-motion: reduce` collapses CSS transitions and keyframes,
   and JS-driven motion (Svelte fades/slides, lightbox zoom, the inertial
   fling) routes through a shared helper that reads the same preference (M11).
+  Hover/press feedback itself — timings, press scales, which control gets
+  which wash — is the vocabulary in **`docs/interaction.md`**.
 - Theme follows saved choice → OS `prefers-color-scheme` → light, applied
   pre-paint so there's no flash.
 - Overflowing lightbox captions become real keyboard scroll stops, and short

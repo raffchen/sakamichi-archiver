@@ -47,6 +47,17 @@
   --filter-ink: #5c5c62;
   /* pressed/hover feedback on chrome */
   --press: rgba(0, 0, 0, 0.05);
+  /* interaction feedback vocabulary — the whole app's hover/press timings and
+     press scales, documented in docs/interaction.md. Every state change
+     (colour, surface, border, filter, size, a growing transform) eases over
+     --t-state; a transform that answers a press takes --t-move. Press scales
+     step down with the size of the target — icon button, chip, card — so a
+     tap reads the same shape everywhere. */
+  --t-state: 0.15s ease;
+  --t-move: 0.1s ease;
+  --tap: 0.92;
+  --chip: 0.96;
+  --card: 0.98;
   /* image placeholder / loading tile */
   --ph: #dcdce2;
   /* slider & scrubber unfilled track */
@@ -209,9 +220,9 @@ button {
   padding: 0;
   cursor: pointer;
 }
-/* Interaction motion convention: colour/background/border transitions use
-   0.15s ease, transforms 0.1s ease. Hover feedback is gated with
-   (hover: hover); :active carries the same feedback on touch, where hover
+/* Interaction feedback (docs/interaction.md): state changes use --t-state,
+   press transforms --t-move, press scales --tap/--chip/--card. Hover feedback
+   is gated with (hover: hover); :active carries it on touch, where hover
    never fires. */
 img {
   display: block;
@@ -327,7 +338,7 @@ img {
   height: 34px;
   border-radius: 8px;
   position: relative;
-  transition: background-color 0.15s ease, transform 0.1s ease;
+  transition: background-color var(--t-state), transform var(--t-move);
 }
 /* header controls sit on the coloured site gradient in both themes, so their
    hover/press feedback is a white wash (the lightbox chrome's language), not
@@ -428,7 +439,7 @@ img {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: filter 0.15s ease, transform 0.1s ease;
+  transition: filter var(--t-state), transform var(--t-move);
 }
 @media (hover: hover) {
   .reader-menu button[type='submit']:not(:disabled):hover {
@@ -437,7 +448,7 @@ img {
 }
 .reader-menu button[type='submit']:not(:disabled):active {
   filter: brightness(0.94);
-  transform: scale(0.96);
+  transform: scale(var(--chip));
 }
 .reader-menu button[type='submit']:disabled {
   opacity: 0.5;
@@ -537,7 +548,7 @@ img {
   color: var(--pill-ink);
   text-decoration: none;
   position: relative; /* anchors the unread badge */
-  transition: background-color 0.15s ease, transform 0.1s ease;
+  transition: background-color var(--t-state), transform var(--t-move);
 }
 /* hover feedback for the inactive pills: they are real navigation links, so
    they take a quiet surface wash (--ink mixed into the pill background, which
@@ -553,7 +564,7 @@ img {
   background: color-mix(in srgb, var(--ink) 14%, var(--pill-bg));
 }
 .sites a:active {
-  transform: scale(0.98);
+  transform: scale(var(--card));
 }
 .sites a.on {
   background: var(--accent);
@@ -662,7 +673,9 @@ img {
   display: grid;
   place-items: center;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  /* hover grows and press shrinks the same property, so the control takes the
+     press timing — a held tap must answer as fast as every other button */
+  transition: transform var(--t-move), box-shadow var(--t-state);
 }
 .jump-bottom svg {
   width: 28px;
@@ -710,7 +723,7 @@ img {
   gap: 8px;
   text-align: center;
   position: relative;
-  transition: transform 0.1s ease;
+  transition: transform var(--t-move);
 }
 .cell .ava {
   width: 100%;
@@ -720,7 +733,7 @@ img {
   object-fit: cover;
   object-position: 50% 18%;
   background: var(--ava-bg);
-  transition: transform 0.15s ease;
+  transition: transform var(--t-state);
 }
 /* the directory cards are anchors. The avatar takes a small scale (the card's
    own target), while the romanized name steps up from muted ink so the whole
@@ -735,7 +748,7 @@ img {
   }
 }
 .cell:active {
-  transform: scale(0.98);
+  transform: scale(var(--card));
 }
 .cell .nm {
   color: var(--accent-ink);
@@ -750,7 +763,7 @@ img {
 .cell .sub {
   color: var(--muted);
   font-size: 11.5px;
-  transition: color 0.15s ease;
+  transition: color var(--t-state);
 }
 .pill {
   position: absolute;
@@ -849,7 +862,7 @@ img {
   border-bottom: 1px solid var(--line);
   width: 100%;
   text-align: left;
-  transition: background-color 0.15s ease;
+  transition: background-color var(--t-state);
 }
 /* result rows are full-width links on the page surface, so the wash mixes ink
    into --page (the row equivalent of the blog feed's row hover) rather than
@@ -958,7 +971,7 @@ img {
   align-items: center;
   border-radius: 6px;
   line-height: 0;
-  transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+  transition: background-color var(--t-state), color var(--t-state), transform var(--t-move);
 }
 .msg .kebab svg {
   width: 19px;
@@ -977,7 +990,7 @@ img {
 .msg .kebab:active {
   color: var(--ink);
   background: var(--press);
-  transform: scale(0.92);
+  transform: scale(var(--tap));
 }
 .msg .menu {
   position: absolute;
@@ -1003,7 +1016,7 @@ img {
   border-radius: 7px;
   text-align: left;
   white-space: nowrap;
-  transition: background-color 0.15s ease;
+  transition: background-color var(--t-state);
 }
 @media (hover: hover) {
   .msg .menu button:hover {
@@ -1047,7 +1060,7 @@ img {
   border-radius: 50%;
   color: var(--muted);
   background: var(--bubble);
-  transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+  transition: background-color var(--t-state), color var(--t-state), transform var(--t-move);
 }
 .msg .translate svg {
   width: 18px;
@@ -1060,7 +1073,7 @@ img {
 }
 .msg .translate:active {
   color: var(--ink);
-  transform: scale(0.92);
+  transform: scale(var(--tap));
 }
 .msg .translate[aria-pressed='true'] {
   color: var(--accent-ink);
@@ -1220,7 +1233,7 @@ img {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.15s, visibility 0.15s;
+  transition: opacity var(--t-state), visibility var(--t-state);
   z-index: 4;
 }
 /* invisible bridge so the pointer can travel from the button to the popup
@@ -1277,7 +1290,7 @@ img {
   border-radius: 50%;
   background: var(--accent);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-  transition: width 0.15s ease, height 0.15s ease;
+  transition: width var(--t-state), height var(--t-state);
 }
 .vol-slider::-moz-range-thumb {
   width: 12px;
@@ -1286,7 +1299,7 @@ img {
   border-radius: 50%;
   background: var(--accent);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-  transition: width 0.15s ease, height 0.15s ease;
+  transition: width var(--t-state), height var(--t-state);
 }
 .vol-slider::-moz-range-track {
   background: transparent;
@@ -1326,7 +1339,7 @@ img {
   display: grid;
   place-items: center;
   flex: none;
-  transition: transform 0.15s ease, filter 0.15s ease;
+  transition: transform var(--t-move), filter var(--t-state);
 }
 @media (hover: hover) {
   .voice .go:hover {
@@ -1363,7 +1376,7 @@ img {
   border-radius: 50%;
   background: var(--accent);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-  transition: width 0.15s ease, height 0.15s ease;
+  transition: width var(--t-state), height var(--t-state);
 }
 .voice .scrub::-moz-range-thumb {
   width: 12px;
@@ -1372,7 +1385,7 @@ img {
   border-radius: 50%;
   background: var(--accent);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-  transition: width 0.15s ease, height 0.15s ease;
+  transition: width var(--t-state), height var(--t-state);
 }
 .voice .scrub::-moz-range-track {
   background: transparent;
@@ -1485,7 +1498,7 @@ img {
   padding: 10px 0 9px;
   color: var(--tab-ink);
   border-radius: 10px;
-  transition: color 0.15s ease, background-color 0.15s ease;
+  transition: color var(--t-state), background-color var(--t-state);
 }
 /* same hover language as the bottom tab bar: every icon tab is a real
    control, so hovering lifts it to the accent ink over a faint accent wash. */
@@ -1543,14 +1556,14 @@ img {
   display: block;
   width: 100%;
   height: 100%;
-  transition: transform 0.1s ease;
+  transition: transform var(--t-move);
 }
 .mgrid .gbtn img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   cursor: pointer;
-  transition: transform 0.15s ease, filter 0.15s ease;
+  transition: transform var(--t-state), filter var(--t-state);
 }
 .mgrid .dur {
   position: absolute;
@@ -1589,7 +1602,7 @@ img {
   color: #fff;
   display: grid;
   place-items: center;
-  transition: transform 0.15s ease;
+  transition: transform var(--t-state);
 }
 .mgrid .vplay svg {
   width: 18px;
@@ -1603,7 +1616,7 @@ img {
   width: 100%;
   height: 100%;
   background: var(--ava-bg);
-  transition: filter 0.15s ease, transform 0.1s ease;
+  transition: filter var(--t-state), transform var(--t-move);
 }
 .vthumb i {
   width: 40px;
@@ -1613,7 +1626,7 @@ img {
   color: #fff;
   display: grid;
   place-items: center;
-  transition: transform 0.15s ease;
+  transition: transform var(--t-state);
 }
 .vthumb svg {
   width: 22px;
@@ -1708,7 +1721,7 @@ img {
 }
 /* the lightbox chrome's two round controls share one hover/press language */
 :is(.lb-top .dl, .lb-top .x) {
-  transition: background-color 0.15s ease, transform 0.1s ease;
+  transition: background-color var(--t-state), transform var(--t-move);
 }
 @media (hover: hover) {
   :is(.lb-top .dl, .lb-top .x):hover {
@@ -1717,7 +1730,7 @@ img {
 }
 :is(.lb-top .dl, .lb-top .x):active {
   background: rgba(255, 255, 255, 0.2);
-  transform: scale(0.92);
+  transform: scale(var(--tap));
 }
 .lb-body {
   flex: 1;
@@ -1831,7 +1844,7 @@ img {
   color: #fff;
   opacity: 0.65;
   border-radius: 50%;
-  transition: opacity 0.15s, background 0.15s;
+  transition: opacity var(--t-state), background var(--t-state);
 }
 .lb-glyph svg {
   width: 22px;
@@ -1931,7 +1944,7 @@ img {
   position: relative;
   /* the tabs are anchors now: the UA sheet would underline the label */
   text-decoration: none;
-  transition: color 0.15s ease, background-color 0.15s ease;
+  transition: color var(--t-state), background-color var(--t-state);
 }
 /* the press scale lives on the icon+label face, not the whole tab: the
    active marker is a pseudo-element of the tab and must keep its size */
@@ -1940,7 +1953,7 @@ img {
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  transition: transform 0.1s ease;
+  transition: transform var(--t-move);
 }
 .tabs svg {
   width: 22px;
@@ -1985,7 +1998,7 @@ img {
 }
 .tabs button:active .face,
 .tabs a:active .face {
-  transform: scale(0.96);
+  transform: scale(var(--chip));
 }
 
 /* info sheet */
@@ -2093,7 +2106,7 @@ img {
   color: var(--ink);
   text-align: left;
   cursor: pointer;
-  transition: background-color 0.15s ease, transform 0.1s ease;
+  transition: background-color var(--t-state), transform var(--t-move);
 }
 /* the sort/settings rows take the same bubble wash the right-click row menu
    already uses; disabled gen rows stay inert. */
@@ -2104,7 +2117,7 @@ img {
 }
 .blog-sort-menu button:not(:disabled):active {
   background: color-mix(in srgb, var(--ink) 8%, var(--bubble));
-  transform: scale(0.98);
+  transform: scale(var(--card));
 }
 .blog-sort-menu button.on {
   color: var(--accent-ink);
@@ -2223,7 +2236,7 @@ img {
   color: var(--on-accent);
   font-weight: 700;
   font-size: 13.5px;
-  transition: filter 0.15s ease, transform 0.1s ease;
+  transition: filter var(--t-state), transform var(--t-move);
 }
 @media (hover: hover) {
   .bfs-done:hover {
@@ -2232,7 +2245,7 @@ img {
 }
 .bfs-done:active {
   filter: brightness(0.94);
-  transform: scale(0.96);
+  transform: scale(var(--chip));
 }
 .bfs-note {
   color: var(--muted);
@@ -2283,7 +2296,7 @@ img {
   font-size: 16px;
   line-height: 1;
   font-family: inherit;
-  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color var(--t-state), background var(--t-state), box-shadow var(--t-state);
 }
 .bfs-search-input::placeholder {
   color: var(--muted);
@@ -2306,7 +2319,7 @@ img {
   color: var(--pill-ink);
   font-size: 18px;
   line-height: 1;
-  transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+  transition: background-color var(--t-state), color var(--t-state), transform var(--t-move);
 }
 @media (hover: hover) {
   .bfs-search-clear:hover {
@@ -2317,7 +2330,7 @@ img {
 .bfs-search-clear:active {
   background: color-mix(in srgb, var(--ink) 10%, transparent);
   color: var(--ink);
-  transform: scale(0.92);
+  transform: scale(var(--tap));
 }
 /* live match count under the field; collapses away when not searching */
 .bfs-search-status {
@@ -2354,7 +2367,7 @@ img {
   color: var(--on-accent);
   font-weight: 700;
   font-size: 13px;
-  transition: filter 0.15s ease, transform 0.1s ease;
+  transition: filter var(--t-state), transform var(--t-move);
 }
 @media (hover: hover) {
   .bfs-search-empty-clear:hover {
@@ -2363,7 +2376,7 @@ img {
 }
 .bfs-search-empty-clear:active {
   filter: brightness(0.94);
-  transform: scale(0.96);
+  transform: scale(var(--chip));
 }
 
 /* accordion helpers — a quiet line between the group toggles and the
@@ -2394,7 +2407,7 @@ img {
   font-size: 11.5px;
   font-weight: 600;
   white-space: nowrap;
-  transition: color 0.15s ease, opacity 0.15s ease;
+  transition: color var(--t-state), opacity var(--t-state);
 }
 .bfs-aux-link:disabled {
   opacity: 0.35;
@@ -2438,11 +2451,11 @@ img {
   font-size: 12.5px;
   white-space: nowrap;
   transition:
-    color 0.15s ease,
-    border-color 0.15s ease,
-    background 0.15s ease,
-    filter 0.15s ease,
-    transform 0.1s ease;
+    color var(--t-state),
+    border-color var(--t-state),
+    background var(--t-state),
+    filter var(--t-state),
+    transform var(--t-move);
 }
 /* 40px visual height, 44px touch target */
 .bfs-apply::after {
@@ -2510,7 +2523,7 @@ img {
   color: var(--ink);
   text-align: left;
   cursor: pointer;
-  transition: background-color 0.15s ease, transform 0.1s ease;
+  transition: background-color var(--t-state), transform var(--t-move);
 }
 @media (hover: hover) {
   .bfs-row:hover {
@@ -2519,7 +2532,7 @@ img {
 }
 .bfs-row:active {
   background: color-mix(in srgb, var(--ink) 8%, var(--bubble));
-  transform: scale(0.98);
+  transform: scale(var(--card));
 }
 .bfs-row.on {
   color: var(--accent-ink);
@@ -2556,7 +2569,7 @@ img {
   font-weight: 700;
   color: var(--accent-ink);
   text-align: left;
-  transition: background-color 0.15s ease;
+  transition: background-color var(--t-state);
 }
 @media (hover: hover) {
   .bfs-gen-title:hover {
@@ -2573,7 +2586,7 @@ img {
   width: 15px;
   height: 15px;
   color: var(--muted);
-  transition: transform 0.15s;
+  transition: transform var(--t-state);
 }
 .bfs-gen-title .chev svg {
   width: 14px;
@@ -2645,7 +2658,7 @@ img {
      tap lands on picture + name, not on dead space beside them */
   width: max-content;
   text-align: center;
-  transition: transform 0.1s ease;
+  transition: transform var(--t-move);
 }
 .bfs-chip img,
 .bfs-chip .ph {
@@ -2660,7 +2673,7 @@ img {
   object-position: 50% 18%;
   background: var(--ava-bg);
   display: block;
-  transition: transform 0.15s ease;
+  transition: transform var(--t-state);
 }
 @media (hover: hover) {
   .bfs-chip:not(.empty):hover img,
@@ -2669,7 +2682,7 @@ img {
   }
 }
 .bfs-chip:not(.empty):active {
-  transform: scale(0.96);
+  transform: scale(var(--chip));
 }
 .bfs-chip .nm {
   color: var(--accent-ink);
@@ -2699,7 +2712,7 @@ img {
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
-  transition: color 0.15s ease;
+  transition: color var(--t-state);
 }
 @media (hover: hover) {
   .bfs-chip:not(.empty):hover .sub {
@@ -2740,7 +2753,7 @@ img {
   font-size: 14px;
   color: var(--ink);
   text-align: center;
-  transition: background-color 0.15s ease;
+  transition: background-color var(--t-state);
 }
 @media (hover: hover) {
   .bfs-reset:not(:disabled):hover {
@@ -2818,7 +2831,7 @@ a.vthumb,
   gap: 6px;
   cursor: pointer;
   min-width: 0;
-  transition: transform 0.1s ease;
+  transition: transform var(--t-move);
 }
 .blog-card img,
 .blog-card .ph {
@@ -2828,7 +2841,7 @@ a.vthumb,
   border-radius: 10px;
   background: var(--bubble);
   display: block;
-  transition: filter 0.15s ease;
+  transition: filter var(--t-state);
 }
 /* the directory cards are anchors. Lift the card and brighten the artwork on
    hover; the muted romanized name/date step up to ink so the whole card reads
@@ -2848,7 +2861,7 @@ a.vthumb,
   }
 }
 .blog-card:not(.empty):active {
-  transform: scale(0.98);
+  transform: scale(var(--card));
 }
 .blog-card .nm {
   color: var(--accent-ink);
@@ -2866,13 +2879,13 @@ a.vthumb,
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
-  transition: color 0.15s ease;
+  transition: color var(--t-state);
 }
 .blog-card .dt {
   color: var(--muted);
   font-size: 11.5px;
   white-space: nowrap;
-  transition: color 0.15s ease;
+  transition: color var(--t-state);
 }
 .blog-card:disabled {
   cursor: default;
@@ -2932,7 +2945,7 @@ a.vthumb,
   cursor: pointer;
   align-items: stretch;
   min-width: 0;
-  transition: background-color 0.15s ease;
+  transition: background-color var(--t-state);
 }
 .blog-post-row .row-thumb {
   grid-column: 1;
@@ -3061,9 +3074,9 @@ a.vthumb,
 .blog-pager .pg-btn,
 .blog-pager .pg-num {
   transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    transform 0.1s ease;
+    background-color var(--t-state),
+    border-color var(--t-state),
+    transform var(--t-move);
 }
 @media (hover: hover) {
   .blog-pager .pg-btn:not(.off):hover {
@@ -3077,11 +3090,11 @@ a.vthumb,
 .blog-pager .pg-btn:not(.off):active {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 14%, var(--bubble));
-  transform: scale(0.92);
+  transform: scale(var(--tap));
 }
 .blog-pager .pg-num:not(.cur):active {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
-  transform: scale(0.92);
+  transform: scale(var(--tap));
 }
 .blog-pager .pg-dots {
   width: 18px;
@@ -3138,9 +3151,9 @@ a.vthumb,
   background: color-mix(in srgb, var(--ink) 8%, var(--bubble));
   margin: -3px 0;
   transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease,
-    transform 0.1s ease;
+    border-color var(--t-state),
+    background-color var(--t-state),
+    transform var(--t-move);
 }
 /* hover: the row and the by-line name are two DIFFERENT destinations, so
    each gets its own tell from the vocabulary the rest of the app already
@@ -3164,7 +3177,7 @@ a.vthumb,
 .blog-post-row .by .nm:active {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--ink) 14%, var(--bubble));
-  transform: scale(0.96);
+  transform: scale(var(--chip));
 }
 /* press: the row is a div, so it has no :active state of its own — mirror
    the pressed post link (thumb or text, the row's primary destination) onto
@@ -3246,7 +3259,7 @@ a.vthumb,
   font-weight: 600;
   font-size: 12.5px;
   cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+  transition: border-color var(--t-state), background-color var(--t-state), transform var(--t-move);
 }
 .bp-textsize .ts-pill[aria-pressed='true'] {
   background: var(--accent);
@@ -3261,7 +3274,7 @@ a.vthumb,
   }
 }
 .bp-textsize .ts-pill:active {
-  transform: scale(0.96);
+  transform: scale(var(--chip));
 }
 .bp-textsize .ts-pill:focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -3325,13 +3338,13 @@ a.vthumb,
   cursor: pointer;
   min-width: 0;
   text-align: left;
-  transition: background-color 0.15s ease, transform 0.1s ease;
+  transition: background-color var(--t-state), transform var(--t-move);
 }
 .bp-nav-btn i {
   color: var(--accent-ink);
   font-size: 12px;
   flex: none;
-  transition: transform 0.15s ease;
+  transition: transform var(--t-state);
 }
 /* the cards are the post's sibling links: take the feed-row wash, and nudge
    the chevron toward the direction it already points. */
@@ -3348,7 +3361,7 @@ a.vthumb,
 }
 .bp-nav-btn:active {
   background: color-mix(in srgb, var(--ink) 10%, var(--bubble));
-  transform: scale(0.98);
+  transform: scale(var(--card));
 }
 .bp-nav-btn .txt {
   display: flex;
@@ -3510,7 +3523,7 @@ a.vthumb,
   border-radius: 999px;
   cursor: pointer;
   white-space: nowrap;
-  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+  transition: border-color var(--t-state), background-color var(--t-state), transform var(--t-move);
 }
 @media (hover: hover) {
   .blog-count-strip .mark-all:hover {
@@ -3520,7 +3533,7 @@ a.vthumb,
 .blog-count-strip .mark-all:active {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--ink) 8%, var(--bubble));
-  transform: scale(0.96);
+  transform: scale(var(--chip));
 }
 .blog-count-strip .mark-all:disabled {
   cursor: default;
@@ -3565,7 +3578,7 @@ a.vthumb,
   cursor: pointer;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.15s;
+  transition: opacity var(--t-state);
   z-index: 2;
 }
 /* selection mode lives in BOTH list views (member list + cross-member
@@ -3645,7 +3658,7 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
   border-radius: 999px;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 0.15s ease, border-color 0.15s ease, filter 0.15s ease, transform 0.1s ease;
+  transition: background-color var(--t-state), border-color var(--t-state), filter var(--t-state), transform var(--t-move);
 }
 @media (hover: hover) {
   .sel-bar .sel-btn:not(.primary):hover {
@@ -3657,11 +3670,11 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
 }
 .sel-bar .sel-btn:not(.primary):active {
   background: color-mix(in srgb, var(--ink) 14%, var(--bubble));
-  transform: scale(0.96);
+  transform: scale(var(--chip));
 }
 .sel-bar .sel-btn.primary:active {
   filter: brightness(0.94);
-  transform: scale(0.96);
+  transform: scale(var(--chip));
 }
 .sel-bar .sel-btn.primary {
   background: var(--accent);
@@ -3679,7 +3692,7 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
   color: var(--muted);
   font-size: 16px;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+  transition: background-color var(--t-state), color var(--t-state), transform var(--t-move);
 }
 @media (hover: hover) {
   .sel-bar .sel-x:hover {
@@ -3690,7 +3703,7 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
 .sel-bar .sel-x:active {
   background: var(--press);
   color: var(--ink);
-  transform: scale(0.92);
+  transform: scale(var(--tap));
 }
 
 /* desktop right-click menu on a post row — same card language as the
@@ -3719,7 +3732,7 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
   border-radius: 8px;
   cursor: pointer;
   text-align: left;
-  transition: background-color 0.15s ease;
+  transition: background-color var(--t-state);
 }
 @media (hover: hover) {
   .row-ctx button:hover {
@@ -3766,7 +3779,7 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
   border-radius: 999px;
   font-size: 13.5px;
   font-weight: 700;
-  transition: background-color 0.15s ease, filter 0.15s ease, transform 0.1s ease;
+  transition: background-color var(--t-state), filter var(--t-state), transform var(--t-move);
 }
 @media (hover: hover) {
   .confirm-cancel:hover {
@@ -3778,11 +3791,11 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
 }
 .confirm-cancel:active {
   background: color-mix(in srgb, var(--ink) 14%, var(--bubble));
-  transform: scale(0.96);
+  transform: scale(var(--chip));
 }
 .confirm-ok:active {
   filter: brightness(0.94);
-  transform: scale(0.96);
+  transform: scale(var(--chip));
 }
 .confirm-cancel {
   background: var(--bubble);
@@ -3822,7 +3835,7 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
   font-weight: 700;
   text-decoration: underline;
   border-radius: 6px;
-  transition: background-color 0.15s ease, transform 0.1s ease;
+  transition: background-color var(--t-state), transform var(--t-move);
 }
 .undo-close {
   flex: none;
@@ -3833,7 +3846,7 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
   border-radius: 50%;
   color: var(--page);
   opacity: 0.75;
-  transition: background-color 0.15s ease, opacity 0.15s ease, transform 0.1s ease;
+  transition: background-color var(--t-state), opacity var(--t-state), transform var(--t-move);
 }
 /* the toast is inverted (ink fill, page ink), so the hover wash is mixed from
    --page: it brightens the dark toast and deepens the light one. */
@@ -3848,12 +3861,12 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
 }
 .undo-btn:active {
   background: color-mix(in srgb, var(--page) 22%, transparent);
-  transform: scale(0.96);
+  transform: scale(var(--chip));
 }
 .undo-close:active {
   background: color-mix(in srgb, var(--page) 22%, transparent);
   opacity: 1;
-  transform: scale(0.92);
+  transform: scale(var(--tap));
 }
 .undo-toast :where(.undo-btn, .undo-close):focus-visible {
   outline-color: var(--focus-ring-overlay);

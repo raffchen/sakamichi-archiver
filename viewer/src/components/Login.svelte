@@ -165,7 +165,7 @@
     color: #1c1c1e;
     font-weight: 600;
     cursor: pointer;
-    transition: filter 0.15s ease, transform 0.1s ease;
+    transition: filter var(--t-state), transform var(--t-move);
   }
   @media (hover: hover) {
     button:not(:disabled):hover {
@@ -174,7 +174,7 @@
   }
   button:not(:disabled):active {
     filter: brightness(0.88);
-    transform: scale(0.96);
+    transform: scale(var(--chip));
   }
   button:disabled {
     opacity: 0.5;

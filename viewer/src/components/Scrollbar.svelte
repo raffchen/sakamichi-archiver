@@ -306,7 +306,7 @@
     width: 5px;
     border-radius: 4px;
     background: var(--sb-thumb);
-    transition: width 0.15s, right 0.15s, background 0.15s;
+    transition: width var(--t-state), right var(--t-state), background var(--t-state);
     /* touch: the thumb is the drag surface. touch-action:none keeps the
        browser from turning the gesture into a scroll, so pointermove keeps
        firing and the drag drives scrollTop (pointer capture already routes

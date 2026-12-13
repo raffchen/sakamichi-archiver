@@ -240,7 +240,7 @@
     padding: 13px 14px;
     border-bottom: 1px solid var(--line);
     text-align: left;
-    transition: background-color 0.15s ease;
+    transition: background-color var(--t-state);
   }
   @media (hover: hover) {
     .vrow:hover {
