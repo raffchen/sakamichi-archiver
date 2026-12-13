@@ -16,7 +16,10 @@ the keyboard focus ring and the `prefers-reduced-motion` collapse live in
 1. **Hover is gated, press is not.** Every `:hover` sits inside
    `@media (hover: hover)`, because an ungated one sticks to a tap on a touch
    screen and never clears. `:active` carries the same feedback on touch,
-   where hover never fires, so it is never gated.
+   where hover never fires, so it is never gated. A *focus*-driven echo is
+   gated the same way, on `:focus-visible` rather than `:focus` or
+   `:focus-within`: a tap focuses the button too, so the focus flavour of a
+   hover sticks to touch exactly like the hover itself (`.vol-toggle`).
 2. **State beats hover.** A control that carries a persistent state —
    `aria-pressed`, `aria-expanded`, `.on`, `.cur`, `.sel`, `:disabled` — is
    excluded from the hover wash with `:not(…)`, or keeps its own colour. The
@@ -80,6 +83,11 @@ every other button, and the hover growth at 0.1s is not perceptibly harder.
 Rows are the one place where the percentages differ by base: an ink mix is
 relative, so a row on `--bubble` (already a shade off the page) takes 5/10 to
 land on the same luminance step as a row on `--page` at 4/8.
+
+Icon buttons that sit *inside* another control rather than beside it
+(`.vol-toggle` in the voice player, `.msg .translate` in a bubble) take the
+colour step alone, on hover and on press, plus the scale: a wash there draws
+a second button-shaped box on top of the bubble they belong to.
 
 ## Adding feedback to a new control
 

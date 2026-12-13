@@ -1217,14 +1217,40 @@ img {
   height: 26px;
   display: grid;
   place-items: center;
+  /* shape for the focus ring only — no chip behind the glyph: it sits on the
+     bubble beside the scrubber, where a box would read as a second control */
+  border-radius: 6px;
   color: var(--muted);
   flex: none;
+  transition: color var(--t-state), transform var(--t-move);
 }
 .vol-toggle .fa-solid {
   font-size: 14px;
 }
-.vol-wrap:hover .vol-toggle {
+/* the popover is a pointer affordance, and the icon echoes it while it is up.
+   Gated like every other hover: behind (hover: none) the popover is
+   display:none and this button IS the mute toggle, so an ungated :hover left
+   the speaker accent-inked forever after a tap — reading as a state the
+   player does not have. */
+@media (hover: hover) {
+  .vol-wrap:hover .vol-toggle {
+    color: var(--accent-ink);
+  }
+}
+/* keyboard parity: the popover opens on focus-within too, so the icon says so
+   there as well — colour only, the focus ring is already doing the marks.
+   :focus-visible, not :focus-within: a tap also focuses the button, and on a
+   phone that would pin the accent ink on it for good (the sticky-hover bug
+   this rule exists to avoid) */
+.vol-wrap:has(:focus-visible) .vol-toggle {
   color: var(--accent-ink);
+}
+/* press: the glyph shrinks under the finger like the message's translate
+   toggle — colour and scale, no box — and mute is the only in-app way back
+   out of a persisted silence */
+.vol-toggle:active {
+  color: var(--accent-ink);
+  transform: scale(var(--tap));
 }
 .vol-pop {
   position: absolute;
@@ -1285,7 +1311,6 @@ img {
 .vol-toggle:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
-  border-radius: 6px;
 }
 .vol-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
