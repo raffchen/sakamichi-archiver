@@ -1631,7 +1631,7 @@ img {
   height: 100%;
   object-fit: cover;
   cursor: pointer;
-  transition: transform var(--t-state), filter var(--t-state);
+  transition: transform var(--t-state);
 }
 .mgrid .dur {
   position: absolute;
@@ -1684,7 +1684,6 @@ img {
   width: 100%;
   height: 100%;
   background: var(--ava-bg);
-  transition: filter var(--t-state), transform var(--t-move);
 }
 .vthumb i {
   width: 40px;
@@ -1700,20 +1699,18 @@ img {
   width: 22px;
   height: 22px;
 }
-/* the tiles are one big anchor each: a gentle zoom + brightness reads as
-   "open this" without a ring, and the overlay glyphs scale with the tile so
-   video/voice cells get the same cue as photos. figure clips the overflow. */
+/* the tiles are one big anchor each: a gentle zoom reads as "open this"
+   without a ring, and the overlay glyphs scale with the tile so video/voice
+   cells get the same cue as photos. figure clips the overflow. No brightness:
+   a hover never retints a photo (docs/interaction.md) — brightness belongs to
+   accent-filled controls. */
 @media (hover: hover) {
   .mgrid figure:hover .gbtn img {
     transform: scale(1.04);
-    filter: brightness(1.06);
   }
   .mgrid figure:hover .vplay i,
   .mgrid figure:hover .vthumb i {
     transform: scale(1.08);
-  }
-  .mgrid figure:hover .vthumb {
-    filter: brightness(1.06);
   }
 }
 /* press: the figure takes it, not the anchor inside it. The figure clips its
@@ -2919,19 +2916,15 @@ a.vthumb,
   border-radius: 10px;
   background: var(--bubble);
   display: block;
-  transition: filter var(--t-state);
 }
-/* the directory cards are anchors. Lift the card and brighten the artwork on
-   hover; the muted romanized name/date step up to ink so the whole card reads
-   as live. No image scale or ring: the artwork has no clipping wrapper and
-   the unread badge already sits in the corner. */
+/* the directory cards are anchors. Lift the card and step the muted
+   romanized name/date up to ink on hover, so the whole card reads as live. No
+   image scale — the artwork has no clipping wrapper — and no brightness, since
+   a hover never retints a photo (docs/interaction.md). The unread badge
+   already sits in the corner, so no ring either. */
 @media (hover: hover) {
   .blog-card:not(.empty):hover {
     transform: translateY(-2px);
-  }
-  .blog-card:not(.empty):hover img,
-  .blog-card:not(.empty):hover .ph {
-    filter: brightness(1.05);
   }
   .blog-card:not(.empty):hover .sub,
   .blog-card:not(.empty):hover .dt {

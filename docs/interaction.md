@@ -77,7 +77,7 @@ every other button, and the hover growth at 0.1s is not perceptibly harder.
 | Accent CTA | `brightness(1.06)` | `brightness(0.94)` + `scale(--chip)` | `.confirm-ok`, `.sel-btn.primary`, `.bfs-done`, `.reader-menu button[type=submit]` |
 | Icon button | `--press` (chrome) or `--overlay-wash` (header/lightbox) | same wash, `--overlay-wash-press` on the overlay | `scale(--tap)` | `.msg .kebab`, `.sel-x`, `.info .close`, `.head .ic`, `.lb-top .dl` |
 | Tab | accent ink + accent 8 % | accent 14 % + `scale(--chip)` on the face | `.tabs`, `.tabs-row` |
-| Card / tile | lift, artwork zoom or brightness, muted ink → ink | `scale(--card)` | `.blog-card`, `.cell`, `.mgrid figure`, `.bp-nav-btn`, `.sites a` |
+| Card / tile | lift, artwork zoom, muted ink → ink | `scale(--card)` | `.blog-card`, `.cell`, `.mgrid figure`, `.bp-nav-btn`, `.sites a` |
 | Text button | ink colour step | `opacity: 0.7` | `.clear`, `.bfs-aux-link` |
 | Message media | — (see below) | `scale(--card)` / `scale(--tap)` | `.shot-btn`, `.play` |
 
@@ -89,6 +89,15 @@ Icon buttons that sit *inside* another control rather than beside it
 (`.vol-toggle` in the voice player, `.msg .translate` in a bubble) take the
 colour step alone, on hover and on press, plus the scale: a wash there draws
 a second button-shaped box on top of the bubble they belong to.
+
+**Nothing on hover retints an image.** Photographs *are* this site's content,
+and a hover that brightens or washes one changes what the reader is looking at
+rather than what they are pointing at. Brightness stays a property of
+accent-filled controls (`.confirm-ok`, `.sel-btn.primary`, `.voice .go`), and
+tiles cue with movement — a clipped zoom, a lifting card, a growing overlay
+glyph — plus ink on their labels. Greying stays too, but only as a *state*
+(`.blog-card.empty`, the filter sheet's hidden chips): that is information
+about the member, not a pointer effect.
 
 The one family with **no hover cue at all** is message media. A photo or a
 video poster in a thread is the message's content, and the thread is read by
