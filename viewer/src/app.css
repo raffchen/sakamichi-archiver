@@ -3501,6 +3501,23 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
   border-radius: 999px;
   cursor: pointer;
   white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, filter 0.15s ease, transform 0.1s ease;
+}
+@media (hover: hover) {
+  .sel-bar .sel-btn:not(.primary):hover {
+    background: color-mix(in srgb, var(--ink) 8%, var(--bubble));
+  }
+  .sel-bar .sel-btn.primary:hover {
+    filter: brightness(1.06);
+  }
+}
+.sel-bar .sel-btn:not(.primary):active {
+  background: color-mix(in srgb, var(--ink) 14%, var(--bubble));
+  transform: scale(0.96);
+}
+.sel-bar .sel-btn.primary:active {
+  filter: brightness(0.94);
+  transform: scale(0.96);
 }
 .sel-bar .sel-btn.primary {
   background: var(--accent);
@@ -3513,10 +3530,23 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
   width: 30px;
   height: 30px;
   border: 0;
+  border-radius: 50%;
   background: transparent;
   color: var(--muted);
   font-size: 16px;
   cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+@media (hover: hover) {
+  .sel-bar .sel-x:hover {
+    background: var(--press);
+    color: var(--ink);
+  }
+}
+.sel-bar .sel-x:active {
+  background: var(--press);
+  color: var(--ink);
+  transform: scale(0.92);
 }
 
 /* desktop right-click menu on a post row — same card language as the
