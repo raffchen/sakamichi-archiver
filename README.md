@@ -123,9 +123,11 @@ shipped server/vite setup, not `python -m http.server`. On a server behind
 a reverse proxy, set `VIEWER_BIND_IP=172.17.0.1` so the unauthenticated port
 is only reachable through the proxy.
 
-**Deploy to a server** — `./deploy.sh` pushes the repo over git (the server's
-appdata directory is the `omv` git remote), rebuilds the images, recreates
-the containers and health-checks the viewer. One-time server setup and
+**Deploy to a server** — `./deploy.sh` pushes `origin`; CI runs the tests and,
+only if they pass, builds and publishes the images; the server's `deployer`
+container pulls the `:<sha>` tag, recreates the containers and health-checks the
+viewer (through the public URL as well). Nothing is built on the server, and a
+commit whose tests failed can never reach it. One-time server setup and
 verification recipes: **`docs/runbook.md`**.
 
 ## Documentation map
@@ -146,8 +148,10 @@ verification recipes: **`docs/runbook.md`**.
 |---|---|
 | `tools/` | the archivers (Python) + syncer entrypoint |
 | `viewer/` | the web viewer (Svelte 5 + Vite) |
-| `build/` | Dockerfiles (`viewer.Dockerfile`, `syncer.Dockerfile`) |
-| `deploy.sh` | push + rebuild + health-check |
+| `build/` | Dockerfiles (`viewer.Dockerfile`, `syncer.Dockerfile`, `deployer.Dockerfile`) |
+| `deploy/server/` | the server-side deployer: `loop.sh`, `once.sh`, `install.sh` |
+| `deployer-compose.yml` | the deployer's own compose project (see runbook §3.1) |
+| `deploy.sh` | push origin → wait for the CI-built images → converge the server |
 | `logs/` | tokens, session cookies, blog roster cache (gitignored) |
 | `media/` | the archive itself (gitignored) |
 

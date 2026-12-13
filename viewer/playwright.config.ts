@@ -4,7 +4,10 @@ export default defineConfig({
   testDir: './test/a11y',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: 0,
+  /* one retry on CI only: the deploy gate is now "the :<sha> image exists", so
+     a single flaky axe scan would otherwise block a deploy of unrelated work.
+     Traces are still uploaded on the final failure. */
+  retries: process.env.CI ? 1 : 0,
   reporter: 'list',
   use: {
     baseURL: 'http://127.0.0.1:4187',

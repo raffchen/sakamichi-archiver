@@ -85,6 +85,11 @@ tasks:
       - npm start
 
   deploy:
-    desc: Commit-push and deploy the viewer (deploy.sh pushes both remotes)
+    desc: Push origin, wait for the CI-built images, converge the server (deploy.sh)
     cmds:
       - ./deploy.sh
+
+  deploy:install:
+    desc: Install/refresh the server-side deployer container (once per server)
+    cmds:
+      - ./deploy.sh --install-deployer

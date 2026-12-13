@@ -19,12 +19,17 @@ House rules:
     "stage N of the search DB");
   - all detail — the why, the behavior it fixes, how it works — lives in
     the commit body (one blank line after the subject);
-- Commit before deploying — `./deploy.sh` pushes the remotes itself (`omv`, the
-  deploy target, and `origin`, the GitHub mirror), so the deploy always ships what's
-  already in git, never work sitting only in the local tree.
+- Commit before deploying — `./deploy.sh` pushes `origin`, and everything after
+  that is downstream of git: CI builds the images from the pushed commit and the
+  server's deployer container pulls them. Work sitting only in the local tree
+  never ships.
 - When an agent commits finished work, deploy it right away with `./deploy.sh` —
-  don't leave commits pending a deploy decision or batch them up. Only skip the
-  push (`--no-push`) when the deploy is explicitly a rebuild-only request.
+  don't leave commits pending a deploy decision or batch them up. It waits for
+  CI to publish that commit's images (a red run aborts the deploy, and the gate
+  lives on the server as "the `:<sha>` tags exist") and then converges the box.
+  `--no-push` converges to whatever is already on `origin` — use it when the
+  deploy is explicitly a rebuild-only request. `--local-build` is
+  emergency-only: it skips CI and GHCR.
 - `docs/search-db.md` is the tracked search-stack design/tracker doc — keep
   machine-specific values (local paths, cache state) out of it.
 - `media/`, `logs/`, `chrome-profile/` never go into git or images.

@@ -9,6 +9,11 @@
 
 services:
   viewer:
+    # CI builds + pushes this tag after every test job passes, and the deployer
+    # pulls the :<sha> tag (deployer-compose.yml) — "the tag exists" is the
+    # deploy gate. IMAGE_TAG pins what runs: rollback = set the previous sha in
+    # .env and re-run `docker compose up -d --no-build`.
+    image: ghcr.io/raffchen/sakamichi-archiver-viewer:${IMAGE_TAG:-latest}
     build:
       context: ./viewer
       # Dockerfiles live in build/ (repo root); the build context stays the
@@ -88,6 +93,8 @@ services:
     restart: unless-stopped
 
   syncer:
+    # same pipeline as the viewer (ci.yaml pushes both; the deployer needs both)
+    image: ghcr.io/raffchen/sakamichi-archiver-syncer:${IMAGE_TAG:-latest}
     build:
       context: ./tools
       dockerfile: ../build/syncer.Dockerfile

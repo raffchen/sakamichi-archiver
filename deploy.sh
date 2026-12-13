@@ -1,16 +1,32 @@
 #!/usr/bin/env bash
-# Deploy to the OMV server: push code, rebuild images, restart the stack.
+# Deploy to the OMV server.
 #
-#   ./deploy.sh          # full deploy
-#   ./deploy.sh --no-push  # rebuild/restart from what's already on the server
+#   ./deploy.sh                    # push origin (CI builds the images) → wait
+#                                  # for the :<sha> images → converge the box
+#   ./deploy.sh --no-push          # converge the box to origin/main now (waits
+#                                  # for that commit's images)
+#   ./deploy.sh --local-build      # EMERGENCY: build on the server from the
+#                                  # tree as-is, bypassing GHCR and CI
+#   ./deploy.sh --install-deployer # one-time: install/refresh the deployer
+#
+# What actually deploys is the `deployer` container on the server
+# (deployer-compose.yml + deploy/server/once.sh): it ff-merges origin/main,
+# pulls the :<sha> images CI published, `up -d`s, health-polls and rolls the
+# images back on failure. This script only pushes, waits and pokes it.
 #
 # Machine-specific targets (server, app dir, public URL) live in deploy.env —
 # gitignored, this machine only; deploy.env.example is the tracked template.
-#
-# The server's appdata dir is a git remote (`omv`) with
-# receive.denyCurrentBranch=updateInstead, so `git push` updates the working
-# tree there directly — only changed files cross the wire.
 set -euo pipefail
+
+MODE=push
+case "${1:-}" in
+    ""|--push)           MODE=push ;;
+    --no-push)           MODE=no-push ;;
+    --local-build)       MODE=local-build ;;
+    --install-deployer)  MODE=install ;;
+    -h|--help)           sed -n '3,20p' "$0"; exit 0 ;;
+    *) echo "ERROR: unknown argument: $1 (try --help)" >&2; exit 2 ;;
+esac
 
 if [[ ! -f deploy.env ]]; then
     echo "ERROR: deploy.env not found — copy deploy.env.example and fill in this machine's targets" >&2
@@ -21,37 +37,74 @@ source deploy.env
 : "${SSH_TARGET:?set SSH_TARGET in deploy.env}"
 : "${APP_DIR:?set APP_DIR in deploy.env}"
 : "${HEALTH_URL:?set HEALTH_URL in deploy.env}"
+VIEWER_PORT="${VIEWER_PORT:-8484}"
+IMAGE_BASE="ghcr.io/raffchen/sakamichi-archiver"
+DEPLOYER=sakamichi-deployer
 
-if [[ "${1:-}" != "--no-push" ]]; then
-    echo "==> pushing code"
-    git push omv main
-    # keep the GitHub mirror in sync — a missing mirror remote is a warning,
-    # not a silent skip
-    if git remote get-url origin >/dev/null 2>&1; then
-        git push origin main
-    else
-        echo "WARN: no 'origin' remote — GitHub mirror not pushed" >&2
-    fi
+if [[ "$MODE" == install ]]; then
+    echo "==> installing the deployer on the server"
+    ssh "$SSH_TARGET" "APP_DIR='$APP_DIR' sh -s" < deploy/server/install.sh
+    exit 0
 fi
 
-echo "==> building + restarting on server"
-ssh "$SSH_TARGET" "cd '$APP_DIR' &&
-    cp docker-compose.yml 'Sakamichi Archive.yml' &&  # keep OMV's copy in sync (OMV regenerates it from its DB)
-    cp docker-compose.yml compose.yml &&              # docker compose prefers compose.yml over docker-compose.yml — leaving it stale silently reverts compose changes
-    docker compose build &&
-    docker compose up -d"
+SHA=""
+if [[ "$MODE" == local-build ]]; then
+    echo "WARN: --local-build bypasses CI and GHCR — building on the server from the tree as-is" >&2
+    ssh "$SSH_TARGET" "cd '$APP_DIR' &&
+        cp docker-compose.yml 'Sakamichi Archive.yml' &&
+        cp docker-compose.yml compose.yml &&
+        docker compose build &&
+        docker compose up -d"
+else
+    if [[ "$MODE" == push ]]; then
+        echo "==> pushing origin main (CI builds the images)"
+        git push origin main
+    fi
+    git fetch --quiet origin main
+    SHA=$(git rev-parse origin/main)
 
-echo "==> waiting for viewer"
-# health-check on the server itself via the docker bridge gateway — the
-# viewer port is intentionally not reachable from outside (VIEWER_BIND_IP)
-# 72×5s = 6 min: a boot build with pending filler work (posts §7.1 / messages
-# §7 item 8) legitimately takes minutes; normal boots answer in seconds
-for _ in $(seq 1 72); do
-    if ssh "$SSH_TARGET" "curl -fsS http://172.17.0.1:${VIEWER_PORT:-8484}/api/health" >/dev/null 2>&1; then
-        echo "==> deployed: viewer healthy (public URL: $HEALTH_URL)"
-        exit 0
+    echo "==> waiting for CI to publish ${SHA:0:8}"
+    # ~1 min of tests + ~2-3 min of image build/push. The deployer would also
+    # just poll, but then a red run would surface 10+ min later.
+    published() {
+        docker manifest inspect "$IMAGE_BASE-viewer:$SHA" >/dev/null 2>&1 &&
+        docker manifest inspect "$IMAGE_BASE-syncer:$SHA"  >/dev/null 2>&1
+    }
+    for _ in $(seq 1 60); do
+        published && break
+        sleep 10
+    done
+    if ! published; then
+        echo "ERROR: no images for ${SHA:0:8} after 10 min — check the run:" >&2
+        echo "       gh run list --commit $SHA" >&2
+        echo "       (private GHCR package? the box and this host need docker login ghcr.io)" >&2
+        exit 1
+    fi
+
+    echo "==> images published — converging the server"
+    ssh "$SSH_TARGET" "docker exec $DEPLOYER /deploy/once.sh" || {
+        echo "ERROR: the deployer run failed. Logs:" >&2
+        ssh "$SSH_TARGET" "docker logs --tail 30 $DEPLOYER" >&2 || true
+        echo "       (container missing? ./deploy.sh --install-deployer)" >&2
+        exit 1
+    }
+fi
+
+echo "==> waiting for viewer health"
+healthy=0
+for _ in $(seq 1 72); do   # 72 x 5s = 6 min: a boot with pending filler work is slow
+    if ssh "$SSH_TARGET" "curl -fsS http://172.17.0.1:$VIEWER_PORT/api/health" >/dev/null 2>&1; then
+        healthy=1
+        break
     fi
     sleep 5
 done
-echo "ERROR: viewer not healthy after 6 min — check: ssh '$SSH_TARGET' docker compose -f '$APP_DIR/compose.yml' logs" >&2
-exit 1
+[[ "$healthy" == 1 ]] \
+    || { echo "ERROR: viewer not healthy after 6 min — ssh '$SSH_TARGET' docker logs --tail 50 $DEPLOYER" >&2; exit 1; }
+
+# the container answering on the docker bridge does not prove the public path
+# (Caddy/TLS/DNS/GeoIP) still serves it
+curl -fsS --max-time 15 "$HEALTH_URL/api/health" >/dev/null \
+    || { echo "ERROR: container healthy but $HEALTH_URL is not serving" >&2; exit 1; }
+
+echo "==> deployed ${SHA:-current tree} — healthy (public URL: $HEALTH_URL)"

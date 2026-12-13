@@ -2,5 +2,11 @@ node_modules/
 dist/
 public/index.json
 public/thumbs/
+# derived at boot inside the container (viewer-db volume) — shipping the
+# developer's copy baked 593 MB of SQLite into the image and a stale DB into
+# every deploy; blog-read-state.json is per-reader runtime state, never image
+# content (only blog-generations.json is tracked under public/)
+public/index.sqlite*
+public/blog-read-state.json
 *.log
 model-cache/

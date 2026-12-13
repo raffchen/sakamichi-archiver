@@ -9,11 +9,11 @@ re-learning the hard way. For the search stack's design decisions see
 | Piece | Value |
 |---|---|
 | Server | see **`deploy.env`** (gitignored; `deploy.env.example` is the tracked template) — OMV NAS over Tailscale |
-| Server app dir | see `deploy.env` (`APP_DIR`) — also the `omv` git remote (`receive.denyCurrentBranch=updateInstead`, push = deploy's code step) |
+| Server app dir | see `deploy.env` (`APP_DIR`) — the git checkout the deployer converges (`git merge --ff-only origin/main`). It still accepts pushes (`receive.denyCurrentBranch=updateInstead`), but nothing in the deploy path pushes to it any more |
 | Public URL | see `deploy.env` (`HEALTH_URL`) — login-gated talk side (`VIEWER_USERS_FILE` preferred, or legacy `VIEWER_PASSWORD`, in the server's `.env`; blog endpoints + `/api/blog` are public, message endpoints answer 401 to curl) |
 | Local test | `http://127.0.0.1:8080` (docker, container `sakamichi-archiver-viewer-1`) |
 | Server API tests | `http://172.17.0.1:$VIEWER_PORT` via ssh (docker bridge gateway; the viewer port is not exposed publicly) |
-| Remotes | `omv` = the appdata dir itself (see `deploy.env`); `origin` = GitHub mirror (`raffchen/sakamichi-archiver`) |
+| Remotes | `origin` = GitHub (`raffchen/sakamichi-archiver`) — the source of truth: CI builds there and the server pulls from it. `omv` (the appdata dir as a git remote) is legacy, kept only for emergency pushes |
 | Archive data | `media/` — bind-mounted into containers; **never in git, never in an image**. The full archive exists **only on the server** — the local `media/` is a partial mirror, so anything that must see every entry (surveys, grep sweeps, counts) runs on the server: see §6 |
 | Machine secrets | `ssh-creds.txt`, `deploy.env` — gitignored, this machine only |
 
@@ -92,19 +92,93 @@ NOT update the container. Testing a scripts/ fix in Docker always needs
 
 ## 3. Deploying
 
-```bash
-./deploy.sh              # push (omv + GitHub mirror) → build all images → up -d → health poll
-./deploy.sh --no-push    # rebuild/restart from what's already on the server
+Code ships as a **CI-built image**, never as an on-box build:
+
+```
+git push origin main                      (or ./deploy.sh)
+   │
+   ├─ GitHub Actions: check + vitest + playwright, and only if all passed
+   │  build + push
+   │     ghcr.io/raffchen/sakamichi-archiver-{viewer,syncer}:<sha> (+ :latest)
+   │
+   └─ the deployer container on the server (deployer-compose.yml, polls 10 min)
+      ff-merge origin/main → pull :<sha> → up -d → health poll → rollback
 ```
 
-What it does, precisely:
+The gate is structural: **the `:<sha>` tags only exist if every test job
+passed**, so the deployer's "do the images exist" check *is* the CI verdict —
+no status API, no token, nothing to drift.
 
-1. `git push omv main` — updates the server's working tree in place; only
-   changed files cross the wire. Also pushes to `origin` (the GitHub mirror).
-2. Copies `docker-compose.yml` → `Sakamichi Archive.yml` (OMV regenerates its
-   compose copy from its DB; this keeps them in sync).
-3. `docker compose build && docker compose up -d`, then polls the health
-   endpoint on the docker bridge for 2 min.
+### 3.1 The deployer
+
+`deployer-compose.yml` + `deploy/server/{loop,once}.sh`, in its own compose
+project (`sakamichi-deployer`) so the app's own `up -d` can never recreate the
+process that is running the deploy. `once.sh`, in order:
+
+1. `git fetch origin main`; if `origin/main` is the recorded deployed sha, stop.
+2. Docs/markdown/CI-only commit → ff-merge and stop. No restart at all (the
+   old deploy rebuilt everything for a README tweak).
+3. **Pull `:<sha>` for syncer, then viewer.** A missing tag means CI is still
+   running (or red) → stop, retry next poll. Both tags are required, and a
+   failed image job can only leave the earlier of the two behind, so a red run
+   never satisfies it.
+4. ff-merge, sync OMV's compose copies, `IMAGE_TAG=<sha> docker compose up -d
+   --no-build`.
+5. Poll `172.17.0.1:$VIEWER_PORT/api/health` for 6 min. Success records the
+   sha; failure rolls the images back to the previous sha and marks the commit
+   `failed` so the loop doesn't rebuild it every 10 min.
+
+Knobs (server `.env`): `IMAGE_TAG` (pins what runs; the rollback lever),
+`POLL_SECONDS` (600), `KEEP_IMAGES` (3 — older sha tags are pruned; a viewer
+image is ~0.7 GB), `KUMA_PUSH` (heartbeat on success/failure),
+`APP_DIR`/`APP_PROJECT`/`DOCKER_GID` (written by the install step). `APP_DIR`
+must be bind-mounted at the **same absolute path** inside the deployer: the app
+compose file's relative binds (`./secrets`, `./translations`,
+`${MEDIA_HOST_DIR:-media}`) are resolved by the host daemon, not by the client.
+
+Operating it (`--install-deployer` sets all of this up):
+
+```bash
+docker logs -f sakamichi-deployer                 # the poll loop's log
+docker exec sakamichi-deployer /deploy/once.sh    # converge now
+# state lives on the deploy-state volume (docker volume inspect sakamichi-deployer_deploy-state):
+#   hold    — pause auto-deploys while it exists
+#   failed  — the sha that broke here; delete it to retry that commit
+#   deployed/history — what is live / the last KEEP_IMAGES tags kept on disk
+```
+
+The GHCR packages must be **public** (one-time: package settings → visibility)
+for the box to pull without credentials — the images contain source only, which
+is already public. If they stay private, `docker login ghcr.io` has to happen
+*inside* the deployer too (its `HOME` is the state volume).
+
+### 3.2 Deploying from the dev machine
+
+```bash
+./deploy.sh                     # push origin → wait for the :<sha> images → converge
+./deploy.sh --no-push           # converge to origin/main now (waits for that commit's images)
+./deploy.sh --install-deployer  # install/refresh the deployer (idempotent)
+./deploy.sh --local-build       # EMERGENCY: build on the server, bypassing CI + GHCR
+```
+
+`./deploy.sh` finishes by fetching the **public** `HEALTH_URL`, not just the
+container on the docker bridge — a Caddy/TLS/DNS breakage counts as a failed
+deploy. With no argument the script is just a fast path for the poll: the timer
+does the same thing on its own within 10 min.
+
+Rollback: `IMAGE_TAG=<previous sha> docker compose up -d --no-build` in
+`APP_DIR` (the last `KEEP_IMAGES` shas are still on disk). A broken *compose*
+change needs `git checkout <sha> -- docker-compose.yml` first, then the same
+command.
+
+`--local-build` leaves the tree, `IMAGE_TAG` and the running image out of step
+with each other — re-run a normal deploy as soon as GitHub/GHCR is healthy.
+
+Local images still build normally (`docker compose build viewer`); composing
+`image:` + `build:` in the same service is what lets the dev machine build and
+the server pull.
+
+### 3.3 What a deploy does to the running stack
 
 Deploy behavior you can rely on:
 
@@ -142,7 +216,7 @@ outputs (`find /app/public/thumbs/blog -name _single.jpg -o -name _talk.jpg | xa
 rm -f` inside the viewer container, then restart it; the boot build re-encodes
 just those) before expecting a new look to show up.
 
-### 3.1 The viewer runs as uid 1000 (`node`) — one-time volume chown (D4)
+### 3.4 The viewer runs as uid 1000 (`node`) — one-time volume chown (D4)
 
 Since 2026-12 the viewer image runs as non-root (`USER node`, uid 1000).
 The image chowns its OWN state dirs (`/data`, `/app/public`) at build
@@ -485,8 +559,12 @@ health 404s `/api/version` ("no index yet").
 
 ## 7. Open items at time of writing
 
-- the `origin` GitHub mirror may lag behind `omv` if a deploy was made with
-  `--no-push`-style manual pushes; keep both in sync.
+- `IMAGE_TAG` in the server `.env` pins what runs; the deployer rewrites it
+  after every successful deploy, so a manual `docker compose up -d --no-build`
+  keeps the current release instead of falling back to `:latest`. Rollback is
+  the same lever in reverse (runbook §3.2).
+- `--local-build` and a hand-rolled `git push omv main` are the two paths that
+  bypass the image gate; both are emergency-only.
 - Graduated members' blog posts are absent from the archive (erased
   upstream); they stay listed in the directory pending a re-source.
 

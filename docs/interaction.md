@@ -127,7 +127,9 @@ thing the control shows.
 
 ## Verifying
 
-`./deploy.sh` ships what is in git; the viewer has no CSS tests, so the check
+`./deploy.sh` ships what is committed: CI builds the images from the pushed
+commit, so an uncommitted CSS tweak is not in the build you are looking at. The
+viewer has no CSS tests, so the check
 is visual: one pass in light and dark, one at the 430px floor, and one with
 `prefers-reduced-motion: reduce` (the transitions collapse, the states must
 still read). The runbook's CDP recipes cover the headless route.

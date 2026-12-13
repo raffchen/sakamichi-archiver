@@ -1,0 +1,54 @@
+# The deployer — a sidecar that keeps this host converged to origin/main.
+#
+#   docker compose -f deployer-compose.yml up -d --build   (run in APP_DIR)
+#
+# Deliberately a SEPARATE compose project (`name:` below): the app's own
+# `docker compose up -d` must never recreate the process that is running the
+# deploy. Never add this service to docker-compose.yml.
+#
+# Install: ./deploy.sh --install-deployer (writes the APP_DIR / APP_PROJECT /
+# DOCKER_GID lines into the server's .env, which is where they belong).
+# Runbook: docs/runbook.md §3.1–3.2.
+name: sakamichi-deployer
+
+services:
+  deployer:
+    build:
+      context: ./deploy/server
+      dockerfile: ../../build/deployer.Dockerfile
+    image: sakamichi-deployer:local
+    container_name: sakamichi-deployer
+    restart: unless-stopped
+    # uid 1000 = the deploy user, so the git tree and the compose copies keep
+    # their owner; group_add grants the docker socket (root:docker 660)
+    user: "${DEPLOYER_UID:-1000}:${DEPLOYER_GID:-1000}"
+    group_add:
+      - "${DOCKER_GID:-987}"   # the socket is root:docker 660
+      # OMV writes its compose copies root:root 664 and compose.yml is a symlink
+      # to Sakamichi Archive.yml, so refreshing them needs group root — the ssh
+      # deploy user has it, this container needs it granted explicitly
+      - "${ROOT_GID:-0}"
+    working_dir: "${APP_DIR:?set APP_DIR in the server .env}"
+    environment:
+      APP_DIR: "${APP_DIR:?set APP_DIR in the server .env}"
+      REPO: "${REPO:-raffchen/sakamichi-archiver}"
+      # CI pushes ghcr.io/<IMAGE_BASE>-viewer / -syncer (see ci.yaml)
+      IMAGE_BASE: "${IMAGE_BASE:-ghcr.io/raffchen/sakamichi-archiver}"
+      VIEWER_PORT: "${VIEWER_PORT:-8484}"
+      POLL_SECONDS: "${POLL_SECONDS:-600}"
+      # only the deployer's own `docker compose` calls; the app project name is
+      # derived from the directory name by OMV/compose
+      COMPOSE_PROJECT_NAME: "${APP_PROJECT:-sakamichiarchive}"
+      KUMA_PUSH: "${KUMA_PUSH:-}"
+      KEEP_IMAGES: "${KEEP_IMAGES:-3}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # APP_DIR at the SAME path in and out — mandatory: the app compose file's
+      # relative binds (./secrets, ./translations, ${MEDIA_HOST_DIR:-media})
+      # are resolved by the host daemon, so they only land correctly if the
+      # tree exists at the same absolute path inside this container
+      - "${APP_DIR}:${APP_DIR}"
+      - deploy-state:/state
+
+volumes:
+  deploy-state:

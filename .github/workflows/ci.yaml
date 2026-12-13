@@ -7,6 +7,7 @@ on:
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
+  pull_request:
   workflow_dispatch:
 
 # Cancel superseded runs on the same branch
@@ -14,10 +15,14 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   check:
     name: Svelte/TS check
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: viewer
@@ -30,10 +35,15 @@ jobs:
           cache-dependency-path: viewer/package-lock.json
       - run: npm ci
       - run: npm run check
+      # server.mjs + scripts/*.mjs are plain JS: svelte-check never looks at
+      # them, so a syntax error there would only surface at boot on the server
+      - name: Syntax-check the plain-JS runtime
+        run: for f in server.mjs scripts/*.mjs; do node --check "$f"; done
 
   unit:
     name: Unit tests (Vitest)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: viewer
@@ -51,6 +61,7 @@ jobs:
   a11y:
     name: Browser tests (Playwright)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: viewer
@@ -73,3 +84,53 @@ jobs:
           name: playwright-traces
           path: viewer/test-results
           retention-days: 7
+
+  # The deploy artifact. `needs:` is what makes it a gate: the server's deployer
+  # treats "ghcr.io/…:<sha> exists" as "this commit passed every test", so an
+  # image must never be pushed by a run whose tests failed. It also must never
+  # push a *partial* set — the deployer requires BOTH tags, and a failed build
+  # step can only leave the images of the steps before it behind, so a red run
+  # always leaves at least one tag missing.
+  image:
+    name: Build + push images
+    needs: [check, unit, a11y]
+    # PR runs never publish: a PR head is a merge commit the deployer will never
+    # look for, and each image is ~0.7 GB of registry traffic
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: syncer image
+        uses: docker/build-push-action@v6
+        with:
+          context: tools
+          file: build/syncer.Dockerfile
+          push: true
+          tags: |
+            ghcr.io/raffchen/sakamichi-archiver-syncer:${{ github.sha }}
+            ghcr.io/raffchen/sakamichi-archiver-syncer:latest
+          cache-from: type=gha,scope=syncer
+          cache-to: type=gha,mode=max,scope=syncer
+
+      - name: viewer image
+        uses: docker/build-push-action@v6
+        with:
+          context: viewer
+          file: build/viewer.Dockerfile
+          push: true
+          tags: |
+            ghcr.io/raffchen/sakamichi-archiver-viewer:${{ github.sha }}
+            ghcr.io/raffchen/sakamichi-archiver-viewer:latest
+          cache-from: type=gha,scope=viewer
+          cache-to: type=gha,mode=max,scope=viewer
