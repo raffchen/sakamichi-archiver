@@ -820,11 +820,19 @@ img {
   font-size: 13px;
   text-decoration: underline;
   cursor: pointer;
+  transition: color var(--t-state), opacity var(--t-state);
 }
 @media (hover: hover) {
   .logout:hover {
     color: var(--ink);
   }
+}
+/* press: the text-button press the family shares (.clear, .bfs-aux-link,
+   .browse) — the ink step plus a step down in opacity. Guarded so the busy
+   state's dim is not fought by a press. */
+.logout:not(:disabled):active {
+  color: var(--ink);
+  opacity: 0.7;
 }
 .logout:focus-visible {
   outline: 2px solid var(--focus-ring);

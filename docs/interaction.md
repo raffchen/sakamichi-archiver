@@ -78,7 +78,7 @@ every other button, and the hover growth at 0.1s is not perceptibly harder.
 | Icon button | `--press` (chrome) or `--overlay-wash` (header/lightbox) | same wash, `--overlay-wash-press` on the overlay | `scale(--tap)` | `.msg .kebab`, `.sel-x`, `.info .close`, `.head .ic`, `.lb-top .dl` |
 | Tab | accent ink + accent 8 % | accent 14 % + `scale(--chip)` on the face | `.tabs`, `.tabs-row` |
 | Card / tile | lift, artwork zoom, muted ink → ink | `scale(--card)` | `.blog-card`, `.cell`, `.mgrid figure`, `.bp-nav-btn`, `.sites a` |
-| Text button | ink colour step | `opacity: 0.7` | `.clear`, `.bfs-aux-link` |
+| Text button | ink colour step | ink + `opacity: 0.7` | `.logout`, `.clear`, `.bfs-aux-link`, `.browse` |
 | Message media | — (see below) | `scale(--card)` / `scale(--tap)` | `.shot-btn`, `.play` |
 
 Rows are the one place where the percentages differ by base: an ink mix is
