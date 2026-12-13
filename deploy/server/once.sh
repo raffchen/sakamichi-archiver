@@ -64,6 +64,12 @@ flock -n 9 || { log "another deploy is running — skip"; exit 0; }
 [ -e "$STATE/hold" ] && { log "hold file present ($STATE/hold) — skip"; exit 0; }
 
 cd "$APP_DIR"
+# the appdata dir itself is root-owned (OMV) while the checkout is not, so git
+# refuses the tree unless it is listed — the deploy user's ~/.gitconfig carries
+# the same exception on the host; HOME here is the state volume, so it persists
+if ! git config --global --get-all safe.directory 2>/dev/null | grep -qxF "$APP_DIR"; then
+    git config --global --add safe.directory "$APP_DIR"
+fi
 git fetch --quiet --prune origin main
 want=$(git rev-parse origin/main)
 here=$(git rev-parse HEAD)
