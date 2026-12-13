@@ -79,6 +79,7 @@ every other button, and the hover growth at 0.1s is not perceptibly harder.
 | Tab | accent ink + accent 8 % | accent 14 % + `scale(--chip)` on the face | `.tabs`, `.tabs-row` |
 | Card / tile | lift, artwork zoom or brightness, muted ink → ink | `scale(--card)` | `.blog-card`, `.cell`, `.mgrid figure`, `.bp-nav-btn`, `.sites a` |
 | Text button | ink colour step | `opacity: 0.7` | `.clear`, `.bfs-aux-link` |
+| Message media | — (see below) | `scale(--card)` / `scale(--tap)` | `.shot-btn`, `.play` |
 
 Rows are the one place where the percentages differ by base: an ink mix is
 relative, so a row on `--bubble` (already a shade off the page) takes 5/10 to
@@ -88,6 +89,15 @@ Icon buttons that sit *inside* another control rather than beside it
 (`.vol-toggle` in the voice player, `.msg .translate` in a bubble) take the
 colour step alone, on hover and on press, plus the scale: a wash there draws
 a second button-shaped box on top of the bubble they belong to.
+
+The one family with **no hover cue at all** is message media. A photo or a
+video poster in a thread is the message's content, and the thread is read by
+scrolling past it; nudging, zooming or tinting the artwork as the pointer
+crosses the conversation made the list feel unstable. So `.shot-btn` and
+`.play` answer a press (`--card` on the photo, `--tap` on the play glyph) and
+the `zoom-in` cursor, and leave hover alone. Adding a hover treatment back
+needs a reason that survives that: the media is not a control slab, it is the
+thing the control shows.
 
 ## Adding feedback to a new control
 

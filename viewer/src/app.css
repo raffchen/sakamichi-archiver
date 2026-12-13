@@ -1146,6 +1146,14 @@ img {
   flex-direction: column;
   width: 100%;
   background: none;
+  transition: transform var(--t-move);
+}
+/* press only — no hover cue, the one deliberate exception to the vocabulary
+   (docs/interaction.md): the photo is the message's content, and moving or
+   tinting it as the pointer crosses the thread made reading jumpy. The
+   cursor stays zoom-in, and the target still answers a tap. */
+.shot-btn:active {
+  transform: scale(var(--card));
 }
 .bubble .cap {
   margin-top: 10px;
@@ -1175,6 +1183,14 @@ img {
   background: rgba(0, 0, 0, 0.45);
   display: grid;
   place-items: center;
+  transition: transform var(--t-move);
+}
+/* press only, like the photo above and for the same reason: the poster is the
+   content, so the pointer never moves it. The play glyph is the affordance —
+   it shrinks under the finger, and its press selector carries the weight a
+   hover rule would have, so it cannot be outranked. */
+.video-wrap .play:active i {
+  transform: scale(var(--tap));
 }
 .play svg {
   width: 22px;
