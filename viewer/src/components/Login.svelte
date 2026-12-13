@@ -165,6 +165,16 @@
     color: #1c1c1e;
     font-weight: 600;
     cursor: pointer;
+    transition: filter 0.15s ease, transform 0.1s ease;
+  }
+  @media (hover: hover) {
+    button:not(:disabled):hover {
+      filter: brightness(0.94);
+    }
+  }
+  button:not(:disabled):active {
+    filter: brightness(0.88);
+    transform: scale(0.96);
   }
   button:disabled {
     opacity: 0.5;
