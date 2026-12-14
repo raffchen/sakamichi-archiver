@@ -181,9 +181,26 @@ How it looks (CSS, `app.css`):
   new one (same size, so a pure translate); its two images are identical and
   must not crossfade, so only the group is animated. Nested inside the named
   bar, it is still its own snapshot — a named descendant is not painted into
-  its ancestor's capture. The same `left` carries a plain CSS transition, so
-  the marker also travels where there is no view transition (a browser without
-  the API; reduced motion collapses it to instant).
+  its ancestor's capture.
+- **The gallery's filter tabs use the same marker without a view transition**
+  (`.tabs-mark`, Gallery.svelte). That switch is a filter change, not a route
+  change, so there is nothing to snapshot: the marker travels because the
+  `--i` it is positioned from carries a plain CSS transition, on `--t-state`
+  (a state change, not route motion) rather than `--t-view`. This is also the
+  fallback path for `.tab-mark` in a browser without the API.
+
+Two traps in that mechanism, both of which look like "the marker doesn't
+animate":
+
+1. A transition on a property that only *depends* on a custom property never
+   starts — the dependent value is recomputed in one frame. `--i` is therefore
+   registered with `@property` (`syntax: '<number>'`), and the transition is on
+   `--i` itself; `left` follows it every frame. `--n` never animates and stays
+   unregistered.
+2. Do not double the easing: `transition: left var(--t-state) ease` expands to
+   `left 0.15s ease ease`, which is invalid and drops the whole declaration.
+   The token already carries its easing.
+
 - **Blending is `normal`**, not Chromium's default `plus-lighter` pair: both
   snapshots are opaque, and plus-lighter brightens text at the midpoint of the
   fade.

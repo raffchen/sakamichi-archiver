@@ -22,6 +22,9 @@
   ] as const
 
   let filter = $state<'all' | 'picture' | 'video' | 'voice'>('all')
+  /* the underline's slot: one marker for the row, moved rather than drawn per
+     tab (see .tabs-mark — the bottom bar's .tab-mark does the same) */
+  const activeTab = $derived(Math.max(0, tabs.findIndex((t) => t.id === filter)))
 
   /* stage 4: lightbox captions live in message texts — fetch the full member */
   $effect(() => ensureFullTexts(member))
@@ -120,6 +123,7 @@
 </header>
 
 <div class="tabs-row">
+  <span class="tabs-mark" aria-hidden="true" style:--i={activeTab} style:--n={tabs.length}></span>
   {#each tabs as t (t.id)}
     <button
       class:on={filter === t.id}

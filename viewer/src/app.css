@@ -1556,6 +1556,18 @@ img {
   font-size: 14px;
 }
 
+/* the two active markers (the bottom bar's .tab-mark and the gallery's
+   .tabs-mark) are positioned from their slot index --i, and they travel by
+   transitioning that index. Registering it as a number is what makes that
+   possible: an unregistered custom property change just recomputes the
+   dependent `left` in one frame, so the marker would jump. --n (the tab
+   count) never animates, so it stays a plain custom property. */
+@property --i {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
 /* gallery (media list, official-app style)
    icon tabs + month sections, oldest at the top, newest at the bottom
    (the list opens scrolled to the bottom, like the real app) */
@@ -1564,6 +1576,29 @@ img {
   display: flex;
   border-bottom: 1px solid var(--line);
   background: var(--page);
+  /* the active underline is positioned against the row (see .tabs-mark) */
+  position: relative;
+}
+/* the active underline: one element on the current tab's slot (--i of --n),
+   like the bottom bar's .tab-mark, so the marker travels between tabs instead
+   of appearing under whichever one was just pressed. This is a filter change,
+   not a route change — no view transition — so the travel is a plain CSS
+   transition on the state-change token. pointer-events: none keeps the 3px
+   strip from eating clicks on the tabs it overlaps. */
+.tabs-mark {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--i) * 100% / var(--n) + 14px);
+  width: calc(100% / var(--n) - 28px);
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  /* the slot index is a registered custom property (see `@property --i`), so
+     the marker can TRANSITION it: an unregistered custom property change
+     recomputes `left` in a single frame without starting a transition, while a
+     registered one animates and the dependent `left` follows every frame */
+  transition: --i var(--t-state);
+  pointer-events: none;
 }
 .tabs-row button {
   /* full-width targets like the bottom tab bar: the whole quarter of the bar
@@ -1592,8 +1627,8 @@ img {
 .tabs-row button:not(.on):active {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
-/* the press scale lives on the glyph: the active underline is a pseudo-element
-   of the button and must keep its size (the bottom bar's .face rule) */
+/* the press scale lives on the glyph, so a pressed tab cannot drag the
+   underline (.tabs-mark) around */
 .tabs-row button svg {
   width: 26px;
   height: 26px;
@@ -1607,16 +1642,6 @@ img {
 }
 .tabs-row button.on {
   color: var(--accent-ink);
-}
-.tabs-row button.on::after {
-  content: '';
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: 0;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--accent);
 }
 .month {
   margin: 18px 14px 8px;
@@ -2057,9 +2082,11 @@ img {
   height: 3px;
   border-radius: 0 0 3px 3px;
   background: var(--accent-ink);
-  /* without a view transition (unsupported browser; reduced motion collapses
-     this to instant) the marker still travels rather than jumping */
-  transition: left var(--t-view) var(--e-view);
+  /* the slot index is a registered custom property (see `@property --i`) so
+     the marker can transition it; the view transition does the travelling
+     when there is one, this covers a browser without the API (reduced motion
+     collapses it to instant) */
+  transition: --i var(--t-view) var(--e-view);
   view-transition-name: tab-mark;
 }
 .tabs button,
