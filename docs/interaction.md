@@ -243,13 +243,14 @@ animate":
   thumbnail that sits under the header (or the tab bar) used to be drawn on
   top of it for the last frame and then pop beneath it when the transition
   ended. Closing sets `<html data-vt-photo="close">`, which lifts the header
-  into its own layer (`vt-head`; the tab bar is already `tabbar`) and orders
-  the chrome groups above the `photo` group with `z-index`s that work on the
-  view-transition pseudo-elements. The ordering is close-only — on the way out
-  the photo stays above the chrome, because it is becoming the topmost thing
-  on screen — and the chrome is opaque for the whole close, the way the tab
-  bar already behaves, so there is no cross-dissolve between the app header
-  and the viewer's top bar.
+  into its own layer (`vt-head`), the blog post's reading-progress bar with it
+  (`vt-progress` — it sits right under the header), and orders the chrome
+  groups above the `photo` group with `z-index`s that work on the
+  view-transition pseudo-elements (the tab bar is already `tabbar`). The
+  ordering is close-only — on the way out the photo stays above the chrome,
+  because it is becoming the topmost thing on screen — and the chrome is
+  opaque for the whole close, the way the tab bar already behaves, so there is
+  no cross-dissolve between the app header and the viewer's top bar.
 
 Hover/press and view transitions must not double up: a link that is both
 pressed and navigated shows the press scale (starts on `pointerdown`, i.e.

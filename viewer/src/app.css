@@ -4184,6 +4184,11 @@ html[data-vt-dir='back']::view-transition-new(root) {
 html[data-vt-photo='close'] .head {
   view-transition-name: vt-head;
 }
+/* the blog post's reading-progress bar sits right under the header (it is the
+   same top chrome for the morph's purposes) */
+html[data-vt-photo='close'] .bp-progress {
+  view-transition-name: vt-progress;
+}
 /* the ordering is close-only: on the way out the photo should stay above the
    chrome (it is becoming the topmost thing on screen), it is only on the way
    back that it has to slide underneath */
@@ -4191,6 +4196,7 @@ html[data-vt-photo='close']::view-transition-group(photo) {
   z-index: 1;
 }
 html[data-vt-photo='close']::view-transition-group(vt-head),
+html[data-vt-photo='close']::view-transition-group(vt-progress),
 html[data-vt-photo='close']::view-transition-group(tabbar),
 html[data-vt-photo='close']::view-transition-group(tab-mark) {
   z-index: 2;
