@@ -134,3 +134,34 @@ jobs:
             ghcr.io/raffchen/sakamichi-archiver-viewer:latest
           cache-from: type=gha,scope=viewer
           cache-to: type=gha,mode=max,scope=viewer
+
+  # A label on what the deployer is about to ship — not a stage. It needs the
+  # images (version tags point at the same digest) and never runs on PRs. A
+  # failure here marks the run red but is NOT a deploy gate: the deployer only
+  # asks whether the images exist, so a broken release job must never hold back
+  # a fix. It is the only writer of git refs — the deployer never tags.
+  release:
+    name: Tag + release
+    needs: [image]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history + tags: the version bump is derived from them
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Cut the release
+        run: ./deploy/release.sh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ github.sha }}
+          IMAGE_BASE: ghcr.io/raffchen/sakamichi-archiver

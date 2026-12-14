@@ -150,6 +150,7 @@ verification recipes: **`docs/runbook.md`**.
 | `viewer/` | the web viewer (Svelte 5 + Vite) |
 | `build/` | Dockerfiles (`viewer.Dockerfile`, `syncer.Dockerfile`, `deployer.Dockerfile`) |
 | `deploy/server/` | the server-side deployer: `loop.sh`, `once.sh`, `install.sh` |
+| `deploy/release.sh` | CI-only: tags a green commit and posts the release notes |
 | `deployer-compose.yml` | the deployer's own compose project (see runbook §3.1) |
 | `deploy.sh` | push origin → wait for the CI-built images → converge the server |
 | `logs/` | tokens, session cookies, blog roster cache (gitignored) |

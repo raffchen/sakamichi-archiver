@@ -100,6 +100,7 @@ git push origin main                      (or ./deploy.sh)
    ├─ GitHub Actions: check + vitest + playwright, and only if all passed
    │  build + push
    │     ghcr.io/raffchen/sakamichi-archiver-{viewer,syncer}:<sha> (+ :latest)
+   │  then tag the commit (vX.Y.Z + release notes, §3.5)
    │
    └─ the deployer container on the server (deployer-compose.yml, polls 10 min)
       ff-merge origin/main → pull :<sha> → up -d → health poll → rollback
@@ -237,6 +238,38 @@ done
 Symptom of skipping this: the boot build dies writing index.json or the
 DB (`EACCES`/`EPERM` in `docker logs`), the container stays up but
 health 404s `/api/version` ("no index yet").
+
+### 3.5 Releases (automatic, bookkeeping only)
+
+Every green push to main is tagged after the images are pushed:
+`deploy/release.sh` picks the next `vX.Y.Z` from the commits since the last
+tag, re-points the images at that tag (same digest, no layers move) and
+publishes a GitHub Release whose body is the commit subjects **and bodies**, so
+the why survives the trip.
+
+Version rule: `major` for a `!:` subject, a `BREAKING CHANGE` body, a
+`SCHEMA_VERSION` bump or a changed default `EMBED_MODEL` (those make the next
+boot take the slow path, so they earn a visible number); `minor` for any
+`feat`; `patch` otherwise. The notes also grow a **Deploy cost** section when
+the diff touches the schema constant, the model default, a
+Dockerfile/.dockerignore/package file, or `docker-compose.yml` — the changes
+whose cost isn't visible from the subject line.
+
+What a release is **not**:
+
+- **not a deploy gate** — the deployer asks whether `:<sha>` exists, so a red
+  `release` job never holds back a fix. If the notes mattered, re-cut it by
+  hand: `gh release create vX.Y.Z --target <sha> --generate-notes`.
+- **not a deploy trigger** — deliberately no `release: [published]` workflow.
+  The tag names a commit the deployer ships within ~10 min (or `./deploy.sh`
+  straight away), so a tag can be minutes ahead of what is live: the tag means
+  "built and tested", `IMAGE_TAG` + the deployer's `deployed` state mean "live".
+- **not a version file** — `viewer/package.json` stays `private`, nothing
+  consumes a version string, and a bump commit would mean a restart for a
+  number. `v1.0.0` (2026-12) is the first tag; releases continue from it.
+
+`DRY_RUN=1 IMAGE_BASE=ghcr.io/raffchen/sakamichi-archiver ./deploy/release.sh`
+prints the next version and the exact notes without writing anything.
 
 ## 4. Architecture quick facts
 

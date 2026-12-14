@@ -93,3 +93,8 @@ tasks:
     desc: Install/refresh the server-side deployer container (once per server)
     cmds:
       - ./deploy.sh --install-deployer
+
+  release:dry:
+    desc: Show the next release version + notes (writes nothing)
+    cmds:
+      - DRY_RUN=1 IMAGE_BASE=ghcr.io/raffchen/sakamichi-archiver ./deploy/release.sh
