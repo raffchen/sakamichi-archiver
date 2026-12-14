@@ -250,10 +250,11 @@ animate":
   thumbnail that sits under the header (or the tab bar) used to be drawn on
   top of it for the last frame and then pop beneath it when the transition
   ended. Closing sets `<html data-vt-media="close">`, which lifts the header
-  into its own layer (`vt-head`), the blog post's reading-progress bar with it
-  (`vt-progress` — it sits right under the header), and orders the chrome
-  groups above the `media` group with `z-index`s that work on the
-  view-transition pseudo-elements (the tab bar is already `tabbar`). The
+  into its own layer (`vt-head`), with the two strips that sit right under it:
+  the blog post's reading-progress bar (`vt-progress`) and the gallery's
+  filter-tab row (`vt-rows`). It orders the chrome groups above the `media`
+  group with `z-index`s that work on the view-transition pseudo-elements (the
+  tab bar is already `tabbar`). The
   ordering is close-only — on the way out the media stays above the chrome,
   because it is becoming the topmost thing on screen — and the chrome is
   opaque for the whole close, the way the tab bar already behaves, so there is

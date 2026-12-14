@@ -4192,6 +4192,10 @@ html[data-vt-media='close'] .head {
 html[data-vt-media='close'] .bp-progress {
   view-transition-name: vt-progress;
 }
+/* so does the gallery's filter-tab row: the grid scrolls under it */
+html[data-vt-media='close'] .tabs-row {
+  view-transition-name: vt-rows;
+}
 /* the ordering is close-only: on the way out the media should stay above the
    chrome (it is becoming the topmost thing on screen), it is only on the way
    back that it has to slide underneath */
@@ -4200,6 +4204,7 @@ html[data-vt-media='close']::view-transition-group(media) {
 }
 html[data-vt-media='close']::view-transition-group(vt-head),
 html[data-vt-media='close']::view-transition-group(vt-progress),
+html[data-vt-media='close']::view-transition-group(vt-rows),
 html[data-vt-media='close']::view-transition-group(tabbar),
 html[data-vt-media='close']::view-transition-group(tab-mark) {
   z-index: 2;
