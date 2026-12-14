@@ -297,6 +297,13 @@
      crossfade — while aborting the real one. One address, one parse. */
   let parsedHash: string | null = null
 
+  /* the tab sides, in tab-bar order — the slide direction for a switch between
+     them. Blog searches belong to the blog side (they are public, like the
+     blog itself), everything else to Talk. */
+  function tabSide(): 'talk' | 'blog' {
+    return ui.view === 'blog' || publicBlogSearch ? 'blog' : 'talk'
+  }
+
   /* every route change animates: the parse swaps the screen under a View
      Transition crossfade (lib/view-transition.svelte.ts). The first parse —
      page load / deep link — is the browser's own paint, so it stays instant,
@@ -308,9 +315,19 @@
     parsedHash = location.hash
     if (!routed) return parseHashNow()
     const lightboxBefore = lightbox.open
+    const from = tabSide()
     runViewTransition(parseHashNow, {
       key: screenKey,
       skip: () => lightbox.open !== lightboxBefore,
+      /* only a tab switch travels: Talk ↔ Blog pushes in the tab's direction
+         (Blog is right of Talk), while a member, post or site change is a
+         crossfade in place — those are drill-downs and scope changes, not
+         movement along the bar. */
+      direction: () => {
+        const to = tabSide()
+        if (to === from) return null
+        return to === 'blog' ? 'fwd' : 'back'
+      },
     })
   }
 

@@ -11,14 +11,20 @@ type FakeVt = {
   finished: Promise<void>
 }
 
-function stubStart(): { start: ReturnType<typeof vi.fn>; vts: FakeVt[]; run: () => void } {
+function stubStart(): {
+  start: ReturnType<typeof vi.fn>
+  vts: FakeVt[]
+  run: () => void
+  finish: () => Promise<void>
+} {
   const vts: FakeVt[] = []
   let pending: (() => void) | null = null
+  let settle: (() => void) | null = null
   const start = vi.fn((cb: () => void) => {
     const vt: FakeVt = {
       skipTransition: vi.fn(),
       updateCallbackDone: Promise.resolve(),
-      finished: Promise.resolve(),
+      finished: new Promise<void>((r) => (settle = r)),
     }
     vts.push(vt)
     pending = cb
@@ -26,11 +32,21 @@ function stubStart(): { start: ReturnType<typeof vi.fn>; vts: FakeVt[]; run: () 
   })
   ;(document as any).startViewTransition = start
   /* the snapshot waits for the update callback, exactly like the real API */
-  return { start, vts, run: () => pending?.() }
+  return {
+    start,
+    vts,
+    run: () => pending?.(),
+    finish: async () => {
+      settle?.()
+      await Promise.resolve()
+      await Promise.resolve()
+    },
+  }
 }
 
 afterEach(() => {
   delete (document as any).startViewTransition
+  delete document.documentElement.dataset.vtDir
   vi.unstubAllGlobals()
   vi.resetModules()
 })
@@ -100,5 +116,23 @@ describe('view transitions', () => {
     runViewTransition(() => {}, { key: () => 'b' })
     expect(vts[0]!.skipTransition).toHaveBeenCalled()
     expect(vts).toHaveLength(2)
+  })
+
+  it('publishes the travel direction for the CSS and clears it after', async () => {
+    const { run, finish } = stubStart()
+    runViewTransition(() => {}, { key: () => 'blog', direction: () => 'fwd' })
+    run()
+    expect(document.documentElement.dataset.vtDir).toBe('fwd')
+    await finish()
+    expect(document.documentElement.dataset.vtDir).toBeUndefined()
+  })
+
+  it('clears a stale direction when the parse does not travel', async () => {
+    const { run, finish } = stubStart()
+    document.documentElement.dataset.vtDir = 'fwd'
+    runViewTransition(() => {}, { key: () => 'thread', direction: () => null })
+    run()
+    expect(document.documentElement.dataset.vtDir).toBeUndefined()
+    await finish()
   })
 })

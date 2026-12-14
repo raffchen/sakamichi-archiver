@@ -4038,6 +4038,48 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
 ::view-transition-new(tabbar) {
   animation: none;
 }
+/* A tab switch is movement along the bar, so the screen travels instead of
+   dissolving in place: the outgoing page leaves against the direction of the
+   tab and the incoming one follows it in, while the tab bar (a named layer)
+   stays put. The offsets are asymmetric on purpose — the arriving page moves
+   further than the leaving one, which reads as a push rather than a slide.
+   `data-vt-dir` is set by the transition wrapper and removed when it ends. */
+@keyframes vt-push-out-fwd {
+  to {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+@keyframes vt-push-in-fwd {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+}
+@keyframes vt-push-out-back {
+  to {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes vt-push-in-back {
+  from {
+    opacity: 0;
+    transform: translateX(-32px);
+  }
+}
+html[data-vt-dir='fwd']::view-transition-old(root) {
+  animation-name: vt-push-out-fwd;
+}
+html[data-vt-dir='fwd']::view-transition-new(root) {
+  animation-name: vt-push-in-fwd;
+}
+html[data-vt-dir='back']::view-transition-old(root) {
+  animation-name: vt-push-out-back;
+}
+html[data-vt-dir='back']::view-transition-new(root) {
+  animation-name: vt-push-in-back;
+}
 
 /* Collapse CSS transitions/keyframes and any smooth scroll for users who ask
    the OS to reduce motion. Svelte transition directives are JS-driven, so the

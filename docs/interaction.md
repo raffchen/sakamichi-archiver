@@ -157,10 +157,21 @@ How it looks (CSS, `app.css`):
   `cubic-bezier(0.25, 1, 0.4, 1)` — the screen-level counterpart of `--t-state`.
   A site switch rides the same fade, which is what keeps the theme flip
   (purple → pink gradients) from reading as a flash.
+- **A tab switch travels instead.** Talk sits left of Blog in the bar, so
+  Talk → Blog pushes the page (`fwd`) and Blog → Talk pulls it (`back`): the
+  outgoing screen leaves against the tab's direction (24px) and the incoming
+  one follows it in (32px) — asymmetric on purpose, so it reads as a push
+  rather than a slide. The direction is the `<html data-vt-dir>` attribute,
+  set by the wrapper inside the snapshot callback and removed when the
+  transition ends; the CSS keys off it, so a new choreography is a new value
+  there, not a second wrapper. Member, post, site and Back/Forward
+  navigations keep the plain crossfade — those are drill-downs and scope
+  changes, not movement along the bar.
 - **The bottom tab bar is a named layer** (`view-transition-name: tabbar`,
   animation disabled). Chrome stays solid while the screen under it changes;
   the active tab is a *state* marker, so it snaps rather than fades — rule 2
-  applies to the chrome even mid-route-change.
+  applies to the chrome even mid-route-change, and it is why the push does not
+  drag the bar along.
 - **Blending is `normal`**, not Chromium's default `plus-lighter` pair: both
   snapshots are opaque, and plus-lighter brightens text at the midpoint of the
   fade.

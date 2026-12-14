@@ -17,6 +17,12 @@
      lightbox is its own slide/fade and its own history entry, so opening or
      closing it must not also crossfade the page behind it.
 
+   `direction` lets the CSS pick a choreography: the tab sides are ordered
+   (Talk left of Blog), so a switch between them pushes sideways instead of
+   just crossfading. The value is written to `<html data-vt-dir>` for the
+   duration of the transition and removed when it ends — the attribute only
+   ever describes the transition that is running.
+
    Reduced motion drops the API entirely (rather than speeding it up), and
    browsers without it run `apply` alone — exactly the pre-transition app.
    See docs/interaction.md for the vocabulary. */
@@ -24,11 +30,15 @@
 import { flushSync } from 'svelte'
 import { prefersReducedMotion } from './motion.svelte'
 
+export type ViewDirection = 'fwd' | 'back'
+
 type Options = {
   /** the screen identity after `apply`; equal to before → no transition */
   key?: () => string
   /** true after `apply` → drop the animation (someone else animated) */
   skip?: () => boolean
+  /** the travel direction for the CSS, or null for the plain crossfade */
+  direction?: () => ViewDirection | null
 }
 
 /* the running transition, so a second parse in the same task (an anchor click
@@ -40,7 +50,10 @@ export function supportsViewTransitions(): boolean {
   return typeof document !== 'undefined' && typeof document.startViewTransition === 'function'
 }
 
-export function runViewTransition(apply: () => void, { key, skip }: Options = {}): void {
+export function runViewTransition(
+  apply: () => void,
+  { key, skip, direction }: Options = {},
+): void {
   if (!supportsViewTransitions() || prefersReducedMotion()) {
     apply()
     return
@@ -58,10 +71,17 @@ export function runViewTransition(apply: () => void, { key, skip }: Options = {}
        `flushSync` is the server no-op still performs the state change. */
     flushSync()
     if ((key && key() === before) || skip?.()) animate = false
+    /* the pseudo-elements read this, so it has to be in place before they are
+       styled — i.e. by the end of this callback */
+    const dir = direction?.()
+    if (dir) document.documentElement.dataset.vtDir = dir
+    else delete document.documentElement.dataset.vtDir
   })
   active = vt
   const clear = () => {
     if (active === vt) active = null
+    /* a skipped transition still settles, so this is the one exit path */
+    delete document.documentElement.dataset.vtDir
   }
   void vt.updateCallbackDone.then(() => {
     if (!animate) vt.skipTransition()
