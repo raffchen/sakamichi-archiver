@@ -59,6 +59,12 @@
      tap reads the same shape everywhere. */
   --t-state: 0.15s ease;
   --t-move: 0.1s ease;
+  /* route-level motion: a screen change and the tab marker's travel share one
+     duration and curve — the lightbox slide's. Route transitions are the one
+     place the app animates a whole surface, so they are slower than state
+     feedback and use a settle-out curve rather than a plain ease. */
+  --t-view: 240ms;
+  --e-view: cubic-bezier(0.25, 1, 0.4, 1);
   --tap: 0.92;
   --chip: 0.96;
   --card: 0.98;
@@ -2028,12 +2034,33 @@ img {
   background: var(--bar);
   border-top: 1px solid var(--line);
   padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  /* the active marker is positioned against the bar (see .tab-mark) */
+  position: relative;
   /* a route change crossfades the page (lib/view-transition.svelte.ts); the
      bottom bar is lifted out of that fade as its own layer, so the chrome
      stays solid while the screen under it changes — and the active tab's
      move is a state change, which snaps rather than fades (rule 2 of
-     docs/interaction.md). */
+     docs/interaction.md). The marker inside it is a layer of its own, so the
+     one part of the bar that IS movement still slides. */
   view-transition-name: tabbar;
+}
+/* the active marker: one element on the current tab's slot (--i of --n),
+   rather than a pseudo-element of the active tab. A pseudo-element cannot be
+   a view transition layer, and the marker is the one thing in the bar that
+   should travel between tabs. The row is inset by the bar's 4px side padding
+   and the marker keeps its 14px inset inside the tab. */
+.tab-mark {
+  position: absolute;
+  top: 0;
+  left: calc(4px + var(--i) * (100% - 8px) / var(--n) + 14px);
+  width: calc((100% - 8px) / var(--n) - 28px);
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--accent-ink);
+  /* without a view transition (unsupported browser; reduced motion collapses
+     this to instant) the marker still travels rather than jumping */
+  transition: left var(--t-view) var(--e-view);
+  view-transition-name: tab-mark;
 }
 .tabs button,
 .tabs a {
@@ -2050,7 +2077,8 @@ img {
   transition: color var(--t-state), background-color var(--t-state);
 }
 /* the press scale lives on the icon+label face, not the whole tab: the
-   active marker is a pseudo-element of the tab and must keep its size */
+   active marker is positioned against the bar (.tab-mark), and a pressed tab
+   must not drag it around */
 .tabs .face {
   display: flex;
   flex-direction: column;
@@ -2069,20 +2097,9 @@ img {
 .tabs a.on {
   color: var(--accent-ink);
 }
-/* M1: the active tab also gets a non-colour marker — a bar spanning the
-   tab like the gallery tabs' active underline, so "current" is not conveyed
-   by hue alone */
-.tabs button.on::before,
-.tabs a.on::before {
-  content: '';
-  position: absolute;
-  top: -6px;
-  left: 14px;
-  right: 14px;
-  height: 3px;
-  border-radius: 0 0 3px 3px;
-  background: var(--accent-ink);
-}
+/* M1: the active tab's non-colour marker is the sliding .tab-mark element —
+   one marker for the whole bar, so it can travel between tabs — and the tab
+   itself carries only the ink. */
 /* hover feedback on every tab that is not the current one: the current tab's
    accent ink and marker already are its state, and doubling the wash on it
    would read as a second, weaker selected state (the site pills' rule) */
@@ -4031,11 +4048,24 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
 ::view-transition-old(root),
 ::view-transition-new(root) {
   mix-blend-mode: normal;
-  animation-duration: 240ms;
-  animation-timing-function: cubic-bezier(0.25, 1, 0.4, 1);
+  animation-duration: var(--t-view);
+  animation-timing-function: var(--e-view);
 }
 ::view-transition-old(tabbar),
 ::view-transition-new(tabbar) {
+  animation: none;
+}
+/* the marker is a shared element: its group travels from the old tab's box to
+   the new one (same size, so it is a pure translate), and the two images are
+   identical, so they must not crossfade — the bar just slides. Nested inside
+   the named tabbar layer, it is still its own snapshot: a named descendant is
+   not painted into its ancestor's capture. */
+::view-transition-group(tab-mark) {
+  animation-duration: var(--t-view);
+  animation-timing-function: var(--e-view);
+}
+::view-transition-old(tab-mark),
+::view-transition-new(tab-mark) {
   animation: none;
 }
 /* A tab switch is movement along the bar, so the screen travels instead of

@@ -188,13 +188,23 @@ test('the tab bar links talk and blog, and never disables a tab', async ({ page 
 
   // the current tab is still marked: accent ink plus the non-colour bar (M1)
   const talk = nav.getByRole('link', { name: 'Talk', exact: true })
-  const [onInk, offInk, marker] = await Promise.all([
+  const [onInk, offInk] = await Promise.all([
     talk.evaluate((el) => getComputedStyle(el).color),
     blog.evaluate((el) => getComputedStyle(el).color),
-    talk.evaluate((el) => getComputedStyle(el, '::before').content),
   ])
   expect(onInk).not.toBe(offInk)
-  expect(marker).toBe('""')
+  /* the bar is one element on the active tab's slot, not a pseudo-element of
+     the tab: it slides between tabs, and a pseudo-element cannot be a view
+     transition layer (see .tab-mark / docs/interaction.md) */
+  const marker = nav.locator('.tab-mark')
+  await expect(marker).toHaveCount(1)
+  const sitsOn = async (tab: typeof talk) => {
+    const [t, m] = await Promise.all([tab.boundingBox(), marker.boundingBox()])
+    expect(m!.height).toBe(3)
+    expect(m!.x).toBeGreaterThanOrEqual(t!.x)
+    expect(m!.x + m!.width).toBeLessThanOrEqual(t!.x + t!.width + 1)
+  }
+  await sitsOn(talk)
   await expect(nav.getByRole('link', { name: 'Talk', exact: true })).toHaveAttribute(
     'href',
     '#/talk/nogizaka46',
@@ -213,6 +223,8 @@ test('the tab bar links talk and blog, and never disables a tab', async ({ page 
   await blog.click()
   await expect(page).toHaveURL(/#\/blog\/nogizaka46$/)
   await expect(nav.locator('a[aria-current="page"]')).toHaveText('Blog')
+  // the marker followed the state to the new tab's slot
+  await sitsOn(blog)
 
   await page.goBack()
   await expect(page).toHaveURL(/#\/talk\/nogizaka46$/)

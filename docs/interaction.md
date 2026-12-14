@@ -56,6 +56,8 @@ Defined in `viewer/src/app.css` `:root`, next to `--press`.
 | --- | --- | --- |
 | `--t-state` | `0.15s ease` | every state change: colour, background, border, filter, box-shadow, opacity, size, and transforms that only *grow* on hover |
 | `--t-move` | `0.1s ease` | a transform that answers a press |
+| `--t-view` | `240ms` | a route change, and the tab marker's travel between tabs |
+| `--e-view` | `cubic-bezier(.25, 1, .4, 1)` | the curve for both of those — settle-out, not a plain ease |
 | `--tap` | `0.92` | press scale for icon buttons (≤36px) |
 | `--chip` | `0.96` | press scale for chips, buttons, menu rows, tablets |
 | `--card` | `0.98` | press scale for cards, tiles, rows-as-links |
@@ -168,10 +170,20 @@ How it looks (CSS, `app.css`):
   navigations keep the plain crossfade — those are drill-downs and scope
   changes, not movement along the bar.
 - **The bottom tab bar is a named layer** (`view-transition-name: tabbar`,
-  animation disabled). Chrome stays solid while the screen under it changes;
-  the active tab is a *state* marker, so it snaps rather than fades — rule 2
-  applies to the chrome even mid-route-change, and it is why the push does not
-  drag the bar along.
+  animation disabled). Chrome stays solid while the screen under it changes, and
+  it is why the push does not drag the bar along. The active tab's *ink* is a
+  state change, so it lands at once — rule 2 applies to the chrome even
+  mid-route-change.
+- **The active marker is the one thing in the bar that travels.** It is a
+  single `.tab-mark` element on the current tab's slot (`--i` of `--n`), not a
+  pseudo-element of the active tab, because a pseudo-element cannot be a view
+  transition layer. As a named layer it slides from the old tab's box to the
+  new one (same size, so a pure translate); its two images are identical and
+  must not crossfade, so only the group is animated. Nested inside the named
+  bar, it is still its own snapshot — a named descendant is not painted into
+  its ancestor's capture. The same `left` carries a plain CSS transition, so
+  the marker also travels where there is no view transition (a browser without
+  the API; reduced motion collapses it to instant).
 - **Blending is `normal`**, not Chromium's default `plus-lighter` pair: both
   snapshots are opaque, and plus-lighter brightens text at the midpoint of the
   fade.

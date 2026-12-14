@@ -61,6 +61,13 @@
     out.push({ id: 'info', label: 'Info', ic: 'info' })
     return out
   })
+
+  /* the active marker is ONE element placed on the current tab's slot rather
+     than a pseudo-element of whichever tab happens to be current. A
+     pseudo-element cannot be a view-transition layer, and the marker is the
+     one thing in the bar that should travel (it slides between tabs) — see
+     the .tab-mark rules and docs/interaction.md. */
+  const activeIndex = $derived(Math.max(0, tabs.findIndex((t) => t.on)))
 </script>
 
 {#snippet face(t: Tab)}
@@ -71,6 +78,7 @@
 {/snippet}
 
 <nav class="tabs" aria-label="Sections">
+  <span class="tab-mark" aria-hidden="true" style:--i={activeIndex} style:--n={tabs.length}></span>
   {#each tabs as t (t.id)}
     {#if t.href}
       <a href={t.href} class:on={t.on} aria-current={t.on ? 'page' : undefined}>
