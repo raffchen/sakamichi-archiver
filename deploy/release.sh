@@ -33,6 +33,10 @@ if [ -n "$existing" ] && [ -z "$DRY_RUN" ] && gh release view "$existing" >/dev/
     echo "already released as $existing — nothing to do"
     exit 0
 fi
+if [ -n "$existing" ] && [ -n "$DRY_RUN" ]; then
+    echo "HEAD is already tagged $existing — a real run skips it (or finishes the release if it is missing)"
+    exit 0
+fi
 if [ -n "$existing" ]; then
     # a tag without a release (a retried or half-finished run): finish it
     next=$existing
@@ -49,7 +53,10 @@ fi
 if [ -z "$existing" ]; then
     bump=patch
     if git log --format='%s' "$range" | grep -qE '^[a-z]+(\([^)]*\))?!:'; then bump=major; fi
-    if git log --format='%b' "$range" | grep -q 'BREAKING CHANGE'; then bump=major; fi
+    # the conventional-commits footer form, anchored: prose that merely mentions
+    # "BREAKING CHANGE" (e.g. the commit that documented this rule) must not
+    # bump a major
+    if git log --format='%b' "$range" | grep -qE '^BREAKING[ -]CHANGE:'; then bump=major; fi
 
     # read one value at the last release vs now (empty when there is no last tag)
     at() { [ -n "$last" ] && git show "$last:$1" 2>/dev/null || true; }

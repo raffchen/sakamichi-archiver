@@ -247,7 +247,7 @@ tag, re-points the images at that tag (same digest, no layers move) and
 publishes a GitHub Release whose body is the commit subjects **and bodies**, so
 the why survives the trip.
 
-Version rule: `major` for a `!:` subject, a `BREAKING CHANGE` body, a
+Version rule: `major` for a `!:` subject, a `BREAKING CHANGE:` footer line, a
 `SCHEMA_VERSION` bump or a changed default `EMBED_MODEL` (those make the next
 boot take the slow path, so they earn a visible number); `minor` for any
 `feat`; `patch` otherwise. The notes also grow a **Deploy cost** section when
@@ -268,8 +268,9 @@ What a release is **not**:
   consumes a version string, and a bump commit would mean a restart for a
   number. `v1.0.0` (2026-12) is the first tag; releases continue from it.
 
-`DRY_RUN=1 IMAGE_BASE=ghcr.io/raffchen/sakamichi-archiver ./deploy/release.sh`
-prints the next version and the exact notes without writing anything.
+`task release:dry` (or `DRY_RUN=1 … ./deploy/release.sh`) prints the next
+version and the exact notes without writing anything; on an already-tagged
+HEAD it just says so.
 
 ## 4. Architecture quick facts
 
