@@ -62,10 +62,15 @@ fi
 # ---- version -------------------------------------------------------------
 if [ -z "$existing" ]; then
     bump=patch
+    # the log is read once into variables: `git log | grep -q` under pipefail
+    # exits 141 when grep stops reading after its first match (git gets
+    # SIGPIPE), so the match has to be made against a here-string
+    subjects=$(git log --format='%s' "$range")
+    bodies=$(git log --format='%b' "$range")
     # a `!:` subject or a BREAKING CHANGE: footer (anchored: prose that merely
     # mentions the phrase must not count) makes this a minor, not a major
-    if git log --format='%s' "$range" | grep -qE '^[a-z]+(\([^)]*\))?!:'; then bump=minor; fi
-    if git log --format='%b' "$range" | grep -qE '^BREAKING[ -]CHANGE:'; then bump=minor; fi
+    if grep -qE '^[a-z]+(\([^)]*\))?!:' <<< "$subjects"; then bump=minor; fi
+    if grep -qE '^BREAKING[ -]CHANGE:' <<< "$bodies"; then bump=minor; fi
 
     # read one value at the last release vs now (empty when there is no last tag)
     at() { [ -n "$last" ] && git show "$last:$1" 2>/dev/null || true; }
@@ -76,7 +81,7 @@ if [ -z "$existing" ]; then
     model_new=$(grep -oE "$model_pat" viewer/scripts/embed.mjs | grep -oE "'[^']*'" | tr -d "'" || true)
     if [ -n "$schema_old" ] && [ "$schema_old" != "$schema_new" ]; then bump=minor; fi
     if [ -n "$model_old" ] && [ "$model_old" != "$model_new" ]; then bump=minor; fi
-    if git log --format='%s' "$range" | grep -qE '^feat(\(|:)'; then bump=minor; fi
+    if grep -qE '^feat(\(|:)' <<< "$subjects"; then bump=minor; fi
     # the only path to a major, and it is a human decision
     if [ -n "$MAJOR" ] && [ "$MAJOR" != 0 ]; then bump=major; fi
 
