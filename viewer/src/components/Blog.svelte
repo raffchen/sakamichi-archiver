@@ -4,6 +4,7 @@
      members whose backfill hasn't landed yet are greyed. The ⇅ menu switches
      the directory sort: generation (either direction), flat by name, or the
      official "newest posts" cross-member feed. */
+  import { scale } from 'svelte/transition'
   import type { Archive, BlogMemberInfo } from '../lib/types'
   import {
     BLOG_PER_PAGE,
@@ -33,6 +34,7 @@
   } from '../lib/blogRead.svelte'
   import { createRowSelection } from '../lib/rowSelection.svelte'
   import { icon } from '../lib/icons'
+  import { motionDuration } from '../lib/motion.svelte'
   import { announce } from '../lib/announce.svelte'
   import { askConfirm } from '../lib/confirm.svelte'
   import { showUndo } from '../lib/undo.svelte'
@@ -492,7 +494,13 @@
         tabindex="-1"
         onclick={() => (menuOpen = false)}
       ></button>
-      <div class="blog-sort-menu" id="blog-sort-menu" role="group" aria-label="sort posts">
+      <div
+        class="blog-sort-menu"
+        id="blog-sort-menu"
+        role="group"
+        aria-label="sort posts"
+        transition:scale={{ start: 0.96, opacity: 0, duration: motionDuration(110) }}
+      >
         {#each sortOptions as o (o.id)}
           <button class:on={ui.blogSort === o.id} onclick={() => pickSort(o.id)}>
             <span>{o.label}</span>

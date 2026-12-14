@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
+  import { scale } from 'svelte/transition'
   import type { Archive, Member } from '../lib/types'
   import { toggleTheme, ui, unreadCount } from '../lib/store.svelte'
   import { siteDirectoryHref, threadHref } from '../lib/back-href'
@@ -8,6 +9,7 @@
   import { daysAgo, fmtFull } from '../lib/format'
   import { disp } from '../lib/display'
   import { clickOutside, screenFocus } from '../lib/actions'
+  import { motionDuration } from '../lib/motion.svelte'
   import { enterOpensSearch, inputOpensSearch } from '../lib/searchField'
   import Scrollbar from './Scrollbar.svelte'
 
@@ -184,6 +186,7 @@
             id="reader-menu"
             role="group"
             aria-label="reader settings"
+            transition:scale={{ start: 0.96, opacity: 0, duration: motionDuration(110) }}
           >
             <form onsubmit={(e) => { e.preventDefault(); void savePreferredName() }}>
               <label for="reader-name">Preferred name</label>

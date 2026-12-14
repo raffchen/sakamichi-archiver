@@ -404,6 +404,8 @@ img {
   top: calc(100% + 6px);
   right: 0;
   z-index: 30;
+  /* the open/close scale anchors at the gear it hangs from */
+  transform-origin: top right;
   width: min(260px, calc(100vw - 24px));
   padding: 12px;
   border-radius: 10px;
@@ -2242,6 +2244,8 @@ img {
   top: calc(100% + 4px);
   right: 10px;
   z-index: 31;
+  /* the open/close scale anchors at the header corner it hangs from */
+  transform-origin: top right;
   min-width: 180px;
   background: var(--raise);
   border-radius: 12px;

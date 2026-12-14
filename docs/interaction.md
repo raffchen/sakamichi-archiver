@@ -267,7 +267,12 @@ do not add a route-level animation *and* a `transition:` on the same screen.
 
 Svelte transitions stay for overlays (sheets, the lightbox, menus, the toast),
 where the outgoing DOM is small and the animation is a real state change rather
-than a page swap.
+than a page swap. The header popovers — the talk tab's reader settings and the
+blog tab's sort menu — open and close with `scale` from their anchor corner
+(`transform-origin: top right`, 0.96 → 1 and opacity 0 → 1 over 110ms, the
+same ease-out family as `--e-view`). A popover that hangs from a button grows
+out of it instead of blinking in; `motionDuration` keeps reduced motion
+instant, as everywhere else.
 
 ## Verifying
 
