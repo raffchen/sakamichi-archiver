@@ -48,6 +48,9 @@ type Options = {
   onFinish?: () => void
   /** do not let another transition replace this one while it runs */
   protect?: boolean
+  /** the photo morph this transition is (written to `<html data-vt-photo>`
+      for the CSS: the app chrome sits above the photo on the way back in) */
+  photo?: 'open' | 'close'
 }
 
 /* the running transition: a second parse in the same task (an anchor click
@@ -95,13 +98,13 @@ export function runPhotoTransition(
       el.style.viewTransitionName = ''
       apply()
     },
-    { onFinish, protect: true },
+    { onFinish, protect: true, photo: 'open' },
   )
 }
 
 export function runViewTransition(
   apply: () => void,
-  { key, skip, direction, onFinish, protect }: Options = {},
+  { key, skip, direction, onFinish, protect, photo }: Options = {},
 ): void {
   if (!supportsViewTransitions() || prefersReducedMotion()) {
     apply()
@@ -123,6 +126,10 @@ export function runViewTransition(
     active.vt.skipTransition()
   }
   const before = key?.()
+  /* the photo flag has to be on <html> before the old snapshot is taken — the
+     chrome layers it adds exist in both states and the CSS orders them above
+     the photo only while this transition runs */
+  if (photo) document.documentElement.dataset.vtPhoto = photo
   /* the crossfade is Chromium's default; a parse that lands on the same
      screen must not leave a snapshot pair blinking on top of it */
   let animate = true
@@ -145,6 +152,7 @@ export function runViewTransition(
     if (active?.vt === vt) active = null
     /* a skipped transition still settles, so this is the one exit path */
     delete document.documentElement.dataset.vtDir
+    delete document.documentElement.dataset.vtPhoto
     onFinish?.()
   }
   void vt.updateCallbackDone.then(() => {

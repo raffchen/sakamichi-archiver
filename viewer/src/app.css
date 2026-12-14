@@ -4172,6 +4172,29 @@ html[data-vt-dir='back']::view-transition-new(root) {
   animation: vt-photo-in var(--t-view) var(--e-view) both;
   mix-blend-mode: normal;
 }
+/* On the way back into the page the photo has to pass BEHIND the app chrome,
+   not land on top of it: a named element's snapshot is painted in the
+   view-transition layer, which sits above the page, so a thumbnail that sits
+   under the header (or the tab bar) would otherwise be drawn over it for the
+   last frame and then pop beneath it. Naming the header (the tab bar already
+   is) lifts the chrome into layers, and the group z-index puts them above the
+   photo. The chrome is opaque for the whole close — the same way the tab bar
+   already behaves in every transition — so the header and the bar stay put
+   while the photo slides back under them. */
+html[data-vt-photo='close'] .head {
+  view-transition-name: vt-head;
+}
+/* the ordering is close-only: on the way out the photo should stay above the
+   chrome (it is becoming the topmost thing on screen), it is only on the way
+   back that it has to slide underneath */
+html[data-vt-photo='close']::view-transition-group(photo) {
+  z-index: 1;
+}
+html[data-vt-photo='close']::view-transition-group(vt-head),
+html[data-vt-photo='close']::view-transition-group(tabbar),
+html[data-vt-photo='close']::view-transition-group(tab-mark) {
+  z-index: 2;
+}
 
 /* Collapse CSS transitions/keyframes and any smooth scroll for users who ask
    the OS to reduce motion. Svelte transition directives are JS-driven, so the

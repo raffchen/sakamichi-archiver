@@ -649,6 +649,9 @@ export function closeLightbox({ morph = true }: { morph?: boolean } = {}) {
       /* protected: the history pop that follows this close is a parse that
          lands on the screen already showing and must not kill the morph */
       protect: true,
+      /* the photo's way back is into the page, so the chrome has to sit above
+         it (the CSS lifts the header and tab bar into layers for this) */
+      photo: 'close',
       onFinish: () => {
         lightbox.morph = false
         el.style.viewTransitionName = ''

@@ -212,4 +212,25 @@ describe('view transitions', () => {
     runPhotoTransition(null, apply)
     expect(apply).toHaveBeenCalledOnce()
   })
+
+  it('marks the photo transition (and its direction) for the CSS, then clears it', async () => {
+    const { run, finish } = stubStart()
+    const { runViewTransition, runPhotoTransition } = await load()
+    const source = document.createElement('img')
+    document.body.append(source)
+    runPhotoTransition(source, () => {})
+    // the flag has to be on <html> before the old snapshot is taken
+    expect(document.documentElement.dataset.vtPhoto).toBe('open')
+    run()
+    await finish()
+    expect(document.documentElement.dataset.vtPhoto).toBeUndefined()
+
+    // the close side sets its own value
+    runViewTransition(() => {}, { photo: 'close', protect: true })
+    expect(document.documentElement.dataset.vtPhoto).toBe('close')
+    run()
+    await finish()
+    expect(document.documentElement.dataset.vtPhoto).toBeUndefined()
+    source.remove()
+  })
 })
