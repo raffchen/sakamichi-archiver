@@ -517,6 +517,16 @@ tag can only ever name something that was built and tested.
     `tools/repair-blog-images.py` (refetches affected entries from the
     public diary API, which still serves original content); it is
     idempotent and safe to rerun.
+16. **Headless Chrome reports `prefers-reduced-motion: reduce`.** A CDP check
+    of anything animated (the view transitions, the sheets, the lightbox
+    slide) sees the reduced-motion path unless it emulates a normal user
+    first: `Emulation.setEmulatedMedia` with
+    `{name: 'prefers-reduced-motion', value: 'no-preference'}`. Symptom if
+    you forget: the animation "doesn't run" and the code looks fine — it is
+    fine, it obeyed the preference. Also **use a high, random CDP port**:
+    the 94xx range is taken by other CDP tooling on this machine, and a
+    collision silently attaches to that browser's page instead of yours
+    (verify the loaded `index-*.css` against `curl` of the container).
 
 ## 6. Verification recipes
 

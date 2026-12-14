@@ -43,6 +43,7 @@
   import { adoptGuestBlogRead } from './lib/blogRead.svelte'
   import { clearPendingAdoption, hasGuestReaderState, hasPendingAdoption } from './lib/readerScope'
   import { armScreenFocus, screenFocus } from './lib/actions'
+  import { runViewTransition } from './lib/view-transition.svelte'
   import { disp } from './lib/display'
 
   /* the archive lives in the store so an in-place swap (no page reload) can
@@ -289,7 +290,31 @@
     if (memberKeys.join() !== ui.blogHiddenMembers.join()) ui.blogHiddenMembers = memberKeys
   }
 
+  /* the address the current state was derived from. An anchor click fires
+     BOTH hashchange and popstate for one navigation, and parsing twice is not
+     harmless: the second parse starts a second view transition whose "old"
+     snapshot is the screen the first parse already painted — an invisible
+     crossfade — while aborting the real one. One address, one parse. */
+  let parsedHash: string | null = null
+
+  /* every route change animates: the parse swaps the screen under a View
+     Transition crossfade (lib/view-transition.svelte.ts). The first parse —
+     page load / deep link — is the browser's own paint, so it stays instant,
+     the same rule as the route announcement. A lightbox opening or closing is
+     its own slide/fade on its own history entry, so that parse is skipped:
+     the thread behind it must not crossfade while the viewer fades in. */
   function parseHash() {
+    if (location.hash === parsedHash) return
+    parsedHash = location.hash
+    if (!routed) return parseHashNow()
+    const lightboxBefore = lightbox.open
+    runViewTransition(parseHashNow, {
+      key: screenKey,
+      skip: () => lightbox.open !== lightboxBefore,
+    })
+  }
+
+  function parseHashNow() {
     mediaWasPushed = false
     blogLegacy = false
     hashStale = false

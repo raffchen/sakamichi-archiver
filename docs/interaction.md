@@ -125,6 +125,55 @@ thing the control shows.
    lightbox, or the inverted toast, it needs the overlay/page wash rather
    than `--press`.
 
+## View transitions
+
+Hover and press animate a control; a *route* change animates the screen. Those
+are two layers, and they do not share a directive: route changes use the
+browser's View Transitions API, not Svelte `transition:`.
+
+The reason is the content, not taste. A thread or a blog post can be thousands
+of nodes, and a Svelte outro keeps the outgoing screen mounted and animating —
+layout and paint for every frame of the fade, on a phone. The View Transitions
+API snapshots old and new DOM into images and animates those, so the switch is
+one compositor job. It also degrades to exactly the old behaviour: no API, no
+transition.
+
+Where it lives: `viewer/src/App.svelte` wraps the hash parse
+(`parseHash` → `parseHashNow`), so every navigation that goes through a route
+runs under it — tab switch, site pill, member card, blog post, Back/Forward.
+`lib/view-transition.svelte.ts` owns the gates:
+
+| Gate | Why |
+| --- | --- |
+| the address was already parsed (`parsedHash`) | an anchor click fires **both** `hashchange` and `popstate`; the second parse would start a second transition whose *old* snapshot is the screen the first parse already painted — an invisible crossfade, while the real one is aborted. One address, one parse |
+| `!routed` | the first parse is the browser's own paint (deep link) — no transition, same rule as the route announcement |
+| `key` unchanged | the parse landed on the screen already showing (edited URL, in-place rewrite) — nothing to animate |
+| lightbox opened/closed | the viewer is its own slide/fade on its own history entry; the thread behind it must not also crossfade |
+| `prefers-reduced-motion` | motion is dropped, not shortened |
+
+How it looks (CSS, `app.css`):
+
+- **Every route change is a crossfade**, 240ms on the lightbox's
+  `cubic-bezier(0.25, 1, 0.4, 1)` — the screen-level counterpart of `--t-state`.
+  A site switch rides the same fade, which is what keeps the theme flip
+  (purple → pink gradients) from reading as a flash.
+- **The bottom tab bar is a named layer** (`view-transition-name: tabbar`,
+  animation disabled). Chrome stays solid while the screen under it changes;
+  the active tab is a *state* marker, so it snaps rather than fades — rule 2
+  applies to the chrome even mid-route-change.
+- **Blending is `normal`**, not Chromium's default `plus-lighter` pair: both
+  snapshots are opaque, and plus-lighter brightens text at the midpoint of the
+  fade.
+
+Hover/press and view transitions must not double up: a link that is both
+pressed and navigated shows the press scale (starts on `pointerdown`, i.e.
+before the route changes) and then the page fades — no extra rules needed, but
+do not add a route-level animation *and* a `transition:` on the same screen.
+
+Svelte transitions stay for overlays (sheets, the lightbox, menus, the toast),
+where the outgoing DOM is small and the animation is a real state change rather
+than a page swap.
+
 ## Verifying
 
 `./deploy.sh` ships what is committed: CI builds the images from the pushed
@@ -132,4 +181,6 @@ commit, so an uncommitted CSS tweak is not in the build you are looking at. The
 viewer has no CSS tests, so the check
 is visual: one pass in light and dark, one at the 430px floor, and one with
 `prefers-reduced-motion: reduce` (the transitions collapse, the states must
-still read). The runbook's CDP recipes cover the headless route.
+still read). The runbook's CDP recipes cover the headless route — note that
+headless Chrome itself reports `reduce`, so emulate `no-preference` there to
+see the route crossfade at all (runbook §5.16).

@@ -2028,6 +2028,12 @@ img {
   background: var(--bar);
   border-top: 1px solid var(--line);
   padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  /* a route change crossfades the page (lib/view-transition.svelte.ts); the
+     bottom bar is lifted out of that fade as its own layer, so the chrome
+     stays solid while the screen under it changes — and the active tab's
+     move is a state change, which snaps rather than fades (rule 2 of
+     docs/interaction.md). */
+  view-transition-name: tabbar;
 }
 .tabs button,
 .tabs a {
@@ -4017,6 +4023,22 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
   pointer-events: none;
 }
 
+/* View transitions: a route change (tab, site, member, post, Back/Forward)
+   crossfades the whole page over the lightbox's curve instead of swapping in
+   one frame. The snapshots are opaque, so `normal` blending gives a true
+   crossfade — Chromium's default plus-lighter pair brightens text at the
+   midpoint. See lib/view-transition.svelte.ts and docs/interaction.md. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.25, 1, 0.4, 1);
+}
+::view-transition-old(tabbar),
+::view-transition-new(tabbar) {
+  animation: none;
+}
+
 /* Collapse CSS transitions/keyframes and any smooth scroll for users who ask
    the OS to reduce motion. Svelte transition directives are JS-driven, so the
    components pass motionDuration() to them and the Lightbox/Thread skip their
@@ -4031,5 +4053,13 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
     transition-duration: 0.01ms !important;
     transition-delay: 0s !important;
     scroll-behavior: auto !important;
+  }
+  /* the view-transition pseudo-elements are not matched by the universal
+     selector above; the JS side skips the API outright, this covers a
+     preference flipped while a transition is already running */
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0.01ms !important;
   }
 }
