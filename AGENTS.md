@@ -33,8 +33,10 @@ House rules:
 - `docs/search-db.md` is the tracked search-stack design/tracker doc — keep
   machine-specific values (local paths, cache state) out of it.
 - Releases are cut automatically on a green main push (`deploy/release.sh`):
-  the version comes from the commits since the last tag. Don't hand-tag, and
-  don't make a release gate or trigger a deploy — the tag is a label on what
-  the deployer already ships.
+  the version comes from the commits since the last tag, and is minor/patch
+  only — a major is reserved for a viewer overhaul and needs
+  `gh variable set RELEASE_MAJOR 1` for that push. Don't hand-tag, and don't
+  make a release gate or trigger a deploy — the tag is a label on what the
+  deployer already ships.
 - `media/`, `logs/`, `chrome-profile/` never go into git or images.
 - When running headless Chrome, only kill the PIDs you spawned.

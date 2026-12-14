@@ -10,15 +10,19 @@
 #   DRY_RUN=1 ./deploy/release.sh   # print the version and the notes, write nothing
 #
 # Version rule, from the commits since the last v* tag:
-#   major — a `!:` subject, a `BREAKING CHANGE` body, a search-DB SCHEMA_VERSION
-#           bump, or a changed default embedding model (both make the next boot
-#           take the slow path, so they deserve a visible number)
-#   minor — any `feat`
+#   minor — any `feat`, and also a `!:` subject, a `BREAKING CHANGE:` footer, a
+#           search-DB SCHEMA_VERSION bump or a changed default embedding model
+#           (those are announced in the notes' "Deploy cost" section instead —
+#           the version number is reserved for the viewer being overhauled)
 #   patch — everything else
+#   major — only when asked: `gh variable set RELEASE_MAJOR 1` before pushing
+#           the overhaul, `gh variable delete RELEASE_MAJOR` after. A major
+#           means the app itself was reworked, not that a diff touched a schema.
 set -euo pipefail
 
 : "${IMAGE_BASE:?set IMAGE_BASE (e.g. ghcr.io/raffchen/sakamichi-archiver)}"
 SHA="${SHA:-$(git rev-parse HEAD)}"
+MAJOR="${MAJOR:-}"   # "" or "0" = no major; anything else forces one
 DRY_RUN="${DRY_RUN:-}"
 if [ -z "$DRY_RUN" ]; then
     : "${GH_TOKEN:?set GH_TOKEN to the workflow GITHUB_TOKEN}"
@@ -52,11 +56,10 @@ fi
 # ---- version -------------------------------------------------------------
 if [ -z "$existing" ]; then
     bump=patch
-    if git log --format='%s' "$range" | grep -qE '^[a-z]+(\([^)]*\))?!:'; then bump=major; fi
-    # the conventional-commits footer form, anchored: prose that merely mentions
-    # "BREAKING CHANGE" (e.g. the commit that documented this rule) must not
-    # bump a major
-    if git log --format='%b' "$range" | grep -qE '^BREAKING[ -]CHANGE:'; then bump=major; fi
+    # a `!:` subject or a BREAKING CHANGE: footer (anchored: prose that merely
+    # mentions the phrase must not count) makes this a minor, not a major
+    if git log --format='%s' "$range" | grep -qE '^[a-z]+(\([^)]*\))?!:'; then bump=minor; fi
+    if git log --format='%b' "$range" | grep -qE '^BREAKING[ -]CHANGE:'; then bump=minor; fi
 
     # read one value at the last release vs now (empty when there is no last tag)
     at() { [ -n "$last" ] && git show "$last:$1" 2>/dev/null || true; }
@@ -65,9 +68,11 @@ if [ -z "$existing" ]; then
     model_pat="process\.env\.EMBED_MODEL \|\| '[^']*'"
     model_old=$(at viewer/scripts/embed.mjs | grep -oE "$model_pat" | grep -oE "'[^']*'" | tr -d "'" || true)
     model_new=$(grep -oE "$model_pat" viewer/scripts/embed.mjs | grep -oE "'[^']*'" | tr -d "'" || true)
-    if [ -n "$schema_old" ] && [ "$schema_old" != "$schema_new" ]; then bump=major; fi
-    if [ -n "$model_old" ] && [ "$model_old" != "$model_new" ]; then bump=major; fi
-    if [ "$bump" = patch ] && git log --format='%s' "$range" | grep -qE '^feat(\(|:)'; then bump=minor; fi
+    if [ -n "$schema_old" ] && [ "$schema_old" != "$schema_new" ]; then bump=minor; fi
+    if [ -n "$model_old" ] && [ "$model_old" != "$model_new" ]; then bump=minor; fi
+    if git log --format='%s' "$range" | grep -qE '^feat(\(|:)'; then bump=minor; fi
+    # the only path to a major, and it is a human decision
+    if [ -n "$MAJOR" ] && [ "$MAJOR" != 0 ]; then bump=major; fi
 
     if [ -n "$last" ]; then
         IFS=. read -r major minor patch <<< "${last#v}"

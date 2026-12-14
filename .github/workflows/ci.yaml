@@ -165,3 +165,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SHA: ${{ github.sha }}
           IMAGE_BASE: ghcr.io/raffchen/sakamichi-archiver
+          # a major is a human decision (viewer overhaul): set the repo variable
+          # for that one push, then delete it. Empty = minor/patch only.
+          MAJOR: ${{ vars.RELEASE_MAJOR }}

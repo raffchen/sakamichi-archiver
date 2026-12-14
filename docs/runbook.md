@@ -247,13 +247,22 @@ tag, re-points the images at that tag (same digest, no layers move) and
 publishes a GitHub Release whose body is the commit subjects **and bodies**, so
 the why survives the trip.
 
-Version rule: `major` for a `!:` subject, a `BREAKING CHANGE:` footer line, a
-`SCHEMA_VERSION` bump or a changed default `EMBED_MODEL` (those make the next
-boot take the slow path, so they earn a visible number); `minor` for any
-`feat`; `patch` otherwise. The notes also grow a **Deploy cost** section when
-the diff touches the schema constant, the model default, a
-Dockerfile/.dockerignore/package file, or `docker-compose.yml` — the changes
-whose cost isn't visible from the subject line.
+Version rule: `minor` for any `feat`; `patch` otherwise. A `!:` subject, a
+`BREAKING CHANGE:` footer line, a `SCHEMA_VERSION` bump and a changed default
+`EMBED_MODEL` are **minor** too — they show up in the notes instead (see
+below), because the number is reserved for something bigger: **a major means
+the viewer app was overhauled**, and that is a human decision, not a diff:
+
+```bash
+gh variable set RELEASE_MAJOR 1     # before pushing the overhaul
+gh variable delete RELEASE_MAJOR    # after the release lands
+```
+
+The notes grow a **Deploy cost** section when the diff touches the schema
+constant, the model default, a Dockerfile/.dockerignore/package file, or
+`docker-compose.yml` — the changes whose cost isn't visible from the subject
+line. That is where "this one re-embeds the corpus" belongs, not in the
+version number.
 
 What a release is **not**:
 
