@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# Cut a release for the commit CI just built.
+# Cut a release for the commit at HEAD.
 #
-# CI-only (ci.yaml, job `release`, after `image`): a tag names a commit that
-# already passed every test and is about to be pulled by the deployer. Nothing
-# on the server writes git state — one writer, no drift — and a release never
+# Run on demand, never per push (`task release` -> .github/workflows/release.yaml).
+# A tag names a commit that already passed every test and is already shipped by
+# the deployer; nothing on the server writes git state, and a release never
 # gates or triggers a deploy.
 #
-#   ./deploy/release.sh          # tag + retag images + publish release
+#   ./deploy/release.sh             # tag + retag images + publish the release
 #   DRY_RUN=1 ./deploy/release.sh   # print the version and the notes, write nothing
+#
+# Needs `gh` authenticated (GH_TOKEN in CI, or a local `gh auth login`) plus a
+# docker login that can push to the registry; CI supplies both.
 #
 # Version rule, from the commits since the last v* tag:
 #   minor — any `feat`, and also a `!:` subject, a `BREAKING CHANGE:` footer, a
@@ -25,7 +28,10 @@ SHA="${SHA:-$(git rev-parse HEAD)}"
 MAJOR="${MAJOR:-}"   # "" or "0" = no major; anything else forces one
 DRY_RUN="${DRY_RUN:-}"
 if [ -z "$DRY_RUN" ]; then
-    : "${GH_TOKEN:?set GH_TOKEN to the workflow GITHUB_TOKEN}"
+    if [ -z "${GH_TOKEN:-}" ] && ! gh auth status >/dev/null 2>&1; then
+        echo "ERROR: set GH_TOKEN (CI) or run 'gh auth login' (local)" >&2
+        exit 1
+    fi
 fi
 
 cd "$(git rev-parse --show-toplevel)"

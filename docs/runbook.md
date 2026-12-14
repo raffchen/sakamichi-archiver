@@ -100,8 +100,7 @@ git push origin main                      (or ./deploy.sh)
    ├─ GitHub Actions: check + vitest + playwright, and only if all passed
    │  build + push
    │     ghcr.io/raffchen/sakamichi-archiver-{viewer,syncer}:<sha> (+ :latest)
-   │  then tag the commit (vX.Y.Z + release notes, §3.5)
-   │
+
    └─ the deployer container on the server (deployer-compose.yml, polls 10 min)
       ff-merge origin/main → pull :<sha> → up -d → health poll → rollback
 ```
@@ -239,47 +238,56 @@ Symptom of skipping this: the boot build dies writing index.json or the
 DB (`EACCES`/`EPERM` in `docker logs`), the container stays up but
 health 404s `/api/version` ("no index yet").
 
-### 3.5 Releases (automatic, bookkeeping only)
+### 3.5 Releases (on demand, bookkeeping only)
 
-Every green push to main is tagged after the images are pushed:
-`deploy/release.sh` picks the next `vX.Y.Z` from the commits since the last
-tag, re-points the images at that tag (same digest, no layers move) and
-publishes a GitHub Release whose body is the commit subjects **and bodies**, so
-the why survives the trip.
+Deploys are continuous; releases are deliberate. A release is a label on a
+commit that is already shipped, and it exists to name a **checkpoint**, not to
+count commits — one per push would mean ~20 tags a day and a number that
+measures nothing. So nothing cuts a release automatically:
+
+```bash
+task release              # dispatch the Release workflow, follow it
+task release:major        # the viewer app itself was overhauled
+task release:dry          # local preview of the version + notes, writes nothing
+```
+
+`task release` runs `.github/workflows/release.yaml` in CI, which calls
+`deploy/release.sh`: it computes the version from the commits since the last
+`v*` tag, re-points the images at that tag (same digest, no layers move),
+creates the annotated tag and publishes the GitHub Release. It runs in CI
+because the image tags are pushed with the workflow token — releasing from a
+laptop would need a `docker login ghcr.io` with `write:packages`.
 
 Version rule: `minor` for any `feat`; `patch` otherwise. A `!:` subject, a
 `BREAKING CHANGE:` footer line, a `SCHEMA_VERSION` bump and a changed default
-`EMBED_MODEL` are **minor** too — they show up in the notes instead (see
-below), because the number is reserved for something bigger: **a major means
-the viewer app was overhauled**, and that is a human decision, not a diff:
+`EMBED_MODEL` are **minor** as well — they surface in the notes instead (see
+below). A major is only ever `-f major=true` / `task release:major`, because
+it means the app was reworked, not that a diff touched a schema.
 
-```bash
-gh variable set RELEASE_MAJOR 1     # before pushing the overhaul
-gh variable delete RELEASE_MAJOR    # after the release lands
-```
-
-The notes grow a **Deploy cost** section when the diff touches the schema
-constant, the model default, a Dockerfile/.dockerignore/package file, or
-`docker-compose.yml` — the changes whose cost isn't visible from the subject
+The notes are the commit subjects **and bodies** (the why survives), preceded
+by a **Deploy cost** section when the range touches the schema constant, the
+model default, a Dockerfile/.dockerignore/package file, or
+`docker-compose.yml` — the changes whose cost is invisible from the subject
 line. That is where "this one re-embeds the corpus" belongs, not in the
 version number.
 
+`./deploy.sh` prints how many commits are unreleased, so a forgotten tag is
+visible at the next deploy instead of only in hindsight.
+
 What a release is **not**:
 
-- **not a deploy gate** — the deployer asks whether `:<sha>` exists, so a red
-  `release` job never holds back a fix. If the notes mattered, re-cut it by
-  hand: `gh release create vX.Y.Z --target <sha> --generate-notes`.
+- **not a deploy gate** — the deployer asks whether `:<sha>` exists, so a
+  missing or failed release never holds back a fix;
 - **not a deploy trigger** — deliberately no `release: [published]` workflow.
-  The tag names a commit the deployer ships within ~10 min (or `./deploy.sh`
-  straight away), so a tag can be minutes ahead of what is live: the tag means
-  "built and tested", `IMAGE_TAG` + the deployer's `deployed` state mean "live".
+  The tag names a commit the deployer already shipped, so the tag means "went
+  out", while `IMAGE_TAG` + the deployer's `deployed` state mean "is live now";
 - **not a version file** — `viewer/package.json` stays `private`, nothing
   consumes a version string, and a bump commit would mean a restart for a
-  number. `v1.0.0` (2026-12) is the first tag; releases continue from it.
+  number.
 
-`task release:dry` (or `DRY_RUN=1 … ./deploy/release.sh`) prints the next
-version and the exact notes without writing anything; on an already-tagged
-HEAD it just says so.
+Releasing a commit whose image was never built fails before anything is
+written (the version tags are created first, from the `:<sha>` image), so a
+tag can only ever name something that was built and tested.
 
 ## 4. Architecture quick facts
 

@@ -94,6 +94,20 @@ tasks:
     cmds:
       - ./deploy.sh --install-deployer
 
+  release:
+    desc: Cut a release for origin/main (runs the Release workflow in CI)
+    cmds:
+      - gh workflow run release.yaml --ref main
+      - sleep 5
+      - gh run watch "$(gh run list --workflow=release.yaml --limit=1 --json databaseId --jq '.[0].databaseId')"
+
+  release:major:
+    desc: Cut a MAJOR release (the viewer app itself was overhauled)
+    cmds:
+      - gh workflow run release.yaml --ref main -f major=true
+      - sleep 5
+      - gh run watch "$(gh run list --workflow=release.yaml --limit=1 --json databaseId --jq '.[0].databaseId')"
+
   release:dry:
     desc: Show the next release version + notes (writes nothing)
     cmds:

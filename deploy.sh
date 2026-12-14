@@ -108,3 +108,13 @@ curl -fsS --max-time 15 "$HEALTH_URL/api/health" >/dev/null \
     || { echo "ERROR: container healthy but $HEALTH_URL is not serving" >&2; exit 1; }
 
 echo "==> deployed ${SHA:-current tree} — healthy (public URL: $HEALTH_URL)"
+
+# releases are manual (workflow: release.yaml), so show the drift here rather
+# than letting a tag fall months behind like v1.0.0 did
+last_tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)
+if [[ -n "$last_tag" ]]; then
+    unreleased=$(git rev-list --count "$last_tag..${SHA:-HEAD}" 2>/dev/null || echo 0)
+    if [[ "${unreleased:-0}" -gt 0 ]]; then
+        echo "    releases: $last_tag · $unreleased commit(s) unreleased (task release)"
+    fi
+fi
