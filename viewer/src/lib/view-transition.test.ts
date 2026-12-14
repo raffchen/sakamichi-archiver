@@ -144,7 +144,7 @@ describe('view transitions', () => {
     expect(vts).toHaveLength(2)
   })
 
-  it('never supersedes a protected (photo) transition', async () => {
+  it('never supersedes a protected (media) transition', async () => {
     const { vts, run } = stubStart()
     const { runViewTransition } = await load()
     runViewTransition(() => {}, { key: () => 'a', protect: true })
@@ -178,26 +178,26 @@ describe('view transitions', () => {
     await finish()
   })
 
-  it('names the photo source, hands the name over, and calls onFinish', async () => {
+  it('names the media source, hands the name over, and calls onFinish', async () => {
     const { vts, run, finish } = stubStart()
-    const { runPhotoTransition, PHOTO_NAME } = await load()
+    const { runMediaTransition, MEDIA_NAME } = await load()
     const source = document.createElement('img')
     document.body.append(source)
     const onFinish = vi.fn()
     let viewerName = ''
-    runPhotoTransition(
+    runMediaTransition(
       source,
       () => {
-        // the new state's photo takes the name; the source must not keep it
-        viewerName = PHOTO_NAME
+        // the new state's media takes the name; the source must not keep it
+        viewerName = MEDIA_NAME
         expect(source.style.viewTransitionName).toBe('')
       },
       { onFinish },
     )
     // the old snapshot sees the source holding the name
-    expect(source.style.viewTransitionName).toBe(PHOTO_NAME)
+    expect(source.style.viewTransitionName).toBe(MEDIA_NAME)
     run()
-    expect(viewerName).toBe(PHOTO_NAME)
+    expect(viewerName).toBe(MEDIA_NAME)
     expect(source.style.viewTransitionName).toBe('')
     expect(vts).toHaveLength(1)
     expect(onFinish).not.toHaveBeenCalled()
@@ -206,31 +206,31 @@ describe('view transitions', () => {
     source.remove()
   })
 
-  it('runs a photo open plainly when there is no source or no API', async () => {
-    const { runPhotoTransition } = await load()
+  it('runs a media open plainly when there is no source or no API', async () => {
+    const { runMediaTransition } = await load()
     const apply = vi.fn()
-    runPhotoTransition(null, apply)
+    runMediaTransition(null, apply)
     expect(apply).toHaveBeenCalledOnce()
   })
 
-  it('marks the photo transition (and its direction) for the CSS, then clears it', async () => {
+  it('marks the media transition (and its direction) for the CSS, then clears it', async () => {
     const { run, finish } = stubStart()
-    const { runViewTransition, runPhotoTransition } = await load()
+    const { runViewTransition, runMediaTransition } = await load()
     const source = document.createElement('img')
     document.body.append(source)
-    runPhotoTransition(source, () => {})
+    runMediaTransition(source, () => {})
     // the flag has to be on <html> before the old snapshot is taken
-    expect(document.documentElement.dataset.vtPhoto).toBe('open')
+    expect(document.documentElement.dataset.vtMedia).toBe('open')
     run()
     await finish()
-    expect(document.documentElement.dataset.vtPhoto).toBeUndefined()
+    expect(document.documentElement.dataset.vtMedia).toBeUndefined()
 
     // the close side sets its own value
-    runViewTransition(() => {}, { photo: 'close', protect: true })
-    expect(document.documentElement.dataset.vtPhoto).toBe('close')
+    runViewTransition(() => {}, { media: 'close', protect: true })
+    expect(document.documentElement.dataset.vtMedia).toBe('close')
     run()
     await finish()
-    expect(document.documentElement.dataset.vtPhoto).toBeUndefined()
+    expect(document.documentElement.dataset.vtMedia).toBeUndefined()
     source.remove()
   })
 })

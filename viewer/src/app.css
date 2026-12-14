@@ -2027,11 +2027,13 @@ img {
   /* and long-press must not offer the save-image callout mid-gesture */
   -webkit-touch-callout: none;
 }
-/* the current picture is the shared element the thumbnail morphs into (and
-   back): a neighbour's still must NOT carry the name — a duplicate makes the
-   browser drop the whole transition */
-.lb-media img.lb-cur {
-  view-transition-name: photo;
+/* the current picture (or the current video, whose poster stands in for it)
+   is the shared element the thumbnail morphs into and back: a neighbour's
+   still must NOT carry the name — a duplicate makes the browser drop the
+   whole transition */
+.lb-media img.lb-cur,
+.lb-media video.lb-cur {
+  view-transition-name: media;
 }
 .lb-media img.zoomable {
   cursor: zoom-in;
@@ -4143,62 +4145,63 @@ html[data-vt-dir='back']::view-transition-old(root) {
 html[data-vt-dir='back']::view-transition-new(root) {
   animation-name: vt-push-in-back;
 }
-/* the photo morph: a thumbnail and the viewer's image share the name
-   `.lb-cur` puts on the viewer's current picture (lib/store.svelte.ts runs the
-   transition around open and close). The group's box travels between the two
-   rects — the same photo at two sizes, so the images crossfade inside it over
-   the route timing. Own keyframes rather than the UA's: Chrome also attaches
-   an `-ua-mix-blend-mode-plus-lighter` animation that lifts a photo's midtones
-   while it moves, and an `animation` shorthand replaces that whole list. */
-@keyframes vt-photo-out {
+/* the media morph: a thumbnail (a picture, or a video's poster) and the
+   viewer's media share the name `.lb-cur` puts on the viewer's current item
+   (lib/store.svelte.ts runs the transition around open and close). The group's
+   box travels between the two rects — the same picture at two sizes, so the
+   images crossfade inside it over the route timing. Own keyframes rather than
+   the UA's: Chrome also attaches an `-ua-mix-blend-mode-plus-lighter`
+   animation that lifts a picture's midtones while it moves, and an `animation`
+   shorthand replaces that whole list. */
+@keyframes vt-media-out {
   to {
     opacity: 0;
   }
 }
-@keyframes vt-photo-in {
+@keyframes vt-media-in {
   from {
     opacity: 0;
   }
 }
-::view-transition-group(photo) {
+::view-transition-group(media) {
   animation-duration: var(--t-view);
   animation-timing-function: var(--e-view);
 }
-::view-transition-old(photo) {
-  animation: vt-photo-out var(--t-view) var(--e-view) both;
+::view-transition-old(media) {
+  animation: vt-media-out var(--t-view) var(--e-view) both;
   mix-blend-mode: normal;
 }
-::view-transition-new(photo) {
-  animation: vt-photo-in var(--t-view) var(--e-view) both;
+::view-transition-new(media) {
+  animation: vt-media-in var(--t-view) var(--e-view) both;
   mix-blend-mode: normal;
 }
-/* On the way back into the page the photo has to pass BEHIND the app chrome,
+/* On the way back into the page the media has to pass BEHIND the app chrome,
    not land on top of it: a named element's snapshot is painted in the
    view-transition layer, which sits above the page, so a thumbnail that sits
    under the header (or the tab bar) would otherwise be drawn over it for the
    last frame and then pop beneath it. Naming the header (the tab bar already
    is) lifts the chrome into layers, and the group z-index puts them above the
-   photo. The chrome is opaque for the whole close — the same way the tab bar
+   media. The chrome is opaque for the whole close — the same way the tab bar
    already behaves in every transition — so the header and the bar stay put
-   while the photo slides back under them. */
-html[data-vt-photo='close'] .head {
+   while the media slides back under them. */
+html[data-vt-media='close'] .head {
   view-transition-name: vt-head;
 }
 /* the blog post's reading-progress bar sits right under the header (it is the
    same top chrome for the morph's purposes) */
-html[data-vt-photo='close'] .bp-progress {
+html[data-vt-media='close'] .bp-progress {
   view-transition-name: vt-progress;
 }
-/* the ordering is close-only: on the way out the photo should stay above the
+/* the ordering is close-only: on the way out the media should stay above the
    chrome (it is becoming the topmost thing on screen), it is only on the way
    back that it has to slide underneath */
-html[data-vt-photo='close']::view-transition-group(photo) {
+html[data-vt-media='close']::view-transition-group(media) {
   z-index: 1;
 }
-html[data-vt-photo='close']::view-transition-group(vt-head),
-html[data-vt-photo='close']::view-transition-group(vt-progress),
-html[data-vt-photo='close']::view-transition-group(tabbar),
-html[data-vt-photo='close']::view-transition-group(tab-mark) {
+html[data-vt-media='close']::view-transition-group(vt-head),
+html[data-vt-media='close']::view-transition-group(vt-progress),
+html[data-vt-media='close']::view-transition-group(tabbar),
+html[data-vt-media='close']::view-transition-group(tab-mark) {
   z-index: 2;
 }
 

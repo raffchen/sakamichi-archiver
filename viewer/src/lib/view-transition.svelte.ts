@@ -32,10 +32,11 @@ import { prefersReducedMotion } from './motion.svelte'
 
 export type ViewDirection = 'fwd' | 'back'
 
-/* the shared-element name a photo carries while it travels between its
-   thumbnail and the media viewer: the thumbnail holds it in the old state, the
-   viewer's image in the new one */
-export const PHOTO_NAME = 'photo'
+/* the shared-element name a photo or video carries while it travels between
+   its thumbnail (a picture, or a video's poster) and the media viewer: the
+   thumbnail holds it in the old state, the viewer's media element in the new
+   one */
+export const MEDIA_NAME = 'media'
 
 type Options = {
   /** the screen identity after `apply`; equal to before → no transition */
@@ -48,9 +49,9 @@ type Options = {
   onFinish?: () => void
   /** do not let another transition replace this one while it runs */
   protect?: boolean
-  /** the photo morph this transition is (written to `<html data-vt-photo>`
-      for the CSS: the app chrome sits above the photo on the way back in) */
-  photo?: 'open' | 'close'
+  /** the media morph this transition is (written to `<html data-vt-media>`
+      for the CSS: the app chrome sits above the media on the way back in) */
+  media?: 'open' | 'close'
 }
 
 /* the running transition: a second parse in the same task (an anchor click
@@ -70,16 +71,16 @@ export function canAnimate(): boolean {
 }
 
 /**
- * Open something that reveals a photo (the media viewer) as a shared-element
- * transition shaped around the clicked thumbnail: the source is named for the
- * old snapshot and drops the name before the new one, so only the viewer's
- * image carries it and the browser morphs one box into the other instead of
- * crossfading two different pictures.
+ * Open the media viewer as a shared-element transition shaped around the
+ * clicked thumbnail (a picture, or a video's poster): the source is named for
+ * the old snapshot and drops the name before the new one, so only the viewer's
+ * media element carries it and the browser morphs one box into the other
+ * instead of crossfading two different pictures.
  *
  * `apply` must mount the viewer synchronously (it runs inside the snapshot
  * callback), and `onFinish` runs when the animation has settled.
  */
-export function runPhotoTransition(
+export function runMediaTransition(
   source: Element | null,
   apply: () => void,
   { onFinish }: { onFinish?: () => void } = {},
@@ -89,22 +90,22 @@ export function runPhotoTransition(
     return
   }
   const el = source as HTMLElement
-  el.style.viewTransitionName = PHOTO_NAME
+  el.style.viewTransitionName = MEDIA_NAME
   runViewTransition(
     () => {
       /* the name must exist in exactly one element per state: the viewer's
-         image takes it over, and a duplicate would make the browser drop the
+         media takes it over, and a duplicate would make the browser drop the
          whole morph */
       el.style.viewTransitionName = ''
       apply()
     },
-    { onFinish, protect: true, photo: 'open' },
+    { onFinish, protect: true, media: 'open' },
   )
 }
 
 export function runViewTransition(
   apply: () => void,
-  { key, skip, direction, onFinish, protect, photo }: Options = {},
+  { key, skip, direction, onFinish, protect, media }: Options = {},
 ): void {
   if (!supportsViewTransitions() || prefersReducedMotion()) {
     apply()
@@ -126,10 +127,10 @@ export function runViewTransition(
     active.vt.skipTransition()
   }
   const before = key?.()
-  /* the photo flag has to be on <html> before the old snapshot is taken — the
+  /* the media flag has to be on <html> before the old snapshot is taken — the
      chrome layers it adds exist in both states and the CSS orders them above
-     the photo only while this transition runs */
-  if (photo) document.documentElement.dataset.vtPhoto = photo
+     the media only while this transition runs */
+  if (media) document.documentElement.dataset.vtMedia = media
   /* the crossfade is Chromium's default; a parse that lands on the same
      screen must not leave a snapshot pair blinking on top of it */
   let animate = true
@@ -152,7 +153,7 @@ export function runViewTransition(
     if (active?.vt === vt) active = null
     /* a skipped transition still settles, so this is the one exit path */
     delete document.documentElement.dataset.vtDir
-    delete document.documentElement.dataset.vtPhoto
+    delete document.documentElement.dataset.vtMedia
     onFinish?.()
   }
   void vt.updateCallbackDone.then(() => {

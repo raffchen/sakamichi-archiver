@@ -204,14 +204,16 @@ animate":
 - **Blending is `normal`**, not Chromium's default `plus-lighter` pair: both
   snapshots are opaque, and plus-lighter brightens text at the midpoint of the
   fade.
-- **A photo travels between its thumbnail and the viewer.** Clicking a picture
-  in a thread, a gallery tile or a blog post opens the media viewer as a
-  shared-element transition instead of a fade: the clicked `<img>` is named
-  `photo` for the old snapshot, the viewer's current image (`.lb-cur`) takes
-  the name over for the new one, and the browser morphs one box into the other.
-  Closing the viewer morphs it back into the thumbnail it came from — unless
-  the viewer was stepped away from that item, its thumbnail is gone, or the
-  close came from a route change (Back, a deep link), which keeps the fade.
+- **A photo or video travels between its thumbnail and the viewer.** Clicking
+  a picture in a thread, a gallery tile or a blog post — or a video's poster in
+  a thread — opens the media viewer as a shared-element transition instead of a
+  fade: the clicked element (the `<img>`, or the video's poster) is named
+  `media` for the old snapshot, the viewer's current media (`.lb-cur` — an
+  `<img>` or the `<video>`) takes the name over for the new one, and the
+  browser morphs one box into the other. Closing the viewer morphs it back into
+  the thumbnail it came from — unless the viewer was stepped away from that
+  item, its thumbnail is gone, or the close came from a route change (Back, a
+  deep link), which keeps the fade.
 
   Three things make that work, and each is a failure mode otherwise:
 
@@ -220,12 +222,17 @@ animate":
      makes the browser drop the whole transition, and a dangling one (the
      thumbnail keeping it after close) would make the next open ambiguous.
      `lightbox.morph` tells the viewer to skip its own fade while the snapshots
-     are the animation, and is cleared when the transition settles.
-  2. **The destination must be painted.** The viewer's `<img>` is sized by the
-     full file — an undecoded image has no box and no pixels when the new
-     snapshot is taken. Opening therefore decodes the full image first under a
-     short budget (100 ms): a cached/local file is instant, a slow one opens
-     the viewer without the morph rather than making the tap wait.
+     are the animation, and is cleared when the transition settles. It also
+     hides the video's control bar for the duration — controls are part of the
+     element's own rendering, so they would otherwise fly with the snapshot.
+  2. **The destination must be painted.** The viewer's element is sized by what
+     it shows, so it has no box and no pixels at snapshot time until that is
+     ready: a picture waits for the full file to decode, a video waits for its
+     poster image (a `<video>` paints the poster and takes its size from it
+     until metadata arrives) or, with no poster, for the video's metadata.
+     Opening does that under a short budget (100 ms): a cached/local file is
+     instant, a slow one opens the viewer without the morph rather than making
+     the tap wait.
   3. **The morph is protected.** The history pop that follows closing the
      viewer parses the thread address again while the morph is still running.
      A route transition replaces a running one on purpose (the old snapshot is
@@ -233,21 +240,21 @@ animate":
      transition marked `protect` is never superseded — the no-op parse lands
      under it instead.
 
-  The photo's old/new images animate with our own `vt-photo-in`/`-out`
+  The media's old/new images animate with our own `vt-media-in`/`-out`
   keyframes rather than the UA fade: Chrome also attaches an
   `-ua-mix-blend-mode-plus-lighter` animation to the pair, and only replacing
   the whole `animation` list removes it.
 
-- **On the way back the photo passes under the chrome.** A named element's
+- **On the way back the media passes under the chrome.** A named element's
   snapshot is painted in the view-transition layer, above the page, so a
   thumbnail that sits under the header (or the tab bar) used to be drawn on
   top of it for the last frame and then pop beneath it when the transition
-  ended. Closing sets `<html data-vt-photo="close">`, which lifts the header
+  ended. Closing sets `<html data-vt-media="close">`, which lifts the header
   into its own layer (`vt-head`), the blog post's reading-progress bar with it
   (`vt-progress` — it sits right under the header), and orders the chrome
-  groups above the `photo` group with `z-index`s that work on the
+  groups above the `media` group with `z-index`s that work on the
   view-transition pseudo-elements (the tab bar is already `tabbar`). The
-  ordering is close-only — on the way out the photo stays above the chrome,
+  ordering is close-only — on the way out the media stays above the chrome,
   because it is becoming the topmost thing on screen — and the chrome is
   opaque for the whole close, the way the tab bar already behaves, so there is
   no cross-dissolve between the app header and the viewer's top bar.

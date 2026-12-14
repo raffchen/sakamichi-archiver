@@ -40,6 +40,13 @@
   } = $props()
 
   const style = $derived(m.ratio ? `aspect-ratio:${m.ratio};` : '')
+
+  /* the element the viewer morphs from: the picture itself, or a video's
+     poster (the play button overlays the poster, it is not a wrapper of it) */
+  function mediaSource(e: MouseEvent): Element | null {
+    const btn = e.currentTarget as HTMLElement
+    return btn.querySelector('img') ?? btn.closest('.video-wrap')?.querySelector('.poster') ?? null
+  }
   const body = $derived(expandReaderName(m.text))
   /* translations keep the app's %%% placeholder too — expand with the same
      reader name so both halves of the bubble address the reader */
@@ -157,7 +164,7 @@
           {#if m.file}
             <button
               class="shot-btn"
-              onclick={(e) => onOpenMedia(m, e.currentTarget.querySelector('img'))}
+              onclick={(e) => onOpenMedia(m, mediaSource(e))}
               aria-label={`Open photo — ${whoLabel ?? who} — ${fmtStamp(m.at)}`}
             >
               <img class="shot" style={style} src={m.thumb ?? m.file} alt="" loading="lazy" />
@@ -182,7 +189,7 @@
               {/if}
               <button
                 class="play"
-                onclick={() => onOpenMedia(m)}
+                onclick={(e) => onOpenMedia(m, mediaSource(e))}
                 aria-label={`Play video — ${whoLabel ?? who} — ${fmtStamp(m.at)}`}
               >
                 <i>{@html icon('play')}</i>

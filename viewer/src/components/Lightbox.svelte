@@ -658,9 +658,10 @@
                      only thing browsers allow without a user gesture -->
                 <video
                   bind:this={mediaEl}
+                  class="lb-cur"
                   src={s.it.file ?? ''}
                   poster={s.it.poster ?? undefined}
-                  controls
+                  controls={!lightbox.morph}
                   autoplay
                   playsinline
                   aria-label="Video"

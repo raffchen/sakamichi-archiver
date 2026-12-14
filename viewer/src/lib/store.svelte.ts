@@ -3,7 +3,7 @@ import { requireLogin } from './auth.svelte'
 import { loadFilterPrefs, saveFilterPrefs } from './blogFiltersPersist'
 import { recordOp, registerMerge } from './readSync.svelte'
 import { GUEST_SCOPE, IS_GUEST, guestSeenKeys, legacyKey, scopedKey } from './readerScope'
-import { PHOTO_NAME, canAnimate, runPhotoTransition, runViewTransition } from './view-transition.svelte'
+import { MEDIA_NAME, canAnimate, runMediaTransition, runViewTransition } from './view-transition.svelte'
 
 /* Shared app state (Svelte 5 runes in a .svelte.ts module). */
 
@@ -545,27 +545,55 @@ let morphIndex = -1
    the latest request may open the viewer */
 let openSeq = 0
 
-/* the morph's destination is the viewer's <img>, which is sized by the full
-   file: an image that has not decoded yet has neither a box nor pixels at
-   snapshot time. Local files decode well inside this budget; a slow one opens
-   the viewer without the morph rather than making the tap wait. */
+/* the morph's destination is the viewer's media element, which is sized by
+   what it shows: an image (or a video poster) that has not decoded yet has
+   neither a box nor pixels at snapshot time, and a video with no poster has no
+   box until its metadata arrives. Local files settle well inside this budget;
+   a slow one opens the viewer without the morph rather than making the tap
+   wait. */
 const MORPH_DECODE_MS = 100
-function decodeForMorph(src: string | null | undefined): Promise<boolean> {
+function withMorphBudget(p: Promise<boolean>): Promise<boolean> {
+  const timeout = new Promise<boolean>((res) => setTimeout(() => res(false), MORPH_DECODE_MS))
+  return Promise.race([p, timeout])
+}
+function decodeImage(src: string | null | undefined): Promise<boolean> {
   if (!src || typeof Image !== 'function') return Promise.resolve(false)
   const img = new Image()
   img.src = src
-  const decoded =
-    typeof img.decode === 'function'
-      ? img.decode().then(
-          () => true,
-          () => false,
-        )
-      : new Promise<boolean>((res) => {
-          img.onload = () => res(true)
-          img.onerror = () => res(false)
-        })
-  const timeout = new Promise<boolean>((res) => setTimeout(() => res(false), MORPH_DECODE_MS))
-  return Promise.race([decoded, timeout])
+  return typeof img.decode === 'function'
+    ? img.decode().then(
+        () => true,
+        () => false,
+      )
+    : new Promise<boolean>((res) => {
+        img.onload = () => res(true)
+        img.onerror = () => res(false)
+      })
+}
+function waitVideoMetadata(src: string | null | undefined): Promise<boolean> {
+  if (!src || typeof document === 'undefined') return Promise.resolve(false)
+  return new Promise<boolean>((res) => {
+    const v = document.createElement('video')
+    v.preload = 'metadata'
+    v.muted = true
+    v.onloadedmetadata = () => res(true)
+    v.onerror = () => res(false)
+    v.src = src
+  })
+}
+/* what the viewer will paint for this item, and therefore what has to be
+   ready before the morph's destination has a box:
+   - a picture: the full image;
+   - a video with a poster: the poster image (a <video> paints its poster and
+     takes its size from it until metadata arrives);
+   - a video without one: the video metadata (its intrinsic size). */
+function decodeForMorph(item: Msg | undefined): Promise<boolean> {
+  if (!item) return Promise.resolve(false)
+  if (item.type === 'video') {
+    const poster = item.poster ?? item.thumb
+    return withMorphBudget(poster ? decodeImage(poster) : waitVideoMetadata(item.file))
+  }
+  return withMorphBudget(decodeImage(item.file ?? item.thumb))
 }
 
 /* one door into the viewer: with a thumbnail to leave from, the open runs as
@@ -574,7 +602,7 @@ function decodeForMorph(src: string | null | undefined): Promise<boolean> {
 function openViewer(
   source: Element | null | undefined,
   index: number,
-  src: string | null | undefined,
+  item: Msg | undefined,
   open: () => void,
 ) {
   const seq = ++openSeq
@@ -586,13 +614,13 @@ function openViewer(
   }
   morphSource = source as HTMLElement
   morphIndex = index
-  void decodeForMorph(src).then((ready) => {
+  void decodeForMorph(item).then((ready) => {
     if (seq !== openSeq) return // superseded by another open or a close
     if (!ready) {
       open()
       return
     }
-    runPhotoTransition(
+    runMediaTransition(
       source,
       () => {
         lightbox.morph = true
@@ -608,7 +636,7 @@ function openViewer(
 }
 
 export function showLightbox(items: Msg[], index: number, slug: string, source?: Element | null) {
-  openViewer(source, index, items[index]?.file ?? items[index]?.thumb, () => {
+  openViewer(source, index, items[index], () => {
     /* keep the original opener when the viewer is re-targeted while already
        open (history navigation between #/media routes): focus is inside the
        dialog then, and restoring to it would drop focus when it unmounts */
@@ -630,7 +658,7 @@ export function closeLightbox({ morph = true }: { morph?: boolean } = {}) {
   morphSource = null
   morphIndex = -1
   /* the way back is the same shared element in reverse: the viewer's image
-     holds PHOTO_NAME in the old state, the thumbnail takes it for the new
+     holds MEDIA_NAME in the old state, the thumbnail takes it for the new
      one. Only when the viewer still shows the item it was opened from and
      that thumbnail is still in the document — after stepping inside the
      viewer, closing fades instead. */
@@ -641,7 +669,7 @@ export function closeLightbox({ morph = true }: { morph?: boolean } = {}) {
   const el = source
   runViewTransition(
     () => {
-      el.style.viewTransitionName = PHOTO_NAME
+      el.style.viewTransitionName = MEDIA_NAME
       lightbox.morph = true
       lightbox.open = false
     },
@@ -649,9 +677,9 @@ export function closeLightbox({ morph = true }: { morph?: boolean } = {}) {
       /* protected: the history pop that follows this close is a parse that
          lands on the screen already showing and must not kill the morph */
       protect: true,
-      /* the photo's way back is into the page, so the chrome has to sit above
+      /* the media's way back is into the page, so the chrome has to sit above
          it (the CSS lifts the header and tab bar into layers for this) */
-      photo: 'close',
+      media: 'close',
       onFinish: () => {
         lightbox.morph = false
         el.style.viewTransitionName = ''
@@ -684,24 +712,25 @@ export function showBlogLightbox(
   caption: string | null,
   source?: Element | null,
 ) {
-  openViewer(source, index, srcs[index], () => {
+  const items: Msg[] = srcs.map((src, n) => ({
+    id: -1 - n,
+    type: 'picture',
+    at,
+    updated: at,
+    text: caption,
+    silent: false,
+    fav: false,
+    mime: null,
+    file: src,
+    thumb: null,
+    poster: null,
+    ratio: null,
+    dur: null,
+    missing: false,
+  }))
+  openViewer(source, index, items[index], () => {
     if (!lightbox.open) lightboxOpener = (document.activeElement as HTMLElement | null) ?? null
-    lightbox.items = srcs.map((src, n) => ({
-      id: -1 - n,
-      type: 'picture',
-      at,
-      updated: at,
-      text: caption,
-      silent: false,
-      fav: false,
-      mime: null,
-      file: src,
-      thumb: null,
-      poster: null,
-      ratio: null,
-      dur: null,
-      missing: false,
-    }))
+    lightbox.items = items
     lightbox.i = index
     lightbox.memberSlug = null
     lightbox.kind = 'blog'
