@@ -55,9 +55,9 @@
     return out
   })
 
-  const open = (m: Msg, at?: number) => {
+  const open = (m: Msg, at?: number, source?: Element | null) => {
     const i = at ?? sorted.findIndex((x) => x.id === m.id)
-    if (i >= 0) showLightbox(sorted, i, member.slug)
+    if (i >= 0) showLightbox(sorted, i, member.slug, source)
   }
   /* the tiles are real <a href>s to the item's own #/media/<site>/<slug>?msg=
    address, so middle-/ctrl-click and open-in-new-tab work. A plain click is
@@ -69,7 +69,8 @@
   const tileClick = (e: MouseEvent, m: Msg, at: number) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return
     e.preventDefault()
-    open(m, at)
+    /* the tile's own image is the shared element the viewer morphs from */
+    open(m, at, (e.currentTarget as Element | null)?.querySelector('img'))
   }
 
   /* the official voice tab: a flat list (no month headers) with a bottom

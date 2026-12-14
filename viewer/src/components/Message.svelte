@@ -26,7 +26,9 @@
     who: string
     /* romanized name for accessible labels (the visible name can be Japanese) */
     whoLabel?: string
-    onOpenMedia: (m: Msg) => void
+    /* `source` is the element the viewer should morph from (the picture), or
+       nothing when the open is not a tap on a thumbnail */
+    onOpenMedia: (m: Msg, source?: Element | null) => void
     /* true when this row is the target of a shared #/talk/<site>/<slug>?msg=<id> link */
     linked?: boolean
     /* the displayed member name is Japanese (nogi uses the romanized name) */
@@ -155,7 +157,7 @@
           {#if m.file}
             <button
               class="shot-btn"
-              onclick={() => onOpenMedia(m)}
+              onclick={(e) => onOpenMedia(m, e.currentTarget.querySelector('img'))}
               aria-label={`Open photo — ${whoLabel ?? who} — ${fmtStamp(m.at)}`}
             >
               <img class="shot" style={style} src={m.thumb ?? m.file} alt="" loading="lazy" />

@@ -606,8 +606,8 @@
   aria-label="Media viewer"
   tabindex="-1"
   bind:this={lbEl}
-  transition:fade={{ duration: motionDuration(130) }}
-  use:keynav={{ onLeft: () => step(-1), onRight: () => step(1), onEsc: closeLightbox }}
+  transition:fade={{ duration: lightbox.morph ? 0 : motionDuration(130) }}
+  use:keynav={{ onLeft: () => step(-1), onRight: () => step(1), onEsc: () => closeLightbox() }}
   use:noPageZoom
   onclick={onBackdrop}
   onkeydown={onDialogKey}
@@ -624,7 +624,7 @@
     {#if m?.file || m?.thumb}
       <a class="dl" href={m.file ?? m.thumb!} download={fileName(m)} aria-label="download" title="download">{@html icon('download')}</a>
     {/if}
-    <button class="x" aria-label="close" onclick={closeLightbox}>{@html icon('xmark')}</button>
+    <button class="x" aria-label="close" onclick={() => closeLightbox()}>{@html icon('xmark')}</button>
   </div>
 
   <div class="lb-body">
@@ -636,6 +636,7 @@
               {#if s.it.type === 'picture'}
                 <img
                   bind:this={curImgEl}
+                  class="lb-cur"
                   src={s.it.file ?? s.it.thumb ?? ''}
                   alt={lightbox.kind === 'blog' ? 'Blog image' : 'Photo'}
                   draggable="false"

@@ -304,7 +304,8 @@
       .filter((x): x is { el: HTMLImageElement; src: string } => !!x.src)
     if (!items.length) return
     const srcs = items.map((x) => x.src)
-    const openAt = (i: number) => showBlogLightbox(srcs, i, entry!.at, entry!.title || null)
+    const openAt = (i: number, source?: Element | null) =>
+      showBlogLightbox(srcs, i, entry!.at, entry!.title || null, source)
     const cleanups: (() => void)[] = []
     const wiredLinks = new Set<HTMLAnchorElement>()
 
@@ -323,7 +324,7 @@
           /* ctrl/meta/shift/middle-click keeps the original link */
           if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return
           e.preventDefault()
-          openAt(i)
+          openAt(i, img)
         }
         link.addEventListener('click', onClick)
         cleanups.push(() => {
@@ -341,7 +342,7 @@
       btn.setAttribute('aria-label', label)
       img.replaceWith(btn)
       btn.appendChild(img)
-      const onClick = () => openAt(i)
+      const onClick = () => openAt(i, img)
       btn.addEventListener('click', onClick)
       cleanups.push(() => {
         btn.removeEventListener('click', onClick)

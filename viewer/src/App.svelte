@@ -350,7 +350,8 @@
        lightbox — its state is part of the address, not independent of it.
        Blog-image lightboxes don't write the URL, so ANY hash change means the
        user navigated — close them too */
-    if (lightbox.open && (lightbox.kind !== 'message' || section !== 'media')) closeLightbox()
+    if (lightbox.open && (lightbox.kind !== 'message' || section !== 'media'))
+      closeLightbox({ morph: false })
 
     const siteName = (key: string) =>
       archive.sites[key]?.roman ?? archive.sites[key]?.name ?? key
@@ -430,7 +431,7 @@
                 const media = hit.messages.filter((m) => m.file)
                 showLightbox(media, media.findIndex((x) => x.id === talk.focus), member)
               } else {
-                closeLightbox()
+                closeLightbox({ morph: false })
               }
             }
           }

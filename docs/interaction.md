@@ -204,6 +204,39 @@ animate":
 - **Blending is `normal`**, not Chromium's default `plus-lighter` pair: both
   snapshots are opaque, and plus-lighter brightens text at the midpoint of the
   fade.
+- **A photo travels between its thumbnail and the viewer.** Clicking a picture
+  in a thread, a gallery tile or a blog post opens the media viewer as a
+  shared-element transition instead of a fade: the clicked `<img>` is named
+  `photo` for the old snapshot, the viewer's current image (`.lb-cur`) takes
+  the name over for the new one, and the browser morphs one box into the other.
+  Closing the viewer morphs it back into the thumbnail it came from — unless
+  the viewer was stepped away from that item, its thumbnail is gone, or the
+  close came from a route change (Back, a deep link), which keeps the fade.
+
+  Three things make that work, and each is a failure mode otherwise:
+
+  1. **The name lives in exactly one element per state.** The source drops it
+     inside the snapshot callback, before the viewer mounts; a duplicate name
+     makes the browser drop the whole transition, and a dangling one (the
+     thumbnail keeping it after close) would make the next open ambiguous.
+     `lightbox.morph` tells the viewer to skip its own fade while the snapshots
+     are the animation, and is cleared when the transition settles.
+  2. **The destination must be painted.** The viewer's `<img>` is sized by the
+     full file — an undecoded image has no box and no pixels when the new
+     snapshot is taken. Opening therefore decodes the full image first under a
+     short budget (100 ms): a cached/local file is instant, a slow one opens
+     the viewer without the morph rather than making the tap wait.
+  3. **The morph is protected.** The history pop that follows closing the
+     viewer parses the thread address again while the morph is still running.
+     A route transition replaces a running one on purpose (the old snapshot is
+     the live DOM, so a second click animates where the user just went), but a
+     transition marked `protect` is never superseded — the no-op parse lands
+     under it instead.
+
+  The photo's old/new images animate with our own `vt-photo-in`/`-out`
+  keyframes rather than the UA fade: Chrome also attaches an
+  `-ua-mix-blend-mode-plus-lighter` animation to the pair, and only replacing
+  the whole `animation` list removes it.
 
 Hover/press and view transitions must not double up: a link that is both
 pressed and navigated shows the press scale (starts on `pointerdown`, i.e.

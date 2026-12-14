@@ -3,6 +3,7 @@ import { requireLogin } from './auth.svelte'
 import { loadFilterPrefs, saveFilterPrefs } from './blogFiltersPersist'
 import { recordOp, registerMerge } from './readSync.svelte'
 import { GUEST_SCOPE, IS_GUEST, guestSeenKeys, legacyKey, scopedKey } from './readerScope'
+import { PHOTO_NAME, canAnimate, runPhotoTransition, runViewTransition } from './view-transition.svelte'
 
 /* Shared app state (Svelte 5 runes in a .svelte.ts module). */
 
@@ -272,6 +273,11 @@ export const lightbox = $state({
   /* message lightboxes are deep-linkable (App maps them onto #/media/...);
      blog-image ones keep the post's own address instead */
   kind: 'message' as 'message' | 'blog',
+  /* the viewer is opening or closing under a view transition that morphs the
+     clicked thumbnail into the viewer's image (lib/view-transition.svelte.ts).
+     The snapshots are the animation then, so the viewer's own fade must not
+     also run — read at mount/unmount, cleared when the transition settles. */
+  morph: false,
 })
 
 export const info = $state({ open: false })
@@ -530,22 +536,125 @@ export function pauseActiveMedia() {
    been blurred (the app behind it is inert) and may have been unmounted. */
 let lightboxOpener: HTMLElement | null = null
 
-export function showLightbox(items: Msg[], index: number, slug: string) {
-  /* keep the original opener when the viewer is re-targeted while already
-     open (history navigation between #/media routes): focus is inside the
-     dialog then, and restoring to it would drop focus when it unmounts */
-  if (!lightbox.open) lightboxOpener = (document.activeElement as HTMLElement | null) ?? null
-  lightbox.items = items
-  lightbox.i = index
-  lightbox.memberSlug = slug
-  lightbox.kind = 'message'
-  lightbox.open = true
-  /* the URL follows via App.svelte's hash effect: an open lightbox is its
-     own #/media/<site>/<slug>?msg=<id> route, whatever screen it was opened
-     from */
+/* the thumbnail the viewer was opened from (the shared-element morph leaves
+   from it and returns to it) and which item it was — stepping inside the
+   viewer leaves the pairing, so closing after stepping just fades */
+let morphSource: HTMLElement | null = null
+let morphIndex = -1
+/* opening with a morph waits (briefly) for the full image to decode, so only
+   the latest request may open the viewer */
+let openSeq = 0
+
+/* the morph's destination is the viewer's <img>, which is sized by the full
+   file: an image that has not decoded yet has neither a box nor pixels at
+   snapshot time. Local files decode well inside this budget; a slow one opens
+   the viewer without the morph rather than making the tap wait. */
+const MORPH_DECODE_MS = 100
+function decodeForMorph(src: string | null | undefined): Promise<boolean> {
+  if (!src || typeof Image !== 'function') return Promise.resolve(false)
+  const img = new Image()
+  img.src = src
+  const decoded =
+    typeof img.decode === 'function'
+      ? img.decode().then(
+          () => true,
+          () => false,
+        )
+      : new Promise<boolean>((res) => {
+          img.onload = () => res(true)
+          img.onerror = () => res(false)
+        })
+  const timeout = new Promise<boolean>((res) => setTimeout(() => res(false), MORPH_DECODE_MS))
+  return Promise.race([decoded, timeout])
 }
-export function closeLightbox() {
-  lightbox.open = false
+
+/* one door into the viewer: with a thumbnail to leave from, the open runs as
+   a shared-element transition; otherwise (deep link, re-target while open) it
+   is the plain state change */
+function openViewer(
+  source: Element | null | undefined,
+  index: number,
+  src: string | null | undefined,
+  open: () => void,
+) {
+  const seq = ++openSeq
+  if (!source || !canAnimate()) {
+    morphSource = null
+    morphIndex = -1
+    open()
+    return
+  }
+  morphSource = source as HTMLElement
+  morphIndex = index
+  void decodeForMorph(src).then((ready) => {
+    if (seq !== openSeq) return // superseded by another open or a close
+    if (!ready) {
+      open()
+      return
+    }
+    runPhotoTransition(
+      source,
+      () => {
+        lightbox.morph = true
+        open()
+      },
+      {
+        onFinish: () => {
+          lightbox.morph = false
+        },
+      },
+    )
+  })
+}
+
+export function showLightbox(items: Msg[], index: number, slug: string, source?: Element | null) {
+  openViewer(source, index, items[index]?.file ?? items[index]?.thumb, () => {
+    /* keep the original opener when the viewer is re-targeted while already
+       open (history navigation between #/media routes): focus is inside the
+       dialog then, and restoring to it would drop focus when it unmounts */
+    if (!lightbox.open) lightboxOpener = (document.activeElement as HTMLElement | null) ?? null
+    lightbox.items = items
+    lightbox.i = index
+    lightbox.memberSlug = slug
+    lightbox.kind = 'message'
+    lightbox.open = true
+    /* the URL follows via App.svelte's hash effect: an open lightbox is its
+       own #/media/<site>/<slug>?msg=<id> route, whatever screen it was opened
+       from */
+  })
+}
+export function closeLightbox({ morph = true }: { morph?: boolean } = {}) {
+  openSeq++ // a pending morph open must not land after the close
+  const source = morphSource
+  const index = morphIndex
+  morphSource = null
+  morphIndex = -1
+  /* the way back is the same shared element in reverse: the viewer's image
+     holds PHOTO_NAME in the old state, the thumbnail takes it for the new
+     one. Only when the viewer still shows the item it was opened from and
+     that thumbnail is still in the document — after stepping inside the
+     viewer, closing fades instead. */
+  if (!morph || !canAnimate() || !source || !source.isConnected || lightbox.i !== index) {
+    lightbox.open = false
+    return
+  }
+  const el = source
+  runViewTransition(
+    () => {
+      el.style.viewTransitionName = PHOTO_NAME
+      lightbox.morph = true
+      lightbox.open = false
+    },
+    {
+      /* protected: the history pop that follows this close is a parse that
+         lands on the screen already showing and must not kill the morph */
+      protect: true,
+      onFinish: () => {
+        lightbox.morph = false
+        el.style.viewTransitionName = ''
+      },
+    },
+  )
 }
 /* Return focus after the viewer closes: the opener when it still exists,
    otherwise the view's scroll plane (a deep link opened it, or the route
@@ -565,28 +674,36 @@ export function stepLightbox(d: number) {
 
 /* blog post images reuse the same viewer as message media — synthetic
    picture items, no deep-link (the post itself owns the address) */
-export function showBlogLightbox(srcs: string[], index: number, at: string, caption: string | null) {
-  if (!lightbox.open) lightboxOpener = (document.activeElement as HTMLElement | null) ?? null
-  lightbox.items = srcs.map((src, n) => ({
-    id: -1 - n,
-    type: 'picture',
-    at,
-    updated: at,
-    text: caption,
-    silent: false,
-    fav: false,
-    mime: null,
-    file: src,
-    thumb: null,
-    poster: null,
-    ratio: null,
-    dur: null,
-    missing: false,
-  }))
-  lightbox.i = index
-  lightbox.memberSlug = null
-  lightbox.kind = 'blog'
-  lightbox.open = true
+export function showBlogLightbox(
+  srcs: string[],
+  index: number,
+  at: string,
+  caption: string | null,
+  source?: Element | null,
+) {
+  openViewer(source, index, srcs[index], () => {
+    if (!lightbox.open) lightboxOpener = (document.activeElement as HTMLElement | null) ?? null
+    lightbox.items = srcs.map((src, n) => ({
+      id: -1 - n,
+      type: 'picture',
+      at,
+      updated: at,
+      text: caption,
+      silent: false,
+      fav: false,
+      mime: null,
+      file: src,
+      thumb: null,
+      poster: null,
+      ratio: null,
+      dur: null,
+      missing: false,
+    }))
+    lightbox.i = index
+    lightbox.memberSlug = null
+    lightbox.kind = 'blog'
+    lightbox.open = true
+  })
 }
 
 /* "last read" markers -> the unread pill on the home grid + the "New" divider.

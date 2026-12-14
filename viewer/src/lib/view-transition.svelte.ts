@@ -32,6 +32,11 @@ import { prefersReducedMotion } from './motion.svelte'
 
 export type ViewDirection = 'fwd' | 'back'
 
+/* the shared-element name a photo carries while it travels between its
+   thumbnail and the media viewer: the thumbnail holds it in the old state, the
+   viewer's image in the new one */
+export const PHOTO_NAME = 'photo'
+
 type Options = {
   /** the screen identity after `apply`; equal to before → no transition */
   key?: () => string
@@ -39,30 +44,88 @@ type Options = {
   skip?: () => boolean
   /** the travel direction for the CSS, or null for the plain crossfade */
   direction?: () => ViewDirection | null
+  /** runs once the transition has settled (finished or skipped) */
+  onFinish?: () => void
+  /** do not let another transition replace this one while it runs */
+  protect?: boolean
 }
 
-/* the running transition, so a second parse in the same task (an anchor click
+/* the running transition: a second parse in the same task (an anchor click
    fires BOTH hashchange and popstate) skips the old one instead of stacking
-   two animations on the same snapshot */
-let active: ViewTransition | null = null
+   two animations on the same snapshot. A protected transition (the photo
+   morph) is never skipped under: the history pop that follows closing the
+   viewer lands on the screen already showing and must not kill the animation */
+let active: { vt: ViewTransition; protect: boolean } | null = null
 
 export function supportsViewTransitions(): boolean {
   return typeof document !== 'undefined' && typeof document.startViewTransition === 'function'
 }
 
+/** whether a transition would actually run (API present, motion allowed) */
+export function canAnimate(): boolean {
+  return supportsViewTransitions() && !prefersReducedMotion()
+}
+
+/**
+ * Open something that reveals a photo (the media viewer) as a shared-element
+ * transition shaped around the clicked thumbnail: the source is named for the
+ * old snapshot and drops the name before the new one, so only the viewer's
+ * image carries it and the browser morphs one box into the other instead of
+ * crossfading two different pictures.
+ *
+ * `apply` must mount the viewer synchronously (it runs inside the snapshot
+ * callback), and `onFinish` runs when the animation has settled.
+ */
+export function runPhotoTransition(
+  source: Element | null,
+  apply: () => void,
+  { onFinish }: { onFinish?: () => void } = {},
+): void {
+  if (!source || !canAnimate()) {
+    apply()
+    return
+  }
+  const el = source as HTMLElement
+  el.style.viewTransitionName = PHOTO_NAME
+  runViewTransition(
+    () => {
+      /* the name must exist in exactly one element per state: the viewer's
+         image takes it over, and a duplicate would make the browser drop the
+         whole morph */
+      el.style.viewTransitionName = ''
+      apply()
+    },
+    { onFinish, protect: true },
+  )
+}
+
 export function runViewTransition(
   apply: () => void,
-  { key, skip, direction }: Options = {},
+  { key, skip, direction, onFinish, protect }: Options = {},
 ): void {
   if (!supportsViewTransitions() || prefersReducedMotion()) {
     apply()
+    onFinish?.()
     return
+  }
+  if (active) {
+    /* a protected transition (the photo morph) keeps running: the change lands
+       under it (the history pop after closing the viewer is a no-op) rather
+       than aborting a real animation for a parse that has nothing to animate */
+    if (active.protect) {
+      apply()
+      onFinish?.()
+      return
+    }
+    /* otherwise this is a real navigation during a running one — replace it:
+       the old snapshot is the live DOM (already the intermediate screen) and
+       the new one is where the user just went */
+    active.vt.skipTransition()
   }
   const before = key?.()
   /* the crossfade is Chromium's default; a parse that lands on the same
      screen must not leave a snapshot pair blinking on top of it */
   let animate = true
-  active?.skipTransition()
   const vt = document.startViewTransition(() => {
     apply()
     /* the state is set first, then flushed: the "after" snapshot is taken when
@@ -77,11 +140,12 @@ export function runViewTransition(
     if (dir) document.documentElement.dataset.vtDir = dir
     else delete document.documentElement.dataset.vtDir
   })
-  active = vt
+  active = { vt, protect: !!protect }
   const clear = () => {
-    if (active === vt) active = null
+    if (active?.vt === vt) active = null
     /* a skipped transition still settles, so this is the one exit path */
     delete document.documentElement.dataset.vtDir
+    onFinish?.()
   }
   void vt.updateCallbackDone.then(() => {
     if (!animate) vt.skipTransition()

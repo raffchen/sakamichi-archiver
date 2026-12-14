@@ -62,9 +62,9 @@
     return out
   })
 
-  const openMedia = (m: Msg) => {
+  const openMedia = (m: Msg, source?: Element | null) => {
     const i = media.findIndex((x) => x.id === m.id)
-    if (i >= 0) showLightbox(media, i, member.slug)
+    if (i >= 0) showLightbox(media, i, member.slug, source)
   }
 
   async function loadOlder() {

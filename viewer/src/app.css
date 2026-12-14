@@ -2027,6 +2027,12 @@ img {
   /* and long-press must not offer the save-image callout mid-gesture */
   -webkit-touch-callout: none;
 }
+/* the current picture is the shared element the thumbnail morphs into (and
+   back): a neighbour's still must NOT carry the name — a duplicate makes the
+   browser drop the whole transition */
+.lb-media img.lb-cur {
+  view-transition-name: photo;
+}
 .lb-media img.zoomable {
   cursor: zoom-in;
 }
@@ -4136,6 +4142,35 @@ html[data-vt-dir='back']::view-transition-old(root) {
 }
 html[data-vt-dir='back']::view-transition-new(root) {
   animation-name: vt-push-in-back;
+}
+/* the photo morph: a thumbnail and the viewer's image share the name
+   `.lb-cur` puts on the viewer's current picture (lib/store.svelte.ts runs the
+   transition around open and close). The group's box travels between the two
+   rects — the same photo at two sizes, so the images crossfade inside it over
+   the route timing. Own keyframes rather than the UA's: Chrome also attaches
+   an `-ua-mix-blend-mode-plus-lighter` animation that lifts a photo's midtones
+   while it moves, and an `animation` shorthand replaces that whole list. */
+@keyframes vt-photo-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-photo-in {
+  from {
+    opacity: 0;
+  }
+}
+::view-transition-group(photo) {
+  animation-duration: var(--t-view);
+  animation-timing-function: var(--e-view);
+}
+::view-transition-old(photo) {
+  animation: vt-photo-out var(--t-view) var(--e-view) both;
+  mix-blend-mode: normal;
+}
+::view-transition-new(photo) {
+  animation: vt-photo-in var(--t-view) var(--e-view) both;
+  mix-blend-mode: normal;
 }
 
 /* Collapse CSS transitions/keyframes and any smooth scroll for users who ask
