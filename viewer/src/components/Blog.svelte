@@ -522,6 +522,7 @@
         aria-current={k === ui.site ? 'page' : undefined}
         href={blogSiteHref(ui, k)}
       >
+        {#if k === ui.site}<span class="site-mark" aria-hidden="true"></span>{/if}
         {archive.sites[k]?.name ?? k}
       </a>
     {/each}

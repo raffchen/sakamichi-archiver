@@ -67,6 +67,7 @@ afterEach(() => {
   delete (document as any).startViewTransition
   delete document.documentElement.dataset.vtDir
   delete document.documentElement.dataset.vtRoute
+  delete document.documentElement.dataset.vtKind
   vi.unstubAllGlobals()
   vi.resetModules()
 })
@@ -194,11 +195,25 @@ describe('view transitions', () => {
     const { run, finish } = stubStart()
     const { runViewTransition } = await load()
     document.documentElement.dataset.vtRoute = '1'
+    document.documentElement.dataset.vtKind = 'site'
     runViewTransition(() => {}, { media: 'open' })
     expect(document.documentElement.dataset.vtRoute).toBeUndefined()
+    expect(document.documentElement.dataset.vtKind).toBeUndefined()
     run()
     await finish()
     expect(document.documentElement.dataset.vtRoute).toBeUndefined()
+  })
+
+  it('marks a site switch for the wipe choreography before the snapshot and clears after', async () => {
+    const { run, finish } = stubStart()
+    const { runViewTransition } = await load()
+    runViewTransition(() => {}, { key: () => 'home', route: true, kind: 'site' })
+    expect(document.documentElement.dataset.vtRoute).toBe('1')
+    expect(document.documentElement.dataset.vtKind).toBe('site')
+    run()
+    await finish()
+    expect(document.documentElement.dataset.vtRoute).toBeUndefined()
+    expect(document.documentElement.dataset.vtKind).toBeUndefined()
   })
 
   it('names the media source, hands the name over, and calls onFinish', async () => {

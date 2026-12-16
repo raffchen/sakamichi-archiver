@@ -325,16 +325,29 @@
     if (!routed) return parseHashNow()
     const lightboxBefore = lightbox.open
     const from = tabSide()
+    const fromSite = ui.site
+    const path = location.hash.split('?')[0].replace(/^#\/?/, '').split('/')
+    const targetSite = path[1] ? decodeURIComponent(path[1]) : null
+    const siteSwitch =
+      !!targetSite && targetSite !== fromSite && !!archive.sites[targetSite]
     runViewTransition(parseHashNow, {
       key: screenKey,
       skip: () => lightbox.open !== lightboxBefore,
-      /* only a tab switch travels: Talk ↔ Blog pushes in the tab's direction
-         (Blog is right of Talk) while the bottom bar exists; on desktop the
-         rail is vertical and both sides take the stage's press-and-lift.
-         Member, post and site changes crossfade/lift without a travel
-         direction — those are drill-downs and scope changes, not movement
-         along the bar. */
+      /* site switches use the horizontal clip-path wipe instead of the stage
+         press-and-lift; the direction follows the site pill order */
+      kind: siteSwitch ? 'site' : undefined,
+      /* only a tab switch travels horizontally: Talk ↔ Blog pushes in the
+         tab's direction (Blog is right of Talk) while the bottom bar exists;
+         on desktop the rail is vertical and both sides take the stage's
+         press-and-lift. Site switches travel in site-pill order (§site wipe).
+         Member, post and site changes lift without a travel direction —
+         those are drill-downs and scope changes, not movement along a bar. */
       direction: () => {
+        if (siteSwitch) {
+          const a = siteKeys.indexOf(fromSite)
+          const b = siteKeys.indexOf(ui.site)
+          return b < a ? 'back' : 'fwd'
+        }
         const to = tabSide()
         if (to === from) return null
         return to === 'blog' ? 'fwd' : 'back'
@@ -807,6 +820,7 @@
   </div>
 
   <TabBar {archive} />
+  <div class="site-edge" aria-hidden="true"></div>
 </div>
 
 {#if lightbox.open}

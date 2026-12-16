@@ -158,14 +158,30 @@ runs under it — tab switch, site pill, member card, blog post, Back/Forward.
 
 How it looks (CSS, `app.css`):
 
-- **Every route change is press-and-lift**, the screen-level counterpart of
-  hover lift and press scale. The outgoing screen is pressed away quickly
+- **Non-site route changes are press-and-lift**, the screen-level counterpart
+  of hover lift and press scale. The outgoing screen is pressed away quickly
   (`--t-view-out`, 110ms, scale `0.985` to opacity 0) while the incoming one
   starts low and slightly small (`translateY(10px) scale(0.992)`, opacity 0)
-  and settles to rest over `--t-view` on `--e-view`. A site switch rides the
-  same motion, and the background/right-rail root uses a true crossfade (old
-  fades out over a static new layer, avoiding the alpha dip of two fading
-  layers over the canvas).
+  and settles to rest over `--t-view` on `--e-view`. On desktop the background
+  and right rail use a true crossfade (old fades out over a static new layer,
+  avoiding the alpha dip of two fading layers over the canvas).
+- **Site switches are a stationary directional wipe.** A site change is a
+  theme/scope swap, not a depth move: no opacity fade and no transform on the
+  content. `html[data-vt-route][data-vt-kind='site']` keeps both root states
+  opaque and animates only the new root's `clip-path` — left-to-right for a
+  move right in the site-pill order (`fwd`), right-to-left for a move left
+  (`back`) — with an accent ribbon (`vt-site-edge`) leading the wipe boundary.
+  The active site pill keeps its normal accent fill/label; its `.site-mark`
+  becomes a nested named layer that travels horizontally between the old and
+  new pill boxes (`site-mark`), so motion lives in the control without taking
+  the pill fill out of the snapshots. The site-edge group sits above the root
+  wipe, under the pinned desktop rail and the mobile tab bar.
+- **The horizontal push survives only where the bottom bar exists.** Below
+  `45rem`, Talk sits left of Blog in the bar, so a tab switch still pushes the
+  page (`fwd` / `back`: outgoing 24px, incoming 32px, asymmetric on purpose)
+  while `tabbar` stays put. Non-tab routes below `45rem` take the root
+  press-and-lift with the tab bar pinned. A site switch uses the wipe at every
+  width instead.
 - **Desktop pins the shell.** At `45rem` and up, `<html data-vt-route>` names
   the main column `vt-stage`, the rail `vt-rail`, the header `vt-head` and the
   active rail marker `rail-mark`. The rail and header are shown in their new
@@ -174,12 +190,9 @@ How it looks (CSS, `app.css`):
   item, so its nested named layer travels vertically from the old item's box
   to the new one while the active ink snaps — the same rule as the bottom bar.
   On Talk → Blog (`fwd`) the incoming stage lifts from below; Blog → Talk
-  (`back`) it comes from above, matching the rail's vertical order.
-- **The horizontal push survives only where the bottom bar exists.** Below
-  `45rem`, Talk sits left of Blog in the bar, so a tab switch still pushes the
-  page (`fwd` / `back`: outgoing 24px, incoming 32px, asymmetric on purpose)
-  while `tabbar` stays put. Non-tab routes below `45rem` take the root
-  press-and-lift with the tab bar pinned.
+  (`back`) it comes from above, matching the rail's vertical order. A site
+  switch disables the stage/head names so the root wipe covers them too, while
+  the rail stays pinned.
 - **The bottom tab bar is a named layer** (`view-transition-name: tabbar`,
   animation disabled). Chrome stays solid while the screen under it changes, and
   it is why the push does not drag the bar along. The active tab's *ink* is a

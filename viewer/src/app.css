@@ -602,6 +602,7 @@ img {
   color: var(--pill-ink);
   text-decoration: none;
   position: relative; /* anchors the unread badge */
+  isolation: isolate;
   transition: background-color var(--t-state), transform var(--t-move);
 }
 /* hover feedback for the inactive pills: they are real navigation links, so
@@ -626,6 +627,19 @@ img {
      white label, like the header — a deliberate brand surface exception
      (2.44:1 on the pale sites); the INACTIVE labels keep the darker ink */
   color: #fff;
+}
+/* the site switch's traveling ring: inert until html[data-vt-kind='site'];
+   it wraps the active pill box and morphs horizontally between pills without
+   removing the pill fill/label from the snapshots (no contrast gap) */
+.site-mark {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+/* the site wipe's leading accent ribbon; inert outside a site transition */
+.site-edge {
+  display: none;
 }
 /* scroll area
    .screen IS the scroll plane and spans the whole window; the phone column
@@ -4279,6 +4293,130 @@ html[data-vt-route]::view-transition-new(root) {
     mix-blend-mode: normal;
   }
 }
+
+/* Site switches are a theme/scope swap, not a depth move: the content stays
+   stationary and the new view is revealed by an opaque directional clip-path
+   wipe (no opacity fade, no transform on text). The leading ribbon travels
+   with the wipe edge, and the active site pill is a nested shared layer that
+   travels horizontally between the pills, matching the site order. */
+@keyframes vt-site-wipe-fwd {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes vt-site-wipe-back {
+  from {
+    clip-path: inset(0 0 0 100%);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes vt-site-edge-fwd {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100vw);
+  }
+}
+@keyframes vt-site-edge-back {
+  from {
+    transform: translateX(calc(100vw - 48px));
+  }
+  to {
+    transform: translateX(-48px);
+  }
+}
+html[data-vt-route][data-vt-kind='site'] .app-main,
+html[data-vt-route][data-vt-kind='site'] .head {
+  view-transition-name: none;
+}
+html[data-vt-route][data-vt-kind='site'] .site-edge {
+  display: block;
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 48px;
+  background: linear-gradient(180deg, var(--accent-2), var(--accent));
+  view-transition-name: vt-site-edge;
+  pointer-events: none;
+}
+html[data-vt-route][data-vt-kind='site']::view-transition-old(root) {
+  animation: none;
+  opacity: 1;
+  transform: none;
+  mix-blend-mode: normal;
+  z-index: 0;
+}
+html[data-vt-route][data-vt-kind='site']::view-transition-new(root) {
+  animation: vt-site-wipe-fwd var(--t-view) var(--e-view) both;
+  opacity: 1;
+  transform: none;
+  mix-blend-mode: normal;
+  z-index: 1;
+}
+html[data-vt-route][data-vt-kind='site'][data-vt-dir='back']::view-transition-new(root) {
+  animation-name: vt-site-wipe-back;
+}
+html[data-vt-route][data-vt-kind='site']::view-transition-group(vt-site-edge) {
+  animation: vt-site-edge-fwd var(--t-view) var(--e-view) both;
+  z-index: 2;
+}
+html[data-vt-route][data-vt-kind='site'][data-vt-dir='back']::view-transition-group(vt-site-edge) {
+  animation-name: vt-site-edge-back;
+}
+html[data-vt-route][data-vt-kind='site']::view-transition-old(vt-site-edge) {
+  animation: none;
+  opacity: 0;
+}
+html[data-vt-route][data-vt-kind='site']::view-transition-new(vt-site-edge) {
+  animation: none;
+  opacity: 1;
+  mix-blend-mode: normal;
+}
+/* the site pill marker: nested in the rail on desktop, or in the page's
+   site pills below 45rem. One travel group handles both. */
+html[data-vt-route][data-vt-kind='site']::view-transition-group(site-mark) {
+  animation-duration: var(--t-view);
+  animation-timing-function: var(--e-view);
+  z-index: 4;
+}
+html[data-vt-route][data-vt-kind='site']::view-transition-old(site-mark) {
+  animation: none;
+  opacity: 0;
+}
+html[data-vt-route][data-vt-kind='site']::view-transition-new(site-mark) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-vt-route][data-vt-kind='site']::view-transition-group(tabbar) {
+  z-index: 5;
+}
+html[data-vt-route][data-vt-kind='site']::view-transition-group(tab-mark) {
+  z-index: 6;
+}
+html[data-vt-route][data-vt-kind='site'] .rail-sites .site-mark,
+html[data-vt-route][data-vt-kind='site'] .sites .site-mark {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+@media (min-width: 45rem) {
+  html[data-vt-route][data-vt-kind='site'] .rail-sites .site-mark {
+    view-transition-name: site-mark;
+  }
+  html[data-vt-route][data-vt-kind='site']::view-transition-group(vt-rail) {
+    z-index: 3;
+  }
+}
+@media (max-width: 44.999rem) {
+  html[data-vt-route][data-vt-kind='site'] .sites .site-mark {
+    view-transition-name: site-mark;
+  }
+}
 /* the media morph: a thumbnail (a picture, or a video's poster) and the
    viewer's media share the name `.lb-cur` puts on the viewer's current item
    (lib/store.svelte.ts runs the transition around open and close). The group's
@@ -4724,6 +4862,7 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   }
   .rail-sites a {
     position: relative;
+    isolation: isolate;
     display: flex;
     align-items: center;
     justify-content: center;

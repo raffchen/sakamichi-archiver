@@ -31,6 +31,7 @@ import { flushSync } from 'svelte'
 import { prefersReducedMotion } from './motion.svelte'
 
 export type ViewDirection = 'fwd' | 'back'
+export type ViewKind = 'site'
 
 /* the shared-element name a photo or video carries while it travels between
    its thumbnail (a picture, or a video's poster) and the media viewer: the
@@ -45,6 +46,9 @@ type Options = {
   skip?: () => boolean
   /** the travel direction for the CSS, or null for the plain crossfade */
   direction?: () => ViewDirection | null
+  /** the route's choreography family: 'site' swaps the stage with the
+      directional clip-path wipe and traveling site marker */
+  kind?: ViewKind
   /** a hash-route change: marks <html data-vt-route> so desktop CSS can pin
       the shell and run the press-and-lift stage choreography */
   route?: boolean
@@ -108,7 +112,7 @@ export function runMediaTransition(
 
 export function runViewTransition(
   apply: () => void,
-  { key, skip, direction, route, onFinish, protect, media }: Options = {},
+  { key, skip, direction, kind, route, onFinish, protect, media }: Options = {},
 ): void {
   if (!supportsViewTransitions() || prefersReducedMotion()) {
     apply()
@@ -139,6 +143,8 @@ export function runViewTransition(
      the lightbox's own media morph keeps the plain crossfade */
   if (route) document.documentElement.dataset.vtRoute = '1'
   else delete document.documentElement.dataset.vtRoute
+  if (kind) document.documentElement.dataset.vtKind = kind
+  else delete document.documentElement.dataset.vtKind
   /* the crossfade is Chromium's default; a parse that lands on the same
      screen must not leave a snapshot pair blinking on top of it */
   let animate = true
@@ -163,6 +169,7 @@ export function runViewTransition(
       delete document.documentElement.dataset.vtDir
       delete document.documentElement.dataset.vtMedia
       delete document.documentElement.dataset.vtRoute
+      delete document.documentElement.dataset.vtKind
     }
     onFinish?.()
   }
