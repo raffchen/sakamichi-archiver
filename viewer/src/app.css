@@ -510,42 +510,44 @@ img {
 .nogizaka-line {
   --head-accent: #b538e0;
 }
-.nogizaka-line .head::after {
+/* the site accent line lives on the phone frame, not the main-column header,
+   so it spans the rail and outer gutters just like the full-width gradient */
+.nogizaka-line::after {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: calc(var(--head-h) - 3px) 0 auto 0;
   height: 3px;
   background: linear-gradient(90deg, #b968d5, #7d1f9e);
+  z-index: 3;
+  pointer-events: none;
 }
 .sakura-line {
   --head-accent: #ff9ec0;
 }
-.sakura-line .head::after {
+.sakura-line::after {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: calc(var(--head-h) - 2px) 0 auto 0;
   height: 2px;
   /* darker pink line — reads on the solid pink header the way nogi's
      deep-purple line reads on its header */
   background: linear-gradient(90deg, #c9748f, #b05575);
+  z-index: 3;
+  pointer-events: none;
 }
 .hinata-line {
   --head-accent: #7ccaff;
 }
-.hinata-line .head::after {
+.hinata-line::after {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: calc(var(--head-h) - 2px) 0 auto 0;
   height: 2px;
   /* darker blue line — reads on the solid blue header the way sakura's
      deeper pink line reads on its header */
   background: linear-gradient(90deg, #4aa3dc, #3687bd);
+  z-index: 3;
+  pointer-events: none;
 }
 .count-badge {
   position: absolute;
