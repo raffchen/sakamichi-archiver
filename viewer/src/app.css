@@ -4837,6 +4837,11 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   .app-shell.has-rail-right .thread-media-link {
     display: none;
   }
+  /* the right rail's Reading card owns progress on desktop; hide the
+     duplicate bar under the post header */
+  .app-shell.has-rail-right .bp-progress {
+    display: none;
+  }
   .app-shell.has-rail-right .thread {
     max-width: 52rem;
     margin-inline: auto;
