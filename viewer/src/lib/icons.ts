@@ -13,7 +13,8 @@
    Sakurazaka's back triangle is hinatazaka's (+2.1,+3.0 offset, right +
    bottom edges only — no hypotenuse, so the "46" is never crossed).
    bell with separate clapper circle; sakurazaka's last tab is "Fanclub"
-   (leaf-bud emblem) instead of Info. */
+   (leaf-bud emblem) instead of Info. The Info tab itself uses the mockup's
+   circled-i mark rather than the official app's bell. */
 
 const S = 'viewBox="0 0 24 24"'
 
@@ -39,7 +40,7 @@ export const icons: Record<string, string> = {
      back triangle — draws only its right + bottom edges (no hypotenuse), so
      the knockout "46" is never crossed by a back stroke. */
   'official-hinata': `<svg ${S} fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><path d="M21.4 6.9v16H8.2"/><path fill="currentColor" stroke="none" d="M19.3 3.9v16H6.1z"/><text x="14.4" y="18.3" font-size="5" font-weight="700" text-anchor="middle" fill="var(--bar, #fff)" stroke="none">46</text></svg>`,
-  info: `<svg ${S} fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><path d="M12 4.3c-3.3 0-5.5 2.3-5.5 5.7v3.2c0 .9-.3 1.7-.8 2.4l-.8 1.1c-.5.7 0 1.7.9 1.7h12.4c.9 0 1.4-1 .9-1.7l-.8-1.1c-.5-.7-.8-1.5-.8-2.4V10c0-3.4-2.2-5.7-5.5-5.7z"/><path d="M10.7 4.3a1.5 1.5 0 0 1 2.6 0" stroke-linecap="round"/><circle cx="12" cy="20.6" r="1.5"/></svg>`,
+  info: `<svg ${S} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>`,
   /* media-list tab icons (official app: picture / film / speaker) */
   grid: `<svg ${S} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>`,
   photo: `<svg ${S} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="9.5" r="1.6" fill="currentColor" stroke="none"/><path d="M5.5 17.5 10.5 12l3.5 3.5 2.5-2.5 2.5 2.5" stroke-linecap="round"/></svg>`,
