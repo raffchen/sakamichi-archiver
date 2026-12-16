@@ -159,13 +159,13 @@
   <h1>Talk</h1>
   <div class="head-tools">
     {#if auth.required && auth.authed && auth.user}
-      <div class="head-menu" use:clickOutside={() => (settingsOpen = false)}>
+      <div class="head-menu mobile-head-only" use:clickOutside={() => (settingsOpen = false)}>
         <button
           class="ic"
           bind:this={settingsBtn}
           aria-label="reader settings"
           aria-expanded={settingsOpen}
-          aria-controls="reader-menu"
+          aria-controls="reader-menu-home"
           onkeydown={(e) => {
             if (e.key === 'Escape' && settingsOpen) closeSettings()
           }}
@@ -176,23 +176,23 @@
         {#if settingsOpen}
           <div
             class="reader-menu"
-            id="reader-menu"
+            id="reader-menu-home"
             role="group"
             aria-label="reader settings"
             transition:scale={{ start: 0.96, opacity: 0, duration: motionDuration(110) }}
           >
             <form onsubmit={(e) => { e.preventDefault(); void savePreferredName() }}>
-              <label for="reader-name">Preferred name</label>
+              <label for="reader-name-home">Preferred name</label>
               <div class="reader-name-row">
                 <input
-                  id="reader-name"
+                  id="reader-name-home"
                   bind:this={nameInput}
                   bind:value={preferred}
                   type="text"
                   maxlength={40}
                   autocomplete="nickname"
                   disabled={nameBusy}
-                  aria-describedby={nameErr ? 'reader-name-err' : undefined}
+                  aria-describedby={nameErr ? 'reader-name-err-home' : undefined}
                   onkeydown={(e) => {
                     if (e.key === 'Escape') closeSettings()
                   }}
@@ -207,12 +207,21 @@
                   {nameBusy ? '…' : 'Save'}
                 </button>
               </div>
-              {#if nameErr}<span class="reader-name-err" id="reader-name-err" role="alert">{nameErr}</span>{/if}
+              {#if nameErr}<span class="reader-name-err" id="reader-name-err-home" role="alert">{nameErr}</span>{/if}
               {#if nameOk}<span class="reader-name-ok" role="status">{nameOk}</span>{/if}
             </form>
           </div>
         {/if}
       </div>
+    {/if}
+    {#if auth.required && auth.authed}
+      <button
+        class="head-logout mobile-head-only"
+        disabled={logoutBusy}
+        aria-busy={logoutBusy}
+        onclick={doLogout}
+      >Log out</button>
+      {#if logoutErr}<span class="head-logout-err" role="alert">{logoutErr}</span>{/if}
     {/if}
     <!-- dark-mode toggle: shows the icon you'd switch to (moon in light, sun
          in dark); the 34px slot keeps the centered title balanced -->
@@ -292,19 +301,6 @@
     {archive.totals.messages} messages · {archive.totals.media} media total<br />
     sync: {fmtFull(lastChecked ?? archive.generated_at)}
   </p>
-  {#if auth.required && auth.authed}
-    <div class="session">
-      {#if auth.name || auth.user}
-        <span class="reader">
-          Signed in as <strong>{auth.name ?? auth.user}</strong>{#if auth.name && auth.user && auth.name !== auth.user}<span class="handle"> ({auth.user})</span>{/if}
-        </span>
-      {/if}
-      <button class="logout" disabled={logoutBusy} aria-busy={logoutBusy} onclick={doLogout}>
-        Log out
-      </button>
-      {#if logoutErr}<span class="logout-err" role="alert">{logoutErr}</span>{/if}
-    </div>
-  {/if}
   </div>
 </div>
 

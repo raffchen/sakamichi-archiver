@@ -390,6 +390,42 @@ img {
   background: var(--overlay-wash-press);
   transform: scale(var(--tap));
 }
+/* mobile-only text logout beside the Talk header's gear + theme controls */
+.head-logout {
+  min-height: 34px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color var(--t-state), transform var(--t-move);
+}
+@media (hover: hover) {
+  .head-logout:hover {
+    background: var(--overlay-wash);
+  }
+}
+.head-logout:active {
+  background: var(--overlay-wash-press);
+  transform: scale(var(--tap));
+}
+.head-logout:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.head-logout-err {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: var(--gutter);
+  z-index: 20;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--raise);
+  color: var(--ink);
+  font-size: 11.5px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+}
 /* Font Awesome header buttons */
 .head .ic .fa-solid {
   font-size: 19px;
@@ -805,25 +841,6 @@ img {
   padding: 14px 16px 28px;
   text-align: center;
   line-height: 1.7;
-}
-/* Talk home session row — logout lives here because the talk side is the
-   only gated surface; quiet text button with a 44px target */
-.session {
-  margin: -14px 16px 20px;
-  text-align: center;
-}
-.session .reader {
-  display: block;
-  margin-bottom: 2px;
-  color: var(--muted);
-  font-size: 12.5px;
-}
-.session .reader strong {
-  color: var(--ink);
-  font-weight: 600;
-}
-.session .handle {
-  color: var(--muted);
 }
 .logout {
   min-height: 44px;
@@ -4535,6 +4552,11 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   .phone {
     background: var(--page);
     box-shadow: none;
+  }
+  /* account controls live in the rail profile on desktop, not the Talk
+     header; phone/tablet keep the header's gear + Log out button */
+  .head.home-head .mobile-head-only {
+    display: none;
   }
   .app-shell {
     grid-template-columns: var(--rail-left) minmax(0, 1fr);
