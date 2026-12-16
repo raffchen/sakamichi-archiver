@@ -14,6 +14,9 @@
   const key = $derived(ui.blogMember!)
   const postId = $derived(ui.blogPost!)
   const info = $derived(archive.blogs?.members.find((b) => b.key === key) ?? null)
+  /* profile card uses the same single artwork as the filter sheet's chips
+     (b.home), falling back to the latest post thumb only when it's absent */
+  const profilePic = $derived(info?.home ?? info?.thumb ?? null)
   const site = $derived(info?.site ?? ui.site)
   const memberName = $derived(info?.name ?? key.replace(/_/g, ' '))
   const talkMember = $derived.by(() => {
@@ -134,8 +137,8 @@
 
 <div class="rail-card">
   <div class="rail-prof">
-    {#if info?.thumb || info?.home}
-      <img class="rail-pic" src={info.thumb ?? info.home ?? ''} alt="" loading="lazy" />
+    {#if profilePic}
+      <img class="rail-pic" src={profilePic} alt="" loading="lazy" />
     {:else}
       <span class="rail-pic ph" aria-hidden="true"></span>
     {/if}
