@@ -5,7 +5,7 @@
   import { fmtDur, fmtMediaStamp, fmtMonth } from '../lib/format'
   import { disp } from '../lib/display'
   import { icon } from '../lib/icons'
-  import { screenFocus } from '../lib/actions'
+  import { fitGap, screenFocus } from '../lib/actions'
   import VoicePlayer from './VoicePlayer.svelte'
   import Scrollbar from './Scrollbar.svelte'
 
@@ -139,7 +139,7 @@
 </div>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div id="main" class="screen" role="main" tabindex="0" use:screenFocus bind:this={screenEl}>
+<div id="main" class="screen" role="main" tabindex="0" use:screenFocus use:fitGap bind:this={screenEl}>
   <div class="col">
     <Scrollbar />
   {#if !sorted.length}
@@ -233,10 +233,15 @@
     background: none;
   }
 
-  /* voice tab: official list design */
-  .vlist {
+  /* The gallery's own trailing gap lives on the column so fitGap can drop it
+     when the current tab fits: the last .mgrid / .vlist already ends the
+     content, and their old bottom padding was the only thing a fitting tab
+     could scroll for. */
+  .col {
     padding-bottom: 8px;
   }
+
+  /* voice tab: official list design */
   .vrow {
     display: flex;
     align-items: center;

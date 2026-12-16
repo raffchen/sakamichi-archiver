@@ -1657,6 +1657,12 @@ img {
   gap: 4px;
   padding: 0 12px 8px;
 }
+/* the last grid's trailing gap now sits on the Gallery .col so fitGap can
+   drop it on a tab whose media already fits (the intermediate grids keep
+   theirs as the gap before the next month heading) */
+.mgrid:last-child {
+  padding-bottom: 0;
+}
 .mgrid figure {
   position: relative;
   margin: 0;

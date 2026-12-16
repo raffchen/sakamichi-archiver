@@ -72,7 +72,14 @@
        a region, as any native scroller would. */
     const MIN_OVERFLOW = 16
     has = sh - ch > MIN_OVERFLOW
-    if (!has) return
+    if (!has) {
+      /* reset the geometry too: a tab/filter that fits after a taller one
+         would otherwise keep the old thumb (and its grab band) parked at the
+         bottom of the rail, where the band can hang below the scrollport */
+      thumbH = 0
+      thumbTop = 0
+      return
+    }
     thumbH = Math.max(48, (ch / sh) * ch)
     const maxScroll = sh - ch
     thumbTop = maxScroll > 0 ? (screen.scrollTop / maxScroll) * (ch - thumbH) : 0
@@ -361,10 +368,15 @@
      — so the grabbable band must reach ~30px INBOARD, letting users start
      the drag beside the thumb instead of on it. A real element (not
      ::before) so every browser's hit-testing and touch-action resolution
-     treat it identically. */
+     treat it identically.
+
+     No extension below the thumb: a bottomed-out thumb sits at the rail's
+     bottom edge, and an 8px overhang there landed below the scrollport as
+     scrollable overflow — a fitting screen could still take a wheel/arrow
+     nudge, and a real scroll gained 8px of phantom range at the end. */
   .sb-hit {
     position: absolute;
-    inset: -8px -10px -8px -32px;
+    inset: -8px -10px 0 -32px;
     touch-action: none;
   }
   /* nested regions shrink the grab area to the rail plus a small cushion: the
