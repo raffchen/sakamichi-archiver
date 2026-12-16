@@ -2,13 +2,16 @@
   /* Desktop left rail: site switcher + section navigation. Hidden below the
      two-pane threshold; phone/tablet keep the inline site pills and bottom
      tab bar so every control stays reachable. */
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
+  import { scale } from 'svelte/transition'
   import type { Archive } from '../lib/types'
   import { info, ui, unreadCount } from '../lib/store.svelte'
-  import { auth } from '../lib/auth.svelte'
+  import { auth, logout } from '../lib/auth.svelte'
   import { blogSiteHref, siteDirectoryHref, threadHref } from '../lib/back-href'
   import { fmtFull } from '../lib/format'
   import { icon } from '../lib/icons'
+  import { clickOutside } from '../lib/actions'
+  import { motionDuration } from '../lib/motion.svelte'
   import { sectionTabs } from '../lib/sections'
 
   let { archive, siteKeys }: { archive: Archive; siteKeys: string[] } = $props()
@@ -49,6 +52,77 @@
       clearInterval(t)
     }
   })
+
+  /* reader settings + logout live in the rail profile once signed in */
+  let preferred = $state(auth.name ?? '')
+  let nameBusy = $state(false)
+  let nameErr = $state('')
+  let nameOk = $state('')
+  let settingsOpen = $state(false)
+  let settingsBtn = $state<HTMLButtonElement>()
+  let nameInput = $state<HTMLInputElement>()
+  let logoutBusy = $state(false)
+  let logoutErr = $state('')
+  $effect(() => {
+    if (auth.name) preferred = auth.name
+  })
+  $effect(() => {
+    if (settingsOpen) void tick().then(() => nameInput?.focus())
+  })
+  function toggleSettings() {
+    settingsOpen = !settingsOpen
+    if (settingsOpen) {
+      preferred = auth.name ?? ''
+      nameErr = ''
+      nameOk = ''
+    }
+  }
+  function closeSettings() {
+    settingsOpen = false
+    settingsBtn?.focus({ preventScroll: true })
+  }
+  const nameDirty = $derived(preferred.trim() !== (auth.name ?? '').trim())
+  async function savePreferredName() {
+    const name = preferred.trim()
+    if (!name || nameBusy) return
+    nameBusy = true
+    nameErr = ''
+    nameOk = ''
+    try {
+      const r = await fetch('/api/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ display_name: name }),
+      })
+      const v = await r.json().catch(() => ({}))
+      if (r.ok) {
+        const saved = typeof v.display_name === 'string' ? v.display_name : name
+        auth.name = saved
+        preferred = saved
+        nameOk = 'Saved'
+      } else {
+        nameErr =
+          r.status === 401
+            ? 'Session expired — log in again'
+            : r.status === 400
+              ? 'Name must be 1–40 characters'
+              : 'Could not save name'
+      }
+    } catch {
+      nameErr = 'Network error'
+    } finally {
+      nameBusy = false
+    }
+  }
+  async function doLogout() {
+    if (logoutBusy) return
+    logoutBusy = true
+    logoutErr = ''
+    if (!(await logout())) {
+      logoutErr = 'Could not log out'
+      logoutBusy = false
+    }
+  }
 
   /* Talk thread view: the rail doubles as the conversation list (members of
      the current site, most recently active first). */
@@ -121,10 +195,74 @@
   {/if}
 
   <div class="rail-profile">
-    <span class="rail-profile-ava" aria-hidden="true">{initial}</span>
-    <span class="rail-profile-text">
-      <strong>{displayName ?? 'Guest'}</strong>
-      <span>synced {fmtFull(lastChecked ?? archive.generated_at)}</span>
-    </span>
+    <div class="rail-profile-main">
+      <span class="rail-profile-ava" aria-hidden="true">{initial}</span>
+      <span class="rail-profile-text">
+        <strong>{displayName ?? 'Guest'}</strong>
+        <span>synced {fmtFull(lastChecked ?? archive.generated_at)}</span>
+      </span>
+      {#if auth.required && auth.authed && auth.user}
+        <div class="head-menu rail-profile-menu" use:clickOutside={() => (settingsOpen = false)}>
+          <button
+            class="rail-profile-btn"
+            bind:this={settingsBtn}
+            aria-label="reader settings"
+            aria-expanded={settingsOpen}
+            aria-controls="reader-menu"
+            onkeydown={(e) => {
+              if (e.key === 'Escape' && settingsOpen) closeSettings()
+            }}
+            onclick={toggleSettings}
+          >
+            {@html icon('gear')}
+          </button>
+          {#if settingsOpen}
+            <div
+              class="reader-menu"
+              id="reader-menu"
+              role="group"
+              aria-label="reader settings"
+              transition:scale={{ start: 0.96, opacity: 0, duration: motionDuration(110) }}
+            >
+              <form onsubmit={(e) => { e.preventDefault(); void savePreferredName() }}>
+                <label for="reader-name">Preferred name</label>
+                <div class="reader-name-row">
+                  <input
+                    id="reader-name"
+                    bind:this={nameInput}
+                    bind:value={preferred}
+                    type="text"
+                    maxlength={40}
+                    autocomplete="nickname"
+                    disabled={nameBusy}
+                    aria-describedby={nameErr ? 'reader-name-err' : undefined}
+                    onkeydown={(e) => {
+                      if (e.key === 'Escape') closeSettings()
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    disabled={nameBusy || !preferred.trim() || !nameDirty}
+                    onkeydown={(e) => {
+                      if (e.key === 'Escape') closeSettings()
+                    }}
+                  >
+                    {nameBusy ? '…' : 'Save'}
+                  </button>
+                </div>
+                {#if nameErr}<span class="reader-name-err" id="reader-name-err" role="alert">{nameErr}</span>{/if}
+                {#if nameOk}<span class="reader-name-ok" role="status">{nameOk}</span>{/if}
+              </form>
+            </div>
+          {/if}
+        </div>
+      {/if}
+    </div>
+    {#if auth.required && auth.authed}
+      <button class="logout rail-logout" disabled={logoutBusy} aria-busy={logoutBusy} onclick={doLogout}>
+        Log out
+      </button>
+      {#if logoutErr}<span class="logout-err" role="alert">{logoutErr}</span>{/if}
+    {/if}
   </div>
 </aside>

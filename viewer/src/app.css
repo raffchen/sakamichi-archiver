@@ -4611,9 +4611,55 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     padding-top: 14px;
     border-top: 1px solid var(--line);
     display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    position: relative;
+  }
+  .rail-profile-main {
+    display: flex;
     align-items: center;
     gap: 9px;
     min-width: 0;
+  }
+  .rail-profile-btn {
+    width: 28px;
+    height: 28px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    color: var(--muted);
+    transition: background-color var(--t-state), color var(--t-state),
+      transform var(--t-move);
+  }
+  .rail-profile-btn svg {
+    width: 17px;
+    height: 17px;
+  }
+  @media (hover: hover) {
+    .rail-profile-btn:hover {
+      background: var(--press);
+      color: var(--ink);
+    }
+  }
+  .rail-profile-btn:active {
+    background: var(--press);
+    transform: scale(var(--chip));
+  }
+  /* the name editor opens upward inside the rail width instead of the
+     header's top-right popover */
+  .rail-profile-menu {
+    position: static;
+    margin-left: auto;
+  }
+  .rail-profile .reader-menu {
+    top: auto;
+    right: auto;
+    left: 0;
+    bottom: calc(100% + 8px);
+    width: 100%;
+    transform-origin: bottom left;
   }
   .rail-profile-ava {
     width: 28px;
@@ -4630,6 +4676,7 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   .rail-profile-text {
     display: flex;
     flex-direction: column;
+    flex: 1;
     min-width: 0;
     color: var(--muted);
     font-size: 11px;
@@ -4642,6 +4689,13 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     font-size: 11.5px;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .rail-logout {
+    align-self: flex-start;
+    margin-left: 37px;
+    min-height: 28px;
+    padding: 0;
+    font-size: 11.5px;
   }
   .rail-nav {
     display: flex;
