@@ -315,7 +315,9 @@ img {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   position: relative;
-  z-index: 2;
+  /* above the full-width header band + accent line: header content, popovers,
+     and the rail all paint over the line instead of it cutting across menus */
+  z-index: 4;
 }
 .app-main {
   min-width: 0;
@@ -341,7 +343,9 @@ img {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: var(--head-bg);
+  /* the gradient lives on .phone::before so it spans the rail/gutters; the
+     header itself is transparent everywhere */
+  background: transparent;
   color: var(--head-fg);
   position: relative;
   z-index: 5;
@@ -528,7 +532,7 @@ img {
   inset: calc(var(--head-h) - 3px) 0 auto 0;
   height: 3px;
   background: linear-gradient(90deg, #b968d5, #7d1f9e);
-  z-index: 3;
+  z-index: 2;
   pointer-events: none;
 }
 .sakura-line {
@@ -542,7 +546,7 @@ img {
   /* darker pink line — reads on the solid pink header the way nogi's
      deep-purple line reads on its header */
   background: linear-gradient(90deg, #c9748f, #b05575);
-  z-index: 3;
+  z-index: 2;
   pointer-events: none;
 }
 .hinata-line {
@@ -556,7 +560,7 @@ img {
   /* darker blue line — reads on the solid blue header the way sakura's
      deeper pink line reads on its header */
   background: linear-gradient(90deg, #4aa3dc, #3687bd);
-  z-index: 3;
+  z-index: 2;
   pointer-events: none;
 }
 .count-badge {
@@ -4753,9 +4757,6 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   }
   .head {
     padding-inline: var(--gutter);
-    /* transparent on desktop: the full-width .phone band owns the gradient,
-       so the bar reads as one colour across rail, gutters, and main */
-    background: transparent;
   }
   .searchbar {
     padding: 12px var(--gutter);
