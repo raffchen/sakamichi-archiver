@@ -698,6 +698,7 @@
         return
       }
       history.replaceState(null, '', want)
+      parsedHash = want
       return
     }
     /* in-place rewrites: a dead address, a stale tail on a recognized one, a
@@ -707,6 +708,7 @@
     if (replaceNext || blogLegacy || stale) {
       blogLegacy = false
       history.replaceState(null, '', want)
+      parsedHash = want
       return
     }
     /* the one-shot ?msg= scroll target: Thread consumed ui.focusId, so the
@@ -715,6 +717,7 @@
        ?msg= is its identity, handled by the branch above.) */
     if (!lightbox.open && /[?&]msg=/.test(location.hash) && !/[?&]msg=/.test(want)) {
       history.replaceState(null, '', want)
+      parsedHash = want
       return
     }
     /* a real navigation (push) clears a previous dead-address explanation —
@@ -723,6 +726,11 @@
        fallback's own rewrite is a replace, so it keeps it. */
     dismissNotice()
     history.pushState(null, '', want)
+    /* the address now matches the state we just wrote: keep parsedHash in
+       sync so a later navigation back to an earlier hash isn't mistaken for
+       a no-op (typing in a search bar pushes #/search/…; the back chevron
+       then returns to the #/talk/… hash parseHash last saw) */
+    parsedHash = want
     if (/^#\/media\//.test(want)) mediaWasPushed = true // opening the viewer — remember so close can pop
   })
 

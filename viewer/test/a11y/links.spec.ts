@@ -80,6 +80,23 @@ test('the search back chevron links back into the scope it searched', async ({ p
   )
 })
 
+test('the back chevron after typing in a search bar returns to the previous screen', async ({
+  page,
+}) => {
+  await mockBackend(page)
+  await page.goto('/#/talk/nogizaka46')
+  await expect(page.locator('.head h1')).toHaveText('Talk')
+
+  await page.locator('.searchbar input').fill('テスト')
+  await expect(page).toHaveURL(/#\/search\/nogizaka46$/)
+  await expect(page.locator('.head h1')).toHaveText('Search')
+
+  await page.locator('a.ic.back').click()
+  await expect(page).toHaveURL(/#\/talk\/nogizaka46$/)
+  await expect(page.locator('.head h1')).toHaveText('Talk')
+  await expect(page.locator('.cell').first()).toBeVisible()
+})
+
 test('the login gate exit is a link to the public blog', async ({ page }) => {
   await mockBackend(page, { authRequired: true })
   await page.goto('/#/talk/nogizaka46')
