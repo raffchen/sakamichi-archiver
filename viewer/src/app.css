@@ -1,10 +1,22 @@
 /* themes: nogizaka = purple, sakurazaka = pale pink (per screenshots) */
 :root {
-  /* phone width: 430px minimum, 42% of the display so the card grids gain
-     columns as the monitor widens (cards keep roughly constant size:
-     3 cols on laptops, 4 at ~1560px, 5 at ~2100px+), capped so ultrawides
-     don't get silly */
+  /* phone-mode column width: 430px minimum, 42% of the display, capped so
+     ultrawides don't get silly. Desktop modes replace this with the shell
+     grid; card/tile grids size intrinsically from their tokens below. */
   --phone-w: clamp(430px, 42vw, 1100px);
+  /* desktop shell tokens — sizes are content-derived minimums, not named
+     monitor breakpoints. The shell breakpoints below are the point where
+     the panes + gutters fit (45rem = rail + readable main + gutters). */
+  --head-h: 56px;
+  --gutter: clamp(0.75rem, 2vw, 2rem);
+  --shell-max: 104rem;
+  --rail-left: clamp(12.5rem, 15vw, 15.5rem);
+  --rail-right: 20rem;
+  --measure: 45em;
+  --card-min: clamp(6.75rem, 11vw, 9.5rem);
+  --tile-min: clamp(5.25rem, 8.5vw, 8rem);
+  --face-min: clamp(6.25rem, 10vw, 9.5rem);
+  --chip-min: clamp(5.25rem, 9vw, 7rem);
   /* blog post text size — the reader's multiplier, written onto :root by
      App.svelte (index.html applies the saved value pre-paint so a reload
      doesn't flash the old size). Only the post counts read it: .bp-title and
@@ -283,6 +295,37 @@ img {
   position: relative;
   overflow: hidden;
 }
+/* the component header lives in the main column; this band paints the site
+   gradient across the rail/outer gutters too so the header is full-bleed */
+.phone::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: var(--head-h);
+  background: var(--head-bg);
+  z-index: 1;
+  pointer-events: none;
+}
+.app-shell {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: var(--shell-max);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  position: relative;
+  z-index: 2;
+}
+.app-main {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.rail-left {
+  display: none;
+}
 @media (min-width: 480px) {
   .phone {
     box-shadow: 0 0 30px rgba(0, 0, 0, 0.18);
@@ -292,7 +335,7 @@ img {
 /* headers */
 .head {
   flex: none;
-  min-height: 56px;
+  min-height: var(--head-h);
   padding: 10px 12px;
   display: flex;
   align-items: center;
@@ -704,9 +747,9 @@ img {
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--face-min)), 1fr));
   gap: 20px 6px;
-  padding: 14px 10px 26px;
+  padding: 14px var(--gutter) 26px;
 }
 .cell {
   display: flex;
@@ -1633,9 +1676,9 @@ img {
 }
 .mgrid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--tile-min)), 1fr));
   gap: 4px;
-  padding: 0 12px 8px;
+  padding: 0 clamp(12px, 2vw, 20px) 8px;
 }
 /* the last grid's trailing gap now sits on the Gallery .col so fitGap can
    drop it on a tab whose media already fits (the intermediate grids keep
@@ -2766,35 +2809,15 @@ img {
 }
 /* chips: the Talk grid's cell language at sheet scale — circular
    current-single artwork, name under, placeholder block when the member
-   has no artwork at all. Columns follow the directory's breakpoints one
-   step tighter (4/5/6 where the directory shows 3/4/5) — chips are smaller
-   than cards, so density scales with the same monitor widths */
+   has no artwork at all. Columns follow the available width intrinsically. */
 .bfs-chips {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--chip-min)), 1fr));
   /* chips shrink-wrap their content (below) — center them in the track so
      the artwork stays on the column axis while the click area hugs it */
   justify-items: center;
   gap: 14px 8px;
   padding: 10px 6px 14px;
-}
-@media (min-width: 1560px) {
-  .bfs-chips {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-}
-@media (min-width: 2100px) {
-  .bfs-chips {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-}
-/* 4k-class displays: the card caps at --phone-w (1100 CSS px), so extra
-   monitor width only widens the tracks — a 7th column keeps the chip
-   grid dense instead of airy */
-@media (min-width: 2560px) {
-  .bfs-chips {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-  }
 }
 .bfs-chip {
   display: flex;
@@ -2980,8 +3003,8 @@ a.vthumb,
 }
 .blog-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px 10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min)), 1fr));
+  gap: 18px clamp(8px, 1vw, 14px);
 }
 .blog-card {
   background: none;
@@ -3554,29 +3577,6 @@ a.vthumb,
 }
 
 
-
-/* responsive card grids
-   the column tracks 42vw (up to 1100px), so on wider monitors the card
-   grids simply fit more per row while the cards keep roughly their size:
-   3 cols on laptops → 4 at ~1560px → 5 at ~2100px (gallery tiles 4/5/6) */
-@media (min-width: 1560px) {
-  .blog-grid,
-  .grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .mgrid {
-    grid-template-columns: repeat(5, 1fr);
-  }
-}
-@media (min-width: 2100px) {
-  .blog-grid,
-  .grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-  .mgrid {
-    grid-template-columns: repeat(6, 1fr);
-  }
-}
 
 /* blog read/unread tracking (lib/blogRead.svelte) */
 
@@ -4197,6 +4197,163 @@ html[data-vt-media='close']::view-transition-group(vt-rows),
 html[data-vt-media='close']::view-transition-group(tabbar),
 html[data-vt-media='close']::view-transition-group(tab-mark) {
   z-index: 2;
+}
+
+/* desktop shell
+   Two-pane threshold: the left rail + a readable main column + gutters fit
+   (~45rem). Three-pane adds the 20rem context rail once it carries content
+   (Phase 3 toggles .has-rail-right); the phone bottom bar and inline site
+   pills stay the only navigation when the rail is hidden. */
+@media (min-width: 45rem) {
+  .phone {
+    background: var(--page);
+    box-shadow: none;
+  }
+  .app-shell {
+    grid-template-columns: var(--rail-left) minmax(0, 1fr);
+  }
+  .rail-left {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-height: 0;
+    margin-top: var(--head-h);
+    padding: 18px 14px 20px;
+    overflow-y: auto;
+    background: var(--bar);
+    border-right: 1px solid var(--line);
+    scrollbar-width: thin;
+    scrollbar-color: #d6d6dc transparent;
+  }
+  .rail-sites {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .rail-sites a {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    padding: 7px 4px;
+    border-radius: 9px;
+    background: var(--pill-bg);
+    color: var(--pill-ink);
+    font-size: 10.5px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: background-color var(--t-state), transform var(--t-move);
+  }
+  .rail-sites a:not(.on):hover {
+    background: color-mix(in srgb, var(--ink) 8%, var(--pill-bg));
+  }
+  .rail-sites a:not(.on):active {
+    background: color-mix(in srgb, var(--ink) 14%, var(--pill-bg));
+  }
+  .rail-sites a:active {
+    transform: scale(var(--card));
+  }
+  .rail-sites a.on {
+    background: var(--accent);
+    color: #fff;
+  }
+  .rail-sites .site-badge {
+    top: -6px;
+    right: -2px;
+    min-width: 16px;
+    height: 16px;
+    font-size: 10.5px;
+  }
+  .rail-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .rail-nav a,
+  .rail-nav button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 9px;
+    color: var(--pill-ink);
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    text-decoration: none;
+    transition: background-color var(--t-state), color var(--t-state), transform var(--t-move);
+  }
+  .rail-nav svg {
+    width: 17px;
+    height: 17px;
+    flex: none;
+  }
+  @media (hover: hover) {
+    .rail-nav a:not(.on):hover,
+    .rail-nav button:hover {
+      background: var(--press);
+      color: var(--ink);
+    }
+  }
+  .rail-nav a:not(.on):active,
+  .rail-nav button:active {
+    background: var(--press);
+    transform: scale(var(--card));
+  }
+  .rail-nav .on {
+    background: color-mix(in srgb, var(--accent) 11%, transparent);
+    color: var(--accent-ink);
+  }
+  /* navigation moves into the rail on desktop */
+  .tabs,
+  .sites {
+    display: none;
+  }
+  /* the main column owns the remaining width; chrome fills it instead of
+     centering to the old phone column */
+  .head,
+  .searchbar,
+  .tabs-row,
+  .col,
+  .blog-count,
+  .bp-progress {
+    width: 100%;
+    max-width: none;
+    margin-inline: 0;
+  }
+  .head {
+    padding-inline: var(--gutter);
+  }
+  .searchbar {
+    padding: 12px var(--gutter);
+  }
+  .blog-count {
+    padding-inline: var(--gutter);
+  }
+  .jump-bottom {
+    right: calc(max(0px, (100% - var(--shell-max)) / 2) + 14px);
+    bottom: 18px;
+  }
+}
+@media (min-width: 73.75rem) {
+  .app-shell.has-rail-right {
+    grid-template-columns: var(--rail-left) minmax(0, 1fr) var(--rail-right);
+  }
+  .app-shell.has-rail-right .rail-right {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    margin-top: var(--head-h);
+    padding: 18px 16px 28px;
+    overflow-y: auto;
+    background: var(--bar);
+    border-left: 1px solid var(--line);
+  }
 }
 
 /* Collapse CSS transitions/keyframes and any smooth scroll for users who ask

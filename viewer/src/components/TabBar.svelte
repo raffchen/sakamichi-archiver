@@ -1,31 +1,10 @@
 <script lang="ts">
   import type { Archive } from '../lib/types'
-  import { info, ui } from '../lib/store.svelte'
-  import { blogTabHref, talkHomeHref } from '../lib/back-href'
+  import { info } from '../lib/store.svelte'
   import { icon } from '../lib/icons'
-  import { fillNewsMonth } from '../lib/news'
+  import { sectionTabs, type SectionTab } from '../lib/sections'
 
   let { archive }: { archive: Archive } = $props()
-
-  const isSaka = $derived(ui.site === 'sakurazaka46')
-  const isHinata = $derived(ui.site === 'hinatazaka46')
-
-  /* the Official tab opens the group's own website (archive.config.json);
-     the news list is a real external page too (month-scoped, JST) — the
-     config stores the `{dy}` template, filled at build so an open tab doesn't
-     go stale. A site configured with neither simply doesn't offer the tab:
-     there is no page to go to, and a disabled control is just a dead end. */
-  const officialUrl = $derived(archive.sites[ui.site]?.official ?? null)
-  const newsTpl = $derived(archive.sites[ui.site]?.news ?? null)
-
-  const onTalk = () =>
-    ui.view === 'home' ||
-    ui.view === 'thread' ||
-    ui.view === 'gallery' ||
-    (ui.view === 'search' && (ui.searchScope === 'message' || ui.searchScope === 'message-member'))
-  const onBlog = () =>
-    ui.view === 'blog' ||
-    (ui.view === 'search' && (ui.searchScope === 'blog' || ui.searchScope === 'blog-member'))
 
   /* Every tab but Info is navigation and carries an address, so it renders as
      a real <a href>: the in-app ones are the same URLs the router parses back
@@ -36,31 +15,7 @@
      and says "Nothing archived for this site yet", exactly as the Talk
      directory does, and a site with no news/official page doesn't offer those
      tabs at all. */
-  type Tab = {
-    id: string
-    label: string
-    ic: string
-    href?: string // in-app route
-    url?: string // external page
-    on?: boolean // the current section
-  }
-
-  const tabs = $derived.by<Tab[]>(() => {
-    const out: Tab[] = [
-      { id: 'talk', label: 'Talk', ic: 'talk', href: talkHomeHref(ui), on: onTalk() },
-      { id: 'blog', label: 'Blog', ic: 'blog', href: blogTabHref(ui), on: onBlog() },
-    ]
-    if (newsTpl) out.push({ id: 'news', label: 'News', ic: 'news', url: fillNewsMonth(newsTpl) })
-    if (officialUrl)
-      out.push({
-        id: 'official',
-        label: 'Official',
-        ic: isSaka ? 'official-saka' : isHinata ? 'official-hinata' : 'official',
-        url: officialUrl,
-      })
-    out.push({ id: 'info', label: 'Info', ic: 'info' })
-    return out
-  })
+  const tabs = $derived(sectionTabs(archive))
 
   /* the active marker is ONE element placed on the current tab's slot rather
      than a pseudo-element of whichever tab happens to be current. A
@@ -70,7 +25,7 @@
   const activeIndex = $derived(Math.max(0, tabs.findIndex((t) => t.on)))
 </script>
 
-{#snippet face(t: Tab)}
+{#snippet face(t: SectionTab)}
   <span class="face">
     {@html icon(t.ic)}
     <span>{t.label}</span>

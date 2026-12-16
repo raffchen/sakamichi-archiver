@@ -7,10 +7,11 @@
      writes state. At an end there is no address to offer — an anchor can't
      be disabled — so those two slots render inert spans, which keeps them
      out of the tab order exactly like the disabled buttons did.
-     The numbered window tracks the column the way the card grids pick their
-     column count: 3 numbers at the 430px floor, 5 up to tablet-wide, 7 beyond
-     — all three steps are odd so (win - 1) / 2 keeps the window centered;
-     below ~560px the row also compacts (.blog-pager.compact in app.css). */
+     The numbered window is derived from the measured column and the row's
+     own control dimensions (first/prev/next/last + up to two dots + 36px
+     circles with 12px gaps), capped at 3..7 odd so (win - 1) / 2 keeps the
+     window centered. Below the width a default-spaced 5-number row needs,
+     the row compacts (.blog-pager.compact in app.css). */
   let {
     page,
     pages,
@@ -27,8 +28,20 @@
     hrefFor: (page: number) => string
   } = $props()
 
-  const win = $derived(colW < 460 ? 3 : colW < 660 ? 5 : 7)
-  const compact = $derived(colW > 0 && colW < 560)
+  /* Mirrors .blog-pager's CSS: 36px controls, 12px gaps, 18px dot slots;
+     the column carries ~14px inline padding on each side. Worst case has
+     4 arrow slots + 2 dots; solve for how many numbers fit, then clamp to an
+     odd 3..7 window. */
+  const CTRL = 36
+  const GAP = 12
+  const DOTS = 18
+  const COL_PAD = 28
+  const fixed = 4 * CTRL + 2 * DOTS + 8 * GAP
+  const capacity = $derived(Math.floor((colW - COL_PAD - fixed) / (CTRL + GAP)))
+  const win = $derived(Math.max(3, Math.min(7, capacity % 2 === 0 ? capacity - 1 : capacity)))
+  /* default-spaced 5-number row: 9 circles + 2 dots + 10 gaps, plus the
+     column's inline padding (508px → 32rem) */
+  const compact = $derived(colW > 0 && colW < 32 * 16)
   /* the clickable page numbers: win numbers centered on the current page,
      '…' where the window is detached from an end (edges are the ⏮/⏭ job) */
   const nums = $derived.by<(number | '…')[]>(() => {

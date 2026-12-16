@@ -30,6 +30,7 @@
   import Lightbox from './components/Lightbox.svelte'
   import SearchScreen from './components/SearchScreen.svelte'
   import TabBar from './components/TabBar.svelte'
+  import NavRail from './components/NavRail.svelte'
   import Thread from './components/Thread.svelte'
   import Login from './components/Login.svelte'
   import ConfirmSheet from './components/ConfirmSheet.svelte'
@@ -745,28 +746,33 @@
     ? 'hinata-line'
     : 'nogizaka-line'}"
 >
-  {#if ui.view === 'home'}
-    <Home {archive} {members} {siteKeys} />
-  {:else if ui.view === 'search'}
-    <SearchScreen {archive} />
-  {:else if ui.view === 'thread' && current}
-    {#key current.slug}
-      <Thread {archive} member={current} />
-    {/key}
-  {:else if ui.view === 'gallery' && current}
-    {#key current.slug}
-      <Gallery member={current} />
-    {/key}
-  {:else if ui.view === 'blog'}
-    <Blog {archive} />
-  {:else}
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <div id="main" class="screen" role="main" tabindex="0" use:screenFocus>
-      <div class="col">
-        <div class="muted-note">Member not found</div>
-      </div>
+  <div class="app-shell">
+    <NavRail {archive} {siteKeys} />
+    <div class="app-main">
+      {#if ui.view === 'home'}
+        <Home {archive} {members} {siteKeys} />
+      {:else if ui.view === 'search'}
+        <SearchScreen {archive} />
+      {:else if ui.view === 'thread' && current}
+        {#key current.slug}
+          <Thread {archive} member={current} />
+        {/key}
+      {:else if ui.view === 'gallery' && current}
+        {#key current.slug}
+          <Gallery member={current} />
+        {/key}
+      {:else if ui.view === 'blog'}
+        <Blog {archive} />
+      {:else}
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <div id="main" class="screen" role="main" tabindex="0" use:screenFocus>
+          <div class="col">
+            <div class="muted-note">Member not found</div>
+          </div>
+        </div>
+      {/if}
     </div>
-  {/if}
+  </div>
 
   <TabBar {archive} />
 </div>
