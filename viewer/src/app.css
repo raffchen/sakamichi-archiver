@@ -4437,15 +4437,60 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   gap: 4px;
 }
 .rail-media-tile {
+  position: relative;
+  display: block;
   aspect-ratio: 1;
   border-radius: 5px;
   overflow: hidden;
   background: var(--ph);
+  color: var(--accent-ink);
+  transition: transform var(--t-move);
 }
 .rail-media-tile img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform var(--t-state);
+}
+@media (hover: hover) {
+  .rail-media-tile:hover img {
+    transform: scale(1.06);
+  }
+}
+.rail-media-tile:active {
+  transform: scale(var(--card));
+}
+.rail-media-voice,
+.rail-media-ph {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: var(--bubble);
+}
+.rail-media-voice svg {
+  width: 44%;
+  height: 44%;
+}
+.rail-media-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.rail-media-play i {
+  display: grid;
+  place-items: center;
+  width: 34%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+}
+.rail-media-play svg {
+  width: 55%;
+  height: 55%;
 }
 
 /* Talk thread conversation list in the left rail */
