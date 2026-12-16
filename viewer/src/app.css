@@ -609,26 +609,6 @@ img {
      (2.44:1 on the pale sites); the INACTIVE labels keep the darker ink */
   color: #fff;
 }
-/* unread badge on the site pills: same look as the tab badge, scaled to the
-   smaller pill so it clears the rounded edge without clipping. Each pill's
-   badge keeps its own site's color instead of the active site's (--badge). */
-.sites .site-badge {
-  top: -7px;
-  right: -2px;
-  min-width: 16px;
-  height: 16px;
-  font-size: 10.5px;
-}
-.site-badge.badge-nogizaka46 {
-  background: var(--badge-nogizaka46);
-}
-.site-badge.badge-sakurazaka46 {
-  background: var(--badge-sakurazaka46);
-}
-.site-badge.badge-hinatazaka46 {
-  background: var(--badge-hinatazaka46);
-}
-
 /* scroll area
    .screen IS the scroll plane and spans the whole window; the phone column
    is the centered white .col inside it */
@@ -2152,6 +2132,12 @@ img {
   align-items: center;
   gap: 3px;
   transition: transform var(--t-move);
+  position: relative;
+}
+/* the Talk tab's unread pill sits on the icon, like the member cells' pills */
+.tabs .face .pill {
+  top: -4px;
+  right: -10px;
 }
 .tabs svg {
   width: 22px;
@@ -4470,6 +4456,7 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  flex: 1;
   min-height: 0;
 }
 .rail-heading {
@@ -4484,6 +4471,10 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #d6d6dc transparent;
 }
 .rail-conv {
   display: grid;
@@ -4553,7 +4544,9 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     min-height: 0;
     margin-top: var(--head-h);
     padding: 18px 14px 20px;
-    overflow-y: auto;
+    /* the rail itself doesn't scroll: the conversation list scrolls inside
+       it, so the profile block stays pinned to the bottom-left corner */
+    overflow: hidden;
     background: var(--bar);
     border-right: 1px solid var(--line);
     scrollbar-width: thin;
@@ -4595,12 +4588,55 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     background: var(--accent);
     color: #fff;
   }
-  .rail-sites .site-badge {
-    top: -6px;
-    right: -2px;
-    min-width: 16px;
-    height: 16px;
+  .rail-nav-count {
+    margin-left: auto;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    background: var(--badge);
+    color: #fff;
     font-size: 10.5px;
+    font-weight: 700;
+  }
+  .rail-profile {
+    flex: none;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+  .rail-profile-ava {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent-2), var(--accent));
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+  .rail-profile-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    color: var(--muted);
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rail-profile-text strong {
+    color: var(--ink);
+    font-size: 11.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .rail-nav {
     display: flex;
@@ -4662,6 +4698,9 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   }
   .head {
     padding-inline: var(--gutter);
+    /* transparent on desktop: the full-width .phone band owns the gradient,
+       so the bar reads as one colour across rail, gutters, and main */
+    background: transparent;
   }
   .searchbar {
     padding: 12px var(--gutter);

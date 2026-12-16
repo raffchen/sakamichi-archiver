@@ -12,7 +12,7 @@ const CONTRAST_EXCEPTIONS = [
   '.head',
   '.sheet.login .card',
   '.count-badge',
-  '.site-badge',
+  '.rail-nav-count',
   '.unread-badge',
   '.pill',
   '.sites a.on',

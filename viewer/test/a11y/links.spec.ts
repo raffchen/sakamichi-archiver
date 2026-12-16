@@ -169,7 +169,7 @@ test('the external tabs are plain links in a new tab', async ({ page }) => {
   await expect(out.first()).toHaveAttribute('href', /^https:\/\/www\.nogizaka46\.com\//)
   await expect(out.first()).toHaveAttribute('rel', 'noopener')
   // the in-app tabs are links to their own sections, not window.open buttons
-  await expect(nav.getByRole('link', { name: 'Talk', exact: true })).toHaveCount(1)
+  await expect(nav.getByRole('link', { name: /^Talk(\s|,|$)/ })).toHaveCount(1)
   await expect(nav.getByRole('link', { name: 'Blog', exact: true })).toHaveCount(1)
 })
 
@@ -181,13 +181,13 @@ test('the tab bar links talk and blog, and never disables a tab', async ({ page 
   await page.goto('/#/talk/nogizaka46')
 
   const nav = page.locator('nav.tabs')
-  await expect(nav.locator('a[aria-current="page"]')).toHaveText('Talk')
+  await expect(nav.locator('a[aria-current="page"]')).toHaveText(/Talk/)
 
   const blog = nav.getByRole('link', { name: 'Blog', exact: true })
   await expect(blog).toHaveAttribute('href', '#/blog/nogizaka46')
 
   // the current tab is still marked: accent ink plus the non-colour bar (M1)
-  const talk = nav.getByRole('link', { name: 'Talk', exact: true })
+  const talk = nav.getByRole('link', { name: /^Talk(\s|,|$)/ })
   const [onInk, offInk] = await Promise.all([
     talk.evaluate((el) => getComputedStyle(el).color),
     blog.evaluate((el) => getComputedStyle(el).color),
@@ -205,13 +205,13 @@ test('the tab bar links talk and blog, and never disables a tab', async ({ page 
     expect(m!.x + m!.width).toBeLessThanOrEqual(t!.x + t!.width + 1)
   }
   await sitsOn(talk)
-  await expect(nav.getByRole('link', { name: 'Talk', exact: true })).toHaveAttribute(
+  await expect(nav.getByRole('link', { name: /^Talk(\s|,|$)/ })).toHaveAttribute(
     'href',
     '#/talk/nogizaka46',
   )
   // links, but they still read as tabs: the label is not underlined
   await expect(blog).toHaveCSS('text-decoration-line', 'none')
-  await expect(nav.getByRole('link', { name: 'Talk', exact: true })).toHaveCSS(
+  await expect(nav.getByRole('link', { name: /^Talk(\s|,|$)/ })).toHaveCSS(
     'text-decoration-line',
     'none',
   )

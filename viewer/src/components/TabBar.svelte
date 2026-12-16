@@ -1,10 +1,17 @@
 <script lang="ts">
   import type { Archive } from '../lib/types'
-  import { info } from '../lib/store.svelte'
+  import { info, ui, unreadCount } from '../lib/store.svelte'
   import { icon } from '../lib/icons'
   import { sectionTabs, type SectionTab } from '../lib/sections'
 
   let { archive }: { archive: Archive } = $props()
+
+  /* current-site unread total rides the Talk tab (mirrors the desktop rail) */
+  const talkUnread = $derived(
+    archive.members
+      .filter((m) => (m.site ?? 'nogizaka46') === ui.site)
+      .reduce((n, m) => n + unreadCount(m.slug, m.messages), 0),
+  )
 
   /* Every tab but Info is navigation and carries an address, so it renders as
      a real <a href>: the in-app ones are the same URLs the router parses back
@@ -29,6 +36,10 @@
   <span class="face">
     {@html icon(t.ic)}
     <span>{t.label}</span>
+    {#if t.id === 'talk' && talkUnread > 0}
+      <span class="pill" aria-hidden="true">{talkUnread}</span>
+      <span class="sr-only">, {talkUnread} unread</span>
+    {/if}
   </span>
 {/snippet}
 

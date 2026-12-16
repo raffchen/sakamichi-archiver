@@ -73,13 +73,6 @@
     }
   }
 
-  /* unread total per site for the badges on the site pills — one per site,
-     not just the selected one, so other groups' new messages stay visible */
-  const siteUnread = (k: string) =>
-    archive.members
-      .filter((m) => (m.site ?? 'nogizaka46') === k)
-      .reduce((n, m) => n + unreadCount(m.slug, m.messages), 0)
-
   let logoutBusy = $state(false)
   let logoutErr = $state('')
 
@@ -246,9 +239,6 @@
       href={siteDirectoryHref(k)}
     >
       <span lang="ja">{archive.sites[k]?.name ?? k}</span>
-      {#if siteUnread(k) > 0}
-        <span class="count-badge site-badge badge-{k}">{siteUnread(k)}</span>
-      {/if}
     </a>
   {/each}
 </nav>
