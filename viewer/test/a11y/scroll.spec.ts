@@ -63,4 +63,28 @@ test('a gallery tab whose media fit does not scroll', async ({ page }) => {
   await page.keyboard.press('ArrowDown')
   await page.waitForTimeout(100)
   expect(await screen.evaluate((el) => el.scrollTop)).toBe(0)
+
+  /* browser/CSS zoom leaves the plane a fractional layout height while
+     clientHeight rounds to an integer. The rail takes the fractional height,
+     so it cannot hang past the scrollport and open a subpixel scroll range. */
+  await screen.evaluate((el) => {
+    el.style.flex = 'none'
+    el.style.height = '500.6px'
+  })
+  await expect
+    .poll(() =>
+      screen.evaluate(
+        (el) =>
+          el.querySelector('.sb-rail')!.getBoundingClientRect().height <=
+          el.getBoundingClientRect().height + 0.01,
+      ),
+    )
+    .toBe(true)
+  const fractional = await screen.evaluate((el) => {
+    el.scrollTop = 99999
+    const max = el.scrollTop
+    el.scrollTop = 0
+    return { max }
+  })
+  expect(fractional.max).toBe(0)
 })

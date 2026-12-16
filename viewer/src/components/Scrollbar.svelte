@@ -44,6 +44,12 @@
   let hideTimer: ReturnType<typeof setTimeout> | undefined
   let ro: ResizeObserver | undefined
   let hovering = false
+  /* The scroller's exact layout height in px, from ResizeObserver's
+     fractional contentRect. clientHeight rounds to an integer, and under
+     browser/CSS zoom it can round UP above the real box: a rail sized from
+     it then hangs a fraction of a pixel past the scrollport, which is enough
+     for the wheel/arrow keys to nudge a page whose content fits by 1-2 px. */
+  let planeH = 0
   /* The rail fades on every device now, but touch gets a longer idle: 1.1s
      hid the thumb before a finger could even aim at it, so the grab landed on
      the content as a pan. 3.2s is a beat of reading before it steps out of
@@ -61,8 +67,9 @@
   function measure() {
     if (!screen) return
     const ch = screen.clientHeight
+    const H = planeH || ch
     const sh = screen.scrollHeight
-    railH = ch
+    railH = H
     /* A couple of pixels of range is not a scrollbar: the thumb would be
        almost rail-height, so dragging it moves the content a few px and
        reads as a jiggle. clientHeight/scrollHeight are also integers while
@@ -80,9 +87,9 @@
       thumbTop = 0
       return
     }
-    thumbH = Math.max(48, (ch / sh) * ch)
+    thumbH = Math.max(48, (H / sh) * H)
     const maxScroll = sh - ch
-    thumbTop = maxScroll > 0 ? (screen.scrollTop / maxScroll) * (ch - thumbH) : 0
+    thumbTop = maxScroll > 0 ? (screen.scrollTop / maxScroll) * (H - thumbH) : 0
   }
 
   function flash() {
@@ -111,8 +118,9 @@
      scroller's geometry is layout px — convert via the rendered scale */
   function layoutZoom() {
     if (!screen) return 1
+    const h = planeH || screen.clientHeight
     const r = screen.getBoundingClientRect()
-    return r.height > 0 ? r.height / screen.clientHeight : 1
+    return h > 0 ? r.height / h : 1
   }
 
   /* thumb / track interaction */
@@ -130,7 +138,7 @@
     if (!dragging || !screen || e.pointerId !== activePointer) return
     const ch = screen.clientHeight
     const maxScroll = screen.scrollHeight - ch
-    const track = ch - thumbH
+    const track = (planeH || ch) - thumbH
     if (track <= 0) return
     const d = ((e.clientY - startY) / layoutZoom()) * (maxScroll / track)
     screen.scrollTop = Math.min(Math.max(startScroll + d, 0), maxScroll)
@@ -204,7 +212,7 @@
     const y = (e.clientY - r.top) / layoutZoom() + padT
     const ch = screen.clientHeight
     const maxScroll = screen.scrollHeight - ch
-    const track = ch - thumbH
+    const track = (planeH || ch) - thumbH
     if (track <= 0) return
     screen.scrollTop = Math.min(Math.max(((y - thumbH / 2) / track) * maxScroll, 0), maxScroll)
     beginDrag(e, e.currentTarget as HTMLElement)
@@ -234,7 +242,12 @@
        follow every child except this wrapper (the .col in a screen, the
        content div in a nested region); the plane's own height changes on
        resize / zoom */
-    ro = new ResizeObserver(measure)
+    ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.target === screen) planeH = entry.contentRect.height
+      }
+      measure()
+    })
     ro.observe(screen)
     for (const child of Array.from(screen.children)) {
       if (child !== host) ro.observe(child)
@@ -305,8 +318,8 @@
     top: 0;
     right: 0;
     width: 14px;
-    /* height set inline from .screen's clientHeight (layout px, so it scales
-       with --app-zoom like everything else) */
+    /* height set inline from the screen's fractional ResizeObserver height
+       (layout px, so it scales with --app-zoom like everything else) */
     opacity: 0;
     transition: opacity 0.25s;
     /* touch: the track stays a pass-through indicator — only the thumb
