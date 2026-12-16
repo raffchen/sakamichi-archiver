@@ -158,7 +158,7 @@
   <span class="sp"></span>
   <h1>Talk</h1>
   <div class="head-tools">
-    {#if auth.required && auth.authed && auth.user}
+    {#if auth.required && auth.authed}
       <div class="head-menu mobile-head-only" use:clickOutside={() => (settingsOpen = false)}>
         <button
           class="ic"
@@ -181,47 +181,47 @@
             aria-label="reader settings"
             transition:scale={{ start: 0.96, opacity: 0, duration: motionDuration(110) }}
           >
-            <form onsubmit={(e) => { e.preventDefault(); void savePreferredName() }}>
-              <label for="reader-name-home">Preferred name</label>
-              <div class="reader-name-row">
-                <input
-                  id="reader-name-home"
-                  bind:this={nameInput}
-                  bind:value={preferred}
-                  type="text"
-                  maxlength={40}
-                  autocomplete="nickname"
-                  disabled={nameBusy}
-                  aria-describedby={nameErr ? 'reader-name-err-home' : undefined}
-                  onkeydown={(e) => {
-                    if (e.key === 'Escape') closeSettings()
-                  }}
-                />
-                <button
-                  type="submit"
-                  disabled={nameBusy || !preferred.trim() || !nameDirty}
-                  onkeydown={(e) => {
-                    if (e.key === 'Escape') closeSettings()
-                  }}
-                >
-                  {nameBusy ? '…' : 'Save'}
-                </button>
-              </div>
-              {#if nameErr}<span class="reader-name-err" id="reader-name-err-home" role="alert">{nameErr}</span>{/if}
-              {#if nameOk}<span class="reader-name-ok" role="status">{nameOk}</span>{/if}
-            </form>
+            {#if auth.user}
+              <form onsubmit={(e) => { e.preventDefault(); void savePreferredName() }}>
+                <label for="reader-name-home">Preferred name</label>
+                <div class="reader-name-row">
+                  <input
+                    id="reader-name-home"
+                    bind:this={nameInput}
+                    bind:value={preferred}
+                    type="text"
+                    maxlength={40}
+                    autocomplete="nickname"
+                    disabled={nameBusy}
+                    aria-describedby={nameErr ? 'reader-name-err-home' : undefined}
+                    onkeydown={(e) => {
+                      if (e.key === 'Escape') closeSettings()
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    disabled={nameBusy || !preferred.trim() || !nameDirty}
+                    onkeydown={(e) => {
+                      if (e.key === 'Escape') closeSettings()
+                    }}
+                  >
+                    {nameBusy ? '…' : 'Save'}
+                  </button>
+                </div>
+                {#if nameErr}<span class="reader-name-err" id="reader-name-err-home" role="alert">{nameErr}</span>{/if}
+                {#if nameOk}<span class="reader-name-ok" role="status">{nameOk}</span>{/if}
+              </form>
+            {/if}
+            <button
+              class="logout menu-logout"
+              disabled={logoutBusy}
+              aria-busy={logoutBusy}
+              onclick={doLogout}
+            >Log out</button>
+            {#if logoutErr}<span class="logout-err" role="alert">{logoutErr}</span>{/if}
           </div>
         {/if}
       </div>
-    {/if}
-    {#if auth.required && auth.authed}
-      <button
-        class="head-logout mobile-head-only"
-        disabled={logoutBusy}
-        aria-busy={logoutBusy}
-        onclick={doLogout}
-      >Log out</button>
-      {#if logoutErr}<span class="head-logout-err" role="alert">{logoutErr}</span>{/if}
     {/if}
     <!-- dark-mode toggle: shows the icon you'd switch to (moon in light, sun
          in dark); the 34px slot keeps the centered title balanced -->
