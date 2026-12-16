@@ -4604,6 +4604,9 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     font-weight: 700;
   }
   .rail-profile {
+    /* auto margin pins the profile to the rail's bottom on every view; thread
+       views additionally let the conversation list flex to fill the gap */
+    margin-top: auto;
     flex: none;
     padding-top: 14px;
     border-top: 1px solid var(--line);
