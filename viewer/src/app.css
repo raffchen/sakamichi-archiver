@@ -5,15 +5,6 @@
      3 cols on laptops, 4 at ~1560px, 5 at ~2100px+), capped so ultrawides
      don't get silly */
   --phone-w: clamp(430px, 42vw, 1100px);
-  /* global UI scale — 1:1 fallback; grows continuously with the viewport
-     via the @supports rule below so the app keeps a constant physical
-     proportion on any display: 1:1 on phones/laptops/1080p, ~1.25 at
-     4K-class widths, scaling smoothly beyond (8K, snapped windows, anything
-     — no display classes, no thresholds to miss). 3072px = the CSS viewport
-     width that yields 1.25 on a 3840-physical-px display — the density the
-     UI was calibrated at; retune there. .phone and the lightbox divide
-     their viewport units by this so the zoomed app still fills the window */
-  --app-zoom: 1;
   /* blog post text size — the reader's multiplier, written onto :root by
      App.svelte (index.html applies the saved value pre-paint so a reload
      doesn't flash the old size). Only the post counts read it: .bp-title and
@@ -103,14 +94,6 @@
   }
 }
 
-/* continuous UI scale replacing the 1:1 fallback above (see the comment in
-   :root). tan(atan2()) is the CSS idiom for the ratio of two lengths (calc
-   can't divide lengths); @supports keeps pre-trig browsers (pre-2023) at 1:1 */
-@supports (zoom: tan(atan2(100vw, 3072px))) {
-  :root {
-    --app-zoom: max(1, tan(atan2(100vw, 3072px)));
-  }
-}
 /* per-site badge colors on :root so a badge can keep its own site's color
    regardless of which site is active (--badge always follows data-site) */
 :root {
@@ -287,15 +270,12 @@ img {
 
 /* phone shell */
 .phone {
-  /* --app-zoom scales everything; the /zoom keeps the rendered frame at
-     exactly one viewport tall/wide (i.e. the layout viewport shrinks,
-     exactly like Ctrl+plus browser zoom). The frame spans the full window
-     now — the scroll plane (.screen) has to reach every pixel the pointer
-     can sit on, so native wheel / autoscroll / scrollbar work anywhere;
-     the phone column itself is painted by .col inside the screen. */
-  height: calc(100dvh / var(--app-zoom));
-  width: calc(100vw / var(--app-zoom));
-  zoom: var(--app-zoom);
+  /* The frame spans the full window — the scroll plane (.screen) has to
+     reach every pixel the pointer can sit on, so native wheel / autoscroll /
+     scrollbar work anywhere; the phone column itself is painted by .col
+     inside the screen. Physical scaling belongs to the browser/OS zoom. */
+  height: 100dvh;
+  width: 100vw;
   margin: 0 auto;
   background: var(--desk);
   display: flex;
@@ -611,7 +591,7 @@ img {
 .screen {
   flex: 1;
   overflow-y: auto;
-  overflow-x: hidden; /* zoomed layouts can phantom-overflow horizontally */
+  overflow-x: hidden; /* fractional layouts can phantom-overflow horizontally */
   /* NO overscroll-behavior: contain here — it would sever the gesture chain
      the browser uses to pan a pinch-zoomed page (the zoom lens never moves:
      horizontal drags scroll nothing, and at a scroll edge vertical drags die
@@ -2176,15 +2156,14 @@ img {
   place-items: end center;
 }
 .sheet .card {
-  /* zoomed to match the .phone frame; divide viewport units so the
-     rendered max-height stays 78dvh and the card never exceeds the window */
-  width: calc(100% / var(--app-zoom));
+  /* the card never exceeds the window; 78dvh leaves the coloured header
+     and a little backdrop visible above it */
+  width: 100%;
   max-width: var(--phone-w);
   background: var(--raise);
   border-radius: 16px 16px 0 0;
   padding: 16px 16px calc(20px + env(safe-area-inset-bottom));
-  max-height: calc(78dvh / var(--app-zoom));
-  zoom: var(--app-zoom);
+  max-height: 78dvh;
   overflow-y: auto;
 }
 .sheet h2 {
@@ -2331,8 +2310,8 @@ img {
 }
 
 /* blog filter sheet
-   Bottom sheet in the info-sheet language (.sheet/.card do the anchoring,
-   zoom and 78dvh cap): a tri-state accordion per generation — headers carry
+   Bottom sheet in the info-sheet language (.sheet/.card do the anchoring
+   and 78dvh cap): a tri-state accordion per generation — headers carry
    a shown/total summary and a checkbox that's off when the whole generation
    is hidden, mixed (a dash) when only some members are; expanded, a chip
    grid of that generation's members wearing the Talk tab's current-single
@@ -2857,7 +2836,7 @@ img {
 .bfs-chip .nm {
   color: var(--accent-ink);
   font-size: 11px;
-  font-weight: 600; /* the blog card's name weight — reads through the sheet's zoom */
+  font-weight: 600; /* the blog card's name weight */
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

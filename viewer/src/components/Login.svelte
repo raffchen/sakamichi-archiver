@@ -105,10 +105,9 @@
 
 <style>
   /* cover the talk directory behind the gate: the card stretches to fill
-     the whole sheet (divided by --app-zoom like the global .sheet .card
-     rule, so the rendered height fills the viewport at any zoom level) */
+     the whole sheet (overriding the global .sheet .card height cap) */
   .sheet.login .card {
-    height: calc(100% / var(--app-zoom));
+    height: 100%;
     max-height: none;
     display: flex;
     flex-direction: column;

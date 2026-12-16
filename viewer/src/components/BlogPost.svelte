@@ -65,14 +65,11 @@
      and READ_PCT could only be reached by scrolling nothing.
      <= 0 means the whole article is visible as it stands. Null when there's
      no end line yet (no entry / still loading) — callers fall back to the
-     plain scroll range. Zoom-safe: rects are rendered px, scrollTop and
-     clientHeight are layout px, so the two are reconciled through the
-     rendered/ layout height ratio (the custom scrollbar's layoutZoom idea). */
+     plain scroll range. */
   function postMax(el: HTMLElement): number | null {
     if (!endMark) return null
     const r = el.getBoundingClientRect()
-    const zoom = el.clientHeight > 0 && r.height > 0 ? r.height / el.clientHeight : 1
-    const endBottom = (endMark.getBoundingClientRect().bottom - r.top) / zoom + el.scrollTop
+    const endBottom = endMark.getBoundingClientRect().bottom - r.top + el.scrollTop
     return endBottom - el.clientHeight
   }
 

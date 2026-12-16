@@ -94,10 +94,9 @@ export const scrollFocus: Action<HTMLElement> = (node) => {
     at the end of a scroll and comes back; if not, it is dropped.
 
     The padding must sit on the column itself (`.screen > .col`); views whose
-    gap lives deeper are left alone. Both metrics are layout px, so a zoomed
-    .phone needs no correction. Re-measured whenever the plane or the column
-    resizes: images landing, a chained post, a window resize, a text-size
-    flip. */
+    gap lives deeper are left alone. Both metrics are layout px. Re-measured
+    whenever the plane or the column resizes: images landing, a chained post,
+    a window resize, a text-size flip. */
 export const fitGap: Action<HTMLElement> = (plane) => {
   const col = plane.querySelector<HTMLElement>(':scope > .col')
   if (!col) return
@@ -109,9 +108,9 @@ export const fitGap: Action<HTMLElement> = (plane) => {
     const viewport = plane.clientHeight
     if (!viewport) return // not laid out yet (hidden tab) — the observers retry
     col.style.paddingBottom = '0px' // the same layout without its trailing gap
-    /* a pixel of slack: the (zoomed) layout is fractional while these two
-       metrics are integers, so a scrollport can report a pixel of overflow
-       the content doesn't have */
+    /* a pixel of slack: the layout is fractional while these two metrics
+       are integers, so a scrollport can report a pixel of overflow the
+       content doesn't have */
     const overflows = plane.scrollHeight > viewport + 1
     col.style.paddingBottom = overflows ? `${gap}px` : '0px'
   }

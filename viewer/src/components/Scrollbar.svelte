@@ -45,8 +45,8 @@
   let ro: ResizeObserver | undefined
   let hovering = false
   /* The scroller's exact layout height in px, from ResizeObserver's
-     fractional contentRect. clientHeight rounds to an integer, and under
-     browser/CSS zoom it can round UP above the real box: a rail sized from
+     fractional contentRect. clientHeight rounds to an integer, and browser
+     zoom can make it round UP above the real box: a rail sized from
      it then hangs a fraction of a pixel past the scrollport, which is enough
      for the wheel/arrow keys to nudge a page whose content fits by 1-2 px. */
   let planeH = 0
@@ -73,7 +73,7 @@
     /* A couple of pixels of range is not a scrollbar: the thumb would be
        almost rail-height, so dragging it moves the content a few px and
        reads as a jiggle. clientHeight/scrollHeight are also integers while
-       the (zoomed) layout is fractional, so a scrollport can report a pixel
+       the layout is fractional, so a scrollport can report a pixel
        or two of overflow the content doesn't have. Below a thumb-grab's
        worth of travel, leave the rail out — the wheel/touch still moves such
        a region, as any native scroller would. */
@@ -114,15 +114,6 @@
     flash()
   }
 
-  /* .phone applies CSS zoom; pointer deltas are viewport px while the
-     scroller's geometry is layout px — convert via the rendered scale */
-  function layoutZoom() {
-    if (!screen) return 1
-    const h = planeH || screen.clientHeight
-    const r = screen.getBoundingClientRect()
-    return h > 0 ? r.height / h : 1
-  }
-
   /* thumb / track interaction */
   let startY = 0
   let startScroll = 0
@@ -140,7 +131,7 @@
     const maxScroll = screen.scrollHeight - ch
     const track = (planeH || ch) - thumbH
     if (track <= 0) return
-    const d = ((e.clientY - startY) / layoutZoom()) * (maxScroll / track)
+    const d = (e.clientY - startY) * (maxScroll / track)
     screen.scrollTop = Math.min(Math.max(startScroll + d, 0), maxScroll)
   }
 
@@ -209,7 +200,7 @@
     /* the rail hangs `padT` above the sticky wrapper's own box (see padT), so
        the click's distance from the RAIL's top is the wrapper offset plus
        that lift */
-    const y = (e.clientY - r.top) / layoutZoom() + padT
+    const y = e.clientY - r.top + padT
     const ch = screen.clientHeight
     const maxScroll = screen.scrollHeight - ch
     const track = (planeH || ch) - thumbH
@@ -318,8 +309,7 @@
     top: 0;
     right: 0;
     width: 14px;
-    /* height set inline from the screen's fractional ResizeObserver height
-       (layout px, so it scales with --app-zoom like everything else) */
+    /* height set inline from the screen's fractional ResizeObserver height */
     opacity: 0;
     transition: opacity 0.25s;
     /* touch: the track stays a pass-through indicator — only the thumb
