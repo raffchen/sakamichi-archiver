@@ -74,6 +74,7 @@ export type BlogRoute =
       member: string
       sort: MemberSort
       page: number
+      month?: string // YYYY-MM member-list month filter (absent = all months)
       legacy: boolean
     }
   | {
@@ -83,6 +84,7 @@ export type BlogRoute =
       post: number
       sort: MemberSort
       page: number // the embedded listing page (the feed's when from=feed)
+      month?: string // member-list month context (member-form post URLs)
       from: BlogPostFrom | null // absent = the member's list
       hiddenGens: (number | null)[]
       hiddenMembers: string[]
@@ -102,6 +104,7 @@ export type BlogUrlState = {
   blogFeedPage: number
   blogMemberSort: MemberSort
   blogPage: number
+  blogMonth?: string | null
   blogHiddenGens: string[] // genSettingKey entries: "<site>:<gen>", gen null → "other"
   blogHiddenMembers: string[] // memberSettingKey entries: "<site>:<key>"
   blogPostFrom: BlogPostFrom | null
@@ -112,6 +115,11 @@ function posPage(v: string | null): number | null {
   if (v == null) return null
   const n = Number(v)
   return Number.isFinite(n) && n >= 1 ? Math.floor(n) : null
+}
+
+/* "2026-12" → "2026-12"; anything else → null */
+function posMonth(v: string | null): string | null {
+  return v && /^\d{4}-(0[1-9]|1[0-2])$/.test(v) ? v : null
 }
 
 /* the filter params: hide=<gens> — one comma list, a hidden generation
@@ -185,8 +193,10 @@ export function parseBlogHash(hash: string): BlogRoute {
   const qSort = qSortRaw === 'oldest' || qSortRaw === 'latest' ? qSortRaw : null
   const sort = qSort ?? 'latest'
   const qPost = qs.get('post')
+  const month = posMonth(qs.get('month'))
   if (qPost && /^\d+$/.test(qPost)) {
     const f = qs.get('from')
+    const from = f === 'feed' || f === 'blog-search' || f === 'blog-member-search' ? f : null
     return {
       kind: 'post',
       site,
@@ -194,7 +204,9 @@ export function parseBlogHash(hash: string): BlogRoute {
       post: Number(qPost),
       sort,
       page: posPage(qs.get('p')) ?? 1,
-      from: f === 'feed' || f === 'blog-search' || f === 'blog-member-search' ? f : null,
+      /* month only belongs to the member-list context, not feed/search chains */
+      ...(month && !from ? { month } : {}),
+      from,
       hiddenGens: qGens(qs),
       hiddenMembers: qMembers(qs),
       filtersNamed: filtersNamed(qs),
@@ -207,13 +219,16 @@ export function parseBlogHash(hash: string): BlogRoute {
     member,
     sort,
     page: posPage(qs.get('p')) ?? 1,
+    ...(month ? { month } : {}),
     legacy: parts.length > 3,
   }
 }
 
-/* '?sort=<id>&p=<n>' with the defaults omitted — the bare-is-default rule */
-function listQuery(sort: string, bare: string, page: number): string {
+/* '?month=<YYYY-MM>&sort=<id>&p=<n>' with the defaults omitted — the
+   bare-is-default rule */
+function listQuery(sort: string, bare: string, page: number, month?: string | null): string {
   const ps: string[] = []
+  if (month) ps.push(`month=${encodeURIComponent(month)}`)
   if (sort !== bare) ps.push(`sort=${encodeURIComponent(sort)}`)
   if (page > 1) ps.push(`p=${page}`)
   return ps.length ? `?${ps.join('&')}` : ''
@@ -296,8 +311,8 @@ export function blogHash(s: BlogUrlState): string {
       return `${m}?${ps.join('&')}`
     }
     if (s.blogPostFrom) return `${m}?post=${s.blogPost}&from=${s.blogPostFrom}`
-    const q = listQuery(s.blogMemberSort, 'latest', s.blogPage)
+    const q = listQuery(s.blogMemberSort, 'latest', s.blogPage, s.blogMonth)
     return `${m}${q ? q + '&' : '?'}post=${s.blogPost}`
   }
-  return `${m}${listQuery(s.blogMemberSort, 'latest', s.blogPage)}`
+  return `${m}${listQuery(s.blogMemberSort, 'latest', s.blogPage, s.blogMonth)}`
 }

@@ -4,7 +4,7 @@
      tab bar so every control stays reachable. */
   import type { Archive } from '../lib/types'
   import { info, ui, unreadCount } from '../lib/store.svelte'
-  import { blogSiteHref, siteDirectoryHref } from '../lib/back-href'
+  import { blogSiteHref, siteDirectoryHref, threadHref } from '../lib/back-href'
   import { icon } from '../lib/icons'
   import { sectionTabs } from '../lib/sections'
 
@@ -22,6 +22,16 @@
     archive.members
       .filter((m) => (m.site ?? 'nogizaka46') === k)
       .reduce((n, m) => n + unreadCount(m.slug, m.messages), 0)
+
+  /* Talk thread view: the rail doubles as the conversation list (members of
+     the current site, most recently active first). */
+  const conversations = $derived.by(() => {
+    if (ui.view !== 'thread') return []
+    return archive.members
+      .filter((m) => (m.site ?? 'nogizaka46') === ui.site)
+      .slice()
+      .sort((a, b) => (b.last ?? '').localeCompare(a.last ?? ''))
+  })
 </script>
 
 <aside class="rail-left" aria-label="Sidebar">
@@ -60,4 +70,25 @@
       {/if}
     {/each}
   </nav>
+
+  {#if ui.view === 'thread'}
+    <div class="rail-conversations">
+      <p class="rail-heading">Conversations</p>
+      <nav class="rail-conv-list" aria-label="Conversations">
+        {#each conversations as m (m.slug)}
+          {@const n = unreadCount(m.slug, m.messages)}
+          <a
+            class="rail-conv"
+            class:on={m.slug === ui.slug}
+            aria-current={m.slug === ui.slug ? 'page' : undefined}
+            href={threadHref({ site: ui.site }, m.slug)}
+          >
+            <img class="rail-conv-ava" src={m.avatar ?? m.home ?? ''} alt="" loading="lazy" />
+            <span class="rail-conv-name" lang="ja">{m.name}</span>
+            {#if n > 0}<span class="rail-conv-count">{n}</span>{/if}
+          </a>
+        {/each}
+      </nav>
+    </div>
+  {/if}
 </aside>

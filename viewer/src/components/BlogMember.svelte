@@ -29,7 +29,7 @@
   import Scrollbar from './Scrollbar.svelte'
   import BlogPager from './BlogPager.svelte'
   import SelectionBar from './SelectionBar.svelte'
-  import { fmtBlogStamp } from '../lib/format'
+  import { fmtBlogStamp, fmtMonthKey } from '../lib/format'
   import { icon } from '../lib/icons'
   import { announce } from '../lib/announce.svelte'
   import { askConfirm } from '../lib/confirm.svelte'
@@ -82,11 +82,20 @@
 
   /* read/unread: unread dot (or an in-progress % chip) on each row; the
      strip below the search bar carries the member's overall progress and
-     the mark-all seed (lib/blogRead.svelte holds the state + rules) */
-  const readCount = $derived(blogReadCount(key, total))
-  const unreadCount = $derived(blogUnreadCount(key, total))
+     the mark-all seed (lib/blogRead.svelte holds the state + rules). A
+     month filter narrows `total` to that month, while read progress and
+     mark-all stay member-wide (the index count is the member's total). */
+  const progressTotal = $derived(ui.blogMonth ? (info?.count ?? total) : total)
+  const readCount = $derived(blogReadCount(key, progressTotal))
+  const unreadCount = $derived(blogUnreadCount(key, progressTotal))
+  function clearMonth() {
+    if (!ui.blogMonth) return
+    ui.blogMonth = null
+    ui.blogPage = 1
+    markBlogHashReplace()
+  }
   async function markAll() {
-    const count = total
+    const count = progressTotal
     const ok = await askConfirm({
       title: `Mark all ${count} posts read?`,
       body: `This only affects ${memberName}'s posts. You can undo it afterwards.`,
@@ -217,22 +226,25 @@
     const k = key
     const pg = ui.blogPage
     const order = ui.blogMemberSort
+    const month = ui.blogMonth
     screen?.scrollTo(0, 0) // a page change lands at the top, like a fresh tap
     entries = null
     error = ''
     fetch(
       `/api/blog/${encodeURIComponent(k)}?limit=${PER_PAGE}&offset=${(pg - 1) * PER_PAGE}` +
-        (order === 'oldest' ? '&order=asc' : ''),
+        (order === 'oldest' ? '&order=asc' : '') +
+        (month ? `&month=${encodeURIComponent(month)}` : ''),
     )
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then((d: { entries: BlogEntry[]; total: number }) => {
-        if (k !== ui.blogMember || order !== ui.blogMemberSort) return // raced
+      .then((d: { entries: BlogEntry[]; total: number; months?: { month: string; count: number }[] }) => {
+        if (k !== ui.blogMember || order !== ui.blogMemberSort || month !== ui.blogMonth) return // raced
         entries = d.entries
         total = d.total
         selState.resetAnchor() // a new page is a new range anchor; the old page's hovered row is gone
       })
       .catch((e) => {
-        if (k === ui.blogMember && order === ui.blogMemberSort) error = String(e)
+        if (k === ui.blogMember && order === ui.blogMemberSort && month === ui.blogMonth)
+          error = String(e)
       })
   })
 
@@ -317,11 +329,20 @@
   />
 </div>
 
+{#if ui.blogMonth}
+  <div class="blog-count blog-month-strip">
+    <span class="month-filter-chip">
+      <span>Month: <strong>{fmtMonthKey(ui.blogMonth)}</strong></span>
+      <button type="button" aria-label="Clear month filter" onclick={clearMonth}>×</button>
+    </span>
+  </div>
+{/if}
+
 {#if entries && total > 0}
   <div class="blog-count blog-count-strip">
     <span>Showing {countStart}-{countEnd} of {total} blogs</span>
-    <span class="rd-progress" title="{readCount} of {total} read">
-      {readCount}/{total} read
+    <span class="rd-progress" title="{readCount} of {progressTotal} read">
+      {readCount}/{progressTotal} read
     </span>
     {#if unreadCount > 0}
       <!-- the two actions sit together as ONE flex child: the strip is
@@ -353,6 +374,10 @@
     <div class="muted-note" role="alert">Could not load — {error}</div>
   {:else if !entries}
     <div class="muted-note">Loading…</div>
+  {:else if !total}
+    <div class="muted-note">
+      {ui.blogMonth ? `No posts in ${fmtMonthKey(ui.blogMonth)}.` : 'No posts yet.'}
+    </div>
   {:else}
     {#each entries as e, i (e.id)}
       <!-- split-anchor row (same layout the feed uses) so the checkbox can

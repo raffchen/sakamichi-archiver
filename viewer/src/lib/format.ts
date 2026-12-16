@@ -40,6 +40,23 @@ export function fmtDayShort(iso: string): string {
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
+/** "2026-12" -> "2026.12" (compact sidebar/list month label) */
+export function fmtMonthKey(month: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(month ?? '')
+  return m ? `${m[1]}.${m[2]}` : ''
+}
+
+/** "2026-12" -> "December 2026" (sentence/link label) */
+export function fmtMonthKeyLong(month: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(month ?? '')
+  if (!m) return ''
+  const names = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ]
+  return `${names[Number(m[2]) - 1]} ${m[1]}`
+}
+
 /** "Nov 2026" — month header of the official media list */
 export function fmtMonth(iso: string): string {
   const x = d(iso)

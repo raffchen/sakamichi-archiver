@@ -77,6 +77,30 @@ export const blogLead = (html) =>
    slice to a page FIRST and derive only what they serve. */
 export const withLead = ({ content, ...row }) => ({ ...row, lead: blogLead(content) })
 
+/* "YYYY/MM/DD HH:mm:ss" (or ISO) -> "YYYY-MM"; null if undated. */
+export const blogPostMonth = (at) => {
+  const m = /^(\d{4})[/-](\d{2})/.exec(String(at ?? ''))
+  return m ? `${m[1]}-${m[2]}` : null
+}
+
+/* month counts for a member's rows, newest month first: [{ month, count }]. */
+export function blogMonths(rows) {
+  const counts = new Map()
+  for (const r of rows ?? []) {
+    const m = blogPostMonth(r.at)
+    if (m) counts.set(m, (counts.get(m) ?? 0) + 1)
+  }
+  return [...counts.entries()]
+    .sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0))
+    .map(([month, count]) => ({ month, count }))
+}
+
+/* rows limited to one "YYYY-MM" month (an absent month returns the list). */
+export function filterBlogMonth(rows, month) {
+  if (!month) return rows
+  return (rows ?? []).filter((r) => blogPostMonth(r.at) === month)
+}
+
 /* A window over an oldest-first entry/row list. ?order=asc reads the list as
    stored; the default (newest-first) is the same list reversed, so the window
    is [total-offset-limit, total-offset) in source order. Pure so the server's

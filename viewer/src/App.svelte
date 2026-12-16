@@ -31,6 +31,8 @@
   import SearchScreen from './components/SearchScreen.svelte'
   import TabBar from './components/TabBar.svelte'
   import NavRail from './components/NavRail.svelte'
+  import BlogPostRail from './components/BlogPostRail.svelte'
+  import ThreadRail from './components/ThreadRail.svelte'
   import Thread from './components/Thread.svelte'
   import Login from './components/Login.svelte'
   import ConfirmSheet from './components/ConfirmSheet.svelte'
@@ -55,6 +57,12 @@
   const members = $derived(archive.members.filter((m) => (m.site ?? 'nogizaka46') === ui.site))
   /* stage 4: the thread/gallery member upgrades to the full-text fetch once it lands */
   const current = $derived(getMember(archive, ui.slug))
+  /* Desktop context rail: blog posts and Talk threads carry the two
+     context-heavy views; CSS hides the rail below the three-pane breakpoint. */
+  const showRail = $derived(
+    (ui.view === 'blog' && ui.blogPost != null && ui.blogMember) ||
+      (ui.view === 'thread' && !!current),
+  )
 
   let routed = $state(false)
   /* the CURRENT history entry is a retired-path-form blog URL
@@ -380,6 +388,7 @@
       ui.focusId = null
       ui.blogMember = null
       ui.blogPost = null
+      ui.blogMonth = null
       if (where === 'talk') {
         ui.view = 'home'
       } else if (where === 'blog') {
@@ -488,6 +497,7 @@
       if (route_.kind === 'directory') {
         ui.blogMember = null
         ui.blogPost = null
+        ui.blogMonth = null
         ui.blogPage = 1
         ui.blogSort = route_.sort
         ui.blogFeedPage = route_.page
@@ -511,6 +521,7 @@
         ui.blogMember = route_.member
         if (route_.kind === 'post') {
           ui.blogPost = route_.post
+          ui.blogMonth = route_.from ? null : (route_.month ?? null)
           if (route_.from === 'feed') {
             /* the feed's context rides the URL: its direction and page —
                blogSort must be the feed's sort for Back to reopen it as-is */
@@ -541,6 +552,7 @@
           /* no p param = page 1 — set it explicitly so Back from
              #/blog/<site>/<key>?p=2 to the bare list restores page 1 */
           ui.blogPost = null
+          ui.blogMonth = route_.month ?? null
           ui.blogPage = route_.page
           if (ui.blogPostFrom !== null) ui.blogPostFrom = null
         }
@@ -746,7 +758,7 @@
     ? 'hinata-line'
     : 'nogizaka-line'}"
 >
-  <div class="app-shell">
+  <div class="app-shell" class:has-rail-right={showRail}>
     <NavRail {archive} {siteKeys} />
     <div class="app-main">
       {#if ui.view === 'home'}
@@ -772,6 +784,15 @@
         </div>
       {/if}
     </div>
+    {#if ui.view === 'blog' && ui.blogPost != null && ui.blogMember}
+      <aside class="rail-right" aria-label="Post context">
+        <BlogPostRail {archive} />
+      </aside>
+    {:else if ui.view === 'thread' && current}
+      <aside class="rail-right" aria-label="Member context">
+        <ThreadRail {archive} member={current} />
+      </aside>
+    {/if}
   </div>
 
   <TabBar {archive} />

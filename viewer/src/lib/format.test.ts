@@ -10,6 +10,8 @@ import {
   fmtFull,
   fmtMediaStamp,
   fmtMonth,
+  fmtMonthKey,
+  fmtMonthKeyLong,
   fmtStamp,
   isSameDay,
   sizeOf,
@@ -69,6 +71,22 @@ describe('fmtMonth / fmtFull', () => {
 
   it('formats the full zero-padded stamp', () => {
     expect(fmtFull(LATE)).toBe('2026/11/12 15:07')
+  })
+})
+
+describe('fmtMonthKey / fmtMonthKeyLong', () => {
+  it('formats a YYYY-MM filter key compactly and in long form', () => {
+    expect(fmtMonthKey('2026-12')).toBe('2026.12')
+    expect(fmtMonthKeyLong('2026-12')).toBe('December 2026')
+    expect(fmtMonthKey('2025-01')).toBe('2025.01')
+    expect(fmtMonthKeyLong('2025-01')).toBe('January 2025')
+  })
+
+  it('returns an empty string for junk or absent keys', () => {
+    expect(fmtMonthKey(null)).toBe('')
+    expect(fmtMonthKey('2026/12')).toBe('')
+    expect(fmtMonthKeyLong('junk')).toBe('')
+    expect(fmtMonthKeyLong(undefined)).toBe('')
   })
 })
 

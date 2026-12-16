@@ -10,7 +10,18 @@ import os from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
-import { blogLead, blogPage, byAt, feedNeighbors, scanBlogPosts, siteNeighbors, withLead } from './blog-feed.mjs'
+import {
+  blogLead,
+  blogMonths,
+  blogPage,
+  blogPostMonth,
+  byAt,
+  feedNeighbors,
+  filterBlogMonth,
+  scanBlogPosts,
+  siteNeighbors,
+  withLead,
+} from './blog-feed.mjs'
 
 let tmp = null
 
@@ -110,6 +121,34 @@ describe('blogPage', () => {
     const input = [...rows]
     blogPage(input, { offset: 0, limit: 2 })
     expect(ids(input)).toEqual(['a', 'b', 'c', 'd', 'e'])
+  })
+})
+
+describe('blog month filter + counts', () => {
+  const rows = [
+    { id: 1, at: '2025/01/01 09:00:00' },
+    { id: 2, at: '2025/02/01 09:00:00' },
+    { id: 3, at: '2025/02/15 12:00:00' },
+    { id: 4, at: '2025/03/01 00:00:00' },
+  ]
+  it('extracts YYYY-MM from slash and ISO stamps', () => {
+    expect(blogPostMonth('2025/02/15 12:00:00')).toBe('2025-02')
+    expect(blogPostMonth('2025-02-15T12:00:00Z')).toBe('2025-02')
+    expect(blogPostMonth(null)).toBe(null)
+  })
+  it('counts months newest first', () => {
+    expect(blogMonths(rows)).toEqual([
+      { month: '2025-03', count: 1 },
+      { month: '2025-02', count: 2 },
+      { month: '2025-01', count: 1 },
+    ])
+  })
+  it('filters rows before paging; absent month returns everything', () => {
+    const feb = filterBlogMonth(rows, '2025-02')
+    expect(feb.map((r) => r.id)).toEqual([2, 3])
+    expect(blogPage(feb, { limit: 1 }).page.map((r) => r.id)).toEqual([3])
+    expect(filterBlogMonth(rows, null)).toBe(rows)
+    expect(filterBlogMonth(rows, '2030-01')).toEqual([])
   })
 })
 

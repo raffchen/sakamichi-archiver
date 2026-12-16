@@ -139,7 +139,7 @@
     {@html icon('search')}
   </a>
   <a
-    class="ic"
+    class="ic thread-media-link"
     title="this member’s media"
     aria-label="media gallery"
     href={galleryHref(ui, member.slug)}

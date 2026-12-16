@@ -332,6 +332,30 @@ describe('parseBlogHash — member list and post', () => {
     })
   })
 
+  it('reads a valid ?month=YYYY-MM on the member list and member-form post; junk is ignored', () => {
+    expect(parseBlogHash('#/blog/nogizaka46/m1?month=2026-12')).toMatchObject({
+      kind: 'member',
+      month: '2026-12',
+    })
+    expect(parseBlogHash('#/blog/nogizaka46/m1?month=2026-12&sort=oldest&p=3')).toMatchObject({
+      kind: 'member',
+      month: '2026-12',
+      sort: 'oldest',
+      page: 3,
+    })
+    expect(parseBlogHash('#/blog/nogizaka46/m1?month=2026-12&p=2&post=5')).toMatchObject({
+      kind: 'post',
+      month: '2026-12',
+      page: 2,
+      post: 5,
+    })
+    /* month is a member-list filter only: feed/search URLs drop it, junk is ignored */
+    expect(parseBlogHash('#/blog/nogizaka46/m1?month=2026-12&post=5&from=feed')).not.toHaveProperty('month')
+    expect(parseBlogHash('#/blog/nogizaka46/m1?month=2026-12&post=5&from=blog-search')).not.toHaveProperty('month')
+    expect(parseBlogHash('#/blog/nogizaka46/m1?month=2026-13')).not.toHaveProperty('month')
+    expect(parseBlogHash('#/blog/nogizaka46/m1?month=2026/12')).not.toHaveProperty('month')
+  })
+
   it('junk from= is ignored; junk post= falls back to the member list', () => {
     expect(parseBlogHash('#/blog/nogizaka46/m1?post=123&from=junk')).toMatchObject({ from: null })
     expect(parseBlogHash('#/blog/nogizaka46/m1?post=abc')).toEqual({
@@ -422,6 +446,24 @@ describe('blogHash — serialization', () => {
     expect(
       blogHash({ ...base, site: 'sakurazaka46', blogHiddenMembers: ['nogizaka46:m2', 'sakurazaka46:m1'] }),
     ).toBe('#/blog/sakurazaka46?hide_m=m1')
+  })
+
+  it('emits ?month= before sort/page on member list and member-form post URLs', () => {
+    expect(blogHash({ ...base, blogMember: 'm1', blogMonth: '2026-12' })).toBe(
+      '#/blog/nogizaka46/m1?month=2026-12',
+    )
+    expect(
+      blogHash({
+        ...base,
+        blogMember: 'm1',
+        blogMonth: '2026-12',
+        blogMemberSort: 'oldest',
+        blogPage: 2,
+      }),
+    ).toBe('#/blog/nogizaka46/m1?month=2026-12&sort=oldest&p=2')
+    expect(
+      blogHash({ ...base, blogMember: 'm1', blogMonth: '2026-12', blogPost: 5 }),
+    ).toBe('#/blog/nogizaka46/m1?month=2026-12&post=5')
   })
 
   it('emits ?sort= and ?p= only when non-default', () => {

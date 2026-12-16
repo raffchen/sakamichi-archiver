@@ -42,6 +42,8 @@ import {
   blogMirrorUrl,
   blogThumb,
   blogLead,
+  blogMonths,
+  filterBlogMonth,
   byAt,
   blogPage,
   withLead,
@@ -1752,14 +1754,21 @@ const app = http.createServer(async (req, res) => {
     const list = blogListRows(file, dir, found.site)
     if (!list) return sendJson(res, 404, { error: 'no such blog' })
     /* ?order=asc serves the file's native oldest-first order; default is
-       newest-first (the official app's list view) */
-    const { total, page } = blogPage(list.rows, { offset, limit, order: q.get('order') === 'asc' ? 'asc' : 'desc' })
+       newest-first (the official app's list view). ?month=YYYY-MM narrows
+       the list (and its total/pagination) to one month; months always lists
+       the member's full month counts for the post sidebar picker. */
+    const monthParam = q.get('month')
+    if (monthParam != null && !/^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam))
+      return sendJson(res, 400, { error: 'month must be YYYY-MM' })
+    const rows = filterBlogMonth(list.rows, monthParam)
+    const { total, page } = blogPage(rows, { offset, limit, order: q.get('order') === 'asc' ? 'asc' : 'desc' })
     return sendJson(res, 200, {
       key,
       member: list.member,
       site: list.site,
       total,
       entries: page,
+      months: blogMonths(list.rows),
     })
   }
 

@@ -323,7 +323,8 @@ img {
   display: flex;
   flex-direction: column;
 }
-.rail-left {
+.rail-left,
+.rail-right {
   display: none;
 }
 @media (min-width: 480px) {
@@ -3104,6 +3105,42 @@ a.vthumb,
   flex-direction: column;
   gap: 12px;
 }
+/* month filter card/strip above a filtered member list */
+.blog-month-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+.month-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bubble);
+  color: var(--accent-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.month-filter-chip button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--page);
+  color: var(--accent-ink);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform var(--t-move);
+}
+.month-filter-chip button:active {
+  transform: scale(var(--chip));
+}
 /* cross-member newest/oldest feed: rows live in a wrapper div (not directly
    in the column like the member list), so give it the same row gap */
 .blog-latest {
@@ -3376,6 +3413,13 @@ a.vthumb,
 /* post detail */
 .blog-post {
   padding: 16px 18px 40px;
+}
+/* one reading measure measured in em against the post's own body size, so
+   the reader's Aa multiplier keeps the character count per line stable */
+.bp-sheet {
+  max-width: var(--measure);
+  margin-inline: auto;
+  font-size: calc(14.5px * var(--post-scale));
 }
 .bp-title {
   color: var(--accent-ink);
@@ -4199,6 +4243,296 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   z-index: 2;
 }
 
+/* gallery item count (desktop header only) */
+.gal-count {
+  display: none;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+@media (min-width: 45rem) {
+  .gal-count {
+    display: inline;
+  }
+}
+
+/* desktop right-rail cards (blog post context + Talk thread context) */
+.rail-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--page);
+  padding: 12px;
+}
+.rail-card + .rail-card {
+  margin-top: 12px;
+}
+.rail-card h3 {
+  margin: 0 0 10px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.rail-prof {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rail-pic {
+  width: 56px;
+  height: 68px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--ph);
+  flex: none;
+}
+.rail-pic.ph,
+.rail-mini-th.ph {
+  display: block;
+  background: var(--ph);
+}
+.rail-name {
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.rail-sub {
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 2px;
+}
+.rail-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 10px;
+}
+.rail-links.one {
+  grid-template-columns: 1fr;
+}
+.rail-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 4px;
+  border-radius: 8px;
+  background: var(--bubble);
+  color: var(--accent-ink);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--t-state), transform var(--t-move);
+}
+@media (hover: hover) {
+  .rail-btn:hover {
+    background: color-mix(in srgb, var(--accent) 10%, var(--bubble));
+  }
+}
+.rail-btn:active {
+  transform: scale(var(--chip));
+}
+.rail-progress-line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.rail-progress-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+.rail-progress-track span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 2px;
+  transition: width var(--t-state);
+}
+.rail-note {
+  margin: 8px 0 0;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.rail-month-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.rail-month-chips button {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--bubble);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--t-state), color var(--t-state), transform var(--t-move);
+}
+@media (hover: hover) {
+  .rail-month-chips button:hover:not(.on) {
+    background: color-mix(in srgb, var(--accent) 10%, var(--bubble));
+    color: var(--accent-ink);
+  }
+}
+.rail-month-chips button:active {
+  transform: scale(var(--chip));
+}
+.rail-month-chips button.on {
+  background: color-mix(in srgb, var(--accent) 14%, var(--bubble));
+  color: var(--accent-ink);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.rail-mini-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+.rail-mini-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+.rail-mini-th {
+  width: 40px;
+  height: 40px;
+  border-radius: 7px;
+  object-fit: cover;
+  background: var(--ph);
+}
+.rail-mini-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.rail-mini-title {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.rail-mini-date {
+  font-size: 9.5px;
+  color: var(--muted);
+}
+@media (hover: hover) {
+  .rail-mini-row:hover .rail-mini-title {
+    color: var(--accent-ink);
+  }
+}
+.rail-link {
+  display: inline-block;
+  margin-top: 10px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  text-decoration: none;
+}
+@media (hover: hover) {
+  .rail-link:hover {
+    text-decoration: underline;
+  }
+}
+.rail-media-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.rail-media-tile {
+  aspect-ratio: 1;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--ph);
+}
+.rail-media-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Talk thread conversation list in the left rail */
+.rail-conversations {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+.rail-heading {
+  margin: 0 0 0 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.rail-conv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rail-conv {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  color: var(--pill-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--t-state), color var(--t-state);
+}
+@media (hover: hover) {
+  .rail-conv:hover {
+    background: var(--press);
+    color: var(--ink);
+  }
+}
+.rail-conv.on {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent-ink);
+}
+.rail-conv-ava {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--ava-bg);
+}
+.rail-conv-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rail-conv-count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 14%, var(--bubble));
+  color: var(--accent-ink);
+  font-size: 10px;
+  font-weight: 700;
+}
+
 /* desktop shell
    Two-pane threshold: the left rail + a readable main column + gutters fit
    (~45rem). Three-pane adds the 20rem context rail once it carries content
@@ -4353,6 +4687,61 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     overflow-y: auto;
     background: var(--bar);
     border-left: 1px solid var(--line);
+  }
+}
+
+/* Phase 3 desktop content layout: thread pane measure, context-aware media
+   icon, and denser two-column member/feed rows once the three-pane width is
+   available. */
+@media (min-width: 73.75rem) {
+  .app-shell.has-rail-right .thread-media-link {
+    display: none;
+  }
+  .app-shell.has-rail-right .thread {
+    max-width: 52rem;
+    margin-inline: auto;
+  }
+  /* keep the jump-to-newest chip inside the main column when the right rail
+     (or a future contextual rail) takes the right edge */
+  .phone:has(.app-shell.has-rail-right) .jump-bottom {
+    right: calc(max(0px, (100% - var(--shell-max)) / 2) + var(--rail-right) + 14px);
+  }
+  .blog-member,
+  .blog-latest {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr));
+    gap: 12px;
+    align-items: start;
+    align-content: start;
+  }
+  .blog-member > .sb,
+  .blog-member > .blog-pager,
+  .blog-member > .muted-note {
+    grid-column: 1 / -1;
+  }
+  .blog-member > .sb {
+    /* the sticky scrollbar wrapper is height 0: span the grid without
+       consuming a column (otherwise it pushes row 1 into the next track) */
+    margin-bottom: -12px;
+  }
+  .blog-member > .blog-pager {
+    justify-self: center;
+  }
+}
+
+/* desktop sheets: Info and the blog filter sheet become right-side drawers;
+   the login gate (full-screen brand surface) and the small confirm dialog
+   keep their centred-sheet treatment. */
+@media (min-width: 45rem) {
+  .sheet:not(.login):not(.confirm) {
+    place-items: stretch end;
+  }
+  .sheet:not(.login):not(.confirm) .card {
+    width: min(28rem, 100%);
+    max-width: 28rem;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 16px 0 0 16px;
   }
 }
 

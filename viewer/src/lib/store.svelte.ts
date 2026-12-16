@@ -116,6 +116,7 @@ export const ui = $state({
   blogMember: null as string | null, // directory key under media/blogs/
   blogPost: null as number | null,
   blogPage: 1 as number, // member-list page (1-based); baked into the URL as #/blog/<key>?p=<n> (bare = 1)
+  blogMonth: null as string | null, // member-list month filter (#/blog/<key>?month=YYYY-MM; bare = all months)
   blogPostFrom: null as BlogPostFrom | null,
   /* directory sort (the official ⇅ menu) */
   blogSort: 'gen-asc' as BlogSort,
@@ -359,7 +360,10 @@ export function openMemberSearch(slug: string) {
 export function openBlog(member: string | null = null, post: number | null = null) {
   ui.view = 'blog'
   ui.searchScope = 'message'
-  if (member !== ui.blogMember) ui.blogPage = 1
+  if (member !== ui.blogMember) {
+    ui.blogPage = 1
+    ui.blogMonth = null
+  }
   ui.blogMember = member
   ui.blogPost = post
 }

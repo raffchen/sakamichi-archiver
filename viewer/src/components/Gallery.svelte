@@ -109,6 +109,7 @@
     <i class="fa-solid fa-chevron-left"></i>
   </a>
   <h1 class="title-left"><span lang={jp ? 'ja' : undefined}>{who}</span> — Media</h1>
+  <span class="gal-count">{sorted.length} items</span>
   <a class="ic" aria-label="open thread" title="thread" href={threadHref(ui, member.slug)}>
     <i class="fa-solid fa-comment-dots"></i>
   </a>

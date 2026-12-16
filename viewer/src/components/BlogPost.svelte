@@ -424,8 +424,9 @@
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div id="main" class="screen" role="main" tabindex="0" use:screenFocus use:fitGap bind:this={screen}>
   <div class="col blog-post">
-    <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{loadStatus}</p>
     <Scrollbar />
+  <div class="bp-sheet">
+    <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{loadStatus}</p>
   {#if error}
     <div class="muted-note" role="alert">Could not load — {error}</div>
   {:else if !entry}
@@ -462,5 +463,6 @@
       </nav>
     {/if}
   {/if}
+  </div>
   </div>
 </div>
