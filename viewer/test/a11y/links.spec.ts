@@ -247,6 +247,22 @@ test('the tab bar links talk and blog, and never disables a tab', async ({ page 
   await expect(page).toHaveURL(/#\/talk\/nogizaka46$/)
 })
 
+test('the desktop rail marker travels between sections', async ({ page }) => {
+  await mockBackend(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/#/talk/nogizaka46')
+
+  const rail = page.locator('aside.rail-left')
+  await expect(rail).toBeVisible()
+  await expect(rail.locator('.rail-mark')).toHaveCount(1)
+  await expect(rail.getByRole('link', { name: /^Talk(\s|,|$)/ }).locator('.rail-mark')).toHaveCount(1)
+
+  await rail.getByRole('link', { name: 'Blog', exact: true }).click()
+  await expect(page).toHaveURL(/#\/blog\/nogizaka46$/)
+  await expect(rail.locator('.rail-mark')).toHaveCount(1)
+  await expect(rail.getByRole('link', { name: 'Blog', exact: true }).locator('.rail-mark')).toHaveCount(1)
+})
+
 test('a site with no blog archive still opens the Blog tab and says so', async ({ page }) => {
   await mockBackend(page)
   // only nogizaka46 has blog members in this archive

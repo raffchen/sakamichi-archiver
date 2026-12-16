@@ -329,14 +329,17 @@
       key: screenKey,
       skip: () => lightbox.open !== lightboxBefore,
       /* only a tab switch travels: Talk ↔ Blog pushes in the tab's direction
-         (Blog is right of Talk), while a member, post or site change is a
-         crossfade in place — those are drill-downs and scope changes, not
-         movement along the bar. */
+         (Blog is right of Talk) while the bottom bar exists; on desktop the
+         rail is vertical and both sides take the stage's press-and-lift.
+         Member, post and site changes crossfade/lift without a travel
+         direction — those are drill-downs and scope changes, not movement
+         along the bar. */
       direction: () => {
         const to = tabSide()
         if (to === from) return null
         return to === 'blog' ? 'fwd' : 'back'
       },
+      route: true,
     })
   }
 

@@ -56,8 +56,10 @@ Defined in `viewer/src/app.css` `:root`, next to `--press`.
 | --- | --- | --- |
 | `--t-state` | `0.15s ease` | every state change: colour, background, border, filter, box-shadow, opacity, size, and transforms that only *grow* on hover |
 | `--t-move` | `0.1s ease` | a transform that answers a press |
-| `--t-view` | `240ms` | a route change, and the tab marker's travel between tabs |
-| `--e-view` | `cubic-bezier(.25, 1, .4, 1)` | the curve for both of those — settle-out, not a plain ease |
+| `--t-view` | `240ms` | a route change's arrival settle, and the tab/rail marker's travel |
+| `--t-view-out` | `110ms` | the outgoing screen's press-away on a route change |
+| `--e-view` | `cubic-bezier(.25, 1, .4, 1)` | the settle curve for arrivals and marker travel — settle-out, not a plain ease |
+| `--e-view-out` | `cubic-bezier(.4, 0, 1, 1)` | the ease-in curve for the outgoing press-away |
 | `--tap` | `0.92` | press scale for icon buttons (≤36px) |
 | `--chip` | `0.96` | press scale for chips, buttons, menu rows, tablets |
 | `--card` | `0.98` | press scale for cards, tiles, rows-as-links |
@@ -152,29 +154,38 @@ runs under it — tab switch, site pill, member card, blog post, Back/Forward.
 | `key` unchanged | the parse landed on the screen already showing (edited URL, in-place rewrite) — nothing to animate |
 | lightbox opened/closed | the viewer is its own slide/fade on its own history entry; the thread behind it must not also crossfade |
 | `prefers-reduced-motion` | motion is dropped, not shortened |
+| route flag (`data-vt-route`) | CSS keys the press-and-lift and desktop shell layers off it; the media morph has no route flag and keeps the plain crossfade |
 
 How it looks (CSS, `app.css`):
 
-- **Every route change is a crossfade**, 240ms on the lightbox's
-  `cubic-bezier(0.25, 1, 0.4, 1)` — the screen-level counterpart of `--t-state`.
-  A site switch rides the same fade, which is what keeps the theme flip
-  (purple → pink gradients) from reading as a flash.
-- **A tab switch travels instead.** Talk sits left of Blog in the bar, so
-  Talk → Blog pushes the page (`fwd`) and Blog → Talk pulls it (`back`): the
-  outgoing screen leaves against the tab's direction (24px) and the incoming
-  one follows it in (32px) — asymmetric on purpose, so it reads as a push
-  rather than a slide. The direction is the `<html data-vt-dir>` attribute,
-  set by the wrapper inside the snapshot callback and removed when the
-  transition ends; the CSS keys off it, so a new choreography is a new value
-  there, not a second wrapper. Member, post, site and Back/Forward
-  navigations keep the plain crossfade — those are drill-downs and scope
-  changes, not movement along the bar.
+- **Every route change is press-and-lift**, the screen-level counterpart of
+  hover lift and press scale. The outgoing screen is pressed away quickly
+  (`--t-view-out`, 110ms, scale `0.985` to opacity 0) while the incoming one
+  starts low and slightly small (`translateY(10px) scale(0.992)`, opacity 0)
+  and settles to rest over `--t-view` on `--e-view`. A site switch rides the
+  same motion, and the background/right-rail root uses a true crossfade (old
+  fades out over a static new layer, avoiding the alpha dip of two fading
+  layers over the canvas).
+- **Desktop pins the shell.** At `45rem` and up, `<html data-vt-route>` names
+  the main column `vt-stage`, the rail `vt-rail`, the header `vt-head` and the
+  active rail marker `rail-mark`. The rail and header are shown in their new
+  state at once (opaque, no animation); the stage runs the press-and-lift.
+  The active rail marker is one full-pill element inside the current rail
+  item, so its nested named layer travels vertically from the old item's box
+  to the new one while the active ink snaps — the same rule as the bottom bar.
+  On Talk → Blog (`fwd`) the incoming stage lifts from below; Blog → Talk
+  (`back`) it comes from above, matching the rail's vertical order.
+- **The horizontal push survives only where the bottom bar exists.** Below
+  `45rem`, Talk sits left of Blog in the bar, so a tab switch still pushes the
+  page (`fwd` / `back`: outgoing 24px, incoming 32px, asymmetric on purpose)
+  while `tabbar` stays put. Non-tab routes below `45rem` take the root
+  press-and-lift with the tab bar pinned.
 - **The bottom tab bar is a named layer** (`view-transition-name: tabbar`,
   animation disabled). Chrome stays solid while the screen under it changes, and
   it is why the push does not drag the bar along. The active tab's *ink* is a
   state change, so it lands at once — rule 2 applies to the chrome even
   mid-route-change.
-- **The active marker is the one thing in the bar that travels.** It is a
+- **The active tab marker is the one thing in the bar that travels.** It is a
   single `.tab-mark` element on the current tab's slot (`--i` of `--n`), not a
   pseudo-element of the active tab, because a pseudo-element cannot be a view
   transition layer. As a named layer it slides from the old tab's box to the
@@ -262,8 +273,9 @@ animate":
 
 Hover/press and view transitions must not double up: a link that is both
 pressed and navigated shows the press scale (starts on `pointerdown`, i.e.
-before the route changes) and then the page fades — no extra rules needed, but
-do not add a route-level animation *and* a `transition:` on the same screen.
+before the route changes) and then the stage presses away and lifts — no
+extra rules needed, but do not add a route-level animation *and* a
+`transition:` on the same screen.
 
 Svelte transitions stay for overlays (sheets, the lightbox, menus, the toast),
 where the outgoing DOM is small and the animation is a real state change rather
@@ -283,4 +295,4 @@ is visual: one pass in light and dark, one at the 430px floor, and one with
 `prefers-reduced-motion: reduce` (the transitions collapse, the states must
 still read). The runbook's CDP recipes cover the headless route — note that
 headless Chrome itself reports `reduce`, so emulate `no-preference` there to
-see the route crossfade at all (runbook §5.16).
+see the route transition at all (runbook §5.16).

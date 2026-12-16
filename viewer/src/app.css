@@ -67,7 +67,9 @@
      place the app animates a whole surface, so they are slower than state
      feedback and use a settle-out curve rather than a plain ease. */
   --t-view: 240ms;
+  --t-view-out: 110ms;
   --e-view: cubic-bezier(0.25, 1, 0.4, 1);
+  --e-view-out: cubic-bezier(0.4, 0, 1, 1);
   --tap: 0.92;
   --chip: 0.96;
   --card: 0.98;
@@ -4092,10 +4094,13 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
 }
 
 /* View transitions: a route change (tab, site, member, post, Back/Forward)
-   crossfades the whole page over the lightbox's curve instead of swapping in
-   one frame. The snapshots are opaque, so `normal` blending gives a true
-   crossfade — Chromium's default plus-lighter pair brightens text at the
-   midpoint. See lib/view-transition.svelte.ts and docs/interaction.md. */
+   uses the interaction vocabulary's press-and-lift: the outgoing screen is
+   pressed away quickly and the incoming one lifts and settles on --e-view.
+   The snapshots are opaque, so `normal` blending gives a true crossfade;
+   Chromium's default plus-lighter pair brightens text at the midpoint.
+   Media transitions (no data-vt-route) keep the plain crossfade: the lightbox
+   morph is its own choreography. See lib/view-transition.svelte.ts and
+   docs/interaction.md. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   mix-blend-mode: normal;
@@ -4119,12 +4124,47 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
 ::view-transition-new(tab-mark) {
   animation: none;
 }
-/* A tab switch is movement along the bar, so the screen travels instead of
-   dissolving in place: the outgoing page leaves against the direction of the
-   tab and the incoming one follows it in, while the tab bar (a named layer)
-   stays put. The offsets are asymmetric on purpose — the arriving page moves
-   further than the leaving one, which reads as a push rather than a slide.
-   `data-vt-dir` is set by the transition wrapper and removed when it ends. */
+@keyframes vt-press-out {
+  to {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+@keyframes vt-lift-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.992);
+  }
+}
+@keyframes vt-press-out-back {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+}
+@keyframes vt-lift-in-back {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.992);
+  }
+}
+html[data-vt-route]::view-transition-old(root) {
+  animation: vt-press-out var(--t-view-out) var(--e-view-out) both;
+}
+html[data-vt-route]::view-transition-new(root) {
+  animation: vt-lift-in var(--t-view) var(--e-view) both;
+}
+@keyframes vt-shell-out {
+  to {
+    opacity: 0;
+  }
+}
+/* A tab switch where the bottom bar exists is movement along the bar: the
+   outgoing page leaves against the direction of the tab and the incoming one
+   follows it in, while the tab bar (a named layer) stays put. The offsets are
+   asymmetric on purpose — the arriving page moves further than the leaving
+   one, which reads as a push rather than a slide. `data-vt-dir` is set by the
+   transition wrapper and removed when it ends. */
 @keyframes vt-push-out-fwd {
   to {
     opacity: 0;
@@ -4149,17 +4189,95 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
     transform: translateX(-32px);
   }
 }
-html[data-vt-dir='fwd']::view-transition-old(root) {
-  animation-name: vt-push-out-fwd;
+@media (max-width: 44.999rem) {
+  html[data-vt-route][data-vt-dir='fwd']::view-transition-old(root) {
+    animation: vt-push-out-fwd var(--t-view) var(--e-view) both;
+  }
+  html[data-vt-route][data-vt-dir='fwd']::view-transition-new(root) {
+    animation: vt-push-in-fwd var(--t-view) var(--e-view) both;
+  }
+  html[data-vt-route][data-vt-dir='back']::view-transition-old(root) {
+    animation: vt-push-out-back var(--t-view) var(--e-view) both;
+  }
+  html[data-vt-route][data-vt-dir='back']::view-transition-new(root) {
+    animation: vt-push-in-back var(--t-view) var(--e-view) both;
+  }
 }
-html[data-vt-dir='fwd']::view-transition-new(root) {
-  animation-name: vt-push-in-fwd;
-}
-html[data-vt-dir='back']::view-transition-old(root) {
-  animation-name: vt-push-out-back;
-}
-html[data-vt-dir='back']::view-transition-new(root) {
-  animation-name: vt-push-in-back;
+/* Desktop route changes pin the shell: the page background/right rail run a
+   plain crossfade (root), the left rail and header are captured as their own
+   layers and shown in the new state at once, while the main stage runs the
+   press-and-lift. The active rail marker is a nested named layer so it still
+   travels from the old item to the new one, matching the bottom bar's
+   marker. */
+@media (min-width: 45rem) {
+  html[data-vt-route]::view-transition-old(root) {
+    animation: vt-shell-out var(--t-view) var(--e-view) both;
+    z-index: 1;
+  }
+  html[data-vt-route]::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+    z-index: 0;
+  }
+  html[data-vt-route]::view-transition-group(vt-stage) {
+    animation-duration: var(--t-view);
+    animation-timing-function: var(--e-view);
+    z-index: 1;
+  }
+  html[data-vt-route]::view-transition-old(vt-stage) {
+    animation: vt-press-out var(--t-view-out) var(--e-view-out) both;
+    mix-blend-mode: normal;
+  }
+  html[data-vt-route]::view-transition-new(vt-stage) {
+    animation: vt-lift-in var(--t-view) var(--e-view) both;
+    mix-blend-mode: normal;
+  }
+  html[data-vt-route][data-vt-dir='back']::view-transition-old(vt-stage) {
+    animation-name: vt-press-out-back;
+  }
+  html[data-vt-route][data-vt-dir='back']::view-transition-new(vt-stage) {
+    animation-name: vt-lift-in-back;
+  }
+  html[data-vt-route] .app-main {
+    view-transition-name: vt-stage;
+  }
+  html[data-vt-route] .rail-left {
+    view-transition-name: vt-rail;
+  }
+  html[data-vt-route] .head {
+    view-transition-name: vt-head;
+  }
+  html[data-vt-route] .rail-mark {
+    view-transition-name: rail-mark;
+  }
+  html[data-vt-route]::view-transition-group(vt-rail),
+  html[data-vt-route]::view-transition-group(vt-head) {
+    animation: none;
+    z-index: 2;
+  }
+  html[data-vt-route]::view-transition-old(vt-rail),
+  html[data-vt-route]::view-transition-old(vt-head) {
+    animation: none;
+    opacity: 0;
+  }
+  html[data-vt-route]::view-transition-new(vt-rail),
+  html[data-vt-route]::view-transition-new(vt-head) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  html[data-vt-route]::view-transition-group(rail-mark) {
+    animation-duration: var(--t-view);
+    animation-timing-function: var(--e-view);
+    z-index: 3;
+  }
+  html[data-vt-route]::view-transition-old(rail-mark) {
+    animation: none;
+    opacity: 0;
+  }
+  html[data-vt-route]::view-transition-new(rail-mark) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
 }
 /* the media morph: a thumbnail (a picture, or a video's poster) and the
    viewer's media share the name `.lb-cur` puts on the viewer's current item
@@ -4749,6 +4867,8 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   }
   .rail-nav a,
   .rail-nav button {
+    position: relative;
+    isolation: isolate;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -4761,6 +4881,14 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     text-align: left;
     text-decoration: none;
     transition: background-color var(--t-state), color var(--t-state), transform var(--t-move);
+  }
+  .rail-mark {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--accent) 11%, transparent);
+    pointer-events: none;
   }
   .rail-nav svg {
     width: 17px;
@@ -4780,7 +4908,6 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     transform: scale(var(--card));
   }
   .rail-nav .on {
-    background: color-mix(in srgb, var(--accent) 11%, transparent);
     color: var(--accent-ink);
   }
   /* navigation moves into the rail on desktop */

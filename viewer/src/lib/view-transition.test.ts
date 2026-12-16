@@ -66,6 +66,7 @@ async function load(opts: { reduced?: boolean } = {}): Promise<Mod> {
 afterEach(() => {
   delete (document as any).startViewTransition
   delete document.documentElement.dataset.vtDir
+  delete document.documentElement.dataset.vtRoute
   vi.unstubAllGlobals()
   vi.resetModules()
 })
@@ -176,6 +177,28 @@ describe('view transitions', () => {
     run()
     expect(document.documentElement.dataset.vtDir).toBeUndefined()
     await finish()
+  })
+
+  it('marks route transitions for the desktop shell CSS and clears after', async () => {
+    const { run, finish } = stubStart()
+    const { runViewTransition } = await load()
+    runViewTransition(() => {}, { key: () => 'thread', route: true })
+    // present before the old snapshot is taken
+    expect(document.documentElement.dataset.vtRoute).toBe('1')
+    run()
+    await finish()
+    expect(document.documentElement.dataset.vtRoute).toBeUndefined()
+  })
+
+  it('keeps the route flag off media transitions', async () => {
+    const { run, finish } = stubStart()
+    const { runViewTransition } = await load()
+    document.documentElement.dataset.vtRoute = '1'
+    runViewTransition(() => {}, { media: 'open' })
+    expect(document.documentElement.dataset.vtRoute).toBeUndefined()
+    run()
+    await finish()
+    expect(document.documentElement.dataset.vtRoute).toBeUndefined()
   })
 
   it('names the media source, hands the name over, and calls onFinish', async () => {

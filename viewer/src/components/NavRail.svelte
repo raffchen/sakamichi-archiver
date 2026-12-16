@@ -152,6 +152,7 @@
     {#each tabs as t (t.id)}
       {#if t.href}
         <a href={t.href} class:on={t.on} aria-current={t.on ? 'page' : undefined}>
+          {#if t.on}<span class="rail-mark" aria-hidden="true"></span>{/if}
           {@html icon(t.ic)}
           <span>{t.label}</span>
           {#if t.id === 'talk' && talkUnread > 0}

@@ -45,6 +45,9 @@ type Options = {
   skip?: () => boolean
   /** the travel direction for the CSS, or null for the plain crossfade */
   direction?: () => ViewDirection | null
+  /** a hash-route change: marks <html data-vt-route> so desktop CSS can pin
+      the shell and run the press-and-lift stage choreography */
+  route?: boolean
   /** runs once the transition has settled (finished or skipped) */
   onFinish?: () => void
   /** do not let another transition replace this one while it runs */
@@ -105,7 +108,7 @@ export function runMediaTransition(
 
 export function runViewTransition(
   apply: () => void,
-  { key, skip, direction, onFinish, protect, media }: Options = {},
+  { key, skip, direction, route, onFinish, protect, media }: Options = {},
 ): void {
   if (!supportsViewTransitions() || prefersReducedMotion()) {
     apply()
@@ -131,6 +134,11 @@ export function runViewTransition(
      chrome layers it adds exist in both states and the CSS orders them above
      the media only while this transition runs */
   if (media) document.documentElement.dataset.vtMedia = media
+  /* route is the same kind of flag: the old snapshot has to see the shell
+     layers (rail/header) named, and the CSS keys the press-and-lift off it so
+     the lightbox's own media morph keeps the plain crossfade */
+  if (route) document.documentElement.dataset.vtRoute = '1'
+  else delete document.documentElement.dataset.vtRoute
   /* the crossfade is Chromium's default; a parse that lands on the same
      screen must not leave a snapshot pair blinking on top of it */
   let animate = true
@@ -150,10 +158,12 @@ export function runViewTransition(
   })
   active = { vt, protect: !!protect }
   const clear = () => {
-    if (active?.vt === vt) active = null
-    /* a skipped transition still settles, so this is the one exit path */
-    delete document.documentElement.dataset.vtDir
-    delete document.documentElement.dataset.vtMedia
+    if (active?.vt === vt) {
+      active = null
+      delete document.documentElement.dataset.vtDir
+      delete document.documentElement.dataset.vtMedia
+      delete document.documentElement.dataset.vtRoute
+    }
     onFinish?.()
   }
   void vt.updateCallbackDone.then(() => {
