@@ -3186,10 +3186,14 @@ a.vthumb,
   border: 1px solid var(--line);
   background: var(--page);
   color: var(--accent-ink);
-  font-size: 12px;
   line-height: 1;
   cursor: pointer;
   transition: transform var(--t-move);
+}
+.month-filter-chip button svg {
+  width: 11px;
+  height: 11px;
+  display: block;
 }
 .month-filter-chip button:active {
   transform: scale(var(--chip));

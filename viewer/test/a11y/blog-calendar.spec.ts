@@ -151,3 +151,21 @@ test('the open month calendar has no axe violations', async ({ page }) => {
   const colours = await contrast.analyze()
   expect(colours.violations).toEqual([])
 })
+
+test('the month filter clear button uses a centered drawn icon', async ({ page }) => {
+  await page.goto('/#/blog/nogizaka46/test-member?month=2026-12')
+  const clear = page.getByRole('button', { name: 'Clear month filter' })
+  await expect(clear).toBeVisible()
+  await expect(clear.locator('svg')).toHaveCount(1)
+  await expect(clear).toHaveText('')
+  const offset = await clear.evaluate((el) => {
+    const b = el.getBoundingClientRect()
+    const i = el.querySelector('svg')!.getBoundingClientRect()
+    return {
+      dx: Math.abs(i.left + i.width / 2 - (b.left + b.width / 2)),
+      dy: Math.abs(i.top + i.height / 2 - (b.top + b.height / 2)),
+    }
+  })
+  expect(offset.dx).toBeLessThan(1)
+  expect(offset.dy).toBeLessThan(1)
+})

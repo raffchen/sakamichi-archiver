@@ -333,7 +333,7 @@
   <div class="blog-count blog-month-strip">
     <span class="month-filter-chip">
       <span>Month: <strong>{fmtMonthKey(ui.blogMonth)}</strong></span>
-      <button type="button" aria-label="Clear month filter" onclick={clearMonth}>×</button>
+      <button type="button" aria-label="Clear month filter" onclick={clearMonth}>{@html icon('xmark')}</button>
     </span>
   </div>
 {/if}
