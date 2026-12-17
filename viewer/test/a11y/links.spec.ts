@@ -392,6 +392,7 @@ test('inactive site pills badge unread messages on other sites', async ({ page }
   // the Talk nav item instead of duplicating on the pill
   await expect(saku.locator('.site-unread')).toHaveText('2')
   await expect(saku).toHaveAccessibleName(/2 unread/)
+  await expect(saku).toHaveCSS('overflow', 'visible')
   await expect(nogi.locator('.site-unread')).toHaveCount(0)
   await expect(rail.getByRole('link', { name: /^Talk/ })).toContainText('3')
 
