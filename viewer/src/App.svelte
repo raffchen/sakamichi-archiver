@@ -820,6 +820,7 @@
   </div>
 
   <TabBar {archive} />
+  <div class="site-glint" aria-hidden="true"></div>
 </div>
 
 {#if lightbox.open}

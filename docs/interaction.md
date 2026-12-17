@@ -58,7 +58,7 @@ Defined in `viewer/src/app.css` `:root`, next to `--press`.
 | `--t-move` | `0.1s ease` | a transform that answers a press |
 | `--t-view` | `240ms` | a route change's arrival settle, and the tab/rail marker's travel |
 | `--t-view-out` | `110ms` | the outgoing screen's press-away on a route change |
-| `--t-site` | `170ms` | the site-switch stage's micro-settle |
+| `--t-site` | `180ms` | the site-switch accent-line glint and site-marker travel |
 | `--e-view` | `cubic-bezier(.25, 1, .4, 1)` | the settle curve for arrivals and marker travel — settle-out, not a plain ease |
 | `--e-view-out` | `cubic-bezier(.4, 0, 1, 1)` | the ease-in curve for the outgoing press-away |
 | `--tap` | `0.92` | press scale for icon buttons (≤36px) |
@@ -156,7 +156,7 @@ runs under it — tab switch, site pill, member card, blog post, Back/Forward.
 | lightbox opened/closed | the viewer is its own slide/fade on its own history entry; the thread behind it must not also crossfade |
 | `prefers-reduced-motion` | motion is dropped, not shortened |
 | route flag (`data-vt-route`) | CSS keys the press-and-lift and desktop shell layers off it; the media morph has no route flag and keeps the plain crossfade |
-| site kind (`data-vt-kind='site'`) | swaps a site change to the stage micro-settle + traveling site marker; other routes keep press-and-lift |
+| site kind (`data-vt-kind='site'`) | swaps a site change to the control-only glint + site marker choreography; other routes keep press-and-lift |
 
 How it looks (CSS, `app.css`):
 
@@ -167,16 +167,15 @@ How it looks (CSS, `app.css`):
   and settles to rest over `--t-view` on `--e-view`. On desktop the background
   and right rail use a true crossfade (old fades out over a static new layer,
   avoiding the alpha dip of two fading layers over the canvas).
-- **Site switches are a micro-settle, not a wipe.** A site change is a
-  theme/scope swap, not a depth move: the root background/header and right
-  rail swap statically (no opacity fade) and the header/rail show the new
-  state at once. The new stage swaps in immediately and starts shifted
-  `6px` along the site-pill order (`fwd` starts right, `back` starts left),
-  settling to rest over `--t-site` (170ms) on `--e-view` with no scale and no
-  opacity change. The active site pill keeps its normal accent fill/label;
-  its `.site-mark` ring is a nested named layer that travels by the old
-  `--t-view` timing from the old pill box to the new one — the control carries
-  the travel cue while the stage only nudges.
+- **Site switches are control-only motion.** A site change is a theme/scope
+  swap: the root background/header, desktop rail and stage all swap instantly
+  with no content movement, scale, clip or opacity transition. Motion lives
+  only in the controls — a 144px accent glint sweeps along the existing
+  header accent line in site-pill order (`fwd` left→right, `back`
+  right→left) over `--t-site` (180ms, linear), and the active site pill keeps
+  its normal accent fill/label while its `.site-mark` ring is a nested named
+  layer that travels from the old pill box to the new one over `--t-site` on
+  `--e-view`.
 - **The horizontal push survives only where the bottom bar exists.** Below
   `45rem`, Talk sits left of Blog in the bar, so a tab switch still pushes the
   page (`fwd` / `back`: outgoing 24px, incoming 32px, asymmetric on purpose)
@@ -192,8 +191,8 @@ How it looks (CSS, `app.css`):
   to the new one while the active ink snaps — the same rule as the bottom bar.
   On Talk → Blog (`fwd`) the incoming stage lifts from below; Blog → Talk
   (`back`) it comes from above, matching the rail's vertical order. A site
-  switch keeps the stage/head names, swaps the root/header statically and
-  nudges only the stage horizontally.
+  switch keeps the stage/head names but swaps both statically; only the
+  control glint and site marker animate.
 - **The bottom tab bar is a named layer** (`view-transition-name: tabbar`,
   animation disabled). Chrome stays solid while the screen under it changes, and
   it is why the push does not drag the bar along. The active tab's *ink* is a

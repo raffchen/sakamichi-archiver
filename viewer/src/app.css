@@ -68,7 +68,7 @@
      feedback and use a settle-out curve rather than a plain ease. */
   --t-view: 240ms;
   --t-view-out: 110ms;
-  --t-site: 170ms;
+  --t-site: 180ms;
   --e-view: cubic-bezier(0.25, 1, 0.4, 1);
   --e-view-out: cubic-bezier(0.4, 0, 1, 1);
   --tap: 0.92;
@@ -628,6 +628,10 @@ img {
      white label, like the header — a deliberate brand surface exception
      (2.44:1 on the pale sites); the INACTIVE labels keep the darker ink */
   color: #fff;
+}
+/* the site glint: inert outside a site transition */
+.site-glint {
+  display: none;
 }
 /* the site switch's traveling ring: inert until html[data-vt-kind='site'];
    it wraps the active pill box and morphs horizontally between pills without
@@ -4291,18 +4295,24 @@ html[data-vt-route]::view-transition-new(root) {
   }
 }
 
-/* Site switches are a theme/scope swap, not a depth move: the content swaps
-   in place with one tiny directional settle (4–6px), no fade, no scale and
-   no full-screen wipe; the active site pill's ring travels horizontally
-   between the pills as the localized motion cue. */
-@keyframes vt-site-settle-fwd {
+/* Site switches are a theme/scope swap: the content swaps instantly with no
+   move or fade. Motion lives only in the controls — a short accent glint runs
+   along the header line in site-pill order and the active site pill's ring
+   travels horizontally between the pills. */
+@keyframes vt-site-glint-fwd {
   from {
-    transform: translateX(6px);
+    transform: translateX(-144px);
+  }
+  to {
+    transform: translateX(100vw);
   }
 }
-@keyframes vt-site-settle-back {
+@keyframes vt-site-glint-back {
   from {
-    transform: translateX(-6px);
+    transform: translateX(100vw);
+  }
+  to {
+    transform: translateX(-144px);
   }
 }
 /* the stage/head names exist at every width for a site switch (desktop also
@@ -4313,6 +4323,24 @@ html[data-vt-route][data-vt-kind='site'] .app-main {
 html[data-vt-route][data-vt-kind='site'] .head {
   view-transition-name: vt-head;
 }
+html[data-vt-route][data-vt-kind='site'] .site-glint {
+  display: block;
+  position: fixed;
+  top: calc(var(--head-h) - 3px);
+  left: 0;
+  width: 144px;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--accent-2) 24%,
+    #fff 50%,
+    var(--accent) 76%,
+    transparent
+  );
+  view-transition-name: vt-site-glint;
+  pointer-events: none;
+}
 html[data-vt-route][data-vt-kind='site']::view-transition-old(root) {
   animation: none;
   opacity: 0;
@@ -4322,8 +4350,9 @@ html[data-vt-route][data-vt-kind='site']::view-transition-new(root) {
   opacity: 1;
   mix-blend-mode: normal;
 }
-/* the page shell (rail + header) shows the new state at once; only the stage
-   nudges from the site direction and settles on the same curve */
+/* the page shell (rail + header) and the stage all show the new state at once:
+   no content movement, scale, clip or fade; the glint and pill marker carry
+   the transition */
 html[data-vt-route][data-vt-kind='site']::view-transition-group(vt-stage) {
   animation: none;
   z-index: 1;
@@ -4333,11 +4362,8 @@ html[data-vt-route][data-vt-kind='site']::view-transition-old(vt-stage) {
   opacity: 0;
 }
 html[data-vt-route][data-vt-kind='site']::view-transition-new(vt-stage) {
-  animation: vt-site-settle-fwd var(--t-site) var(--e-view) both;
+  animation: none;
   mix-blend-mode: normal;
-}
-html[data-vt-route][data-vt-kind='site'][data-vt-dir='back']::view-transition-new(vt-stage) {
-  animation-name: vt-site-settle-back;
 }
 html[data-vt-route][data-vt-kind='site']::view-transition-group(vt-head) {
   animation: none;
@@ -4351,10 +4377,25 @@ html[data-vt-route][data-vt-kind='site']::view-transition-new(vt-head) {
   animation: none;
   mix-blend-mode: normal;
 }
+html[data-vt-route][data-vt-kind='site']::view-transition-group(vt-site-glint) {
+  animation: vt-site-glint-fwd var(--t-site) linear both;
+  z-index: 3;
+}
+html[data-vt-route][data-vt-kind='site'][data-vt-dir='back']::view-transition-group(vt-site-glint) {
+  animation-name: vt-site-glint-back;
+}
+html[data-vt-route][data-vt-kind='site']::view-transition-old(vt-site-glint) {
+  animation: none;
+  opacity: 0;
+}
+html[data-vt-route][data-vt-kind='site']::view-transition-new(vt-site-glint) {
+  animation: none;
+  mix-blend-mode: normal;
+}
 /* the site pill marker: nested in the rail on desktop, or in the page's
    site pills below 45rem. One travel group handles both. */
 html[data-vt-route][data-vt-kind='site']::view-transition-group(site-mark) {
-  animation-duration: var(--t-view);
+  animation-duration: var(--t-site);
   animation-timing-function: var(--e-view);
   z-index: 4;
 }
