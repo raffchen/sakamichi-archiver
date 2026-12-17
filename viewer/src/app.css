@@ -5081,9 +5081,9 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
 
 /* desktop shell
    Two-pane threshold: the left rail + a readable main column + gutters fit
-   (~45rem). Three-pane adds the 20rem context rail once it carries content
-   (Phase 3 toggles .has-rail-right); the phone bottom bar and inline site
-   pills stay the only navigation when the rail is hidden. */
+   (~45rem). Three-pane adds the 20rem context rail once the view carries
+   content (.has-rail-right); the phone bottom bar and inline site pills stay
+   the only navigation when the rail is hidden. */
 @media (min-width: 45rem) {
   .phone {
     background: var(--page);
@@ -5359,8 +5359,8 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   }
 }
 
-/* Phase 3 desktop content layout: thread pane measure, context-aware media
-   icon, and denser two-column member/feed rows once the three-pane width is
+/* three-pane desktop content layout: thread pane measure, context-aware media
+   icon, and denser two-column member/feed rows once the right rail is
    available. */
 @media (min-width: 73.75rem) {
   .app-shell.has-rail-right .thread-media-link {

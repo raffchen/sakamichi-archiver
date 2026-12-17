@@ -123,6 +123,52 @@ swipe/drag on touch — the track follows the finger and spring-settles,
 X-style). The open lightbox is the `#/media/…` route, so Back closes it.
 Timestamps are stored UTC and shown in your browser's timezone.
 
+## Responsive layout & scaling
+
+Physical scale belongs to the browser/OS zoom, not the app: there is no CSS
+`zoom` or whole-app `transform: scale()`. The only content multiplier is the
+blog reader's **Aa** preference, `--post-scale` (100/125/150/200%), which
+scales post typography while images keep their size. Layout uses standard
+viewport CSS and rem/em tokens so browser zoom, OS text settings and the
+post preference compose predictably.
+
+Tokens in `src/app.css`: `--head-h` (56px), `--gutter`,
+`--shell-max` (104rem), `--rail-left` (12.5–15.5rem), `--rail-right` (20rem),
+`--measure` (45em), and intrinsic grid minimums `--card-min`, `--tile-min`,
+`--face-min`, `--chip-min`.
+
+- **Below 45rem (720px)**: the phone stack — full-width single column, bottom
+tab bar, inline site pills; both rails and their content are `display:none`
+so no hidden duplicate tab stops exist.
+- **45rem and up**: two panes — a sticky left navigation rail (`NavRail`: site
+pills, sections, thread conversations, profile) + the scrolling main column,
+with the site header gradient band full-bleed across both. The bottom tab
+bar and inline site pills are hidden; their controls live in the rail. Info
+and blog-filter sheets become 28rem right-side drawers (login gate and
+confirm dialog keep their centred sheet treatment; lightbox stays
+full-window).
+- **73.75rem (1180px) and up**: a third pane appears when the view has
+context — `.has-rail-right` gives the main column a 20rem right rail
+(`BlogPostRail` on a blog post, `ThreadRail` on a talk thread). Member post
+lists and the cross-member feed switch to two intrinsic columns
+(`minmax(min(100%, 30rem), 1fr)`); thread prose caps at 52rem instead of
+stretching.
+- **Ultra-wide**: the shell caps at `104rem` and centres inside the full-bleed
+header/page surface; grids and rows do not stretch prose or bubbles.
+- **Intrinsic grids**: directory/blog cards, gallery tiles, member faces and
+filter chips use
+`repeat(auto-fill, minmax(min(100%, var(--*-min)), 1fr))` rather than monitor
+breakpoints. The blog pager's numbered window is sized from the measured
+column width, not the viewport.
+- **Context rails by view**: a blog post's right rail holds the member
+profile, Blog list / Talk links (Gallery belongs to Talk, not Blog), reading
+state and a Recent posts card with a compact calendar month picker. A talk
+thread's right rail holds the member profile and Media card; its
+**View gallery →** link is the single desktop gallery entry and the header
+Media icon is hidden only when the rail is present. Blog directory/member
+feeds and the gallery use density instead of a right rail (the gallery keeps
+its All/Photos/Videos/Voice tabs, month headings and header item count).
+
 ## Configuration — `archive.config.json`
 
 The archive folders are named `山川_宇衣` and carry no site attribution, so the
@@ -203,8 +249,9 @@ distributions).
 ## Screens
 
 Styled after the official Message apps (bottom nav icons traced from the real
-thing; the whole UI renders at a responsive app zoom, `--app-zoom` in
-`app.css`).
+thing). Below the desktop shell breakpoint the phone layout keeps the bottom
+tab bar; wide screens replace it with the navigation and context rails
+described above.
 
 - **Talk list** — per-site tabs, unread pills, Online/Offline grouping
   relative to the newest archived message, member artwork from `single/`;
@@ -212,7 +259,11 @@ thing; the whole UI renders at a responsive app zoom, `--app-zoom` in
   `/api/sync/status`, refreshed every minute — falls back to the index
   timestamp when no container answers). Unread pills follow the account's
   seen markers, which sync across logged-in devices and pick up the other
-  device's reading without a reload (the same 30 s poll as the blog side)
+  device's reading without a reload (the same 30 s poll as the blog side).
+  Inactive site pills carry their own site's unread count (capped at 99+);
+  on phone views without site pills the bottom Talk tab shows a small
+  site-colour dot per other site with unread messages, with the exact counts
+  in its accessible label
 - **Thread** — day separators, `New` divider, inline video with poster and
   play overlay, "no audio" badge for `is_silent`, voice bubbles with a scrub
   bar. Every message with a stored English translation gets the chat-app
@@ -224,11 +275,15 @@ thing; the whole UI renders at a responsive app zoom, `--app-zoom` in
   **volume persists across reloads** (localStorage, a device preference)
   while the **per-clip position is session-scoped** (in-memory — closing the
   clip or reloading starts it fresh, and per-message memory keeps `seen`
-  marking honest)
-- **Gallery** — All / Photos / Videos / Voice tabs. Photos & videos are a
-  4-per-row square grid grouped in ascending month sections, with duration
-  badges on videos; the Voice tab is a flat list with unread dots and a
-  bottom player bar (leaving the tab stops playback)
+  marking honest). On desktop the left rail lists conversations and a right
+  rail holds the member profile and Media card; the header Media icon is
+  hidden only when that rail is present
+- **Gallery** — All / Photos / Videos / Voice tabs. Photos & videos use an
+  intrinsic auto-fill square grid grouped in ascending month sections, with
+  duration badges on videos and an item count in the desktop header; the
+  Voice tab is a flat list with unread dots and a bottom player bar (leaving
+  the tab stops playback). No right rail: the tabs and month headings are the
+  navigation
 - **Search** — four site-scoped surfaces: the Talk page's bar searches
   **messages**, the Blog tab's bar (under the site pills) searches **blog
   posts**, the bar above a member's post list searches just **that member's
@@ -301,7 +356,16 @@ thing; the whole UI renders at a responsive app zoom, `--app-zoom` in
   reading order and back returns to the exact feed page even after a hard
   refresh (browser Back skips sort/filter flips — they replace the history
   entry; pages and posts push; clearing a member-list month filter pushes so
-  Back restores the filtered month list). **Text size**: the post header's `Aa` menu
+  Back restores the filtered month list). On desktop a `BlogPostRail` context
+  rail shows the member profile, Blog list / Talk links, reading state and a
+  Recent posts card whose compact calendar month picker (older/newer year
+  buttons + year select + 12-month grid) previews a month in the rail and
+  links to the member's filtered post list (`?month=YYYY-MM`); empty months
+  stay in the grid disabled and selecting Latest clears the scope. The
+  filtered member list shows a removable `Month: YYYY.MM` chip and scopes the
+  count/empty state/pagination to that month; this month filter applies only
+  to the member's post list, never the directory or cross-member feed, and
+  there is no helper hint text under the picker. **Text size**: the post header's `Aa` menu
   sets 100/125/150/200% — a device reading preference (localStorage, like
   dark mode; `index.html` applies it pre-paint) that multiplies the post's
   text only, images keep their size. `--post-scale` on `:root` carries it:

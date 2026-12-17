@@ -180,8 +180,8 @@ How it looks (CSS, `app.css`):
   `45rem`, Talk sits left of Blog in the bar, so a tab switch still pushes the
   page (`fwd` / `back`: outgoing 24px, incoming 32px, asymmetric on purpose)
   while `tabbar` stays put. Non-tab routes below `45rem` take the root
-  press-and-lift with the tab bar pinned. A site switch uses the wipe at every
-  width instead.
+  press-and-lift with the tab bar pinned. A site switch uses the control-only
+  glint/marker choreography at every width instead.
 - **Desktop pins the shell.** At `45rem` and up, `<html data-vt-route>` names
   the main column `vt-stage`, the rail `vt-rail`, the header `vt-head` and the
   active rail marker `rail-mark`. The rail and header are shown in their new

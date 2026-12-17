@@ -26,6 +26,14 @@ the same IDs commit messages have always used.
   active screen, so arrow/Page keys scroll immediately (H1, M3).
 - Every screen is a labelled `role="main"` scroll plane; after in-app
   navigation focus lands on it instead of falling back to `<body>`.
+- The responsive shell keeps one navigation path at each width: below 45rem
+  the bottom tab bar and inline site pills; at 45rem and up a labelled left
+  `Sidebar` rail + main scroll plane, with the bottom bar/inline pills hidden;
+  at 73.75rem and up an optional labelled context rail after the main plane
+  (`Post context` or `Member context`). Hidden rails use `display:none`, so the
+  same destination is never a hidden duplicate tab stop. The main screen, the
+  left rail's conversation list and the right rail scroll independently while
+  the shell stays pinned.
 - List rows, back targets, and post images are real `<a href>` and
   `<button>` elements — ctrl/middle-click, context menus, Enter and Space all
   behave natively (H6). The same holds for everything that is navigation:
@@ -35,7 +43,10 @@ the same IDs commit messages have always used.
   media controls, dialogs) stay buttons.
 - Dialogs (lightbox, info sheet, login gate, filter sheet, confirm sheet)
   take focus, trap Tab, close on Esc, and restore focus to their opener; the
-  app behind them is `inert` (H2, M8, L4).
+  app behind them is `inert` (H2, M8, L4). At 45rem and up the info and blog
+  filter sheets become right-side drawers (28rem) with the same modal
+  semantics; the login gate and confirm dialog stay centred and the lightbox
+  stays full-window.
 - No tab is ever disabled (M2). The tab bar only offers destinations that
   exist: Talk and Blog are links to their sections, News and Official link
   out to the group's own pages, and a site with no blog archive opens the
@@ -58,7 +69,10 @@ the same IDs commit messages have always used.
   chart data are real hidden text rather than labels AT would drop (M4, M5).
   Inactive site pills append their exact cross-site Talk unread count, and the
   mobile Talk tab names which other sites have unread messages when its
-  site-colour dots are visible.
+  site-colour dots are visible. The blog rail month calendar labels the year
+  select and older/newer year controls, and names each month cell with its full
+  month/year and post count (or "no posts" when disabled); the trigger exposes
+  its current Latest/month state with `aria-expanded`/`aria-controls`.
 - Sort and context popovers are plain named button groups with
   `aria-expanded`/`aria-controls` and Esc-to-trigger, not fake `role="menu"`
   patterns (M7).
@@ -76,6 +90,11 @@ the same IDs commit messages have always used.
 
 ### Motion, theme, and preferences
 
+- There is no app-level CSS `zoom`. Layout uses standard CSS px/rem/em tokens,
+  so browser zoom and OS display scaling work normally; the blog **Aa** menu is
+  the only text multiplier (`--post-scale`) and scales post typography without
+  images. At 4K at 110% browser zoom with 125% post text the article keeps its
+  45em reading measure and the shell has no horizontal overflow.
 - `prefers-reduced-motion: reduce` collapses CSS transitions and keyframes,
   and JS-driven motion (Svelte fades/slides, lightbox zoom, the inertial
   fling) routes through a shared helper that reads the same preference (M11).
@@ -151,9 +170,11 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   dialog with axe, then replays the keyboard/focus regressions: skip link,
   typing-opens-search, dialog traps and focus restore, row-checkbox
   focusability, focus-ring visibility, scrollable captions, and the no-JS
-  fallback. The suite is fixture-backed (mocked `/api/*`, tracked fixture
-  data), so it needs no media archive. Contrast scans exclude only the
-  documented C1 brand exceptions above.
+  fallback. Desktop-width specs also cover the left/right rail states, site
+  unread badges, and the blog month calendar and history. The suite is
+  fixture-backed (mocked `/api/*`, tracked fixture data), so it needs no
+  media archive. Contrast scans exclude only the documented C1 brand
+  exceptions above.
 
 New interactive features are expected to add to the axe scans and the
 keyboard suite the same way the existing screens did.

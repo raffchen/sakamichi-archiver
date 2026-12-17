@@ -25,12 +25,16 @@ locally or on your own server; nothing is uploaded anywhere.
 
 The viewer renders `media/` directly — no database to fill, nothing copied or
 uploaded. Hash routing throughout (Back / reload / pasting a link all work),
-per-site theming matching the official apps, and a bottom nav styled after
-the real Message apps. Deep dive: **`viewer/README.md`**.
+per-site theming matching the official apps, a bottom nav styled after the
+real Message apps on phones and a responsive desktop shell (full-bleed header,
+left navigation rail and, on wide views, a right context rail). Deep dive:
+**`viewer/README.md`**.
 
 - **Talk list** — per-site switcher with inactive-site unread badges, "Online/Offline"
   grouping relative to the newest archived message, romanized names under
-  the Japanese ones, and a live "last synced" footer.
+  the Japanese ones, and a live "last synced" footer. On phones/tablets the
+  persistent Talk tab adds site-colour dots for other sites with unread
+  messages so cross-site unread stays visible even inside threads.
 - **Thread** — day separators, a `New` divider, inline video with poster,
   voice bubbles with a scrub bar, per-message copy-link menu, a
   **per-message 文A translation toggle** (the stored English translation
@@ -41,7 +45,10 @@ the real Message apps. Deep dive: **`viewer/README.md`**.
   Playback volume persists across reloads.
 - **Blog** — a directory of every blog member grouped by generation → per-
   member post list → post detail rendering the archived HTML (sanitized).
-  **Read tracking**: posts auto-read at 95% scroll depth with resume
+  On wide screens a context rail shows the member profile, reading progress
+  and a compact calendar month picker whose selection previews the month and
+  links to the member's month-filtered post list. **Read tracking**: posts
+  auto-read at 95% scroll depth with resume
   positions, unread badges everywhere, first-unread jumps, batch mark-all
   with undo, and a selection engine (long-press / hover checkbox,
   range-select). Progress is per reader (browser-local, synced between that
