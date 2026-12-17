@@ -92,7 +92,9 @@
     if (!ui.blogMonth) return
     ui.blogMonth = null
     ui.blogPage = 1
-    markBlogHashReplace()
+    /* push, not replace: the filtered list came from a ?month= link (often
+       the rail calendar), so clearing must keep that page in history — Back
+       restores the filtered month, Forward returns here */
   }
   async function markAll() {
     const count = progressTotal

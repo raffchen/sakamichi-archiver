@@ -300,7 +300,8 @@ thing; the whole UI renders at a responsive app zoom, `--app-zoom` in
   they were opened from, so prev/next walk that feed **across members** in
   reading order and back returns to the exact feed page even after a hard
   refresh (browser Back skips sort/filter flips — they replace the history
-  entry; pages and posts push). **Text size**: the post header's `Aa` menu
+  entry; pages and posts push; clearing a member-list month filter pushes so
+  Back restores the filtered month list). **Text size**: the post header's `Aa` menu
   sets 100/125/150/200% — a device reading preference (localStorage, like
   dark mode; `index.html` applies it pre-paint) that multiplies the post's
   text only, images keep their size. `--post-scale` on `:root` carries it:

@@ -169,3 +169,32 @@ test('the month filter clear button uses a centered drawn icon', async ({ page }
   expect(offset.dx).toBeLessThan(1)
   expect(offset.dy).toBeLessThan(1)
 })
+
+test('clearing the month filter stays in browser history', async ({ page }) => {
+  await page.goto('/#/blog/nogizaka46/test-member?post=1')
+  const rail = page.locator('aside.rail-right')
+
+  await rail.locator('.rail-cal-trigger').click()
+  await rail.getByRole('button', { name: 'December 2026, 1 post' }).click()
+  await expect(rail.locator('.rail-link')).toHaveAttribute(
+    'href',
+    '#/blog/nogizaka46/test-member?month=2026-12',
+  )
+  await rail.locator('.rail-link').click()
+
+  await expect(page).toHaveURL(/#\/blog\/nogizaka46\/test-member\?month=2026-12$/)
+  await expect(page.locator('.month-filter-chip')).toContainText('2026.12')
+
+  await page.getByRole('button', { name: 'Clear month filter' }).click()
+  await expect(page).toHaveURL(/#\/blog\/nogizaka46\/test-member$/)
+  await expect(page.locator('.month-filter-chip')).toHaveCount(0)
+
+  // Back restores the filtered month list; Forward returns to the cleared list
+  await page.goBack()
+  await expect(page).toHaveURL(/#\/blog\/nogizaka46\/test-member\?month=2026-12$/)
+  await expect(page.locator('.month-filter-chip')).toContainText('2026.12')
+
+  await page.goForward()
+  await expect(page).toHaveURL(/#\/blog\/nogizaka46\/test-member$/)
+  await expect(page.locator('.month-filter-chip')).toHaveCount(0)
+})
