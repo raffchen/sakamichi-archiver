@@ -56,6 +56,9 @@ the same IDs commit messages have always used.
 - Controls have unique, informative names — gallery tiles name the action,
   position, member and stamp; decorative images are `alt=""`; unread dots and
   chart data are real hidden text rather than labels AT would drop (M4, M5).
+  Inactive site pills append their exact cross-site Talk unread count, and the
+  mobile Talk tab names which other sites have unread messages when its
+  site-colour dots are visible.
 - Sort and context popovers are plain named button groups with
   `aria-expanded`/`aria-controls` and Esc-to-trigger, not fake `role="menu"`
   patterns (M7).

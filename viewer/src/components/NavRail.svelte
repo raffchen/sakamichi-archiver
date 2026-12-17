@@ -5,7 +5,7 @@
   import { onMount, tick } from 'svelte'
   import { scale } from 'svelte/transition'
   import type { Archive } from '../lib/types'
-  import { info, ui, unreadCount } from '../lib/store.svelte'
+  import { info, ui, siteUnreadCount, unreadCount } from '../lib/store.svelte'
   import { auth, logout } from '../lib/auth.svelte'
   import { blogSiteHref, siteDirectoryHref, threadHref } from '../lib/back-href'
   import { fmtFull } from '../lib/format'
@@ -24,12 +24,10 @@
   /* Switching sites from the rail stays in the current section: Talk lands on
      the target site's directory, Blog keeps its directory/sort state. */
   const siteHref = (k: string) => (onBlog ? blogSiteHref(ui, k) : siteDirectoryHref(k))
-  /* the unread total rides the Talk nav item (current site), not the site pill */
-  const talkUnread = $derived(
-    archive.members
-      .filter((m) => (m.site ?? 'nogizaka46') === ui.site)
-      .reduce((n, m) => n + unreadCount(m.slug, m.messages), 0),
-  )
+  /* the unread total rides the Talk nav item (current site), not the active
+     site pill; inactive site pills carry their own site's unread count so
+     cross-site unread is visible without switching first */
+  const talkUnread = $derived(siteUnreadCount(archive, ui.site))
 
   /* bottom-left profile block: the signed-in reader (or Guest) + last sync,
      same /api/sync/status source the Talk home session row uses */
@@ -138,6 +136,7 @@
 <aside class="rail-left" aria-label="Sidebar">
   <nav class="rail-sites" aria-label="sites">
     {#each siteKeys as k (k)}
+      {@const n = k === ui.site ? 0 : siteUnreadCount(archive, k)}
       <a
         class:on={k === ui.site}
         aria-current={k === ui.site ? 'page' : undefined}
@@ -145,6 +144,15 @@
       >
         {#if k === ui.site}<span class="site-mark" aria-hidden="true"></span>{/if}
         <span lang="ja">{archive.sites[k]?.name ?? k}</span>
+        {#if n > 0}
+          <span
+            class="site-unread"
+            style:--unread-bg={`var(--badge-${k}, var(--badge))`}
+            aria-hidden="true"
+            title={`${n} unread`}
+          >{n > 99 ? '99+' : n}</span>
+          <span class="sr-only">, {n} unread</span>
+        {/if}
       </a>
     {/each}
   </nav>

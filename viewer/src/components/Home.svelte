@@ -2,7 +2,7 @@
   import { onMount, tick } from 'svelte'
   import { scale } from 'svelte/transition'
   import type { Archive, Member } from '../lib/types'
-  import { toggleTheme, ui, unreadCount } from '../lib/store.svelte'
+  import { toggleTheme, ui, siteUnreadCount, unreadCount } from '../lib/store.svelte'
   import { siteDirectoryHref, threadHref } from '../lib/back-href'
   import { auth, logout } from '../lib/auth.svelte'
   import { icon } from '../lib/icons'
@@ -242,6 +242,7 @@
      switching a scope of this screen, it is opening that site's screen). -->
 <nav class="sites" aria-label="sites">
   {#each siteKeys as k (k)}
+    {@const n = k === ui.site ? 0 : siteUnreadCount(archive, k)}
     <a
       class:on={k === ui.site}
       aria-current={k === ui.site ? 'page' : undefined}
@@ -249,6 +250,15 @@
     >
       {#if k === ui.site}<span class="site-mark" aria-hidden="true"></span>{/if}
       <span lang="ja">{archive.sites[k]?.name ?? k}</span>
+      {#if n > 0}
+        <span
+          class="site-unread"
+          style:--unread-bg={`var(--badge-${k}, var(--badge))`}
+          aria-hidden="true"
+          title={`${n} unread`}
+        >{n > 99 ? '99+' : n}</span>
+        <span class="sr-only">, {n} unread</span>
+      {/if}
     </a>
   {/each}
 </nav>

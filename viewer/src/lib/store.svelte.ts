@@ -794,6 +794,15 @@ export function unreadCount(slug: string, messages: Msg[]): number {
   return messages.filter((m) => m.at > at).length
 }
 
+/* cross-site Talk unread total — the site pills and mobile Talk-tab other-site
+   dots share this so they always agree on which site owns a message */
+export function siteUnreadCount(archive: Archive, site: string): number {
+  return archive.members.reduce(
+    (n, m) => n + ((m.site ?? 'nogizaka46') === site ? unreadCount(m.slug, m.messages) : 0),
+    0,
+  )
+}
+
 export function markSeen(slug: string, at: string | null) {
   if (!at) return
   if (seen[slug] && seen[slug] >= at) return

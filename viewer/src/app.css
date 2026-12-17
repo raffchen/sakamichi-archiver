@@ -629,6 +629,29 @@ img {
      (2.44:1 on the pale sites); the INACTIVE labels keep the darker ink */
   color: #fff;
 }
+/* cross-site Talk unread on an inactive site pill: the badge sits on the pill
+   corner instead of joining the flex label so the three Japanese names keep
+   their centred alignment; the ring matches the surrounding surface */
+.site-unread {
+  position: absolute;
+  top: -5px;
+  right: -3px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: var(--unread-bg, var(--badge));
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 0 0 2px var(--page);
+}
+.rail-sites .site-unread {
+  box-shadow: 0 0 0 2px var(--bar);
+}
 /* the site glint: inert outside a site transition */
 .site-glint {
   display: none;
@@ -2152,6 +2175,36 @@ img {
 .tabs .face .pill {
   top: -4px;
   right: -10px;
+}
+/* other sites' Talk unread: one dot per unread site, in that site's own badge
+   colour; they sit to the left of the icon so they never collide with the
+   current-site count pill (top-right) and stay visible on screens without
+   site pills (thread/gallery/search) */
+.tabs .face .tab-other-unread {
+  position: absolute;
+  top: 1px;
+  right: calc(100% + 3px);
+  display: flex;
+  gap: 4px;
+}
+.tab-other-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  /* surface ring plus a quiet ink edge keeps dark purple visible on the dark
+     bar and pale pink visible on the light bar */
+  box-shadow: 0 0 0 1.5px var(--bar),
+    0 0 0 2.5px color-mix(in srgb, var(--ink) 28%, transparent);
+}
+.tab-other-dot[data-site='nogizaka46'] {
+  background: var(--site-nogizaka46);
+}
+.tab-other-dot[data-site='sakurazaka46'] {
+  background: var(--site-sakurazaka46);
+}
+.tab-other-dot[data-site='hinatazaka46'] {
+  background: var(--site-hinatazaka46);
 }
 .tabs svg {
   width: 22px;

@@ -3,6 +3,42 @@ import { expect, test } from '@playwright/test'
 import { archive } from './fixture'
 import { mockBackend } from './harness'
 
+/* one cross-site unread fixture: the default member on Nogizaka46 keeps its
+   three unread messages, and a second member on Sakurazaka46 adds two more.
+   Tests use it to prove inactive site pills and the mobile Talk tab surface
+   unread counts from sites that are not on screen. */
+const sakuraMessages = archive.members[0]!.messages.slice(0, 2).map((m, i) => ({
+  ...m,
+  id: 100 + i,
+}))
+const crossSiteArchive = {
+  ...archive,
+  members: [
+    ...archive.members,
+    {
+      ...archive.members[0]!,
+      slug: 'sakura-member',
+      name: '桜 花',
+      roman: 'Hana Sakura',
+      site: 'sakurazaka46',
+      messages: sakuraMessages,
+      message_count: sakuraMessages.length,
+      counts: { text: sakuraMessages.length },
+    },
+  ],
+}
+const otherOnlyArchive = {
+  ...crossSiteArchive,
+  members: crossSiteArchive.members.map((m) =>
+    m.site === 'nogizaka46' ? { ...m, messages: [], message_count: 0 } : m,
+  ),
+}
+
+async function routeCrossSiteArchive(page: import('@playwright/test').Page, data: object) {
+  await page.route('**/api/index', (route) => route.fulfill({ json: data }))
+  await page.route('**/index.json', (route) => route.fulfill({ json: data }))
+}
+
 /* The back chevrons, the member cells and the search kick-off icons are real
    <a href> anchors. Each case checks BOTH halves: the address the link
    carries, and that one click adds exactly ONE history entry. App's hash
@@ -340,4 +376,64 @@ test('the Blog tab is the tab home, not the current feed page', async ({ page })
 
   // re-entering the tab starts fresh: default sort, feed page 1
   await expect(page.locator('nav.tabs a[href="#/blog/nogizaka46"]')).toHaveCount(1)
+})
+
+test('inactive site pills badge unread messages on other sites', async ({ page }) => {
+  await mockBackend(page)
+  await routeCrossSiteArchive(page, crossSiteArchive)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/#/talk/nogizaka46')
+
+  const rail = page.locator('aside.rail-left')
+  const saku = rail.locator('.rail-sites a[href="#/talk/sakurazaka46"]')
+  const nogi = rail.locator('.rail-sites a[href="#/talk/nogizaka46"]')
+
+  // the inactive site carries its own count; the active site's count stays on
+  // the Talk nav item instead of duplicating on the pill
+  await expect(saku.locator('.site-unread')).toHaveText('2')
+  await expect(saku).toHaveAccessibleName(/2 unread/)
+  await expect(nogi.locator('.site-unread')).toHaveCount(0)
+  await expect(rail.getByRole('link', { name: /^Talk/ })).toContainText('3')
+
+  // switching sites moves the unread badge to the site that became inactive
+  await saku.click()
+  await expect(page).toHaveURL(/#\/talk\/sakurazaka46$/)
+  await expect(rail.locator('.rail-sites a[href="#/talk/nogizaka46"] .site-unread')).toHaveText('3')
+  await expect(rail.locator('.rail-sites a[href="#/talk/sakurazaka46"] .site-unread')).toHaveCount(0)
+})
+
+test('mobile site pills and the Talk tab surface unread on other sites', async ({ page }) => {
+  await mockBackend(page)
+  await routeCrossSiteArchive(page, crossSiteArchive)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/#/talk/nogizaka46')
+
+  const saku = page.locator('nav.sites a[href="#/talk/sakurazaka46"]')
+  await expect(saku.locator('.site-unread')).toHaveText('2')
+  await expect(saku).toHaveAccessibleName(/2 unread/)
+
+  const talk = page.locator('nav.tabs').getByRole('link', { name: /^Talk/ })
+  await expect(talk.locator('.pill')).toHaveText('3')
+  await expect(talk).toHaveAccessibleName(/3 unread.*2 unread on Sakurazaka46/)
+  await expect(talk.locator('.tab-other-dot[data-site="sakurazaka46"]')).toHaveCount(1)
+  await expect(talk.locator('.tab-other-dot')).toHaveCount(1)
+
+  // the dots stay on the Talk tab when the site pills are off screen
+  await page.locator('a.cell').first().click()
+  await expect(page).toHaveURL(/#\/talk\/nogizaka46\/test-member$/)
+  await expect(page.locator('nav.sites')).toHaveCount(0)
+  await expect(page.locator('nav.tabs .tab-other-dot[data-site="sakurazaka46"]')).toBeVisible()
+})
+
+test('the Talk tab still marks other-site unread when the current site is read', async ({ page }) => {
+  await mockBackend(page)
+  await routeCrossSiteArchive(page, otherOnlyArchive)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/#/talk/nogizaka46')
+
+  const talk = page.locator('nav.tabs').getByRole('link', { name: /^Talk/ })
+  await expect(talk.locator('.pill')).toHaveCount(0)
+  await expect(talk.locator('.tab-other-dot[data-site="sakurazaka46"]')).toBeVisible()
+  await expect(talk).toHaveAccessibleName(/2 unread on Sakurazaka46/)
+  await expect(talk).not.toHaveAccessibleName(/Talk, \d+ unread/)
 })

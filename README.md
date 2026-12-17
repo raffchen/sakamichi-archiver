@@ -28,7 +28,7 @@ uploaded. Hash routing throughout (Back / reload / pasting a link all work),
 per-site theming matching the official apps, and a bottom nav styled after
 the real Message apps. Deep dive: **`viewer/README.md`**.
 
-- **Talk list** — per-site switcher with unread pills, "Online/Offline"
+- **Talk list** — per-site switcher with inactive-site unread badges, "Online/Offline"
   grouping relative to the newest archived message, romanized names under
   the Japanese ones, and a live "last synced" footer.
 - **Thread** — day separators, a `New` divider, inline video with poster,

@@ -1,16 +1,31 @@
 <script lang="ts">
   import type { Archive } from '../lib/types'
-  import { info, ui, unreadCount } from '../lib/store.svelte'
+  import { info, ui, siteUnreadCount } from '../lib/store.svelte'
   import { icon } from '../lib/icons'
   import { sectionTabs, type SectionTab } from '../lib/sections'
 
   let { archive }: { archive: Archive } = $props()
 
-  /* current-site unread total rides the Talk tab (mirrors the desktop rail) */
-  const talkUnread = $derived(
-    archive.members
-      .filter((m) => (m.site ?? 'nogizaka46') === ui.site)
-      .reduce((n, m) => n + unreadCount(m.slug, m.messages), 0),
+  /* current-site unread total rides the Talk tab (mirrors the desktop rail);
+     other sites' unread rides the same tab as tiny site-colour dots so it
+     stays visible on phone views that have no site pills (thread/gallery/
+     search) */
+  const talkUnread = $derived(siteUnreadCount(archive, ui.site))
+  const siteName = (k: string) => archive.sites[k]?.roman ?? archive.sites[k]?.name ?? k
+  const otherUnread = $derived(
+    Object.keys(archive.sites)
+      .filter((k) => k !== ui.site)
+      .map((site) => ({ site, n: siteUnreadCount(archive, site) }))
+      .filter((s) => s.n > 0),
+  )
+  const talkAria = $derived.by(() => {
+    const parts: string[] = []
+    if (talkUnread > 0) parts.push(`${talkUnread} unread`)
+    for (const s of otherUnread) parts.push(`${s.n} unread on ${siteName(s.site)}`)
+    return parts.length ? `, ${parts.join(', ')}` : ''
+  })
+  const otherTitle = $derived(
+    otherUnread.map((s) => `${siteName(s.site)}: ${s.n} unread`).join('\n'),
   )
 
   /* Every tab but Info is navigation and carries an address, so it renders as
@@ -38,7 +53,16 @@
     <span>{t.label}</span>
     {#if t.id === 'talk' && talkUnread > 0}
       <span class="pill" aria-hidden="true">{talkUnread}</span>
-      <span class="sr-only">, {talkUnread} unread</span>
+    {/if}
+    {#if t.id === 'talk' && otherUnread.length > 0}
+      <span class="tab-other-unread" aria-hidden="true" title={otherTitle}>
+        {#each otherUnread as s (s.site)}
+          <span class="tab-other-dot" data-site={s.site}></span>
+        {/each}
+      </span>
+    {/if}
+    {#if t.id === 'talk' && talkAria}
+      <span class="sr-only">{talkAria}</span>
     {/if}
   </span>
 {/snippet}

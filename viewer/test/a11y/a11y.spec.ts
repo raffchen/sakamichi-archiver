@@ -15,6 +15,7 @@ const CONTRAST_EXCEPTIONS = [
   '.rail-nav-count',
   '.unread-badge',
   '.pill',
+  '.site-unread',
   '.sites a.on',
 ]
 

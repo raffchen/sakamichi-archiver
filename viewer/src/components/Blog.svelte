@@ -12,6 +12,7 @@
     genSettingKey,
     markBlogHashReplace,
     memberSettingKey,
+    siteUnreadCount,
     toggleTheme,
     ui,
     type BlogSort,
@@ -517,13 +518,23 @@
        resets the feed page, which is what the pill's click used to set -->
   <nav class="sites" aria-label="sites">
     {#each siteKeys as k (k)}
+      {@const n = k === ui.site ? 0 : siteUnreadCount(archive, k)}
       <a
         class:on={k === ui.site}
         aria-current={k === ui.site ? 'page' : undefined}
         href={blogSiteHref(ui, k)}
       >
         {#if k === ui.site}<span class="site-mark" aria-hidden="true"></span>{/if}
-        {archive.sites[k]?.name ?? k}
+        <span lang="ja">{archive.sites[k]?.name ?? k}</span>
+        {#if n > 0}
+          <span
+            class="site-unread"
+            style:--unread-bg={`var(--badge-${k}, var(--badge))`}
+            aria-hidden="true"
+            title={`${n} unread`}
+          >{n > 99 ? '99+' : n}</span>
+          <span class="sr-only">, {n} unread</span>
+        {/if}
       </a>
     {/each}
   </nav>
