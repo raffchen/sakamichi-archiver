@@ -6,7 +6,9 @@
   import { ui } from '../lib/store.svelte'
   import { blogHash, memberHash } from '../lib/blog-hash'
   import { threadHref } from '../lib/back-href'
-  import { fmtMonthKey, fmtMonthKeyLong } from '../lib/format'
+  import { fmtMonthKeyLong } from '../lib/format'
+  import { clickOutside } from '../lib/actions'
+  import { icon } from '../lib/icons'
   import { blogProgress, blogReadCount, isBlogRead } from '../lib/blogRead.svelte'
 
   let { archive }: { archive: Archive } = $props()
@@ -50,6 +52,48 @@
     selectedMonth ? (months.find((m) => m.month === selectedMonth)?.count ?? previewTotal) : 0,
   )
 
+  const MONTH_CELLS = [
+    { mm: '01', short: 'Jan' },
+    { mm: '02', short: 'Feb' },
+    { mm: '03', short: 'Mar' },
+    { mm: '04', short: 'Apr' },
+    { mm: '05', short: 'May' },
+    { mm: '06', short: 'Jun' },
+    { mm: '07', short: 'Jul' },
+    { mm: '08', short: 'Aug' },
+    { mm: '09', short: 'Sep' },
+    { mm: '10', short: 'Oct' },
+    { mm: '11', short: 'Nov' },
+    { mm: '12', short: 'Dec' },
+  ] as const
+  const postCount = (n: number) => `${n} ${n === 1 ? 'post' : 'posts'}`
+
+  let calOpen = $state(false)
+  let calYear = $state('')
+  let calBtn = $state<HTMLButtonElement>()
+  const monthCounts = $derived(new Map(months.map((m) => [m.month, m.count])))
+  const years = $derived(
+    [...new Set(months.map((m) => m.month.slice(0, 4)))].sort((a, b) => b.localeCompare(a)),
+  )
+  const calIdx = $derived(years.indexOf(calYear))
+
+  function toggleCalendar() {
+    if (calOpen) {
+      calOpen = false
+      return
+    }
+    calYear = selectedMonth?.slice(0, 4) ?? years[0] ?? ''
+    calOpen = true
+  }
+  function closeCalendar(refocus = false) {
+    if (!calOpen) return
+    calOpen = false
+    if (refocus) calBtn?.focus({ preventScroll: true })
+  }
+  function changeYear(y: string) {
+    if (years.includes(y)) calYear = y
+  }
+
   const thumbSrc = (p: RailPost) =>
     p.thumb ??
     (p.thumbnail
@@ -69,6 +113,7 @@
     const k = key
     if (!k) return
     let alive = true
+    calOpen = false
     selectedMonth = null
     preview = []
     previewTotal = 0
@@ -93,6 +138,8 @@
   })
 
   function pickMonth(month: string | null) {
+    calOpen = false
+    calBtn?.focus({ preventScroll: true })
     if (month === selectedMonth) return
     selectedMonth = month
     monthErr = ''
@@ -135,6 +182,12 @@
     `${memberHash(site, key)}?month=${encodeURIComponent(month)}`
 </script>
 
+<svelte:window
+  onkeydown={(e) => {
+    if (e.key === 'Escape' && calOpen) closeCalendar(true)
+  }}
+/>
+
 <div class="rail-card">
   <div class="rail-prof">
     {#if profilePic}
@@ -170,24 +223,93 @@
 </div>
 
 <div class="rail-card">
-  <h3>{selectedMonth ? fmtMonthKeyLong(selectedMonth) : 'Recent posts'}</h3>
-  <div class="rail-month-chips" role="group" aria-label="Filter member blog list by month">
-    <button
-      type="button"
-      class:on={!selectedMonth}
-      aria-pressed={!selectedMonth}
-      onclick={() => pickMonth(null)}
-    >Latest</button>
-    {#each months as m (m.month)}
+  <h3>Recent posts</h3>
+  {#if months.length > 0}
+    <div class="rail-cal" use:clickOutside={() => closeCalendar()}>
       <button
         type="button"
-        class:on={selectedMonth === m.month}
-        aria-pressed={selectedMonth === m.month}
-        title={`Filter the member's blog list to ${fmtMonthKeyLong(m.month)}`}
-        onclick={() => pickMonth(m.month)}
-      >{fmtMonthKey(m.month)} · {m.count}</button>
-    {/each}
-  </div>
+        class="rail-cal-trigger"
+        class:open={calOpen}
+        aria-expanded={calOpen}
+        aria-controls="rail-month-calendar"
+        aria-label={`Filter recent posts by month: ${
+          selectedMonth ? `${fmtMonthKeyLong(selectedMonth)}, ${postCount(selectedCount)}` : 'Latest posts'
+        }`}
+        bind:this={calBtn}
+        onclick={toggleCalendar}
+      >
+        <span class="rail-cal-label">
+          {selectedMonth ? fmtMonthKeyLong(selectedMonth) : 'Latest posts'}
+        </span>
+        {#if selectedMonth}
+          <span class="rail-cal-count" aria-hidden="true">{selectedCount}</span>
+        {/if}
+        <span class="rail-cal-chev" aria-hidden="true">{@html icon('chevron')}</span>
+      </button>
+      {#if calOpen}
+        <div
+          class="rail-cal-panel"
+          id="rail-month-calendar"
+          role="group"
+          aria-label="Filter member blog list by month"
+        >
+          <div class="rail-cal-head">
+            <button
+              type="button"
+              class="rail-cal-step"
+              aria-label="Older year"
+              title="Older year"
+              disabled={calIdx < 0 || calIdx >= years.length - 1}
+              onclick={() => changeYear(years[calIdx + 1])}
+            >{@html icon('back')}</button>
+            <span class="rail-cal-year-wrap">
+              <select class="rail-cal-year" aria-label={`Calendar year ${calYear}`} bind:value={calYear}>
+                {#each years as y (y)}
+                  <option value={y}>{y}</option>
+                {/each}
+              </select>
+              <span class="rail-cal-year-chev" aria-hidden="true">{@html icon('chevron')}</span>
+            </span>
+            <button
+              type="button"
+              class="rail-cal-step"
+              aria-label="Newer year"
+              title="Newer year"
+              disabled={calIdx <= 0}
+              onclick={() => changeYear(years[calIdx - 1])}
+            >{@html icon('forward')}</button>
+          </div>
+          <div class="rail-cal-grid" role="group" aria-label={`Months in ${calYear}`}>
+            {#each MONTH_CELLS as cell (cell.mm)}
+              {@const mk = `${calYear}-${cell.mm}`}
+              {@const count = monthCounts.get(mk) ?? 0}
+              <button
+                type="button"
+                class:on={selectedMonth === mk}
+                disabled={count === 0}
+                aria-pressed={selectedMonth === mk}
+                aria-label={`${cell.short}${count ? ` ${count}` : ''} — ${fmtMonthKeyLong(mk)}${count ? `, ${postCount(count)}` : ', no posts'}`}
+                title={count
+                  ? `${fmtMonthKeyLong(mk)} · ${postCount(count)}`
+                  : `${fmtMonthKeyLong(mk)} · no posts`}
+                onclick={() => pickMonth(mk)}
+              >
+                <span class="rail-cal-m">{cell.short}</span>
+                {#if count > 0}<span class="rail-cal-n">{count}</span>{/if}
+              </button>
+            {/each}
+          </div>
+          <button
+            type="button"
+            class="rail-cal-latest"
+            class:on={!selectedMonth}
+            aria-pressed={!selectedMonth}
+            onclick={() => pickMonth(null)}
+          >Latest posts</button>
+        </div>
+      {/if}
+    </div>
+  {/if}
   {#if monthErr}
     <p class="rail-note" role="alert">Could not load — {monthErr}</p>
   {:else if loadingMonth}
@@ -213,7 +335,7 @@
   {/if}
   <a class="rail-link" href={selectedMonth ? monthHref(selectedMonth) : memberHash(site, key)}>
     {selectedMonth
-      ? `Open all ${selectedCount} posts from ${fmtMonthKeyLong(selectedMonth)} →`
+      ? `Open all ${postCount(selectedCount)} from ${fmtMonthKeyLong(selectedMonth)} →`
       : 'Open member blog list →'}
   </a>
 </div>

@@ -4664,15 +4664,203 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   line-height: 1.45;
   color: var(--muted);
 }
-.rail-month-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
+.rail-cal {
+  position: relative;
 }
-.rail-month-chips button {
-  padding: 4px 8px;
-  border-radius: 999px;
+.rail-cal-trigger {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
   background: var(--bubble);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--t-state), color var(--t-state), transform var(--t-move);
+}
+@media (hover: hover) {
+  .rail-cal-trigger:hover {
+    background: color-mix(in srgb, var(--accent) 10%, var(--bubble));
+    color: var(--accent-ink);
+  }
+}
+.rail-cal-trigger:active {
+  transform: scale(var(--chip));
+}
+.rail-cal-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rail-cal-count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--accent) 14%, var(--bubble));
+  color: var(--accent-ink);
+  font-size: 9.5px;
+  font-weight: 700;
+}
+.rail-cal-chev {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.rail-cal-chev svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+  transition: transform var(--t-move);
+}
+.rail-cal-trigger.open .rail-cal-chev svg {
+  transform: rotate(180deg);
+}
+.rail-cal-panel {
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--page);
+}
+.rail-cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.rail-cal-step {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color var(--t-state), color var(--t-state), transform var(--t-move);
+}
+.rail-cal-step svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+@media (hover: hover) {
+  .rail-cal-step:hover:not(:disabled) {
+    background: var(--press);
+    color: var(--ink);
+  }
+}
+.rail-cal-step:active:not(:disabled) {
+  transform: scale(var(--chip));
+}
+.rail-cal-step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.rail-cal-year-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.rail-cal-year {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 24px;
+  min-width: 64px;
+  padding: 0 22px 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bubble);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.rail-cal-year-chev {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  pointer-events: none;
+}
+.rail-cal-year-chev svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+}
+.rail-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.rail-cal-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 32px;
+  padding: 3px 2px;
+  border-radius: 7px;
+  background: var(--bubble);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--t-state), color var(--t-state), transform var(--t-move);
+}
+.rail-cal-grid button:disabled {
+  background: transparent;
+  color: var(--muted);
+  opacity: 0.45;
+  cursor: default;
+}
+@media (hover: hover) {
+  .rail-cal-grid button:not(:disabled):not(.on):hover {
+    background: color-mix(in srgb, var(--accent) 10%, var(--bubble));
+    color: var(--accent-ink);
+  }
+}
+.rail-cal-grid button:not(:disabled):active {
+  transform: scale(var(--chip));
+}
+.rail-cal-grid button.on {
+  background: color-mix(in srgb, var(--accent) 14%, var(--bubble));
+  color: var(--accent-ink);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.rail-cal-m {
+  line-height: 1.15;
+}
+.rail-cal-n {
+  font-size: 8.5px;
+  font-weight: 600;
+  color: var(--muted);
+  line-height: 1;
+}
+.rail-cal-grid button.on .rail-cal-n {
+  color: var(--accent-ink);
+}
+.rail-cal-latest {
+  width: 100%;
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: transparent;
   color: var(--muted);
   font-size: 10px;
   font-weight: 600;
@@ -4680,19 +4868,18 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   transition: background-color var(--t-state), color var(--t-state), transform var(--t-move);
 }
 @media (hover: hover) {
-  .rail-month-chips button:hover:not(.on) {
-    background: color-mix(in srgb, var(--accent) 10%, var(--bubble));
-    color: var(--accent-ink);
+  .rail-cal-latest:hover:not(.on) {
+    background: var(--press);
+    color: var(--ink);
   }
 }
-.rail-month-chips button:active {
+.rail-cal-latest:active {
   transform: scale(var(--chip));
 }
-.rail-month-chips button.on {
+.rail-cal-latest.on {
   background: color-mix(in srgb, var(--accent) 14%, var(--bubble));
   color: var(--accent-ink);
   font-weight: 700;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 .rail-mini-list {
   display: flex;
