@@ -68,6 +68,7 @@
      feedback and use a settle-out curve rather than a plain ease. */
   --t-view: 240ms;
   --t-view-out: 110ms;
+  --t-site: 170ms;
   --e-view: cubic-bezier(0.25, 1, 0.4, 1);
   --e-view-out: cubic-bezier(0.4, 0, 1, 1);
   --tap: 0.92;
@@ -636,10 +637,6 @@ img {
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-}
-/* the site wipe's leading accent ribbon; inert outside a site transition */
-.site-edge {
-  display: none;
 }
 /* scroll area
    .screen IS the scroll plane and spans the whole window; the phone column
@@ -4294,89 +4291,64 @@ html[data-vt-route]::view-transition-new(root) {
   }
 }
 
-/* Site switches are a theme/scope swap, not a depth move: the content stays
-   stationary and the new view is revealed by an opaque directional clip-path
-   wipe (no opacity fade, no transform on text). The leading ribbon travels
-   with the wipe edge, and the active site pill is a nested shared layer that
-   travels horizontally between the pills, matching the site order. */
-@keyframes vt-site-wipe-fwd {
+/* Site switches are a theme/scope swap, not a depth move: the content swaps
+   in place with one tiny directional settle (4–6px), no fade, no scale and
+   no full-screen wipe; the active site pill's ring travels horizontally
+   between the pills as the localized motion cue. */
+@keyframes vt-site-settle-fwd {
   from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
+    transform: translateX(6px);
   }
 }
-@keyframes vt-site-wipe-back {
+@keyframes vt-site-settle-back {
   from {
-    clip-path: inset(0 0 0 100%);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
+    transform: translateX(-6px);
   }
 }
-@keyframes vt-site-edge-fwd {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(100vw);
-  }
+/* the stage/head names exist at every width for a site switch (desktop also
+   names them for every route); the root background/shell swaps statically */
+html[data-vt-route][data-vt-kind='site'] .app-main {
+  view-transition-name: vt-stage;
 }
-@keyframes vt-site-edge-back {
-  from {
-    transform: translateX(calc(100vw - 48px));
-  }
-  to {
-    transform: translateX(-48px);
-  }
-}
-html[data-vt-route][data-vt-kind='site'] .app-main,
 html[data-vt-route][data-vt-kind='site'] .head {
-  view-transition-name: none;
-}
-html[data-vt-route][data-vt-kind='site'] .site-edge {
-  display: block;
-  position: fixed;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 48px;
-  background: linear-gradient(180deg, var(--accent-2), var(--accent));
-  view-transition-name: vt-site-edge;
-  pointer-events: none;
+  view-transition-name: vt-head;
 }
 html[data-vt-route][data-vt-kind='site']::view-transition-old(root) {
   animation: none;
-  opacity: 1;
-  transform: none;
-  mix-blend-mode: normal;
-  z-index: 0;
+  opacity: 0;
 }
 html[data-vt-route][data-vt-kind='site']::view-transition-new(root) {
-  animation: vt-site-wipe-fwd var(--t-view) var(--e-view) both;
+  animation: none;
   opacity: 1;
-  transform: none;
   mix-blend-mode: normal;
+}
+/* the page shell (rail + header) shows the new state at once; only the stage
+   nudges from the site direction and settles on the same curve */
+html[data-vt-route][data-vt-kind='site']::view-transition-group(vt-stage) {
+  animation: none;
   z-index: 1;
 }
-html[data-vt-route][data-vt-kind='site'][data-vt-dir='back']::view-transition-new(root) {
-  animation-name: vt-site-wipe-back;
-}
-html[data-vt-route][data-vt-kind='site']::view-transition-group(vt-site-edge) {
-  animation: vt-site-edge-fwd var(--t-view) var(--e-view) both;
-  z-index: 2;
-}
-html[data-vt-route][data-vt-kind='site'][data-vt-dir='back']::view-transition-group(vt-site-edge) {
-  animation-name: vt-site-edge-back;
-}
-html[data-vt-route][data-vt-kind='site']::view-transition-old(vt-site-edge) {
+html[data-vt-route][data-vt-kind='site']::view-transition-old(vt-stage) {
   animation: none;
   opacity: 0;
 }
-html[data-vt-route][data-vt-kind='site']::view-transition-new(vt-site-edge) {
+html[data-vt-route][data-vt-kind='site']::view-transition-new(vt-stage) {
+  animation: vt-site-settle-fwd var(--t-site) var(--e-view) both;
+  mix-blend-mode: normal;
+}
+html[data-vt-route][data-vt-kind='site'][data-vt-dir='back']::view-transition-new(vt-stage) {
+  animation-name: vt-site-settle-back;
+}
+html[data-vt-route][data-vt-kind='site']::view-transition-group(vt-head) {
   animation: none;
-  opacity: 1;
+  z-index: 2;
+}
+html[data-vt-route][data-vt-kind='site']::view-transition-old(vt-head) {
+  animation: none;
+  opacity: 0;
+}
+html[data-vt-route][data-vt-kind='site']::view-transition-new(vt-head) {
+  animation: none;
   mix-blend-mode: normal;
 }
 /* the site pill marker: nested in the rail on desktop, or in the page's

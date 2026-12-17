@@ -820,7 +820,6 @@
   </div>
 
   <TabBar {archive} />
-  <div class="site-edge" aria-hidden="true"></div>
 </div>
 
 {#if lightbox.open}
