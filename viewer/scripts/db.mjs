@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { EMBED_DIM, EMBED_MODEL, EN_DIM, EN_MODEL_ID } from './embed.mjs'
+import { hasTranslatableJapanese } from './translate-llm.mjs'
 
 export const SCHEMA_VERSION = 14
 
@@ -972,9 +973,11 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
        * Messages needing filler translation (search-db.md §7 item 8): no
        * message_trans row, or a row whose recorded body_md5 no longer matches
        * the message (edited after translating). Media-only messages (no text)
-       * are never targets; single-character texts (「ん」,「♡」) are skipped —
-       * FuguMT returns empty for them and they carry no retrieval value.
-       * Only fillers write this table (src 'fugumt' | 'e2b' | 'e4b'); gemma4
+       * are never targets; single-character texts (「ん」,「♡」) and sources
+       * with no translatable Japanese (URL-only, emoji, ASCII/digits) are
+       * skipped too — feeding those to a translator only invites invention
+       * (the 183503/183159 E4B URL hallucinations). Only fillers write this
+       * table (src 'fugumt' | 'e2b' | 'e4b'); gemma4
        * file rows are never stale-targeted, and `upgradeFrom` re-translates a
        * weaker filler's rows exactly like enFillerTargets.
        */
@@ -991,6 +994,7 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
              ORDER BY m.rowid`,
           )
           .all(...up)
+          .filter((r) => hasTranslatableJapanese(r.text))
       },
       /**
        * ±radius chronological neighbours of one message, for the LLM filler's

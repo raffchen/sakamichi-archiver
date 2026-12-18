@@ -549,6 +549,17 @@ describe('filler targets — src ranking and the message window (§7.1/§3.2)', 
     db.close()
   })
 
+  it('message targets skip sources with no Japanese text (URLs, ASCII, emoji)', async () => {
+    const p = newDb()
+    const db = await openSearchDb(p, noop)
+    await db.syncMessages(
+      msgRows(['https://youtube.com/live/da-MhGLougA', '156', '✨✨✨', 'ｸﾋﾞｶﾞﾅｲ', 'こんにちは']),
+      sites(),
+    )
+    expect(db.msgFillerTargets().map((t) => t.msg_id)).toEqual([4, 5])
+    db.close()
+  })
+
   it('messageWindow returns the ±N neighbours oldest-first and excludes the target', async () => {
     const p = newDb()
     const db = await openSearchDb(p, noop)

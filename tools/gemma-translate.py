@@ -311,7 +311,9 @@ def is_target(r):
         return False
     text = (r.get("text") or "").strip()
     if kind_of(r) == "message":
-        return len(text) >= 2  # matches the filler floor: media-only / 「ん」 never translate
+        # matches the filler floor: media-only / 「ん」 never translate, and
+        # no-Japanese rows (URL-only, emoji, ASCII/digits) are not targets
+        return len(text) >= 2 and has_japanese(text)
     return bool(text)
 
 PLACEHOLDER_RE = re.compile(r"[%％]{3}")
@@ -341,8 +343,13 @@ def repair_placeholder(src, en):
 
 CJK_RE = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]")
 # real Japanese letters (kana + ideographs) — punctuation-only kaomoji such as
-# "(՞˶･֊･˶՞)" contain a halfwidth katakana dot but have nothing to translate
-JAPANESE_RE = re.compile(r"[\u3041-\u3096\u30a1-\u30fa\u3400-\u4dbf\u4e00-\u9fff]")
+# "(՞˶･֊･˶՞)" contain a halfwidth katakana dot but have nothing to translate;
+# halfwidth katakana words like "ｳﾏｰ" / "ｸﾋﾞｶﾞﾅｲ" do.
+JAPANESE_RE = re.compile(
+    r"[\u3041-\u3096\u30a1-\u30fa\u3400-\u4dbf\u4e00-\u9fff\uff66-\uff9d]")
+
+def has_japanese(text):
+    return bool(JAPANESE_RE.search(text or ""))
 
 THINKING_RE = re.compile(
     r"(the user wants me to|target translation|drafting the translation|"
@@ -362,12 +369,29 @@ def looks_untranslated(en, src):
     user turn instead of translating it; temperature 0 is not bit-deterministic
     across llama.cpp slots). An English translation may keep a name in kanji,
     but not this much CJK, so reject and let the caller retry."""
-    if not en or not JAPANESE_RE.search(src or ""):
+    if not en or not has_japanese(src):
         return False  # nothing Japanese to translate (emoji/kaomoji/ASCII)
     if en.strip() == (src or "").strip():
         return True
     chars = [c for c in en if not c.isspace()]
     return not chars or sum(1 for c in chars if CJK_RE.match(c)) / len(chars) > 0.35
+
+ECHOED_SEPARATOR_RE = re.compile(r"^\s*-{3,}\s*$", re.M)
+
+def has_echoed_separator(en):
+    """An echoed `---` prompt delimiter is never a valid translation, even
+    when no context window was sent (the 183503 URL hallucination carried one
+    through the no-context path)."""
+    return bool(ECHOED_SEPARATOR_RE.search(en or ""))
+
+def looks_invented(en, src):
+    """A completion for a source with no Japanese text that is not just the
+    source passed through — E4B invented a Japanese message and its English
+    translation for a bare Kouhaku URL (production msg 菅原_咲月/183503)."""
+    s = (src or "").strip()
+    if not s or has_japanese(s):
+        return False
+    return (en or "").strip() != s
 
 def looks_leaked(en, src):
     """Cheap guard against the window's failure mode — the model translating the
@@ -378,6 +402,8 @@ def looks_leaked(en, src):
     a context-free retry, i.e. the pre-window behaviour, so a false positive
     costs one request rather than a merged row. (Measured on the 237 exported
     messages with existing translations: 0 false positives.)"""
+    if has_echoed_separator(en):
+        return True
     nonblank = lambda s: sum(1 for line in s.splitlines() if line.strip())
     return nonblank(en) > nonblank(src) + 1
 
@@ -482,8 +508,12 @@ def main():
                     raise ValueError("completion is a thinking trace, not a translation")
                 if looks_untranslated(en, src):
                     raise ValueError("completion looks untranslated")
+                if has_echoed_separator(en):
+                    raise ValueError("completion echoed the prompt --- separator")
                 if use_ctx and looks_leaked(en, src):
                     raise ValueError("completion looks like the context leaked in")
+                if looks_invented(en, src):
+                    raise ValueError("completion invented text for a non-Japanese source")
                 if has_placeholder(src) and not has_placeholder(en):
                     if use_ctx:
                         raise ValueError("completion dropped the %% placeholder")

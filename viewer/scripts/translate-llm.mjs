@@ -62,15 +62,32 @@ export function repairPlaceholder(src, en) {
 }
 
 const CJK_RE = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/
-const JAPANESE_RE = /[\u3041-\u3096\u30a1-\u30fa\u3400-\u4dbf\u4e00-\u9fff]/
+// real Japanese letters (kana + ideographs) — punctuation-only kaomoji such as
+// "(՞˶･֊･˶՞)" have nothing to translate; halfwidth katakana words like
+// "ｳﾏｰ" / "ｸﾋﾞｶﾞﾅｲ" do.
+const JAPANESE_RE = /[\u3041-\u3096\u30a1-\u30fa\u3400-\u4dbf\u4e00-\u9fff\uff66-\uff9d]/
+
+/** Does the source contain anything a Japanese→English translator should act on? */
+export function hasTranslatableJapanese(text) {
+  return JAPANESE_RE.test(String(text ?? ''))
+}
 
 /** Mostly-Japanese output = the model echoed the source instead of translating. */
 export function looksUntranslated(en, src) {
-  if (!en || !JAPANESE_RE.test(src || '')) return false
+  if (!en || !hasTranslatableJapanese(src)) return false
   if (String(en).trim() === String(src ?? '').trim()) return true
   const chars = [...String(en)].filter((c) => !/\s/.test(c))
   if (!chars.length) return true
   return chars.filter((c) => CJK_RE.test(c)).length / chars.length > 0.35
+}
+
+/** A completion for a source with no Japanese text that is not just the source
+    passed through — e.g. E4B invented a Japanese message and its English
+    translation for a bare Kouhaku URL (production msg 菅原_咲月/183503). */
+export function looksInvented(en, src) {
+  const s = String(src ?? '').trim()
+  if (!s || hasTranslatableJapanese(s)) return false
+  return String(en ?? '').trim() !== s
 }
 
 const THINKING_RE =
@@ -86,6 +103,14 @@ export function looksLikeThinking(en) {
 }
 
 const nonBlank = (s) => String(s ?? '').split('\n').filter((l) => l.trim()).length
+const ECHOED_SEPARATOR_RE = /^\s*-{3,}\s*$/m
+
+/** An echoed `---` prompt delimiter is never a valid translation, even when
+    no context window was sent (the 183503 URL hallucination carried one
+    through the no-context path). */
+export function hasEchoedSeparator(en) {
+  return ECHOED_SEPARATOR_RE.test(String(en ?? ''))
+}
 
 /** The window's failure mode: the model translated the context along with it.
     The line-count test allows one extra line (Gemma legitimately splits long
@@ -95,7 +120,7 @@ const nonBlank = (s) => String(s ?? '').split('\n').filter((l) => l.trim()).leng
     E2B rows carried `---` and a neighbour's sentence and passed this check;
     E4B 0/19. So an echoed separator is a leak on its own. */
 export function looksLeaked(en, src) {
-  if (/^\s*-{3,}\s*$/m.test(String(en ?? ''))) return true
+  if (hasEchoedSeparator(en)) return true
   return nonBlank(en) > nonBlank(src) + 1
 }
 
@@ -345,7 +370,11 @@ export function buildLlmFiller({
         if (!en) throw new Error('empty translation')
         if (looksLikeThinking(en)) throw new Error('completion is a thinking trace')
         if (looksUntranslated(en, srcText)) throw new Error('completion looks untranslated')
+        if (hasEchoedSeparator(en))
+          throw new Error('completion echoed the prompt --- separator')
         if (useCtx && looksLeaked(en, srcText)) throw new Error('context leaked into the translation')
+        if (looksInvented(en, srcText))
+          throw new Error('completion invented text for a non-Japanese source')
         if (hasPlaceholder(srcText) && !hasPlaceholder(en)) {
           if (useCtx) throw new Error('completion dropped the %%% placeholder')
           const fixed = repairPlaceholder(srcText, en)

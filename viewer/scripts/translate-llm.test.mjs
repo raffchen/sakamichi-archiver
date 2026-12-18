@@ -18,6 +18,9 @@ import {
   INSTR_MSG,
   INSTR_POST,
   buildLlmFiller,
+  hasEchoedSeparator,
+  hasTranslatableJapanese,
+  looksInvented,
   looksLeaked,
   looksLikeThinking,
   looksUntranslated,
@@ -122,6 +125,24 @@ describe('guards', () => {
     expect(looksLeaked('What about the sailor uniform?\n\n---\nRadio with Mitsuki!', 'ラジオだー')).toBe(true)
     expect(looksLeaked('a\n----\nb', 'x')).toBe(true)
     expect(looksLeaked('a — b --- c', 'x')).toBe(false) // inline dashes are prose
+    expect(hasEchoedSeparator('a\n---\nb')).toBe(true)
+    expect(hasEchoedSeparator('a — b --- c')).toBe(false)
+  })
+
+  it('skips sources with no Japanese text, but keeps halfwidth katakana words', () => {
+    expect(hasTranslatableJapanese('https://www.nhk.or.jp/kouhaku/?cid=x')).toBe(false)
+    expect(hasTranslatableJapanese('156')).toBe(false)
+    expect(hasTranslatableJapanese('✨✨✨')).toBe(false)
+    expect(hasTranslatableJapanese('こんにちは')).toBe(true)
+    expect(hasTranslatableJapanese('ｸﾋﾞｶﾞﾅｲ')).toBe(true)
+    expect(hasTranslatableJapanese('(՞˶･֊･˶՞)')).toBe(false)
+  })
+
+  it('flags invented output for a non-Japanese source', () => {
+    const url = 'https://www.nhk.or.jp/kouhaku/?cid=x'
+    expect(looksInvented(url, url)).toBe(false)
+    expect(looksInvented('---\n嘘\n---\nA lie', url)).toBe(true)
+    expect(looksInvented('No neck', 'ｸﾋﾞｶﾞﾅｲ')).toBe(false) // has Japanese source
   })
 
   it('flags a thinking trace even though it is English', () => {
@@ -244,6 +265,35 @@ describe('buildLlmFiller retries', () => {
     await f.post({ ...post, body: '本文' })
     expect(calls[0].temperature).toBe(0)
     expect(calls[0].chat_template_kwargs).toEqual({ enable_thinking: false })
+  })
+
+  it('rejects an echoed --- separator even with no context window', async () => {
+    replies = [ok('---\n嘘の文\n---\nA made-up line')]
+    const f = buildLlmFiller({
+      endpoint: 'http://x/v1/chat/completions',
+      src: 'e4b',
+      members,
+      retries: 1,
+    })
+    expect(await f.message({ slug: '菅原_咲月', msg_id: 183503, text: 'こんにちは' }, {})).toBeNull()
+    expect(f.stat.failed).toBe(1)
+  })
+
+  it('rejects an invented translation for a source with no Japanese', async () => {
+    replies = [ok("I'm so happy I could watch the live stream! 😊")]
+    const f = buildLlmFiller({
+      endpoint: 'http://x/v1/chat/completions',
+      src: 'e4b',
+      members,
+      retries: 1,
+    })
+    expect(
+      await f.message(
+        { slug: '大越_ひなの', msg_id: 183159, text: 'https://youtube.com/live/da-MhGLougA' },
+        {},
+      ),
+    ).toBeNull()
+    expect(f.stat.failed).toBe(1)
   })
 })
 

@@ -22,6 +22,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const VIEWER = path.resolve(HERE, '..')
 const MEDIA = process.env.MEDIA_DIR ?? path.join(VIEWER, 'media')
 const OUT = process.argv[2] ?? 'messages-export.jsonl'
+const JAPANESE_RE = /[\u3041-\u3096\u30a1-\u30fa\u3400-\u4dbf\u4e00-\u9fff\uff66-\uff9d]/
 
 // slug discovery mirrors build-index.mjs: group-first layout
 // media/<site>/messages/<slug>/_messages.json, plus the legacy flat
@@ -55,8 +56,9 @@ for (const [slug, dir] of slugDirs) {
   for (const m of messages) {
     const text = String(m.text ?? '').trim()
     // count like the Python client (code points, not UTF-16 units): an
-    // emoji-only message is one character and stays context, not a target
-    if ([...text].length >= 2) targets++ // the translator's floor: media-only / 「ん」 stay context
+    // emoji-only message is one character and stays context, not a target.
+    // The client also skips no-Japanese rows (URLs/ASCII/emoji/numerals).
+    if ([...text].length >= 2 && JAPANESE_RE.test(text)) targets++
     out.write(JSON.stringify({
       k: `${slug}/${m.id}`,
       kind: 'message',

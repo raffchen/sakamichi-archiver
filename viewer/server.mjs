@@ -56,6 +56,7 @@ import { slimIndex } from './scripts/slim-index.mjs'
 import { createSearchGate, searchKey } from './scripts/search-gate.mjs'
 import { readerNameQuery } from './scripts/search-name.mjs'
 import { createSearchPool } from './scripts/search-pool.mjs'
+import { hasTranslatableJapanese } from './scripts/translate-llm.mjs'
 
 const VIEWER = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(VIEWER, '..')
@@ -1055,17 +1056,20 @@ const app = http.createServer(async (req, res) => {
       try {
         const group = (t) =>
           Object.fromEntries(sdb.prepare(`SELECT src, COUNT(*) c FROM ${t} GROUP BY src`).all().map((r) => [r.src, r.c]))
+        const msgEligible = sdb
+          .prepare("SELECT rowid, text FROM messages WHERE text IS NOT NULL AND length(trim(text)) >= 2")
+          .all()
+          .filter((r) => hasTranslatableJapanese(r.text))
+        const translatedMsgIds = new Set(
+          sdb.prepare('SELECT message_rowid FROM message_trans').all().map((r) => r.message_rowid),
+        )
         const messages = {
-          eligible: sdb
-            .prepare("SELECT COUNT(*) c FROM messages WHERE text IS NOT NULL AND length(trim(text)) >= 2")
-            .get().c,
+          eligible: msgEligible.length,
           bySrc: group('message_trans'),
           stale: sdb
             .prepare('SELECT COUNT(*) c FROM message_trans t JOIN messages m ON m.rowid = t.message_rowid WHERE t.body_md5 IS NOT m.body_md5')
             .get().c,
-          uncovered: sdb
-            .prepare("SELECT COUNT(*) c FROM messages m WHERE m.text IS NOT NULL AND length(trim(m.text)) >= 2 AND NOT EXISTS(SELECT 1 FROM message_trans t WHERE t.message_rowid = m.rowid)")
-            .get().c,
+          uncovered: msgEligible.filter((r) => !translatedMsgIds.has(r.rowid)).length,
         }
         const posts = {
           eligible: sdb.prepare('SELECT COUNT(*) c FROM posts').get().c,
