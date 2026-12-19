@@ -2,7 +2,8 @@
 # Deploy to the OMV server.
 #
 #   ./deploy.sh                    # push origin (CI builds the images) → wait
-#                                  # for the :<sha> images → converge the box
+#                                  # for the :<sha> images → converge the box;
+#                                  # docs/CI-only commits skip the image wait
 #   ./deploy.sh --no-push          # converge the box to origin/main now (waits
 #                                  # for that commit's images)
 #   ./deploy.sh --local-build      # EMERGENCY: build on the server from the
@@ -63,25 +64,39 @@ else
     git fetch --quiet origin main
     SHA=$(git rev-parse origin/main)
 
-    echo "==> waiting for CI to publish ${SHA:0:8}"
-    # ~1 min of tests + ~2-3 min of image build/push. The deployer would also
-    # just poll, but then a red run would surface 10+ min later.
-    published() {
-        docker manifest inspect "$IMAGE_BASE-viewer:$SHA" >/dev/null 2>&1 &&
-        docker manifest inspect "$IMAGE_BASE-syncer:$SHA"  >/dev/null 2>&1
-    }
-    for _ in $(seq 1 60); do
-        published && break
-        sleep 10
-    done
-    if ! published; then
-        echo "ERROR: no images for ${SHA:0:8} after 10 min — check the run:" >&2
-        echo "       gh run list --commit $SHA" >&2
-        echo "       (private GHCR package? the box and this host need docker login ghcr.io)" >&2
-        exit 1
+    # CI ignores docs/markdown/.github-only pushes (ci.yaml paths-ignore), so
+    # their :<sha> images will never exist. Mirror the deployer's docs-only
+    # check against the server's current HEAD and skip the image wait.
+    deployed=$(ssh "$SSH_TARGET" "cd '$APP_DIR' && git rev-parse HEAD" 2>/dev/null || true)
+    docs_only=0
+    if [[ -n "$deployed" && "$deployed" != "$SHA" ]] &&
+        git cat-file -e "$deployed^{commit}" 2>/dev/null; then
+        changed=$(git diff --name-only "$deployed" "$SHA" -- . ':!docs' ':!*.md' ':!.github' || true)
+        [[ -z "$changed" ]] && docs_only=1
     fi
 
-    echo "==> images published — converging the server"
+    if [[ "$docs_only" == 1 ]]; then
+        echo "==> docs/CI-only change — skipping CI image wait"
+    else
+        echo "==> waiting for CI to publish ${SHA:0:8}"
+        # ~1 min of tests + ~2-3 min of image build/push. The deployer would
+        # also just poll, but then a red run would surface 10+ min later.
+        published() {
+            docker manifest inspect "$IMAGE_BASE-viewer:$SHA" >/dev/null 2>&1 &&
+            docker manifest inspect "$IMAGE_BASE-syncer:$SHA"  >/dev/null 2>&1
+        }
+        for _ in $(seq 1 60); do
+            published && break
+            sleep 10
+        done
+        if ! published; then
+            echo "ERROR: no images for ${SHA:0:8} after 10 min — check the run:" >&2
+            echo "       gh run list --commit $SHA" >&2
+            echo "       (private GHCR package? the box and this host need docker login ghcr.io)" >&2
+            exit 1
+        fi
+        echo "==> images published — converging the server"
+    fi
     ssh "$SSH_TARGET" "docker exec $DEPLOYER /deploy/once.sh" || {
         echo "ERROR: the deployer run failed. Logs:" >&2
         ssh "$SSH_TARGET" "docker logs --tail 30 $DEPLOYER" >&2 || true
