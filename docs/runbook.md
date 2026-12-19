@@ -601,7 +601,7 @@ tag can only ever name something that was built and tested.
   the targets, run `tools/gemma-translate.py` against the 3090 (use
   `~/models/gguf-26b/gemma-4-26B-A4B-it-UD-IQ4_XS.gguf` — E42: level with the
   old UD-Q4_K_M on the blind judge, 3 GB less VRAM) and append the
-  rows to `translations/{en,messages}.jsonl` with `"src": "e4b"` — the next
+  rows to `translations/{en,messages}.jsonl` with `"src": "gemma4"` — the next
   build mirrors them and the sidecar never re-translates them. The exporter
   marks context-only rows with `"target": false`; `tools/gemma-translate.py`
   skips them (it used to re-translate the whole conversation). GPU-less machines: drop the compose `devices`/`group_add` lines and
