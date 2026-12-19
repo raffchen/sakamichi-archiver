@@ -1005,10 +1005,14 @@ to trigger on the current archive, where the widest ±6 window is 1,315 chars).
 persistent failure on **谷口 愛季**: within her own thread it produced "Manaka
 Taniguchi", "Aiki" and "Aki" — three different wrong names. The prompt now
 carries a glossary derived from `viewer/archive.config.json`
-(`tools/gemma-translate.py --names`, default): every member's canonical
-romanization, plus the thread author's own surname/given forms (a bare 愛季 in
-her thread is her). After each completion the client checks the names that
-actually occur in the source; a missing expected romanization retries with
+(`tools/gemma-translate.py --names`, default): the canonical romanization of
+every member of the author's own site, plus the thread author's own
+surname/given forms (a bare 愛季 in her thread is her). The glossary is
+site-scoped after E4B put "Konomi Asai" (Sakurazaka46) into a Nogizaka46
+message whose source had no name at all — the roster-wide list gave it a
+cross-group name to invent. Pre-romanization forms stay roster-wide because
+they only rewrite kanji that is actually present in the source. After each
+completion the client checks the names that actually occur in the source; a missing expected romanization retries with
 those forms **pre-romanized in the source** (longest first, only names ≥ 2
 characters so 桜-as-cherry-blossom is never rewritten), leaving nothing for the
 model to romanize. A second guard rejects completions that are still mostly

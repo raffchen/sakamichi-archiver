@@ -91,10 +91,10 @@ a dropped %%% triggers a context-free retry, and an unambiguous leading/trailing
 placeholder is restored automatically if the retry still drops it.
 
 Member names (--names, default viewer/archive.config.json): the prompt carries
-the canonical romanization of every configured member and, per request, the
-author's own name + surname/given forms (a message thread is written by one
-member, so 愛季/谷口 can be resolved without guessing). After a completion the
-client checks the names that actually occur in the target: a missing expected
+the canonical romanization of the author's site's configured members and, per
+request, the author's own name + surname/given forms (a message thread is
+written by one member, so 愛季/谷口 can be resolved without guessing). After a
+completion the client checks the names that actually occur in the target: a missing expected
 romanization triggers one retry with the *source* pre-romanized (longest form
 first), so the model copies "Airi" instead of inventing "Aiki"/"Aki". This is
 the repair for the 2026-12 finding that Gemma rendered 谷口 愛季 three different
@@ -159,23 +159,28 @@ def load_names(path):
         surname_ro = " ".join(words[1:]) if len(words) > 1 else ""
         out[slug] = {"name": f"{surname} {given}".strip(), "roman": roman,
                      "surname": surname, "given": given,
-                     "surname_ro": surname_ro or roman, "given_ro": given_ro}
+                     "surname_ro": surname_ro or roman, "given_ro": given_ro,
+                     "site": (m.get("site") or "").strip()}
     return out
 
 def name_prompt(names, slug):
-    """Compact glossary for the system prompt: all members, plus the author's
-    own surname/given forms (threads are written by one member, so a bare
-    愛季 in that thread is the author)."""
+    """Compact glossary for the system prompt: members of the author's site,
+    plus the author's own surname/given forms (threads are written by one
+    member, so a bare 愛季 in that thread is the author). Cross-group names
+    are omitted: E4B once filled an implicit Nogizaka subject with a Sakurazaka
+    member from an unscoped roster. No site metadata keeps all names."""
     if not names:
         return ""
     author = names.get(slug)
+    site = (author or {}).get("site") or ""
+    pool = [(s, n) for s, n in names.items() if not site or n.get("site") == site]
     lines = []
     if author:
         lines.append(f"The author is {author['name']} = {author['roman']}"
                      + (f" ({author['surname']} = {author['surname_ro']}, "
                         f"{author['given']} = {author['given_ro']})" if author['given'] else "")
                      + ".")
-    others = [n for s, n in names.items() if s != slug]
+    others = [n for s, n in pool if s != slug]
     if others:
         lines.append("Member names — use exactly these romanizations: "
                      + "; ".join(f"{n['name']} = {n['roman']}" for n in others) + ".")

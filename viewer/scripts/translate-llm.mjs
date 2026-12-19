@@ -18,8 +18,9 @@
      token, else fail (the row stays untranslated for the next build).
    - untranslated echo: llama.cpp at temperature 0 is not bit-deterministic
      across slots and can echo the user turn; reject mostly-Japanese output.
-   - member names: the prompt carries the glossary; if a name in the source is
-     not romanized as expected, retry once with the source pre-romanized.
+   - member names: the prompt carries the same-site glossary; if a name in the
+     source is not romanized as expected, retry once with the source
+     pre-romanized.
    - long posts: the sidecar's per-slot context is 8 k tokens, so a post longer
      than TRANSLATE_MAX_CHARS is translated in sentence-boundary parts (title on
      the first) and joined — the one place this client diverges from the off-box
@@ -144,8 +145,15 @@ function personOf(m) {
 
 /** "The author is 谷口 愛季 = Airi Taniguchi (谷口 = Taniguchi, 愛季 = Airi)." */
 export function nameGlossary(members, slug) {
-  const people = (members ?? []).map(personOf).filter(Boolean)
-  const named = (members ?? []).map((m, i) => [String(m?.slug ?? ''), people[i]]).filter(([, p]) => p)
+  const all = members ?? []
+  const authorEntry = all.find((m) => String(m?.slug ?? '') === slug)
+  /* Scope the roster to the author's site: a cross-group glossary let E4B fill
+     an implicit subject with a member from another group (Nogizaka
+     菅原_咲月/183623 became "Konomi Asai", a Sakurazaka member). Members
+     without site metadata keep the unscoped roster. */
+  const site = String(authorEntry?.site ?? '').trim()
+  const scoped = site ? all.filter((m) => String(m?.site ?? '').trim() === site) : all
+  const named = scoped.map((m) => [String(m?.slug ?? ''), personOf(m)]).filter(([, p]) => p)
   const author = named.find(([s]) => s === slug)?.[1]
   const lines = []
   if (author) {

@@ -90,6 +90,21 @@ describe('postMessages / messageMessages', () => {
     expect(g).not.toContain('川﨑 = Kawasaki')
   })
 
+  it('scopes the glossary to the author’s site when members carry one', () => {
+    const roster = [
+      { slug: '菅原_咲月', roman: 'Satsuki Sugawara', site: 'nogizaka46' },
+      { slug: '五百城_茉央', roman: 'Mao Ioki', site: 'nogizaka46' },
+      { slug: '浅井_恋乃未', roman: 'Konomi Asai', site: 'sakurazaka46' },
+    ]
+    const g = nameGlossary(roster, '菅原_咲月')
+    expect(g).toContain('The author is 菅原 咲月 = Satsuki Sugawara')
+    expect(g).toContain('五百城 茉央 = Mao Ioki')
+    expect(g).not.toContain('浅井 恋乃未')
+    expect(g).not.toContain('Konomi Asai')
+    const [sys] = messageMessages({ text: 'こんにちは', slug: '菅原_咲月', members: roster })
+    expect(sys.content).not.toContain('Konomi Asai')
+  })
+
   it('splits the message prompt into system instructions and a user window', () => {
     const msgs = messageMessages({
       text: 'たこ焼きもおいしかった',
