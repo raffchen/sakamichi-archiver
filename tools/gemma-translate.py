@@ -118,9 +118,10 @@ import urllib.request
 
 INSTR_POST = ("Translate the following Japanese idol blog post into natural English. "
               "Translate the title first, then a blank line, then the body — without any "
-              "labels like 'Title:'. Keep member names romanized, keep emoji and "
-              "kaomoji as-is, keep the casual tone and the line breaks. Output only "
-              "the translation.")
+              "labels like 'Title:'. Use a member name only if it already appears in the "
+              "post; never add a name that isn't there. Keep member names romanized, "
+              "keep emoji and kaomoji as-is, keep the casual tone and the line breaks. "
+              "Output only the translation.")
 
 # member names for the romanization glossary (see --names)
 NAME_CONFIG_DEFAULT = os.path.join(
@@ -131,9 +132,12 @@ INSTR_MSG = ("Translate ONE message from a Japanese idol fan-message app into na
              "English. Anything above the --- line is other messages from the same "
              "conversation: reference material only, do not translate it, use it solely "
              "to work out what the target message refers to. Translate only the message "
-             "after the --- line. Keep member names romanized, keep emoji and kaomoji "
-             "as-is, keep %%% exactly as-is (it is the reader's name), keep the casual "
-             "tone and the line breaks. Output only the translation.")
+             "after the --- line. Use a member name only if it already appears in the "
+             "target message or the context; never add a name that isn't there, and "
+             "translate implicit subjects naturally (I/we/they) without naming anyone. "
+             "Keep member names romanized, keep emoji and kaomoji as-is, keep %%% "
+             "exactly as-is (it is the reader's name), keep the casual tone and the "
+             "line breaks. Output only the translation.")
 
 def load_names(path):
     """slug -> canonical name pieces from archive.config.json.
