@@ -42,11 +42,14 @@ without losing the near ones.
 End-to-end recipe (as run for the 2026-12 incremental fill, ~550 posts +
 5 messages in ~1 h at ~390 src chars/s):
 
-  1. Export the corpus. Posts: query the viewer DB for uncovered rows
-     (posts with no post_trans row) and write {k: "<member_key>/<post_id>",
-     title, text} JSONL; messages: `node viewer/scripts/export-messages.mjs`
-     (every message, chronologically per slug — media-only and sub-2-char rows
-     included, they are context but never targets).
+  1. Export the corpus. Posts: `node viewer/scripts/export-posts.mjs
+     [out.jsonl]` queries the viewer DB for the backlog (no post_trans row,
+     a non-gemma4 filler row, or a stale body_md5) and writes
+     {k: "<member_key>/<post_id>", kind, title, text} JSONL; `--all` exports
+     every post, `--src e4b` selects one filler, `--db` overrides the DB path.
+     Messages: `node viewer/scripts/export-messages.mjs [out.jsonl]` (every
+     message, chronologically per slug — media-only and sub-2-char rows are
+     included as context but never targets).
   2. Serve the model (8 slots; --jinja + --reasoning-budget 0). Note that on
      the gemma-4 E-family (E2B/E4B) `--reasoning-budget 0` alone does NOT stop
      the model thinking: the template's thinking mode is enabled by --jinja and
@@ -56,7 +59,7 @@ End-to-end recipe (as run for the 2026-12 incremental fill, ~550 posts +
      kept for the 26B:
 
        ~/llama.cpp/llama-b11552/llama-server \
-         -m ~/models/gguf/gemma-4-26B-A4B-it-UD-Q4_K_M.gguf \
+         -m ~/models/gguf-26b/gemma-4-26B-A4B-it-UD-IQ4_XS.gguf \
          -ngl 99 -c 131072 -fa on -np 8 --jinja --reasoning-budget 0 \
          --port 8099 --host 127.0.0.1
 
@@ -72,16 +75,13 @@ End-to-end recipe (as run for the 2026-12 incremental fill, ~550 posts +
      cache (cache_prompt) is reused across neighbouring windows.
 
   4. Sanity-check coverage (every input k has an output, no empty `en`),
-     then append the result to the translations file:
-
-       cat out.jsonl >> translations/en.jsonl
-
-     and scp the file to the server's translations dir (the trans_sig /
-     msg_file_sig gate is stat-based, so any change triggers the next
-     boot build to mirror + embed it). Re-translating a corpus (e.g. a second
-     Gemma pass now that messages carry their context window) is the same
-     move: write a fresh output file and append it — loadTranslations keeps
-     the LAST row per key, so the newer pass wins without deduping.
+     tag each row with "src": "gemma4" (the 26B is the file tier; the sidecar
+     then never re-translates them), and append to the server's translation
+     file (en.jsonl for posts, messages.jsonl for messages; the trans_sig /
+     msg_file_sig gate is stat-based, so any change triggers the next boot
+     build to mirror + embed it). Re-translating a corpus is the same move:
+     write a fresh output file and append it — loadTranslations keeps the LAST
+     row per key, so the newer pass wins without deduping.
 
 Prompt conventions (matching the original 36,112-post backfill): title
 translated first, then a blank line, then the body, no "Title:" label,

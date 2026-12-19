@@ -761,8 +761,10 @@ some of it later.
    so unchanged-content boots don't skip pending filler. Single-character
    messages (「ん」,「♡」) are excluded — FuguMT returns empty for them and
    they carry no retrieval value. **File tier (2026-12-01):** the same two-tier
-   structure as posts — export-messages.mjs writes the corpus as
+   structure as posts — `export-messages.mjs` writes the corpus as
    {k: slug/msg_id, kind, at, type, text} JSONL for the off-box Gemma pass
+   (`export-posts.mjs` is the sibling for the post backlog, querying the DB
+   for missing/non-`gemma4`/stale rows)
    (~2 min on the 3090); the result lands at ./translations/messages.jsonl
    (TRANSLATIONS_MSG) and wins over the filler, with a msg_file_sig gate like
    trans_sig. Motive:

@@ -597,16 +597,67 @@ tag can only ever name something that was built and tested.
   model think: gemma-4's template turns thinking on under `--jinja` and
   `--reasoning-budget 0` does not switch it off — every request must carry
   `chat_template_kwargs: {enable_thinking: false}` (both clients do, and both
-  reject a trace that still comes back). Finishing a backlog off-box: export
-  the targets, run `tools/gemma-translate.py` against the 3090 (use
-  `~/models/gguf-26b/gemma-4-26B-A4B-it-UD-IQ4_XS.gguf` — E42: level with the
-  old UD-Q4_K_M on the blind judge, 3 GB less VRAM) and append the
-  rows to `translations/{en,messages}.jsonl` with `"src": "gemma4"` — the next
-  build mirrors them and the sidecar never re-translates them. The exporter
-  marks context-only rows with `"target": false`; `tools/gemma-translate.py`
-  skips them (it used to re-translate the whole conversation). GPU-less machines: drop the compose `devices`/`group_add` lines and
-  set `TRANSLATE_IMAGE=ghcr.io/ggml-org/llama.cpp:server` + `TRANSLATE_NGL=0`
+  reject a trace that still comes back). For a step-by-step off-box 3090
+  backlog run (blog posts or messages), see the next bullet. GPU-less machines:
+  drop the compose `devices`/`group_add` lines and set
+  `TRANSLATE_IMAGE=ghcr.io/ggml-org/llama.cpp:server` + `TRANSLATE_NGL=0`
   (57 instead of 67 src chars/s, both fine for ~10 posts a day).
+- **Off-box 3090 backfill (blog posts / messages)** — use when the NAS sidecar
+  shouldn't do the backlog, or to replace `e4b` filler rows with 26B A4B. Run
+  from the repo root and `source deploy.env` first (provides `SSH_TARGET`,
+  `APP_DIR`).
+  1. Export targets on the server (the viewer container sees the full DB).
+     `export-posts.mjs` defaults to posts with no `post_trans` row, a
+     non-`gemma4` filler row, or a stale `body_md5`, and prints the breakdown:
+     ```bash
+     source deploy.env
+     ssh "$SSH_TARGET" 'docker exec sakamichiarchive-viewer-1 node --no-warnings /app/scripts/export-posts.mjs /tmp/posts-export.jsonl'
+     ssh "$SSH_TARGET" 'docker exec sakamichiarchive-viewer-1 cat /tmp/posts-export.jsonl' > /tmp/posts-export.jsonl
+     ```
+     Options: `--src e4b` selects only rows currently tagged `e4b`; `--all`
+     exports the entire post corpus (~37 k posts, ~20 h on the 3090); `--limit 5`
+     smoke-tests; `--db PATH` overrides the DB path. For messages use the
+     sibling exporter (`export-messages.mjs`; same invocation, output
+     `messages-export.jsonl`) — it exports every row of each conversation so the
+     client can build ±N windows, and skips non-targets itself.
+  2. Serve the 26B A4B model on the 3090, then run the client against it:
+     ```bash
+     ~/llama.cpp/llama-b11552/llama-server \
+       -m ~/models/gguf-26b/gemma-4-26B-A4B-it-UD-IQ4_XS.gguf \
+       -ngl 99 -c 131072 -fa on -np 8 --jinja --reasoning-budget 0 \
+       --port 8099 --host 127.0.0.1
+     ```
+     (If VRAM is tight use fewer slots/smaller context matched to workers, e.g.
+     `-c 24576 -np 4` with `--workers 4`; wait for `/health` before translating.)
+  3. Translate into a fresh output file (resumable; `--context` only affects
+     messages, posts are independent):
+     ```bash
+     python3 tools/gemma-translate.py /tmp/posts-export.jsonl /tmp/posts-en.jsonl \
+       --endpoint http://127.0.0.1:8099/v1/chat/completions --workers 8
+     ```
+     Watch for `FAIL`, `DONE`, and `0 name(s) repaired`; the client retries
+     thinks/echoes/leaks/missing names itself. Stop the spawned llama-server
+     afterwards.
+  4. Tag the output as the 26B file tier (`src: gemma4`), back up the server
+     translation file, and append (posts → `en.jsonl`; messages →
+     `messages.jsonl`):
+     ```bash
+     python3 -c 'import json; [print(json.dumps({**json.loads(l), "src": "gemma4"}, ensure_ascii=False)) for l in open("/tmp/posts-en.jsonl") if l.strip()]' > /tmp/posts-en-src.jsonl
+     ssh "$SSH_TARGET" "cd '$APP_DIR/translations' && cp -p en.jsonl en.jsonl.bak-\$(date -u +%Y%m%dT%H%M%SZ) && cat >> en.jsonl" < /tmp/posts-en-src.jsonl
+     ```
+     `loadTranslations` keeps the last row per key, so appending overrides old
+     filler rows safely; the file tier wins and the sidecar won't re-translate
+     them.
+  5. Restart the viewer so the boot build mirrors and embeds the file, then
+     check the log lines and DB counts:
+     ```bash
+     ssh "$SSH_TARGET" 'docker restart sakamichiarchive-viewer-1'
+     ssh "$SSH_TARGET" 'docker logs sakamichiarchive-viewer-1 --tail 80' | grep -E 'translations mirrored|chunks embedded|vectors embedded|filler'
+     ```
+     Expect `db: EN translations mirrored (+N/~M …)` then `db: EN chunks
+     embedded …` for posts (`msg EN translations mirrored` / `msg EN vectors
+     embedded` for messages), and verify `post_trans` / `message_trans` by
+     `src` with §6's in-container DB recipe.
 - **Sync health**: `ssh … docker logs sakamichiarchive-syncer-1 --tail 20`
   (per-site rounds every 30 min); one-off backfills log to their
   `sakamichiarchive-syncer-run-*` container — `docker logs -f` it.
