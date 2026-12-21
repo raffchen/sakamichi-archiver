@@ -22,6 +22,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { openDigestStore } from './db.mjs'
 import { DigestGenerationError, buildRoster, createDigestGenerator, selectPendingDigests } from './digests.mjs'
+import { createCardGenerator, pendingCardsFromStore } from './cards.mjs'
 import { mapPool } from './pool.mjs'
 import { probeTranslator } from './translate-llm.mjs'
 
@@ -36,7 +37,7 @@ export const USAGE = `Usage: node scripts/generate-digests.mjs [options]
   --site <site>      restrict to archive site (nogizaka46/sakurazaka46/hinatazaka46)
   --from <YYYY/MM>   first month inclusive (YYYY-MM accepted)
   --to <YYYY/MM>     last month inclusive
-  --kind <digest>    what to generate (only "digest" in Phase 1)
+  --kind <digest|card|all>  what to generate (default digest)
   --limit <n>        cap buckets selected this run
   --concurrency <n>  in-flight sidecar requests (default: $TRANSLATE_CONCURRENCY or 4)
   --timeout-ms <n>   per-request timeout (default: $TRANSLATE_TIMEOUT_MS or 900000)
@@ -154,8 +155,8 @@ export async function runCli(
     log(USAGE)
     return 0
   }
-  if (opts.kind !== 'digest') {
-    error(`generate-digests: unsupported --kind "${opts.kind}" (only "digest" is implemented)`)
+  if (!['digest', 'card', 'all'].includes(opts.kind)) {
+    error(`generate-digests: unsupported --kind "${opts.kind}" (use digest, card or all)`)
     return 2
   }
   if (!fs.existsSync(opts.db)) {
@@ -172,72 +173,141 @@ export async function runCli(
     return 1
   }
   try {
-    const buckets = store.digestBuckets()
-    const existing = store.digestRows()
-    const pendingAll = selectPendingDigests({
-      buckets,
-      existing,
-      src: opts.src,
-      member: opts.members,
-      site: opts.site,
-      from: opts.from,
-      to: opts.to,
-      force: opts.force,
-    })
-    log(`digests: ${pendingAll.length} pending bucket(s)`)
+    const wantDigests = opts.kind === 'digest' || opts.kind === 'all'
+    const wantCards = opts.kind === 'card' || opts.kind === 'all'
+    const asOf = store.latestPostMonth()
+    const roster = wantCards ? loadRoster(opts.config, opts.publicDir, log) : []
+    const pendingDigests = wantDigests
+      ? selectPendingDigests({
+          buckets: store.digestBuckets(),
+          existing: store.digestRows(),
+          src: opts.src,
+          member: opts.members,
+          site: opts.site,
+          from: opts.from,
+          to: opts.to,
+          force: opts.force,
+        })
+      : []
+    const pendingCards = wantCards
+      ? pendingCardsFromStore({
+          store,
+          roster,
+          asOf,
+          src: opts.src,
+          member: opts.members,
+          site: opts.site,
+          from: opts.from,
+          to: opts.to,
+          force: opts.force,
+        })
+      : []
+    if (wantDigests) log(`digests: ${pendingDigests.length} pending bucket(s)`)
+    if (wantCards) log(`cards: ${pendingCards.length} pending member(s)`)
+    const digestWork = opts.limit > 0 ? pendingDigests.slice(0, opts.limit) : pendingDigests
+    const cardWork = opts.limit > 0 ? pendingCards.slice(0, opts.limit) : pendingCards
     if (opts.dryRun) {
-      const shown = opts.limit > 0 ? pendingAll.slice(0, opts.limit) : pendingAll
-      for (const job of shown)
+      for (const job of digestWork)
         log(
           `  ${job.bucket.member_key} ${job.bucket.month} — ${job.bucket.post_count} posts (${job.hash.slice(0, 12)})`,
         )
+      for (const job of cardWork)
+        log(
+          `  ${job.member.member_key} ${job.member.site ?? ''} card — ${job.digests.length} month(s) (${job.inputHash.slice(0, 12)})`,
+        )
       return 0
     }
-    if (!pendingAll.length) {
+    if (!digestWork.length && !cardWork.length) {
       log('digests: nothing to do')
       return 0
     }
-    const work = opts.limit > 0 ? pendingAll.slice(0, opts.limit) : pendingAll
-    if (work.length < pendingAll.length) log(`digests: capping at ${work.length}/${pendingAll.length} this run`)
-    const ready = await probeTranslator(opts.url, (m) => log(m), { budgetMs: opts.probeMs, everyMs: Math.min(1500, opts.probeMs) })
+    if (digestWork.length < pendingDigests.length)
+      log(`digests: capping at ${digestWork.length}/${pendingDigests.length} this run`)
+    if (cardWork.length < pendingCards.length)
+      log(`cards: capping at ${cardWork.length}/${pendingCards.length} this run`)
+
+    const ready = await probeTranslator(opts.url, (m) => log(m), {
+      budgetMs: opts.probeMs,
+      everyMs: Math.min(1500, opts.probeMs),
+    })
     if (!ready) {
       error('generate-digests: sidecar not reachable')
       return 1
     }
-    const members = loadRoster(opts.config, opts.publicDir, log)
-    const gen = createDigestGenerator({
-      endpoint: opts.url,
-      src: opts.src,
-      members,
-      concurrency: opts.concurrency,
-      timeoutMs: opts.timeoutMs,
-      log,
-    })
-    let done = 0
-    let ok = 0
     let failed = 0
-    const t0 = Date.now()
-    for await (const { item: job, res: row, error: err } of mapPool(work, opts.concurrency, async (job) => {
-      const posts = store.digestBucketPosts(job.bucket.member_key, job.bucket.month)
-      if (!posts.length) throw new DigestGenerationError(`${job.bucket.member_key}/${job.bucket.month}: no posts`)
-      return gen.digestBucket({ ...job.bucket, posts })
-    })) {
-      done++
-      if (err) {
-        failed++
-        error(`! digest: ${job.bucket.member_key} ${job.bucket.month}: ${err.message}`)
-      } else {
-        try {
-          const action = store.upsertDigest(row)
-          ok++
-          log(`digest: ${job.bucket.member_key} ${job.bucket.month} ${action} — "${row.title}" (${done}/${work.length})`)
-        } catch (e) {
-          failed++
-          error(`! digest: ${job.bucket.member_key} ${job.bucket.month}: ${e.message}`)
+
+    if (digestWork.length) {
+      const gen = createDigestGenerator({
+        endpoint: opts.url,
+        src: opts.src,
+        members: wantCards ? roster : loadRoster(opts.config, opts.publicDir, log),
+        concurrency: opts.concurrency,
+        timeoutMs: opts.timeoutMs,
+        log,
+      })
+      let done = 0
+      let ok = 0
+      let dfailed = 0
+      const t0 = Date.now()
+      for await (const { item: job, res: row, error: err } of mapPool(digestWork, opts.concurrency, async (job) => {
+        const posts = store.digestBucketPosts(job.bucket.member_key, job.bucket.month)
+        if (!posts.length) throw new DigestGenerationError(`${job.bucket.member_key}/${job.bucket.month}: no posts`)
+        return gen.digestBucket({ ...job.bucket, posts })
+      })) {
+        done++
+        if (err) {
+          dfailed++
+          error(`! digest: ${job.bucket.member_key} ${job.bucket.month}: ${err.message}`)
+        } else {
+          try {
+            const action = store.upsertDigest(row)
+            ok++
+            log(`digest: ${job.bucket.member_key} ${job.bucket.month} ${action} — "${row.title}" (${done}/${digestWork.length})`)
+          } catch (e) {
+            dfailed++
+            error(`! digest: ${job.bucket.member_key} ${job.bucket.month}: ${e.message}`)
+          }
         }
       }
+      log(`digests: ${ok} written, ${dfailed} failed — ${((Date.now() - t0) / 1000).toFixed(1)}s`)
+      failed += dfailed
     }
-    log(`digests: ${ok} written, ${failed} failed — ${((Date.now() - t0) / 1000).toFixed(1)}s`)
+
+    if (cardWork.length) {
+      const gen = createCardGenerator({
+        endpoint: opts.url,
+        src: opts.src,
+        roster,
+        timeoutMs: opts.timeoutMs,
+        log,
+      })
+      let done = 0
+      let ok = 0
+      let cfailed = 0
+      const t0 = Date.now()
+      for await (const { item: job, res: row, error: err } of mapPool(cardWork, opts.concurrency, (job) =>
+        gen.cardForMember(job),
+      )) {
+        done++
+        if (err) {
+          cfailed++
+          error(`! card: ${job.member.member_key}: ${err.message}`)
+        } else {
+          try {
+            const action = store.upsertCard(row)
+            ok++
+            log(
+              `card: ${job.member.member_key} ${action} — ${Object.keys(row.card.sections).length} section(s) (${done}/${cardWork.length})`,
+            )
+          } catch (e) {
+            cfailed++
+            error(`! card: ${job.member.member_key}: ${e.message}`)
+          }
+        }
+      }
+      log(`cards: ${ok} written, ${cfailed} failed — ${((Date.now() - t0) / 1000).toFixed(1)}s`)
+      failed += cfailed
+    }
     return failed ? 1 : 0
   } finally {
     store.close()

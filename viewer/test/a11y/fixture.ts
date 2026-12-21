@@ -223,7 +223,46 @@ export const searchHits = [
 /* the member digest payload (/api/digests/member/<key>): one month with a
    bullet citation and a notable entry, matching the two fixture posts */
 export const memberDigests = {
-  card: null,
+  card: {
+    as_of: '2026-11',
+    stats: {
+      total_posts: 2,
+      active_months: 2,
+      first_month: '2026-10',
+      last_month: '2026-11',
+      posts_per_active_month_all_time: 1,
+    },
+    src: 'e4b',
+    prompt: 'card-v2',
+    generated_at: '2026-11-30T00:00:00Z',
+    sections: {
+      themes: [
+        { text: 'Music and events', evidence: ['1'], class: 'current', first_seen: '2026-11', last_seen: '2026-11' },
+        { text: 'Old hobby', evidence: ['2'], class: 'current', first_seen: '2024-03', last_seen: '2024-03' },
+      ],
+      milestones: [
+        { text: 'Joined the group', evidence: ['2'], class: 'timeless', first_seen: '2024-03', last_seen: '2024-03' },
+      ],
+    },
+  },
+  facts: {
+    birthdate: '2004-04-12',
+    birthplace: 'Tokyo, Japan',
+    height_cm: 160,
+    blood_type: 'A',
+    generation: '1st Generation',
+    joined: '2024-01-01',
+    groups: ['Nogizaka46'],
+    agency: 'Test Agency',
+    nicknames: ['Hana'],
+    singles_a_sides: [
+      { title: 'Test Single', role: 'Center' },
+      { title: 'Second Single', role: null },
+    ],
+    source: 'akb48.fandom.com',
+    source_rev: 12,
+    fetched_at: '2026-12-01T00:00:00Z',
+  },
   months: [
     {
       month: '2026-11',

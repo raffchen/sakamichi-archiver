@@ -49,7 +49,7 @@ afterEach(() => {
 describe('frozen prompt + schema ids', () => {
   it('schema ids are fixed', () => {
     expect(DIGEST_PROMPT_ID).toBe('md-v1')
-    expect(CARD_PROMPT_ID).toBe('card-v1')
+    expect(CARD_PROMPT_ID).toBe('card-v2')
   })
 
   /* A failure here means the prompt text changed. That is fine when
@@ -60,7 +60,7 @@ describe('frozen prompt + schema ids', () => {
     expect(sha(INSTR_DIGEST)).toBe('2ddba1a83127f58194fb9c582977c2c55cab64dd766da5d7d9da57a2190855d2')
     expect(sha(INSTR_NOTES)).toBe('7b7b6cc5c1e286c9bce8e15811a5c7a69df1c4b1c9c31e7e5486d7674bc07f21')
     expect(sha(INSTR_REDUCE)).toBe('a552f26b4d0e111f575d7b93ed308fe772cfd3aaa364de3206553661e471d24c')
-    expect(sha(INSTR_CARD)).toBe('14fb4f1900ee8c04e4ee0c678f0a834ea86986a8c702530352027a018aabde7c')
+    expect(sha(INSTR_CARD)).toBe('01488024e8408b5f87c99f636cc8c83a65bc831ec99f29a04dffe686ddaed5c3')
   })
 
   it('all digest-stage prompts demand bare post ids (no POST prefix)', () => {

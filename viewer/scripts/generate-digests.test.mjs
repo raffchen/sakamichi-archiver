@@ -238,13 +238,71 @@ describe('runCli', () => {
     expect(badOpt.errors[0]).toMatch(/positive integer/)
 
     const db = await seededDb(dir, { two: false })
-    const badKind = await run(['--db', db, '--url', 'http://x/v1/chat/completions', '--kind', 'card'])
+    const badKind = await run(['--db', db, '--url', 'http://x/v1/chat/completions', '--kind', 'bogus'])
     expect(badKind.code).toBe(2)
-    expect(badKind.errors[0]).toMatch(/unsupported --kind "card"/)
+    expect(badKind.errors[0]).toMatch(/unsupported --kind "bogus"/)
 
     const help = await run(['--help'])
     expect(help.code).toBe(0)
     expect(help.logs[0]).toMatch(/Usage: node scripts\/generate-digests\.mjs/)
+  })
+
+  it('generates a card with --kind card and is a no-op on the second run', async () => {
+    const dir = mkTmp()
+    const db = await seededDb(dir, { two: false })
+    const cfg = writeConfig(dir)
+    const store = openDigestStore(db)
+    store.upsertDigest({
+      member_key: 'member_a',
+      month: '2026/01',
+      post_count: 1,
+      title: 'January',
+      summary: 'Summary',
+      bullets: [{ text: 'Something', post_ids: ['101'] }],
+      notable: [],
+      src: 'e4b',
+      prompt: 'md-v1',
+      input_hash: 'h1',
+      generated_at: '2026-01-31T00:00:00Z',
+    })
+    store.close()
+    const calls = installFetch(() =>
+      JSON.stringify({ themes: [{ text: 'Music', evidence: ['101'] }] }),
+    )
+    const argv = [
+      '--db',
+      db,
+      '--url',
+      'http://sidecar/v1/chat/completions',
+      '--config',
+      cfg,
+      '--kind',
+      'card',
+      '--concurrency',
+      '1',
+    ]
+    const first = await run(argv)
+    expect(first.code).toBe(0)
+    expect(first.logs.join('\n')).toMatch(/cards: 1 pending member\(s\)/)
+    expect(first.logs.join('\n')).toMatch(/cards: 1 written, 0 failed/)
+    expect(calls.filter((c) => c.url.endsWith('/health'))).toHaveLength(1)
+    const check = openDigestStore(db)
+    const card = check.getCard('member_a')
+    expect(card.card.as_of).toBe('2026-01')
+    expect(card.card.sections.themes[0]).toMatchObject({
+      text: 'Music',
+      evidence: ['101'],
+      class: 'current',
+      first_seen: '2026-01',
+      last_seen: '2026-01',
+    })
+    expect(card.prompt).toBe('card-v2')
+    check.close()
+    calls.length = 0
+    const second = await run(argv)
+    expect(second.code).toBe(0)
+    expect(second.logs.join('\n')).toMatch(/cards: 0 pending member\(s\)/)
+    expect(calls).toHaveLength(0)
   })
 
   it('returns 1 when the sidecar is unreachable', async () => {

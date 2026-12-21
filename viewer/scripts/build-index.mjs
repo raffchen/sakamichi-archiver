@@ -25,6 +25,7 @@ import { buildEmbedder, EN_MODEL_ID } from './embed.mjs'
 import { buildFuguMTFiller } from './translate-fugumt.mjs'
 import { buildLlmFiller, probeTranslator } from './translate-llm.mjs'
 import { buildRoster, createDigestGenerator, selectPendingDigests } from './digests.mjs'
+import { createCardGenerator, pendingCardsFromStore } from './cards.mjs'
 import { mapPool } from './pool.mjs'
 import { fileURLToPath } from 'node:url'
 
@@ -978,6 +979,23 @@ if (!contentChanged) {
 // match on index.json alone is not enough, because a killed sync leaves
 // partial progress (per-member commits) that must heal on the next build.
 const dbSig = dbSignature()
+/* fan-wiki career facts (Phase 3): the syncer's v2 wiki-members-<site>.json
+   files on the shared logs volume. Stat gate like trans_sig: a cache refresh
+   (or one-time v1→v2 recrawl) retriggers the DB block even when media is
+   unchanged. */
+const wikiSig = wikiCacheSig(LOGS)
+const factMembers = []
+const factKeys = new Set()
+for (const [member_key, m] of blogRows) {
+  factMembers.push({ member_key, site: m.site, name: m.name })
+  factKeys.add(member_key)
+}
+for (const b of blogMembers) {
+  if (b.key && !factKeys.has(b.key) && b.name) {
+    factMembers.push({ member_key: b.key, site: b.site, name: b.name, roman: b.roman })
+    factKeys.add(b.key)
+  }
+}
 /* Per-member _blogs.json mtimes (the stamp the detail route compares to decide
    whether its DB copy is current). The file CONTENT can be identical while
    the mtime moves — grab-blog and the repair passes rewrite tmp+rename — and
@@ -1018,7 +1036,8 @@ if (
   readDbMeta(DB_PATH, 'blog_mtimes') === blogMtimeSig &&
   (!transSig || readDbMeta(DB_PATH, 'trans_sig') === transSig) &&
   (!msgFileSig || readDbMeta(DB_PATH, 'msg_file_sig') === msgFileSig) &&
-  readDbMeta(DB_PATH, 'msg_en_done') === '1'
+  readDbMeta(DB_PATH, 'msg_en_done') === '1' &&
+  readDbMeta(DB_PATH, 'wiki_sig') === wikiSig
 ) {
   say(`search DB already in sync — skipped`)
 } else {
@@ -1035,6 +1054,19 @@ if (
       const msgRows = new Map(members.map((m) => [m.slug, m.messages.map((msg) => ({ id: msg.id, at: msg.at, type: msg.type, text: msg.text ?? null }))]))
       const ps = await db.syncBlogPosts(blogRows)
       const ms = await db.syncMessages(msgRows, memberSites)
+      // reference career facts from the fan-wiki cache (docs/digests.md §1.1)
+      const wikiEntries = loadWikiFacts(LOGS, factMembers)
+      const factStat = { added: 0, updated: 0, unchanged: 0 }
+      for (const f of wikiEntries.entries) {
+        const action = db.upsertFact(f)
+        if (action in factStat) factStat[action]++
+      }
+      if (wikiEntries.entries.length || wikiEntries.unmatched || wikiEntries.skipped) {
+        say(
+          `db: member facts +${factStat.added}/~${factStat.updated} (${factStat.unchanged} unchanged, ` +
+            `${wikiEntries.unmatched} unmatched, ${wikiEntries.skipped} skipped)`,
+        )
+      }
       // routed EN index (search-db.md §5.7): mirror the translations file,
       // run the FuguMT filler for posts it doesn't cover, then embed — that
       // order, so fresh filler rows embed in this same build. Runs after both
@@ -1228,6 +1260,7 @@ if (
       // unmarked so the next build retries
       db.setMeta('content_hash', hash)
       db.setMeta('blog_mtimes', blogMtimeSig)
+      db.setMeta('wiki_sig', wikiSig)
       // only pin the build signature once an embedder actually loaded —
       // otherwise a transient model-download failure would mark the DB "in
       // sync" with no vectors and never retry
@@ -1320,6 +1353,67 @@ if (DIGESTS && DIGEST_MAX > 0) {
     }
   }
 }
+/* member profile cards (Phase 3): follow the digests under the same
+   DIGESTS=1/DIGEST_MAX cap. Pending selection computes deterministic stats +
+   input hashes; failures leave rows pending for the next build. */
+if (DIGESTS && DIGEST_MAX > 0 && TRANSLATE_URL && fs.existsSync(DB_PATH)) {
+  const cstore = openDigestStore(DB_PATH, say)
+  if (cstore) {
+    try {
+      const roster = buildRoster({ config, generations: gens })
+      const asOf = cstore.latestPostMonth()
+      const pending = asOf ? pendingCardsFromStore({ store: cstore, roster, asOf, src: TRANSLATE_SRC }) : []
+      if (pending.length) {
+        const work = pending.slice(0, DIGEST_MAX)
+        say(
+          `cards: ${pending.length} pending, generating ${work.length}` +
+            (work.length < pending.length ? ` (cap ${DIGEST_MAX})` : ''),
+        )
+        const ready = await probeTranslator(TRANSLATE_URL, say)
+        if (!ready) say('cards: translator unavailable — pending cards wait for the next build')
+        else {
+          const gen = createCardGenerator({
+            endpoint: TRANSLATE_URL,
+            src: TRANSLATE_SRC,
+            roster,
+            timeoutMs: TRANSLATE_TIMEOUT_MS,
+            log: say,
+          })
+          let done = 0
+          let ok = 0
+          let failed = 0
+          const tCard = Date.now()
+          for await (const { item: job, res: row, error: err } of mapPool(work, TRANSLATE_CONCURRENCY, (job) =>
+            gen.cardForMember(job),
+          )) {
+            done++
+            if (err) {
+              failed++
+              say(`! card: ${job.member.member_key}: ${err.message}`)
+            } else {
+              try {
+                const action = cstore.upsertCard(row)
+                ok++
+                say(
+                  `card: ${job.member.member_key} ${action} — ${Object.keys(row.card.sections).length} section(s) (${done}/${work.length})`,
+                )
+              } catch (e) {
+                failed++
+                say(`! card: ${job.member.member_key}: ${e.message}`)
+              }
+            }
+          }
+          say(`cards: ${ok} written, ${failed} failed — ${((Date.now() - tCard) / 1000).toFixed(1)}s`)
+        }
+      }
+    } catch (e) {
+      say(`! cards: ${e.message}`)
+    } finally {
+      cstore.close()
+    }
+  }
+}
+
 for (const m of members) {
   const c = m.counts
   say(

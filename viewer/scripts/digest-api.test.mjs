@@ -143,6 +143,7 @@ describe('createDigestApi', () => {
       prompt: 'card-v1',
       generated_at: '2026-12-16T10:00:00Z',
     })
+    expect(out.facts).toBeNull()
     expect(out.generated).toEqual({
       count: 2,
       newest_month: '2026-12',
@@ -158,6 +159,35 @@ describe('createDigestApi', () => {
     const nodb = createDigestApi({ getDb: () => null })
     expect(nodb.getMemberDigest('m1')).toBeNull()
     expect(emptyDigestPayload()).not.toBe(emptyDigestPayload())
+  })
+
+  it('includes reference facts verbatim and invalidates the cache when facts change', async () => {
+    const { p, writer } = await dbFile()
+    const insFact = (hash, factsJson) =>
+      writer
+        .prepare(
+          `INSERT INTO member_facts (member_key, site, facts, source, source_rev, fetched_at, input_hash)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(member_key) DO UPDATE SET facts=excluded.facts, source=excluded.source,
+             source_rev=excluded.source_rev, fetched_at=excluded.fetched_at, input_hash=excluded.input_hash`,
+        )
+        .run('m1', 'nogizaka46', factsJson, 'akb48.fandom.com', 7, '2026-12-01T00:00:00Z', hash)
+    insFact('fh1', JSON.stringify({ birthdate: '1999-04-17', height_cm: 163.3 }))
+    const reader = new DatabaseSync(p, { readOnly: true })
+    handles.push(reader)
+    const api = createDigestApi({ getDb: () => reader })
+    const a = api.getMemberDigest('m1')
+    expect(a.facts).toEqual({
+      birthdate: '1999-04-17',
+      height_cm: 163.3,
+      source: 'akb48.fandom.com',
+      source_rev: 7,
+      fetched_at: '2026-12-01T00:00:00Z',
+    })
+    insFact('fh2', JSON.stringify({ birthdate: '1999-04-17', height_cm: 164 }))
+    const b = api.getMemberDigest('m1')
+    expect(b.facts.height_cm).toBe(164)
+    expect(b).not.toBe(a)
   })
 
   it('tolerates malformed stored JSON / invalid months / bad card', async () => {

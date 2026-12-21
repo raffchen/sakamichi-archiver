@@ -120,11 +120,67 @@ export interface DigestMonth {
   generated_at: string
 }
 
-/* Phase 3 fills the card; the slot carries whatever the v15 table stores */
+/* fan-wiki reference facts (member_facts, rendered verbatim) */
+export interface FactSingle {
+  title: string
+  role?: string | null
+}
+
+export interface MemberFacts {
+  birthdate?: string
+  birthplace?: string
+  hometown?: string
+  blood_type?: string
+  height_cm?: number
+  generation?: string
+  joined?: string
+  graduated?: string
+  active_years?: { start?: number | null; end?: number | null }
+  teams?: string[]
+  groups?: string[]
+  agency?: string
+  nicknames?: string[]
+  singles_a_sides?: FactSingle[]
+  source?: string | null
+  source_rev?: number | null
+  fetched_at?: string | null
+}
+
+export type CardSectionKey =
+  | 'themes'
+  | 'people'
+  | 'places'
+  | 'shows'
+  | 'pets'
+  | 'foods'
+  | 'catchphrases'
+  | 'milestones'
+
+export interface CardItem {
+  text: string
+  evidence: string[]
+  class?: 'timeless' | 'current'
+  first_seen?: string
+  last_seen?: string
+}
+
+export interface MemberCardStats {
+  total_posts?: number
+  active_months?: number
+  first_month?: string | null
+  last_month?: string | null
+  posts_per_active_month_all_time?: number
+  as_of?: string | null
+  recent_posts?: number
+  recent_active_months?: number
+  posts_per_active_month_recent?: number
+  top_co_mentioners?: { name: string; roman?: string | null; posts: number }[]
+}
+
 export interface MemberDigestCard {
   as_of?: string
-  stats?: unknown
-  sections?: Record<string, unknown>
+  stats?: MemberCardStats
+  sections?: Partial<Record<CardSectionKey, CardItem[]>>
   src?: string | null
   prompt?: string | null
   generated_at?: string | null
@@ -133,6 +189,7 @@ export interface MemberDigestCard {
 
 export interface MemberDigests {
   card: MemberDigestCard | null
+  facts: MemberFacts | null
   months: DigestMonth[]
   generated: {
     count: number

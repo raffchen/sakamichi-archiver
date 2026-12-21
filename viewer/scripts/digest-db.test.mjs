@@ -304,3 +304,50 @@ describe('digest store helpers', () => {
     b.close()
   })
 })
+
+
+describe('member facts store helpers', () => {
+  it('inserts once, leaves an unchanged crawl untouched, and updates on new facts/revision', async () => {
+    const p = await seededDb()
+    const store = openDigestStore(p)
+    const row = {
+      member_key: 'member_a',
+      site: 'nogizaka46',
+      facts: { birthdate: '1999-04-17', height_cm: 163.3 },
+      source: 'akb48.fandom.com',
+      source_rev: 10,
+      fetched_at: '2026-12-01T00:00:00Z',
+      input_hash: 'fh1',
+    }
+    expect(store.upsertFact(row)).toBe('added')
+    expect(store.upsertFact({ ...row })).toBe('unchanged')
+    expect(store.getFact('member_a').facts).toEqual({ birthdate: '1999-04-17', height_cm: 163.3 })
+    expect(store.upsertFact({ ...row, facts: { birthdate: '1999-04-17' }, input_hash: 'fh2' })).toBe('updated')
+    expect(store.getFact('member_a').facts).toEqual({ birthdate: '1999-04-17' })
+    expect(store.factsRows().map((f) => f.member_key)).toEqual(['member_a'])
+    expect(store.getFact('nobody')).toBeNull()
+    store.close()
+  })
+
+  it('stores a card object and skips rewrites for an unchanged hash/src/prompt', async () => {
+    const p = await seededDb()
+    const store = openDigestStore(p)
+    const row = {
+      member_key: 'member_a',
+      card: { as_of: '2026-12', stats: { total_posts: 2 }, sections: { themes: [] } },
+      src: 'e4b',
+      prompt: 'card-v2',
+      input_hash: 'ch1',
+      generated_at: '2026-12-01T00:00:00Z',
+    }
+    expect(store.upsertCard(row)).toBe('added')
+    expect(store.upsertCard({ ...row, generated_at: '2026-12-02T00:00:00Z' })).toBe('unchanged')
+    expect(store.upsertCard({ ...row, card: { ...row.card, as_of: '2026-11' } })).toBe('unchanged') // same hash/prompt/src
+    expect(store.upsertCard({ ...row, input_hash: 'ch2', generated_at: '2026-12-03T00:00:00Z' })).toBe('updated')
+    expect(store.getCard('member_a').card.as_of).toBe('2026-12')
+    expect(store.getCard('member_a').generated_at).toBe('2026-12-03T00:00:00Z')
+    expect(store.cardsRows().map((c) => [c.member_key, c.input_hash])).toEqual([['member_a', 'ch2']])
+    expect(store.getCard('nobody')).toBeNull()
+    store.close()
+  })
+})

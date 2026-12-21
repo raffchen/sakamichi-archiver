@@ -5598,3 +5598,71 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   flex: 1 1 12rem;
   min-width: 0;
 }
+
+/* member facts + profile card (Phase 3) */
+.panel-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--accent-ink);
+}
+.facts-panel,
+.card-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bubble);
+  color: var(--bubble-ink);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.facts-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.fact-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.fact-row dt {
+  flex: 0 0 86px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.fact-row dd {
+  margin: 0;
+  color: var(--ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.card-stats {
+  margin: 0;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.card-section h3 {
+  margin: 0 0 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.card-item-seen {
+  margin-left: 4px;
+  font-size: 9.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.digest-empty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}

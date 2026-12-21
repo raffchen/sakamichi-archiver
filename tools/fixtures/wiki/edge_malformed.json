@@ -1,0 +1,6 @@
+{
+ "title": "Edge Malformed",
+ "revid": 1,
+ "note": "synthetic malformed infobox fixture for parser regression tests",
+ "wikitext": "{{Member infobox\n|group\t\t= Nogizaka46\n|jpname\t\t= {{Kana|試験|しけん}}{{Kana|太郎|たろう}}\n|nickname\t= {{nihongo|Test-kun|てすとくん}}<br>Plain (ぷれーん)\n|birthdate\t= {{Birth date and age|2000|1|2}}\n|birthplace\t= {{residence2|Düsseldorf}}, {{residence|North Rhine-Westphalia|Germany}}\n|bloodtype\t= O\n|height\t\t= {{height|160.5}}\n|active\t\t= 2020-present<br>({{AgeinYMD|2020|03|04}})\n|agency\t\t= |generation\t= [[Nogizaka46 Members#3rd Generation|3rd Generation]]\n|acts\t\t= [[Nogizaka46]]<br>[[Keyakizaka46]]\n|team\t\t= [[Nogizaka46 3rd Generation|3rd Generation]]\n|graduate <!-- late edit --> = January 2, 2026\n}}\n== Singles Participation ==\n=== Nogizaka46 A-Sides ===\n* [[Test Single]] <small> (Center) </small>\n* [[Another Single]] <small>(WCenter with [[Someone Else]])</small>\n* [[Third Single]] ([[Some Coupling]])\n|-\n=== Nogizaka46 B-Sides ===\n* [[B-Side]] ([[Test Single]]) <small>(Center)</small>\n"
+}

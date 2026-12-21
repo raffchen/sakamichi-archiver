@@ -10,6 +10,7 @@
 export function emptyDigestPayload() {
   return {
     card: null,
+    facts: null,
     months: [],
     generated: { count: 0, newest_month: null, oldest_month: null, latest_at: null },
   }
@@ -96,7 +97,10 @@ export function createDigestApi({ getDb, maxEntries = 200 } = {}) {
     const card = db
       .prepare('SELECT generated_at AS g, input_hash AS h FROM member_cards WHERE member_key = ?')
       .get(key)
-    return `${rows?.n ?? 0}:${rows?.g ?? ''}:${rows?.h ?? ''}:${card?.g ?? ''}:${card?.h ?? ''}`
+    const facts = db
+      .prepare('SELECT input_hash AS h, fetched_at AS f FROM member_facts WHERE member_key = ?')
+      .get(key)
+    return `${rows?.n ?? 0}:${rows?.g ?? ''}:${rows?.h ?? ''}:${card?.g ?? ''}:${card?.h ?? ''}:${facts?.h ?? ''}:${facts?.f ?? ''}`
   }
 
   return {
@@ -150,12 +154,28 @@ export function createDigestApi({ getDb, maxEntries = 200 } = {}) {
           }
       }
 
+      const factsRow = db
+        .prepare('SELECT facts, source, source_rev, fetched_at, input_hash FROM member_facts WHERE member_key = ?')
+        .get(key)
+      let facts = null
+      if (factsRow) {
+        const parsed = parseObject(factsRow.facts)
+        if (parsed)
+          facts = {
+            ...parsed,
+            source: factsRow.source ?? null,
+            source_rev: factsRow.source_rev ?? null,
+            fetched_at: factsRow.fetched_at ?? null,
+          }
+      }
+
       const stamps = [...months.map((m) => m.generated_at), card?.generated_at].filter(
         (s) => typeof s === 'string' && s,
       )
       const latest_at = stamps.length ? stamps.reduce((a, b) => (a > b ? a : b)) : null
       const payload = {
         card,
+        facts,
         months,
         generated: {
           count: months.length,

@@ -13,7 +13,7 @@
    prompts are pinned by digest-llm.test.mjs so they cannot drift silently. */
 
 export const DIGEST_PROMPT_ID = 'md-v1'
-export const CARD_PROMPT_ID = 'card-v1'
+export const CARD_PROMPT_ID = 'card-v2'
 
 export const DIGEST_KINDS = ['milestone', 'announcement', 'promo', 'other']
 export const CARD_SECTIONS = [
@@ -174,7 +174,10 @@ export const INSTR_CARD =
   'You maintain a current member profile card for an idol blog archive. You ' +
   'receive: (1) authoritative fan-wiki career facts — never contradict, ' +
   'invent or alter them; (2) deterministic archive stats; (3) dated monthly ' +
-  'digests for this member, newest first, each starting with [YYYY/MM]. ' +
+  'digests for this member, newest first, each starting with [YYYY-MM]. ' +
+  'Older months may be condensed to their headline/title and notable ' +
+  'entries; use those only for timeless history, never as evidence of a ' +
+  'current fact unless it also appears in the recent window. ' +
   'Output one compact JSON object whose section keys are each an array of ' +
   '{"text": string, "evidence": [post_id, ...]} items: themes, people, ' +
   'places, shows, pets, foods, catchphrases, milestones. Each "text" is a ' +

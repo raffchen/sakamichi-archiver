@@ -534,6 +534,161 @@ function digestStore(db) {
       )
       return existed ? 'updated' : 'added'
     },
+    /* member_facts: deterministic wiki reference facts (source + revision
+       stamped; unchanged crawls do not rewrite the row) */
+    factsRows() {
+      return db
+        .prepare(
+          `SELECT member_key, site, facts, source, source_rev, fetched_at, input_hash
+             FROM member_facts ORDER BY member_key`,
+        )
+        .all()
+        .map((r) => ({
+          member_key: r.member_key,
+          site: r.site ?? null,
+          facts: parseJson(r.facts, {}),
+          source: r.source,
+          source_rev: r.source_rev ?? null,
+          fetched_at: r.fetched_at,
+          input_hash: r.input_hash,
+        }))
+    },
+    getFact(memberKey) {
+      const r = db
+        .prepare(
+          `SELECT member_key, site, facts, source, source_rev, fetched_at, input_hash
+             FROM member_facts WHERE member_key = ?`,
+        )
+        .get(String(memberKey))
+      if (!r) return null
+      return {
+        member_key: r.member_key,
+        site: r.site ?? null,
+        facts: parseJson(r.facts, {}),
+        source: r.source,
+        source_rev: r.source_rev ?? null,
+        fetched_at: r.fetched_at,
+        input_hash: r.input_hash,
+      }
+    },
+    upsertFact(row) {
+      if (!row || !row.member_key) throw new Error('upsertFact: member_key required')
+      const factsObj = typeof row.facts === 'string' ? parseJson(row.facts, {}) : (row.facts ?? {})
+      const factsJson = typeof row.facts === 'string' ? row.facts : JSON.stringify(factsObj)
+      const source = String(row.source ?? '')
+      const sourceRev = row.source_rev == null ? null : Number(row.source_rev)
+      const inputHash =
+        row.input_hash ?? factsInputHash({ source, sourceRev, facts: factsObj })
+      const prev = db.prepare('SELECT input_hash FROM member_facts WHERE member_key = ?').get(String(row.member_key))
+      if (prev && prev.input_hash === inputHash) return 'unchanged'
+      db.prepare(
+        `INSERT INTO member_facts
+           (member_key, site, facts, source, source_rev, fetched_at, input_hash)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(member_key) DO UPDATE SET
+           site = excluded.site,
+           facts = excluded.facts,
+           source = excluded.source,
+           source_rev = excluded.source_rev,
+           fetched_at = excluded.fetched_at,
+           input_hash = excluded.input_hash`,
+      ).run(
+        String(row.member_key),
+        row.site ?? null,
+        factsJson,
+        source,
+        Number.isFinite(sourceRev) ? sourceRev : null,
+        String(row.fetched_at ?? new Date().toISOString()),
+        inputHash,
+      )
+      return prev ? 'updated' : 'added'
+    },
+    /* member_cards: one LLM profile card per member */
+    cardsRows() {
+      return db
+        .prepare(
+          `SELECT member_key, src, prompt, input_hash, generated_at
+             FROM member_cards ORDER BY member_key`,
+        )
+        .all()
+    },
+    getCard(memberKey) {
+      const r = db
+        .prepare(
+          `SELECT member_key, card, src, prompt, input_hash, generated_at
+             FROM member_cards WHERE member_key = ?`,
+        )
+        .get(String(memberKey))
+      if (!r) return null
+      return {
+        member_key: r.member_key,
+        card: parseJson(r.card, null),
+        src: r.src,
+        prompt: r.prompt,
+        input_hash: r.input_hash,
+        generated_at: r.generated_at,
+      }
+    },
+    upsertCard(row) {
+      if (!row || !row.member_key) throw new Error('upsertCard: member_key required')
+      const cardObj = typeof row.card === 'string' ? parseJson(row.card, {}) : (row.card ?? {})
+      const cardJson = typeof row.card === 'string' ? row.card : JSON.stringify(cardObj)
+      const src = String(row.src ?? '')
+      const prompt = String(row.prompt ?? '')
+      const inputHash = String(row.input_hash ?? '')
+      const prev = db
+        .prepare('SELECT input_hash, src, prompt FROM member_cards WHERE member_key = ?')
+        .get(String(row.member_key))
+      if (prev && prev.input_hash === inputHash && prev.src === src && prev.prompt === prompt) return 'unchanged'
+      db.prepare(
+        `INSERT INTO member_cards (member_key, card, src, prompt, input_hash, generated_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(member_key) DO UPDATE SET
+           card = excluded.card,
+           src = excluded.src,
+           prompt = excluded.prompt,
+           input_hash = excluded.input_hash,
+           generated_at = excluded.generated_at`,
+      ).run(
+        String(row.member_key),
+        cardJson,
+        src,
+        prompt,
+        inputHash,
+        String(row.generated_at ?? new Date().toISOString()),
+      )
+      return prev ? 'updated' : 'added'
+    },
+    /* post corpus slices for stats/card generation */
+    latestPostMonth() {
+      const r = db
+        .prepare("SELECT MAX(substr(at, 1, 7)) AS m FROM posts WHERE at IS NOT NULL AND length(at) >= 7")
+        .get()
+      return r?.m ? String(r.m).replace('/', '-') : null
+    },
+    memberInfo(memberKey) {
+      const r = db
+        .prepare(
+          `SELECT member_key, MIN(site) AS site, MAX(member_name) AS member_name
+             FROM posts WHERE member_key = ?`,
+        )
+        .get(String(memberKey))
+      return r ? { member_key: r.member_key, site: r.site ?? null, member_name: r.member_name ?? '' } : null
+    },
+    memberPosts(memberKey) {
+      return db
+        .prepare(
+          `SELECT post_id, at, title, body
+             FROM posts WHERE member_key = ? ORDER BY at, post_id`,
+        )
+        .all(String(memberKey))
+        .map((r) => ({
+          post_id: String(r.post_id),
+          at: r.at ?? '',
+          title: r.title ?? '',
+          body: r.body ?? '',
+        }))
+    },
   }
 }
 

@@ -510,16 +510,377 @@ def _last_group_profile(content: str, group: str) -> str:
     return fm.group(1).strip().replace(" ", "_") if fm else ""
 
 
-def wiki_member_index(site_key: str) -> dict[str, dict]:
-    """romaji wiki page title -> {jp, img} for every member the fan wiki's
-    roster page lists (graduated included). One crawl, cached to
-    logs/wiki-members-<site>.json — a steady-state sync never touches the
-    wiki again unless the cache is deleted."""
+WIKI_CACHE_VERSION = 2
+WIKI_MONTHS = {
+    "jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3,
+    "apr": 4, "april": 4, "may": 5, "jun": 6, "june": 6, "jul": 7, "july": 7,
+    "aug": 8, "august": 8, "sep": 9, "sept": 9, "september": 9,
+    "oct": 10, "october": 10, "nov": 11, "november": 11, "dec": 12, "december": 12,
+}
+
+
+def _strip_comments_refs(value: str) -> str:
+    s = re.sub(r"<!--.*?-->", "", str(value or ""), flags=re.S)
+    s = re.sub(r"<ref\b[^>]*?/>", "", s, flags=re.I)
+    s = re.sub(r"<ref\b[^>]*>.*?</ref>", "", s, flags=re.S | re.I)
+    return s
+
+
+def _link_labels(value: str) -> str:
+    s = re.sub(r"\[\[([^\]|]+)\|([^\]]+)\]\]", r"\2", str(value or ""))
+    s = re.sub(r"\[\[([^\]]+)\]\]", r"\1", s)
+    s = re.sub(r"\[https?://[^\s\]]+\s+([^\]]+)\]", r"\1", s)
+    s = re.sub(r"\[https?://[^\]]+\]", "", s)
+    return s
+
+
+def _strip_templates(value: str) -> str:
+    """Remove simple {{templates}} (one level); used after specific template
+    handling so leftover formatting markup doesn't leak into fact strings."""
+    s = str(value or "")
+    prev = None
+    while prev != s:
+        prev = s
+        s = re.sub(r"\{\{[^{}]*\}\}", "", s)
+    return s
+
+
+def _plain_markup(value: str) -> str:
+    s = _strip_comments_refs(value)
+    s = re.sub(r"<br\s*/?>", " / ", s, flags=re.I)
+    s = _link_labels(s)
+    s = _strip_templates(s)
+    s = re.sub(r"<[^>]+>", "", s)
+    s = s.replace("'''", "").replace("''", "")
+    s = html.unescape(s)
+    s = re.sub(r"\s+", " ", s)
+    return s.strip(" /,;")
+
+
+def _extract_infobox(content: str) -> str:
+    m = re.search(r"\{\{\s*Member\s+infobox\b", content or "", re.I)
+    if not m:
+        return ""
+    i = m.start()
+    depth = 0
+    j = i
+    while j < len(content):
+        if content.startswith("{{", j):
+            depth += 1
+            j += 2
+            continue
+        if content.startswith("}}", j):
+            depth -= 1
+            j += 2
+            if depth == 0:
+                return content[i + 2:j - 2]
+            continue
+        j += 1
+    return content[i + 2:]  # unbalanced/malformed infobox: parse what is there
+
+
+def _split_top_level(value: str, sep: str = "|") -> list[str]:
+    out, buf = [], []
+    i = 0
+    tdepth = ldepth = 0
+    while i < len(value):
+        if value.startswith("{{", i):
+            tdepth += 1
+            buf.append("{{")
+            i += 2
+            continue
+        if value.startswith("}}", i):
+            tdepth = max(0, tdepth - 1)
+            buf.append("}}")
+            i += 2
+            continue
+        if value.startswith("[[", i):
+            ldepth += 1
+            buf.append("[[")
+            i += 2
+            continue
+        if value.startswith("]]", i):
+            ldepth = max(0, ldepth - 1)
+            buf.append("]]")
+            i += 2
+            continue
+        c = value[i]
+        if c == sep and tdepth == 0 and ldepth == 0:
+            out.append("".join(buf))
+            buf = []
+            i += 1
+            continue
+        buf.append(c)
+        i += 1
+    out.append("".join(buf))
+    return out
+
+
+def _infobox_params(content: str) -> dict[str, str]:
+    body = _extract_infobox(content)
+    if not body:
+        return {}
+    params: dict[str, str] = {}
+    parts = _split_top_level(body)
+    # parts[0] is the template name + preamble; the remaining segments are
+    # top-level "| key = value" entries. A malformed line with an embedded
+    # "|key =" (seen on real pages) becomes its own parameter instead of
+    # corrupting the previous field's value.
+    for seg in parts[1:]:
+        if "=" not in seg:
+            continue
+        k, v = seg.split("=", 1)
+        key = re.sub(r"<!--.*?-->", "", k, flags=re.S).strip().lower()
+        if key and key not in params:
+            params[key] = v.strip()
+    return params
+
+
+def _parse_date(value: str | None) -> str | None:
+    if not value:
+        return None
+    raw = _strip_comments_refs(value)
+    m = re.search(
+        r"\{\{\s*(?:birth\s*date\s*and\s*age|birthday|birth\s*date)\s*\|\s*(\d{4})\s*\|\s*(\d{1,2})\s*\|\s*(\d{1,2})",
+        raw, re.I,
+    )
+    if m:
+        y, mo, d = map(int, m.groups())
+        if 1 <= mo <= 12 and 1 <= d <= 31:
+            return f"{y:04d}-{mo:02d}-{d:02d}"
+    plain = _plain_markup(raw)
+    m = re.search(r"^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})", plain)
+    if m:
+        mo = WIKI_MONTHS.get(m.group(1).lower())
+        if mo:
+            return f"{int(m.group(3)):04d}-{mo:02d}-{int(m.group(2)):02d}"
+    m = re.search(r"^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})", plain)
+    if m:
+        mo = WIKI_MONTHS.get(m.group(2).lower())
+        if mo:
+            return f"{int(m.group(3)):04d}-{mo:02d}-{int(m.group(1)):02d}"
+    m = re.search(r"(\d{4})[-/](\d{1,2})[-/](\d{1,2})", plain)
+    if m:
+        y, mo, d = map(int, m.groups())
+        if 1 <= mo <= 12 and 1 <= d <= 31:
+            return f"{y:04d}-{mo:02d}-{d:02d}"
+    return None
+
+
+def _clean_place(value: str) -> str | None:
+    if not value:
+        return None
+
+    def repl(m):
+        args = [a.strip() for a in m.group(1).split("|") if a.strip() and "=" not in a]
+        return ", ".join(args)
+
+    s = re.sub(r"\{\{\s*residence2?\s*\|([^{}]*)\}\}", repl, value, flags=re.I)
+    s = _plain_markup(s)
+    s = re.sub(r"\s*,\s*", ", ", s)
+    s = re.sub(r"(?:,\s*){2,}", ", ", s).strip(" ,")
+    return s or None
+
+
+def _parse_height(value: str | None) -> int | float | None:
+    if not value:
+        return None
+    raw = str(value)
+    m = re.search(r"\{\{\s*height\s*\|\s*([0-9]+(?:\.[0-9]+)?)", raw, re.I)
+    if not m:
+        m = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*cm", raw, re.I)
+    if not m:
+        return None
+    try:
+        val = float(m.group(1))
+    except ValueError:
+        return None
+    if not (50 <= val <= 250):
+        return None
+    return int(val) if val.is_integer() else round(val, 1)
+
+
+def _clean_list(value: str | None) -> list[str]:
+    if not value:
+        return []
+    out: list[str] = []
+    for piece in re.split(r"<br\s*/?>|\n", value, flags=re.I):
+        clean = _plain_markup(piece)
+        if clean and clean not in out:
+            out.append(clean)
+    return out
+
+
+def _parse_nicknames(value: str | None) -> list[str]:
+    if not value:
+        return []
+    out: list[str] = []
+    for piece in re.split(r"<br\s*/?>|\n", value, flags=re.I):
+        piece = piece.strip()
+        if not piece:
+            continue
+        found = False
+        for m in re.finditer(r"\{\{\s*nihongo\s*\|\s*([^|}]+)", piece, re.I):
+            found = True
+            name = _plain_markup(m.group(1))
+            if name and name not in out:
+                out.append(name)
+        if found:
+            continue
+        clean = _plain_markup(piece)
+        # plain nickname lists often carry kana in parentheses: "Manatsu (まなつ)"
+        clean = re.sub(r"\s*[（(][^)）]*[\u3040-\u30ff\u4e00-\u9fff][^)）]*[)）]", "", clean).strip()
+        if clean and clean not in out:
+            out.append(clean)
+    return out
+
+
+def _parse_active(value: str | None) -> dict:
+    out: dict = {}
+    if not value:
+        return out
+    raw = _strip_comments_refs(value)
+    joined = None
+    m = re.search(r"\{\{\s*AgeinYMD\s*\|([^}]*)\}\}", raw, re.I)
+    if m:
+        args = [a.strip() for a in m.group(1).split("|")]
+        if len(args) >= 3 and all(a.isdigit() for a in args[:3]):
+            y, mo, d = int(args[0]), int(args[1]), int(args[2])
+            if 1 <= mo <= 12 and 1 <= d <= 31:
+                joined = f"{y:04d}-{mo:02d}-{d:02d}"
+    plain = _plain_markup(re.sub(r"\{\{.*?\}\}", "", raw, flags=re.S))
+    ym = re.search(r"(\d{4})\s*[-–—~]\s*(\d{4}|present|now|current)", plain, re.I)
+    years = {}
+    if ym:
+        years["start"] = int(ym.group(1))
+        end = ym.group(2).lower()
+        years["end"] = None if end in ("present", "now", "current") else int(end)
+    if joined:
+        out["joined"] = joined
+        if "start" not in years:
+            years["start"] = int(joined[:4])
+    if years:
+        out["active_years"] = years
+    return out
+
+
+def _parse_singles_a_sides(content: str) -> list[dict]:
+    out: list[dict] = []
+    lines = (content or "").split("\n")
+    in_participation = False
+    in_asides = False
+    for line in lines:
+        hm = re.match(r"^(={2,4})\s*(.*?)\s*\1\s*$", line)
+        if hm:
+            level = len(hm.group(1))
+            title = hm.group(2).strip()
+            if level == 2:
+                in_participation = bool(re.fullmatch(r"Singles?\s+Participation", title, re.I))
+                in_asides = False
+            elif level == 3 and in_participation:
+                in_asides = bool(re.search(r"\bA[\s-]?Sides\b", title, re.I))
+            elif level <= 3:
+                in_asides = False
+            continue
+        if not in_asides:
+            continue
+        text = line.strip()
+        if not text.startswith("*"):
+            continue
+        text = text.lstrip("*").strip()
+        if not text:
+            continue
+        lm = re.search(r"\[\[([^\]|]+)(?:\|([^\]]+))?\]\]", text)
+        if lm:
+            title = (lm.group(2) or lm.group(1)).strip()
+        else:
+            title = re.split(r"<small|\s*\(", text, maxsplit=1, flags=re.I)[0].strip()
+        title = _plain_markup(title)
+        if not title:
+            continue
+        role_raw = None
+        sm = re.search(r"<small>\s*(.*?)\s*</small>", text, re.I | re.S)
+        if sm:
+            role_raw = sm.group(1)
+        else:
+            pm = re.search(r"\(([^()]*)\)\s*$", _strip_comments_refs(text))
+            if pm and re.search(r"center|fukujin|senbatsu|selected", pm.group(1), re.I):
+                role_raw = pm.group(1)
+        role = _plain_markup(role_raw) if role_raw else None
+        while role and role.startswith("(") and role.endswith(")"):
+            role = role[1:-1].strip()
+        if role == "":
+            role = None
+        if any(x["title"] == title for x in out):
+            continue
+        out.append({"title": title, "role": role})
+    return out
+
+
+def parse_member_facts(content: str) -> dict:
+    """Parse the frozen v1 career-facts fields out of a member's wikitext
+    (infobox + Singles Participation A-Sides). Missing/unparseable fields are
+    omitted rather than placeholder-filled; malformed lines are tolerated."""
+    params = _infobox_params(content)
+    facts: dict = {}
+    bd = _parse_date(params.get("birthdate"))
+    if bd:
+        facts["birthdate"] = bd
+    bp = _clean_place(params.get("birthplace"))
+    if bp:
+        facts["birthplace"] = bp
+    ht = _clean_place(params.get("hometown"))
+    if ht:
+        facts["hometown"] = ht
+    bt = _plain_markup(params.get("bloodtype")).upper().replace(" ", "")
+    if bt in ("A", "B", "O", "AB"):
+        facts["blood_type"] = bt
+    height = _parse_height(params.get("height"))
+    if height is not None:
+        facts["height_cm"] = height
+    gen = _plain_markup(params.get("generation"))
+    if gen:
+        facts["generation"] = gen
+    active = _parse_active(params.get("active"))
+    if active.get("joined"):
+        facts["joined"] = active["joined"]
+    if active.get("active_years"):
+        facts["active_years"] = active["active_years"]
+    grad = _parse_date(params.get("graduate"))
+    if grad:
+        facts["graduated"] = grad
+    teams = _clean_list(params.get("team"))
+    if teams:
+        facts["teams"] = teams
+    groups = _clean_list(params.get("acts"))
+    if groups:
+        facts["groups"] = groups
+    agency = _plain_markup(params.get("agency"))
+    if agency and agency not in ("**", "-", "Unknown"):
+        facts["agency"] = agency
+    nicknames = _parse_nicknames(params.get("nickname"))
+    if nicknames:
+        facts["nicknames"] = nicknames
+    singles = _parse_singles_a_sides(content)
+    if singles:
+        facts["singles_a_sides"] = singles
+    return facts
+
+
+def wiki_member_index(site_key: str, refresh: bool = False) -> dict[str, dict]:
+    """romaji wiki page title -> {jp, img, group_img, rev, facts} for every
+    member the fan wiki's roster page lists (graduated included). One crawl,
+    cached to logs/wiki-members-<site>.json (v2 sentinel + facts; old caches
+    recrawl once). Steady-state syncs never touch the wiki unless the cache is
+    deleted or refresh=True (--refresh-wiki)."""
     cache = LOGS / f"wiki-members-{site_key}.json"
-    if cache.exists():
+    if cache.exists() and not refresh:
         try:
-            return json.loads(cache.read_text())
-        except ValueError:
+            data = json.loads(cache.read_text())
+            if isinstance(data, dict) and isinstance(data.get("_meta"), dict) and data["_meta"].get("v") == WIKI_CACHE_VERSION:
+                data.pop("_meta", None)
+                return data
+        except (ValueError, OSError):
             pass
     page = WIKI_PAGES.get(site_key)
     if not page:
@@ -541,20 +902,22 @@ def wiki_member_index(site_key: str) -> dict[str, dict]:
             if t and t not in titles and not re.fullmatch(r"Sakurazaka46|Keyakizaka46|Sakamichi Kenshusei", t):
                 titles.append(t)
     # batch the member pages: the infobox jpname maps romaji back to the
-    # kanji name the blog roster uses
+    # kanji name the blog roster uses; ids carry the revision for facts hashing
     out: dict[str, dict] = {}
     for i in range(0, len(titles), 10):
         batch = titles[i:i + 10]
         try:
             j = fetch_json(f"{WIKI_API}?action=query&format=json&formatversion=2&prop=revisions"
-                           f"&rvprop=content&rvslots=main&titles={urllib.parse.quote('|'.join(batch))}")
+                           f"&rvprop=content|ids&rvslots=main&titles={urllib.parse.quote('|'.join(batch))}")
         except Exception as e:
             print(f"  [wiki] batch unavailable: {e}")
             continue
         for page_j in j.get("query", {}).get("pages", []):
             title = page_j.get("title", "")
             content = ""
+            revid = None
             for rev in page_j.get("revisions", []):
+                revid = rev.get("revid")
                 slots = rev.get("slots", {})
                 main = slots.get("main", {})
                 content = main.get("content", main.get("*", ""))
@@ -564,16 +927,28 @@ def wiki_member_index(site_key: str) -> dict[str, dict]:
             # fandom writes the reading template as {{kana|…}} or {{Kana|…}}
             jp = re.sub(r"\{\{[Kk]ana\|([^|}]+)\|[^}]*\}\}", r"\1", m.group(1)).strip()
             img_m = re.search(r"\|\s*image\s*=\s*([^\n|]+)", content)
-            out[title] = {"jp": jp, "img": img_m.group(1).strip().replace(" ", "_") if img_m else "",
-                          "group_img": _last_group_profile(content, WIKI_GROUPS.get(site_key, ""))}
+            out[title] = {
+                "jp": jp,
+                "img": img_m.group(1).strip().replace(" ", "_") if img_m else "",
+                "group_img": _last_group_profile(content, WIKI_GROUPS.get(site_key, "")),
+                "rev": revid,
+                "facts": parse_member_facts(content),
+            }
         time.sleep(SLEEP)
     if out:
         cache.parent.mkdir(parents=True, exist_ok=True)
-        cache.write_text(json.dumps(out, ensure_ascii=False, indent=1))
+        doc = {
+            "_meta": {
+                "v": WIKI_CACHE_VERSION,
+                "refreshed_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            },
+            **out,
+        }
+        cache.write_text(json.dumps(doc, ensure_ascii=False, indent=1))
     return out
 
 
-def sync_singles(site_key: str, members: dict[str, dict]) -> int:
+def sync_singles(site_key: str, members: dict[str, dict], refresh_wiki: bool = False) -> int:
     """portrait pass over the whole member list — skipped members included,
     their future chips still want a face. Runs on every blog sync; the dedup
     makes a steady-state pass two GETs per site (JSONP/scrape only)."""
@@ -620,7 +995,7 @@ def sync_singles(site_key: str, members: dict[str, dict]) -> int:
 
     missing = [i for i in members.values()
                if not _has_portrait(i.get("key") or i["display"].replace(" ", "_"))]
-    wiki = wiki_member_index(site_key)
+    wiki = wiki_member_index(site_key, refresh=refresh_wiki)
     if wiki:
         by_jp = {norm_name(v["jp"]): romaji for romaji, v in wiki.items() if v.get("jp")}
         unmatched = []
@@ -754,6 +1129,7 @@ def main() -> None:
     grab_all = "--all" in sys.argv
     relays = "--relays" in sys.argv   # one-off: include relay diaries (backfill-only)
     singles_only = "--singles-only" in sys.argv  # backfill the portrait mirror, no blogs
+    refresh_wiki = "--refresh-wiki" in sys.argv  # recrawl the fan-wiki facts/portrait cache (v2)
     site_filter = None
     if "--site" in sys.argv:
         site_filter = sys.argv[sys.argv.index("--site") + 1]
@@ -773,7 +1149,7 @@ def main() -> None:
                 continue
             print(f"=== {site_key}: {len(members)} blog member(s) ===")
             try:
-                got = sync_singles(site_key, members)
+                got = sync_singles(site_key, members, refresh_wiki=refresh_wiki)
             except Exception as e:
                 print(f"  [singles] {site_key}: FAILED ({e})")
                 record_blog_status(site_key, False, f"portraits: {e}")
@@ -823,7 +1199,7 @@ def main() -> None:
                 record_blog_status(site_key, False, str(e))
                 continue
             try:
-                sync_singles(site_key, members)
+                sync_singles(site_key, members, refresh_wiki=refresh_wiki)
             except Exception as e:
                 print(f"  [singles] {site_key}: FAILED ({e})")
                 record_blog_status(site_key, False, f"portraits: {e}")

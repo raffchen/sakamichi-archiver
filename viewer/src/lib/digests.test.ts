@@ -2,15 +2,20 @@ import { describe, expect, it, vi } from 'vitest'
 import type { BlogUrlState } from './blog-hash'
 import { parseBlogHash } from './blog-hash'
 import {
+  CARD_SECTION_LABELS,
+  cardMetaLabel,
+  cardStatsLine,
   digestCitationHref,
   digestKindLabel,
   digestMetaLabel,
   digestModelLabel,
   digestMonthHref,
+  factRows,
   findDigestForMonth,
   loadMemberDigests,
   normalizeDigestMonth,
   sanitizeMemberDigests,
+  visibleCardSections,
 } from './digests'
 import type { DigestMonth } from './types'
 
@@ -141,7 +146,7 @@ describe('sanitizeMemberDigests', () => {
       bullets: [{ text: 'b', post_ids: ['1', '2'] }],
       notable: [{ post_id: '2', kind: 'promo', blurb: 'why' }],
     })
-    expect(out.card).toEqual({ as_of: '2026/12', sections: {} })
+    expect(out.card).toEqual({ as_of: '2026/12' })
     expect(out.generated).toEqual({
       count: 2,
       newest_month: '2026-12',
@@ -153,6 +158,7 @@ describe('sanitizeMemberDigests', () => {
     for (const junk of [null, 42, 'str', [], { months: 'nope', card: [] }]) {
       expect(sanitizeMemberDigests(junk)).toEqual({
         card: null,
+        facts: null,
         months: [],
         generated: { count: 0, newest_month: null, oldest_month: null, latest_at: null },
       })
@@ -160,7 +166,7 @@ describe('sanitizeMemberDigests', () => {
   })
   it('derives latest_at from the card when it is newest', () => {
     const out = sanitizeMemberDigests({
-      card: { generated_at: '2027-01-01T00:00:00Z' },
+      card: { generated_at: '2027-01-01T00:00:00Z', as_of: '2026-12' },
       months: [monthDigest({ generated_at: '2026-11-30T00:00:00Z' })],
     })
     expect(out.generated.latest_at).toBe('2027-01-01T00:00:00Z')
@@ -190,5 +196,129 @@ describe('loadMemberDigests', () => {
       throw new Error('offline')
     })
     expect(await loadMemberDigests('m', offline as unknown as typeof fetch)).toBeNull()
+  })
+})
+
+
+describe('facts + card helpers', () => {
+  it('sanitizes facts and card sections from a partial/untrusted payload', () => {
+    const out = sanitizeMemberDigests({
+      facts: {
+        birthdate: '1999-04-17',
+        height_cm: '163.3', // wrong type -> ignored
+        blood_type: ' A ',
+        groups: ['Sakurazaka46', 3, ''],
+        nicknames: ['Hikarin'],
+        singles_a_sides: [{ title: 'Song', role: 'Center' }, { title: '' }, { role: 'x' }],
+        active_years: { start: 2019, end: null },
+        source: 'akb48.fandom.com',
+        source_rev: 12,
+        junk: 'ignored',
+      },
+      card: {
+        as_of: '2026-12',
+        stats: { total_posts: 5 },
+        src: 'e4b',
+        sections: {
+          themes: [
+            { text: 'Valid', evidence: ['1', 'x'], class: 'current', first_seen: '2026-01', last_seen: '2026-11' },
+            { text: 'No evidence', evidence: [] },
+            { text: '', evidence: ['1'] },
+            { text: 'Milestone', evidence: ['2'] },
+          ],
+          bogus: [{ text: 'drop', evidence: ['1'] }],
+        },
+      },
+    })
+    expect(out.facts).toEqual({
+      birthdate: '1999-04-17',
+      blood_type: ' A ',
+      active_years: { start: 2019, end: null },
+      groups: ['Sakurazaka46'],
+      nicknames: ['Hikarin'],
+      singles_a_sides: [{ title: 'Song', role: 'Center' }],
+      source: 'akb48.fandom.com',
+      source_rev: 12,
+    })
+    expect(out.card).toEqual({
+      as_of: '2026-12',
+      stats: { total_posts: 5 },
+      src: 'e4b',
+      sections: {
+        themes: [
+          { text: 'Valid', evidence: ['1'], class: 'current', first_seen: '2026-01', last_seen: '2026-11' },
+          { text: 'Milestone', evidence: ['2'], class: 'current' },
+        ],
+      },
+    })
+  })
+
+  it('builds verbatim fact rows and derives centers', () => {
+    const rows = factRows({
+      birthdate: '1999-04-17',
+      birthplace: 'Kanagawa, Japan',
+      height_cm: 163.3,
+      blood_type: 'A',
+      generation: '2nd Generation',
+      joined: '2019-09-07',
+      active_years: { start: 2019, end: null },
+      groups: ['Sakurazaka46', 'Keyakizaka46'],
+      agency: 'Seed & Flower',
+      nicknames: ['Hikarin', 'Roichan'],
+      singles_a_sides: [
+        { title: 'One', role: 'Center' },
+        { title: 'Two', role: 'WCenter with X' },
+        { title: 'Three', role: null },
+      ],
+    })
+    expect(rows).toEqual([
+      { label: 'Birthday', value: '1999-04-17' },
+      { label: 'Birthplace', value: 'Kanagawa, Japan' },
+      { label: 'Blood type', value: 'A' },
+      { label: 'Height', value: '163.3 cm' },
+      { label: 'Generation', value: '2nd Generation' },
+      { label: 'Joined', value: '2019-09-07' },
+      { label: 'Active', value: '2019–present' },
+      { label: 'Groups', value: 'Sakurazaka46, Keyakizaka46' },
+      { label: 'Agency', value: 'Seed & Flower' },
+      { label: 'Nicknames', value: 'Hikarin, Roichan' },
+      { label: 'Singles', value: '3 A-sides' },
+      { label: 'Centers', value: 'One, Two' },
+    ])
+    expect(factRows(null)).toEqual([])
+    expect(factRows({ birthdate: '2000-01-01' })).toEqual([{ label: 'Birthday', value: '2000-01-01' }])
+  })
+
+  it('labels the card provenance with as_of, digest count and model', () => {
+    expect(cardMetaLabel({ as_of: '2026-12', src: 'e4b' }, 2)).toBe(
+      'Machine generated · as of 2026.12 · from 2 monthly digests · Gemma 4 E4B',
+    )
+    expect(cardMetaLabel({ as_of: '2026-12', src: 'e4b' }, 1)).toContain('from 1 monthly digest')
+    expect(cardMetaLabel(null, 2)).toBe('')
+    expect(cardStatsLine({ total_posts: 7, first_month: '2025-10', last_month: '2026-12', posts_per_active_month_all_time: 1.8 })).toBe(
+      '7 posts · 2025.10–2026.12 · 1.8/active month',
+    )
+    expect(cardStatsLine(null)).toBe('')
+  })
+
+  it('hides stale current card items relative to the newest monthly digest but keeps timeless ones', () => {
+    const card = {
+      as_of: '2026-12',
+      sections: {
+        themes: [
+          { text: 'Fresh', evidence: ['1'], class: 'current' as const, first_seen: '2026-10', last_seen: '2026-12' },
+          { text: 'Stale', evidence: ['2'], class: 'current' as const, first_seen: '2024-01', last_seen: '2024-03' },
+        ],
+        milestones: [
+          { text: 'Old milestone', evidence: ['3'], class: 'timeless' as const, first_seen: '2019-05', last_seen: '2019-05' },
+        ],
+      },
+    }
+    const sections = visibleCardSections(card, [monthDigest({ month: '2026-12' })])
+    expect(sections.map((s) => [s.key, s.label, s.items.map((i) => i.text)])).toEqual([
+      ['themes', CARD_SECTION_LABELS.themes, ['Fresh']],
+      ['milestones', CARD_SECTION_LABELS.milestones, ['Old milestone']],
+    ])
+    expect(visibleCardSections(null, [])).toEqual([])
   })
 })
