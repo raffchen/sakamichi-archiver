@@ -99,9 +99,12 @@ describe('digestInputHash', () => {
     { post_id: '2', at: '2026/01/02 00:00:00', title: 'B', body_md5: 'bbb' },
     { post_id: '1', at: '2026/01/01 00:00:00', title: 'A', body_md5: 'aaa' },
   ]
-  it('is order-independent and accepts {id}', () => {
+  it('is order-independent, accepts {id} and trims titles', () => {
     expect(digestInputHash(rows)).toBe(digestInputHash([...rows].reverse()))
     expect(digestInputHash([{ id: '1', at: 'x', title: 't', body_md5: 'm' }])).toBe(
+      digestInputHash([{ post_id: '1', at: 'x', title: 't', body_md5: 'm' }]),
+    )
+    expect(digestInputHash([{ post_id: '1', at: 'x', title: ' t ', body_md5: 'm' }])).toBe(
       digestInputHash([{ post_id: '1', at: 'x', title: 't', body_md5: 'm' }]),
     )
   })
@@ -188,7 +191,7 @@ async function seededDb() {
           uuid: 'u2',
           name: 'Member B',
           src_mtime: 2,
-          posts: [{ id: 3, title: 'B1', at: '2025/12/01 09:30:00', body: 'Body three', thumb: null }],
+          posts: [{ id: 3, title: ' B1 ', at: '2025/12/01 09:30:00', body: 'Body three', thumb: null }],
         },
       ],
     ]),
@@ -224,6 +227,13 @@ describe('digest store helpers', () => {
     expect(posts[1].en).toBe('A2\n\nBody two')
     expect(posts[1].en_src).toBeNull()
     expect(store.digestBucketPosts('member_a', '1999/01')).toEqual([])
+    /* whitespace-padded titles must hash identically in the compact bucket
+       list (used for pending checks) and the full post list (stored hash) */
+    const bPosts = store.digestBucketPosts('member_b', '2025/12')
+    expect(bPosts[0].title).toBe(' B1 ')
+    expect(bPosts[0].en).toBe('B1\n\nBody three')
+    const bBucket = store.digestBuckets().find((b) => b.member_key === 'member_b')
+    expect(digestInputHash(bBucket.posts)).toBe(digestInputHash(bPosts))
     store.close()
   })
 

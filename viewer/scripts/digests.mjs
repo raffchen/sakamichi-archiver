@@ -109,6 +109,37 @@ const normText = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim(
  * absent from the source text it was shown.
  * @returns {Array<{name: string, message: string}>}
  */
+/**
+ * Build the roster used by the name guard from the two sources the viewer
+ * has: `archive.config.json` members (a small hand-maintained list) and
+ * `public/blog-generations.json` (the wiki-sourced roster for every blog
+ * member, graduated included — the same map the member directory uses).
+ */
+export function buildRoster({ config = null, generations = null } = {}) {
+  const out = []
+  const seen = new Set()
+  const add = (slug, roman, site) => {
+    const r = String(roman ?? '').trim()
+    if (!r) return
+    const key = `${site ?? ''}\u0000${r.toLowerCase().replace(/\s+/g, ' ')}`
+    if (seen.has(key)) return
+    seen.add(key)
+    out.push({ slug: String(slug ?? ''), roman: r, site: site ?? null })
+  }
+  for (const [slug, m] of Object.entries(config?.members ?? {})) add(slug, m?.roman, m?.site)
+  for (const [site, map] of Object.entries(generations ?? {})) {
+    if (!map || typeof map !== 'object') continue
+    for (const [uuid, g] of Object.entries(map)) {
+      /* relay accounts (3期生="3rd Generation", 新4期生=…) are collective
+         labels, not individual member names: matching "3rd Generation" in a
+         digest about another site's 3rd-gen member is a false positive. */
+      if (g?.relay) continue
+      add(g?.name ?? uuid, g?.roman, site)
+    }
+  }
+  return out
+}
+
 export function checkDigestNames(text, { sourceText = '', members = [], site = null }) {
   const out = []
   const hay = normText(text)

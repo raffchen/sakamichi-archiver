@@ -8,6 +8,7 @@ import { DIGEST_PROMPT_ID, DIGEST_SCHEMA, INSTR_NOTES, INSTR_REDUCE, NOTES_SCHEM
 import { digestInputHash } from './db.mjs'
 import {
   DigestGenerationError,
+  buildRoster,
   checkDigestNames,
   createDigestGenerator,
   isDigestPending,
@@ -151,6 +152,28 @@ describe('checkDigestNames', () => {
       checkDigestNames('Airi Taniguchi wrote in', { sourceText: 'airi  taniguchi wrote', members: roster, site: 'nogizaka46' }),
     ).toEqual([])
     expect(checkDigestNames('No names here', { sourceText: '', members: roster, site: 'nogizaka46' })).toEqual([])
+  })
+})
+
+describe('buildRoster', () => {
+  it('merges config members and the blog generation map, deduped by site+roman', () => {
+    const roster = buildRoster({
+      config: { members: { a: { site: 'nogizaka46', roman: 'Airi Taniguchi' }, b: { site: 'nogizaka46', roman: '' } } },
+      generations: {
+        nogizaka46: {
+          1: { name: '谷口 愛季', roman: 'Airi Taniguchi' },
+          2: { name: '生田 絵梨花', roman: 'Erika Ikuta' },
+        },
+        sakurazaka46: { 3: { name: '浅井 恋乃未', roman: 'Konomi Asai' } },
+        nogizaka46relay: { 5: { name: '3期生', roman: '3rd Generation', relay: true } },
+        hinatazaka46: { 4: { name: 'Relay', roman: '' } },
+      },
+    })
+    expect(roster).toEqual([
+      { slug: 'a', roman: 'Airi Taniguchi', site: 'nogizaka46' },
+      { slug: '生田 絵梨花', roman: 'Erika Ikuta', site: 'nogizaka46' },
+      { slug: '浅井 恋乃未', roman: 'Konomi Asai', site: 'sakurazaka46' },
+    ])
   })
 })
 

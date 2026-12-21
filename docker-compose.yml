@@ -66,7 +66,7 @@ services:
       EN_FILLER: ${EN_FILLER:-1}   # =0 disables the server-side filler for uncovered posts (§7.1)
       # AI digests (docs/digests.md): opt-in; uses the translate sidecar above
       DIGESTS: ${DIGESTS:-0}
-      DIGEST_MAX: ${DIGEST_MAX:-8}
+      DIGEST_MAX: ${DIGEST_MAX:-4}
       # ja→en filler (search-db.md §3.2): with the `translate` profile up this
       # is the Gemma E2B sidecar; unset ⇒ FuguMT (the pre-E-tier behaviour)
       TRANSLATE_URL: ${TRANSLATE_URL:-}

@@ -231,12 +231,15 @@ const stableJson = (v) => {
   return `{${keys.map((k) => `${JSON.stringify(k)}:${stableJson(v[k])}`).join(',')}}`
 }
 
-/** Hash over one bucket's posts: sorted (post_id, at, title, body_md5). */
+/** Hash over one bucket's posts: sorted (post_id, at, trimmed title, body_md5).
+ *  Titles are trimmed here so callers that render/trim a title (digestBucketPosts)
+ *  and callers reading the raw column (digestBuckets) hash the same thing —
+ *  otherwise whitespace-padded titles look pending forever (caught in prod). */
 export function digestInputHash(posts = []) {
   const lines = posts
     .map((p) => {
       const id = String(p.post_id ?? p.id ?? '')
-      return [id, String(p.at ?? ''), String(p.title ?? ''), String(p.body_md5 ?? '')].join('\u0000')
+      return [id, String(p.at ?? ''), String(p.title ?? '').trim(), String(p.body_md5 ?? '')].join('\u0000')
     })
     .sort()
   return createHash('sha256').update(lines.join('\n')).digest('hex')
@@ -432,15 +435,21 @@ function digestStore(db) {
         )
         .all(String(memberKey), String(month))
       return rows.map((r) => {
-        const title = String(r.title ?? '').trim()
+        /* `title` stays RAW here: digestInputHash runs over this list and
+           must match the compact post list digestBuckets() hashes. A trimmed
+           title made whitespace-padded titles hash differently between the
+           two paths, so the bucket looked pending forever (caught on prod
+           by the second-run CLI no-op check). Trim only the rendered text. */
+        const titleRaw = String(r.title ?? '')
+        const titleText = titleRaw.trim()
         const body = String(r.body ?? '').trim()
         const en = String(r.en ?? '').trim()
         return {
           post_id: String(r.post_id),
           at: r.at ?? '',
-          title,
+          title: titleRaw,
           body_md5: r.body_md5 ?? '',
-          en: en || [title, body].filter(Boolean).join('\n\n'),
+          en: en || [titleText, body].filter(Boolean).join('\n\n'),
           en_src: r.en_src ?? null,
         }
       })

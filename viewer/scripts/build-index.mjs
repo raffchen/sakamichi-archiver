@@ -24,7 +24,7 @@ import { buildTokenizer } from './tokenize.mjs'
 import { buildEmbedder, EN_MODEL_ID } from './embed.mjs'
 import { buildFuguMTFiller } from './translate-fugumt.mjs'
 import { buildLlmFiller, probeTranslator } from './translate-llm.mjs'
-import { createDigestGenerator, selectPendingDigests } from './digests.mjs'
+import { buildRoster, createDigestGenerator, selectPendingDigests } from './digests.mjs'
 import { mapPool } from './pool.mjs'
 import { fileURLToPath } from 'node:url'
 
@@ -99,8 +99,12 @@ const FILLER_MAX = 200
    the buckets generated per build (each bucket is one direct call or a
    map-reduce calls; E4B is ~4 tok/s per slot, so keep this small). */
 const DIGESTS = process.env.DIGESTS === '1'
-const DIGEST_MAX_N = Number(process.env.DIGEST_MAX ?? 8)
-const DIGEST_MAX = Number.isFinite(DIGEST_MAX_N) ? Math.max(0, Math.floor(DIGEST_MAX_N)) : 8
+/* 4 default: the Phase 1 server sample measured ~5 min for 8 small buckets
+   (and up to ~12 min when a 10-chunk relay month lands in the batch); a cap
+   of 4 keeps a backlog drain bounded per build while recent months still
+   fill steadily. */
+const DIGEST_MAX_N = Number(process.env.DIGEST_MAX ?? 4)
+const DIGEST_MAX = Number.isFinite(DIGEST_MAX_N) ? Math.max(0, Math.floor(DIGEST_MAX_N)) : 4
 /* commit filler work in chunks (by count and elapsed time) so a killed build
    keeps its finished translations instead of redoing the whole batch — a full
    200-post cap of long relay posts is ~2 h of FuguMT at ~55 chars/s, all of
@@ -1272,11 +1276,7 @@ if (DIGESTS && DIGEST_MAX > 0) {
           const ready = await probeTranslator(TRANSLATE_URL, say)
           if (!ready) say('digests: translator unavailable — pending buckets wait for the next build')
           else {
-            const roster = Object.entries(config.members ?? {}).map(([slug, m]) => ({
-              slug,
-              roman: m?.roman ?? null,
-              site: m?.site ?? null,
-            }))
+            const roster = buildRoster({ config, generations: gens })
             const gen = createDigestGenerator({
               endpoint: TRANSLATE_URL,
               src: TRANSLATE_SRC,

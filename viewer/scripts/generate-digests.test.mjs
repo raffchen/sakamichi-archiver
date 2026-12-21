@@ -104,7 +104,7 @@ const run = (argv, env = {}) => {
   const logs = []
   const errors = []
   return runCli(argv, {
-    env,
+    env: { PUBLIC_DIR: path.join(tmp || os.tmpdir(), '__no_public__'), ...env },
     log: (...a) => logs.push(a.join(' ')),
     error: (...a) => errors.push(a.join(' ')),
   }).then((code) => ({ code, logs, errors }))

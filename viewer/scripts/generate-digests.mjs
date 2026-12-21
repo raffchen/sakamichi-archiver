@@ -21,7 +21,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { openDigestStore } from './db.mjs'
-import { DigestGenerationError, createDigestGenerator, selectPendingDigests } from './digests.mjs'
+import { DigestGenerationError, buildRoster, createDigestGenerator, selectPendingDigests } from './digests.mjs'
 import { mapPool } from './pool.mjs'
 import { probeTranslator } from './translate-llm.mjs'
 
@@ -62,6 +62,7 @@ export function parseArgs(argv, env = process.env) {
     timeoutMs: positiveInt(env.TRANSLATE_TIMEOUT_MS ?? 900000, 'TRANSLATE_TIMEOUT_MS'),
     probeMs: positiveInt(env.TRANSLATE_PROBE_MS ?? 60000, 'TRANSLATE_PROBE_MS'),
     config: env.ARCHIVE_CONFIG || path.join(VIEWER, 'archive.config.json'),
+    publicDir: env.PUBLIC_DIR || path.join(VIEWER, 'public'),
     members: null,
     site: null,
     from: null,
@@ -118,18 +119,20 @@ export function parseArgs(argv, env = process.env) {
   return opts
 }
 
-function loadRoster(file, log = () => {}) {
+function loadRoster(configFile, publicDir, log = () => {}) {
+  let config = null
   try {
-    const j = JSON.parse(fs.readFileSync(file, 'utf8'))
-    return Object.entries(j.members ?? {}).map(([slug, m]) => ({
-      slug,
-      roman: m?.roman ?? null,
-      site: m?.site ?? null,
-    }))
+    config = JSON.parse(fs.readFileSync(configFile, 'utf8'))
   } catch (e) {
-    log(`! generate-digests: roster config unreadable (${e.message}) — name guard disabled`)
-    return []
+    log(`! generate-digests: roster config unreadable (${e.message}) — using the generation map only`)
   }
+  let generations = null
+  try {
+    generations = JSON.parse(fs.readFileSync(path.join(publicDir, 'blog-generations.json'), 'utf8'))
+  } catch {
+    /* optional: production has the full roster; minimal dev/test setups may not */
+  }
+  return buildRoster({ config, generations })
 }
 
 /**
@@ -201,7 +204,7 @@ export async function runCli(
       error('generate-digests: sidecar not reachable')
       return 1
     }
-    const members = loadRoster(opts.config, log)
+    const members = loadRoster(opts.config, opts.publicDir, log)
     const gen = createDigestGenerator({
       endpoint: opts.url,
       src: opts.src,
