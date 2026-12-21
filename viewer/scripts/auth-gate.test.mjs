@@ -1,21 +1,22 @@
 // @vitest-environment node
-/* The login boundary (scripts/auth-gate.mjs). The digest endpoint joins the
-   member/translations side; the blog archive/search/media stay public. */
+/* The login boundary (scripts/auth-gate.mjs). The digest endpoint is derived
+   from public blog content, so it stays public like the blog archive; the
+   member/translations side stays gated. */
 import { describe, expect, it } from 'vitest'
 import { needsAuth } from './auth-gate.mjs'
 
 const q = (s = '') => new URLSearchParams(s)
 
 describe('needsAuth', () => {
-  it('gates member payloads, translations and digests', () => {
+  it('gates member payloads and translations', () => {
     expect(needsAuth('/api/member/foo', q())).toBe(true)
     expect(needsAuth('/api/translations/foo', q())).toBe(true)
-    expect(needsAuth('/api/digests/member/test-member', q())).toBe(true)
-    expect(needsAuth('/api/digests/member/%E4%B8%8A%E6%9D%91_%E3%81%B2%E3%81%AA%E3%81%AE', q())).toBe(true)
-    expect(needsAuth('/api/digests/member/', q())).toBe(true)
   })
 
-  it('keeps blog search, blog feeds/posts and blog media public', () => {
+  it('keeps blog search, feeds/posts, digests and blog media public', () => {
+    expect(needsAuth('/api/digests/member/test-member', q())).toBe(false)
+    expect(needsAuth('/api/digests/member/%E4%B8%8A%E6%9D%91_%E3%81%B2%E3%81%AA%E3%81%AE', q())).toBe(false)
+    expect(needsAuth('/api/digests/member/', q())).toBe(false)
     expect(needsAuth('/api/search', q('type=blog'))).toBe(false)
     expect(needsAuth('/api/search', q('type=message'))).toBe(true)
     expect(needsAuth('/api/search', q())).toBe(true)

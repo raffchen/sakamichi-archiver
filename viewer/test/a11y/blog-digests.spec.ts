@@ -45,12 +45,23 @@ test('the digest timeline selects a month and its panel renders citations', asyn
   await expect(page).toHaveURL(/#\/blog\/nogizaka46\/test-member\?month=2026-11&post=1$/)
 })
 
-test('an auth-gated digest endpoint hides the digest surfaces without breaking the feed', async ({
+test('digests render for a blog reader even when the talk login gate is required', async ({
+  page,
+}) => {
+  await mockBackend(page, { authRequired: true })
+  await page.goto('/#/blog/nogizaka46/test-member?month=2026-11')
+  await page.locator('.blog-post-row').first().waitFor()
+  await page.locator('.digest-panel').waitFor()
+  await expect(page.locator('.digest-panel .digest-title')).toHaveText('November reflections')
+  await expect(page.locator('.digest-month-chip')).toHaveCount(1)
+})
+
+test('a failing digest endpoint hides the digest surfaces without breaking the feed', async ({
   page,
 }) => {
   await mockBackend(page)
   await page.route('**/api/digests/member/**', (route) =>
-    route.fulfill({ status: 401, json: { error: 'auth required' } }),
+    route.fulfill({ status: 503, json: { error: 'digests unavailable' } }),
   )
   await page.goto('/#/blog/nogizaka46/test-member?month=2026-11')
   await page.locator('.blog-post-row').first().waitFor()

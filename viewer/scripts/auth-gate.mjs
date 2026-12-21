@@ -1,16 +1,14 @@
 /* Which request paths need a logged-in reader.
 
    The talk/message side of the archive is subscription content; the blog
-   archive itself is public. Derived digest summaries quote post content, so
-   they sit behind the same login boundary as the other member payloads
-   (docs/digests.md §3 — the API route checks this before serving).
+   archive itself is public. Digest summaries are derived from public blog
+   posts (the same titles/content /api/blog serves), so they stay public too.
 
    Extracted from server.mjs so the boundary is unit-tested directly: a
    missing/mistyped prefix here would silently expose private message data. */
 export function needsAuth(p, qp) {
   if (p.startsWith('/api/member/')) return true
   if (p.startsWith('/api/translations/')) return true // translations of private messages
-  if (p.startsWith('/api/digests/')) return true // shared summaries of post content (login boundary)
   if (p === '/api/search') return qp.get('type') !== 'blog' // blog search stays public
   /* the reader's state (blog read/unread + talk seen markers) — personal
      data, so it rides the login boundary even though the blog archive

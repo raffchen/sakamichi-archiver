@@ -3,7 +3,7 @@
      monthly digest timeline (chips that select the month filter), and the
      selected month's digest panel above the post feed. Pure renderer — the
      parent loads /api/digests/member/<key> and hides it when the endpoint is
-     unavailable/gated. All links are real <a href> hash routes: the timeline
+     unavailable. All links are real <a href> hash routes: the timeline
      chip selects ?month=, each citation opens ?post= in the current listing
      context. */
   import type { MemberDigests } from '../lib/types'

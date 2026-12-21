@@ -32,7 +32,6 @@
   import MemberDigests from './MemberDigests.svelte'
   import { fmtBlogStamp, fmtMonthKey } from '../lib/format'
   import { loadMemberDigests } from '../lib/digests'
-  import { auth } from '../lib/auth.svelte'
   import type { MemberDigests as MemberDigestsData } from '../lib/types'
   import { icon } from '../lib/icons'
   import { announce } from '../lib/announce.svelte'
@@ -86,14 +85,13 @@
 
   /* shared monthly digests + card (Phase 2): loaded once per member; the
      timeline chips and month-filter panel react to ui.blogMonth locally.
-     Auth-gated endpoint: anonymous/gated readers and a not-yet-built DB get
-     null and simply see no digest surfaces (the blog archive stays public). */
+     Public like the blog archive (the endpoint is open); a missing DB or a
+     failed request returns null and simply hides the digest surfaces. */
   let digests = $state<MemberDigestsData | null>(null)
   $effect(() => {
     const k = key
-    const blocked = auth.checked && auth.required && !auth.authed
     digests = null
-    if (!k || blocked) return
+    if (!k) return
     let alive = true
     loadMemberDigests(k).then((d) => {
       if (alive && k === ui.blogMember) digests = d

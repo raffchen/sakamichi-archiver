@@ -1388,7 +1388,7 @@ const app = http.createServer(async (req, res) => {
 
   /* shared AI digests + member card for one member (docs/digests.md §3):
      read from the v15 tables; absent DB = empty payload, read failure = 503.
-     Auth-gated by needsAuth above (summaries quote post content). */
+     Public like the blog archive it summarizes (needsAuth leaves it open). */
   if (p.startsWith('/api/digests/member/')) {
     const key = memberKeyFromDigestPath(p)
     if (!key) return sendJson(res, 400, { error: 'bad member key' })
