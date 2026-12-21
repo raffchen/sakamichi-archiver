@@ -26,6 +26,7 @@ import { buildFuguMTFiller } from './translate-fugumt.mjs'
 import { buildLlmFiller, probeTranslator } from './translate-llm.mjs'
 import { buildRoster, createDigestGenerator, selectPendingDigests } from './digests.mjs'
 import { createCardGenerator, pendingCardsFromStore } from './cards.mjs'
+import { loadWikiFacts, wikiCacheSig } from './wiki-facts.mjs'
 import { mapPool } from './pool.mjs'
 import { fileURLToPath } from 'node:url'
 
