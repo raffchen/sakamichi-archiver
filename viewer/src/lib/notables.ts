@@ -19,6 +19,30 @@ const parseDay = (s: string | null | undefined): { y: number; m: number; d: numb
   return { y, m: mo, d }
 }
 
+/** Canonical site-scoped notable route: `#/notable/<site>`. */
+export function notableHash(site: string): string {
+  return `#/notable/${encodeURIComponent(site)}`
+}
+
+export type NotableRoute = { site: string | null; stale: boolean }
+
+/** Parse `#/notable/<site>` (bare `#/notable` adopts the current site and is
+ *  rewritten; extra path/query tails are stale and rewritten in place). */
+export function parseNotableHash(hash: string): NotableRoute | null {
+  const qi = hash.indexOf('?')
+  const parts = (qi >= 0 ? hash.slice(0, qi) : hash).replace(/^#\/?/, '').split('/')
+  if (parts[0] !== 'notable') return null
+  let site = null
+  if (parts[1]) {
+    try {
+      site = decodeURIComponent(parts[1])
+    } catch {
+      site = null
+    }
+  }
+  return { site, stale: parts.length > 2 || qi >= 0 }
+}
+
 export function normalizeWeekKey(week: string | null | undefined): string | null {
   const m = /^(\d{4})-W(\d{2})$/.exec(String(week ?? '').trim())
   if (!m) return null

@@ -149,8 +149,6 @@ export const ui = $state({
      here (the graduated/relay members' hides ride the same state as any
      hand-picked one). */
   blogHiddenMembers: filterPrefs.members,
-  /* global notable feed page: site filter (null = all sites) */
-  notableSite: null as string | null,
   /* light/dark surfaces (index.html applies it pre-paint; App keeps it in
      sync). The per-site header colors are theme-independent for now. */
   theme: loadTheme(),

@@ -1,6 +1,7 @@
 import type { Archive } from './types'
 import { ui } from './store.svelte'
 import { blogTabHref, talkHomeHref } from './back-href'
+import { notableHash } from './notables'
 import { fillNewsMonth } from './news'
 
 /* The five app sections shared by the phone bottom tab bar and the desktop
@@ -34,7 +35,7 @@ export function sectionTabs(archive: Archive): SectionTab[] {
   const out: SectionTab[] = [
     { id: 'talk', label: 'Talk', ic: 'talk', href: talkHomeHref(ui), on: onTalk() },
     { id: 'blog', label: 'Blog', ic: 'blog', href: blogTabHref(ui), on: onBlog() },
-    { id: 'notable', label: 'Notable', ic: 'notable', href: '#/notable', on: onNotable() },
+    { id: 'notable', label: 'Notable', ic: 'notable', href: notableHash(ui.site), on: onNotable() },
   ]
   if (newsTpl) out.push({ id: 'news', label: 'News', ic: 'news', url: fillNewsMonth(newsTpl) })
   if (officialUrl)

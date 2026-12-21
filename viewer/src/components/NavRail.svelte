@@ -13,6 +13,7 @@
   import { clickOutside } from '../lib/actions'
   import { motionDuration } from '../lib/motion.svelte'
   import { sectionTabs } from '../lib/sections'
+  import { notableHash } from '../lib/notables'
 
   let { archive, siteKeys }: { archive: Archive; siteKeys: string[] } = $props()
 
@@ -23,7 +24,9 @@
   )
   /* Switching sites from the rail stays in the current section: Talk lands on
      the target site's directory, Blog keeps its directory/sort state. */
-  const siteHref = (k: string) => (onBlog ? blogSiteHref(ui, k) : siteDirectoryHref(k))
+  const onNotable = $derived(ui.view === 'notable')
+  const siteHref = (k: string) =>
+    onNotable ? notableHash(k) : onBlog ? blogSiteHref(ui, k) : siteDirectoryHref(k)
   /* the unread total rides the Talk nav item (current site), not the active
      site pill; inactive site pills carry their own site's unread count so
      cross-site unread is visible without switching first */

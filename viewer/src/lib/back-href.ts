@@ -11,6 +11,7 @@
    back-href.test.ts pins each one against its parser. */
 
 import { blogHash, type BlogUrlState } from './blog-hash'
+import { notableHash } from './notables'
 import { searchHash, type SearchScope } from './search-hash'
 import { talkHash, threadHash } from './talk-hash'
 
@@ -82,7 +83,7 @@ export function postBackHref(s: BlogUrlState): string {
       slug: null,
       blogMember: s.blogMember,
     })
-  if (s.blogPostFrom === 'notable') return '#/notable'
+  if (s.blogPostFrom === 'notable') return notableHash(s.site)
   return memberListHref(s)
 }
 

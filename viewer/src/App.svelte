@@ -21,6 +21,7 @@
   import { blogHash, parseBlogHash } from './lib/blog-hash'
   import { parseTalkHash, talkHash } from './lib/talk-hash'
   import { parseSearchHash, searchHash } from './lib/search-hash'
+  import { notableHash, parseNotableHash } from './lib/notables'
   import { SITE_CHROME } from './lib/site-colors'
   import Gallery from './components/Gallery.svelte'
   import Blog from './components/Blog.svelte'
@@ -367,7 +368,7 @@
     hashStale = false
     const screenBefore = screenKey()
     let noticed = false
-    const parts = location.hash.replace(/^#\/?/, '').split('/')
+    const parts = location.hash.split('?')[0].replace(/^#\/?/, '').split('/')
     const section = parts[0] || 'talk'
     /* the talk-side shapes (site directory, thread, gallery, media overlay)
        are parsed as a unit; null means this section belongs to the blog/search
@@ -394,7 +395,7 @@
        state change makes the hash effect rewrite the address in place, so no
        dead entry is left in history. */
     const deadAddress = (
-      where: 'talk' | 'blog' | 'message-search' | 'blog-search',
+      where: 'talk' | 'blog' | 'notable' | 'message-search' | 'blog-search',
       site: string,
       note?: string,
     ) => {
@@ -416,6 +417,9 @@
         ui.view = 'blog'
         ui.searchScope = 'message'
         ui.blogPage = 1
+      } else if (where === 'notable') {
+        ui.view = 'notable'
+        ui.searchScope = 'message'
       } else {
         ui.view = 'search'
         ui.searchScope = where === 'blog-search' ? 'blog' : 'message'
@@ -423,15 +427,23 @@
     }
 
     if (section === 'notable') {
-      /* global shared notable digest — no site segment; route is #/notable */
-      ui.view = 'notable'
-      ui.searchScope = 'message'
-      ui.slug = null
-      ui.focusId = null
-      ui.blogMember = null
-      ui.blogPost = null
-      ui.blogMonth = null
-      if (parts.length > 1) hashStale = true
+      /* site-scoped shared notable digest: #/notable/<site>; bare #/notable
+         adopts the current site and is rewritten in place */
+      const route_ = parseNotableHash(location.hash)
+      if (route_?.site && !archive.sites[route_.site]) {
+        deadAddress('notable', ui.site, 'Unknown site. Showing Notable.')
+      } else {
+        if (!route_?.site) hashStale = true
+        else ui.site = route_.site
+        if (route_?.stale) hashStale = true
+        ui.view = 'notable'
+        ui.searchScope = 'message'
+        ui.slug = null
+        ui.focusId = null
+        ui.blogMember = null
+        ui.blogPost = null
+        ui.blogMonth = null
+      }
       closeLightbox({ morph: false })
     } else if (talk) {
       if (!talk.site) {
@@ -704,7 +716,7 @@
         : ui.view === 'search'
           ? searchUrl()
           : ui.view === 'notable'
-            ? '#/notable'
+            ? notableHash(ui.site)
             : talkUrl()
     /* consume the one-shot replace marks up front — whatever branch runs,
        they must not leak into a later push. The stale mark matters here

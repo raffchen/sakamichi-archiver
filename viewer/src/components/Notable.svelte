@@ -4,7 +4,7 @@
      each post (from=notable so the post's back chevron returns here). */
   import { onDestroy } from 'svelte'
   import type { Archive, NotablePayload, NotableWeek } from '../lib/types'
-  import { toggleTheme, ui } from '../lib/store.svelte'
+  import { siteUnreadCount, toggleTheme, ui } from '../lib/store.svelte'
   import { icon } from '../lib/icons'
   import { fmtBlogStamp } from '../lib/format'
   import { fitGap, screenFocus } from '../lib/actions'
@@ -12,6 +12,7 @@
     filterNotableWeeks,
     loadNotableFeed,
     notableEntryHref,
+    notableHash,
     notableKindLabel,
     notableWeekLabel,
   } from '../lib/notables'
@@ -37,13 +38,13 @@
   })
 
   const siteKeys = $derived(Object.keys(archive.sites))
-  const filteredWeeks = $derived(payload ? filterNotableWeeks(payload.weeks, ui.notableSite) : [])
+  const filteredWeeks = $derived(payload ? filterNotableWeeks(payload.weeks, ui.site) : [])
   const shownWeeks = $derived(filteredWeeks.slice(0, weekLimit))
   const totalEntries = $derived(filteredWeeks.reduce((n, w) => n + w.entries.length, 0))
 
   $effect(() => {
-    void ui.notableSite
-    weekLimit = 8 // a filter change starts at the newest groups again
+    void ui.site
+    weekLimit = 8 // a site change starts at the newest groups again
   })
 
   const siteLabel = (key: string) => archive.sites[key]?.roman ?? archive.sites[key]?.name ?? key
@@ -64,18 +65,26 @@
   </button>
 </header>
 
-<nav class="notable-filter" aria-label="Filter notable posts by site">
-  <button
-    class:on={ui.notableSite === null}
-    aria-pressed={ui.notableSite === null}
-    onclick={() => (ui.notableSite = null)}
-  >All sites</button>
-  {#each siteKeys as site (site)}
-    <button
-      class:on={ui.notableSite === site}
-      aria-pressed={ui.notableSite === site}
-      onclick={() => (ui.notableSite = site)}
-    >{siteLabel(site)}</button>
+<nav class="sites" aria-label="sites">
+  {#each siteKeys as k (k)}
+    {@const n = k === ui.site ? 0 : siteUnreadCount(archive, k)}
+    <a
+      class:on={k === ui.site}
+      aria-current={k === ui.site ? 'page' : undefined}
+      href={notableHash(k)}
+    >
+      {#if k === ui.site}<span class="site-mark" aria-hidden="true"></span>{/if}
+      <span lang="ja">{archive.sites[k]?.name ?? k}</span>
+      {#if n > 0}
+        <span
+          class="site-unread"
+          style:--unread-bg={`var(--badge-${k}, var(--badge))`}
+          aria-hidden="true"
+          title={`${n} unread`}
+        >{n > 99 ? '99+' : n}</span>
+        <span class="sr-only">, {n} unread</span>
+      {/if}
+    </a>
   {/each}
 </nav>
 
@@ -98,11 +107,7 @@
     {:else if !payload}
       <div class="muted-note">Loading…</div>
     {:else if !filteredWeeks.length}
-      <div class="muted-note">
-        {ui.notableSite
-          ? `No notable posts for ${siteLabel(ui.notableSite)} yet.`
-          : 'No notable posts yet.'}
-      </div>
+      <div class="muted-note">No notable posts for {siteLabel(ui.site)} yet.</div>
     {:else}
       {#each shownWeeks as week (week.week)}
         <section class="notable-week" aria-labelledby={`notable-week-${week.week}`}>

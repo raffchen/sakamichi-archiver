@@ -7,8 +7,10 @@ import {
   loadNotableFeed,
   normalizeWeekKey,
   notableEntryHref,
+  notableHash,
   notableKindLabel,
   notableWeekLabel,
+  parseNotableHash,
   sanitizeNotablePayload,
 } from './notables'
 
@@ -36,6 +38,17 @@ const entry = (over = {}) => ({
   kind: 'announcement',
   blurb: 'Announced the 19th single.',
   ...over,
+})
+
+describe('notable route', () => {
+  it('is site-scoped and marks bare/extra/query shapes stale', () => {
+    expect(notableHash('sakurazaka46')).toBe('#/notable/sakurazaka46')
+    expect(parseNotableHash('#/notable/nogizaka46')).toEqual({ site: 'nogizaka46', stale: false })
+    expect(parseNotableHash('#/notable')).toEqual({ site: null, stale: false })
+    expect(parseNotableHash('#/notable/nogizaka46?x=1')).toEqual({ site: 'nogizaka46', stale: true })
+    expect(parseNotableHash('#/notable/nogizaka46/extra')).toEqual({ site: 'nogizaka46', stale: true })
+    expect(parseNotableHash('#/talk/nogizaka46')).toBeNull()
+  })
 })
 
 describe('week labels and keys', () => {
@@ -73,7 +86,7 @@ describe('entry href', () => {
       from: 'notable',
     })
     // the post's back chevron returns to the global notable page
-    expect(postBackHref({ ...base, blogPost: 72105, blogMember: '上村_ひなの', blogPostFrom: 'notable' })).toBe('#/notable')
+    expect(postBackHref({ ...base, site: 'hinatazaka46', blogPost: 72105, blogMember: '上村_ひなの', blogPostFrom: 'notable' })).toBe('#/notable/hinatazaka46')
   })
 })
 
