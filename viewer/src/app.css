@@ -5818,3 +5818,75 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
 .notable-more:active {
   transform: scale(var(--chip));
 }
+
+/* collapsible member digest cards (facts / profile / month digest) */
+.panel-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.panel-chev {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+  transition: transform var(--t-state), color var(--t-state);
+}
+.panel-chev svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+.panel-toggle[aria-expanded='true'] .panel-chev {
+  transform: rotate(180deg);
+}
+@media (hover: hover) {
+  .panel-toggle:hover .panel-chev {
+    color: var(--ink);
+  }
+}
+.digest-head.panel-head {
+  gap: 2px;
+}
+.panel-title,
+.digest-title {
+  margin: 0;
+}
+
+/* desktop two-column member list: digest surfaces span the whole grid and
+   the two reference cards sit side-by-side above the timeline/feed */
+@media (min-width: 73.75rem) {
+  .blog-member > .member-digests {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+  }
+  .blog-member > .member-digests.two-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .blog-member > .member-digests > .digest-timeline,
+  .blog-member > .member-digests > .digest-panel,
+  .blog-member > .member-digests > .digest-empty {
+    grid-column: 1 / -1;
+  }
+  .blog-member > .member-digests > .facts-panel,
+  .blog-member > .member-digests > .card-panel {
+    grid-column: auto;
+    min-width: 0;
+  }
+}

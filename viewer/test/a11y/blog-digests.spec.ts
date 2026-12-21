@@ -78,8 +78,14 @@ test('member facts and profile card render with evidence links and hide stale cu
 
   const facts = page.locator('.facts-panel')
   await expect(facts).toBeVisible()
+  const factsBtn = facts.getByRole('button', { name: 'Career facts' })
+  await expect(factsBtn).toHaveAttribute('aria-expanded', 'false')
   await expect(facts.locator('.panel-title')).toHaveText('Career facts')
   await expect(facts.locator('.digest-meta')).toHaveText('Source: fan wiki')
+  await expect(page.locator('#digest-facts-body')).toBeHidden()
+  await factsBtn.click()
+  await expect(factsBtn).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('#digest-facts-body')).toBeVisible()
   await expect(facts).toContainText('Birthday')
   await expect(facts).toContainText('2004-04-12')
   await expect(facts).toContainText('Tokyo, Japan')
@@ -90,11 +96,16 @@ test('member facts and profile card render with evidence links and hide stale cu
 
   const card = page.locator('.card-panel')
   await expect(card).toBeVisible()
-  await expect(card.locator('.panel-title')).toHaveText('Profile')
+  const cardBtn = card.getByRole('button', { name: 'Profile' })
+  await expect(cardBtn).toHaveAttribute('aria-expanded', 'false')
   await expect(card.locator('.card-meta')).toHaveText(
     'Machine generated · as of 2026.11 · from 1 monthly digest · Gemma 4 E4B',
   )
   await expect(card.locator('.card-stats')).toHaveText('2 posts · 2026.10–2026.11 · 1/active month')
+  await expect(page.locator('#digest-card-body')).toBeHidden()
+  await cardBtn.click()
+  await expect(cardBtn).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('#digest-card-body')).toBeVisible()
   await expect(card).toContainText('Themes')
   await expect(card).toContainText('Music and events')
   await expect(card).toContainText('Joined the group')
@@ -102,6 +113,21 @@ test('member facts and profile card render with evidence links and hide stale cu
   const cite = card.locator('.card-section a', { hasText: '#1' })
   await expect(cite).toHaveAccessibleName('Open post 1')
   await expect(cite).toHaveAttribute('href', '#/blog/nogizaka46/test-member?post=1')
+  await cardBtn.click()
+  await expect(page.locator('#digest-card-body')).toBeHidden()
+})
+
+test('the month digest panel is collapsible too', async ({ page }) => {
+  await mockBackend(page)
+  await page.goto('/#/blog/nogizaka46/test-member?month=2026-11')
+  const panel = page.locator('.digest-panel')
+  await expect(panel).toBeVisible()
+  const toggle = panel.getByRole('button', { name: 'November reflections' })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(panel.locator('.digest-summary')).toBeVisible()
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.locator('#digest-month-body')).toBeHidden()
 })
 
 test('a member with no digests, card or facts shows the empty state', async ({ page }) => {
@@ -123,4 +149,44 @@ test('a member with no digests, card or facts shows the empty state', async ({ p
   await expect(page.locator('.digest-panel')).toHaveCount(0)
   await expect(page.locator('.facts-panel')).toHaveCount(0)
   await expect(page.locator('.card-panel')).toHaveCount(0)
+})
+
+
+test('desktop two-column member list keeps digest surfaces full width and cards side by side', async ({
+  page,
+}) => {
+  await mockBackend(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/#/blog/nogizaka46/test-member')
+  await page.locator('.blog-post-row').first().waitFor()
+  await page.getByRole('button', { name: 'Career facts' }).click()
+  await page.getByRole('button', { name: 'Profile' }).click()
+  const boxes = await page.evaluate(() => {
+    const rect = (sel: string) => {
+      const el = document.querySelector(sel)
+      if (!el) return null
+      const b = el.getBoundingClientRect()
+      return { x: b.x, y: b.y, w: b.width, h: b.height, bottom: b.bottom }
+    }
+    return {
+      col: rect('.col.blog-member'),
+      md: rect('.member-digests'),
+      facts: rect('.facts-panel'),
+      card: rect('.card-panel'),
+      row: rect('.blog-post-row'),
+    }
+  })
+  expect(boxes.col).not.toBeNull()
+  expect(boxes.md).not.toBeNull()
+  expect(boxes.facts).not.toBeNull()
+  expect(boxes.card).not.toBeNull()
+  expect(boxes.row).not.toBeNull()
+  // the digest block spans both post columns (col includes 14px side padding)
+  expect(boxes.md!.w).toBeGreaterThan(boxes.col!.w * 0.9)
+  // facts + profile sit side by side inside the two-column grid
+  expect(Math.abs(boxes.facts!.y - boxes.card!.y)).toBeLessThan(2)
+  expect(boxes.card!.x).toBeGreaterThanOrEqual(boxes.facts!.x + boxes.facts!.w - 1)
+  expect(Math.abs(boxes.facts!.w - boxes.card!.w)).toBeLessThan(2)
+  // the post rows start in the next grid row below the digest block
+  expect(boxes.row!.y).toBeGreaterThanOrEqual(Math.max(boxes.facts!.bottom, boxes.card!.bottom) - 1)
 })
