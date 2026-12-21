@@ -7,7 +7,7 @@ import { MEDIA_NAME, canAnimate, runMediaTransition, runViewTransition } from '.
 
 /* Shared app state (Svelte 5 runes in a .svelte.ts module). */
 
-export type View = 'home' | 'thread' | 'gallery' | 'search' | 'blog'
+export type View = 'home' | 'thread' | 'gallery' | 'search' | 'blog' | 'notable'
 
 /* the Blogs ⇅ menu: every mode ascends/descends — generation, name, or the
    cross-member newest-posts feed */
@@ -95,7 +95,7 @@ export const BLOG_PER_PAGE = 25
    only the query isn't), and the chained prev/next links keep the value
    byte-identical. Null = unknown (programmatic open) — the URL serializes
    as the member form. */
-export type BlogPostFrom = 'feed' | 'blog-search' | 'blog-member-search'
+export type BlogPostFrom = 'feed' | 'blog-search' | 'blog-member-search' | 'notable'
 
 /* the filters this user saved as their per-site defaults (empty arrays =
    nothing stored = every site starts unfiltered). Read once at load, like
@@ -149,6 +149,8 @@ export const ui = $state({
      here (the graduated/relay members' hides ride the same state as any
      hand-picked one). */
   blogHiddenMembers: filterPrefs.members,
+  /* global notable feed page: site filter (null = all sites) */
+  notableSite: null as string | null,
   /* light/dark surfaces (index.html applies it pre-paint; App keeps it in
      sync). The per-site header colors are theme-independent for now. */
   theme: loadTheme(),

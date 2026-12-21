@@ -29,10 +29,12 @@ export function sectionTabs(archive: Archive): SectionTab[] {
   const onBlog = () =>
     ui.view === 'blog' ||
     (ui.view === 'search' && (ui.searchScope === 'blog' || ui.searchScope === 'blog-member'))
+  const onNotable = () => ui.view === 'notable'
 
   const out: SectionTab[] = [
     { id: 'talk', label: 'Talk', ic: 'talk', href: talkHomeHref(ui), on: onTalk() },
     { id: 'blog', label: 'Blog', ic: 'blog', href: blogTabHref(ui), on: onBlog() },
+    { id: 'notable', label: 'Notable', ic: 'notable', href: '#/notable', on: onNotable() },
   ]
   if (newsTpl) out.push({ id: 'news', label: 'News', ic: 'news', url: fillNewsMonth(newsTpl) })
   if (officialUrl)

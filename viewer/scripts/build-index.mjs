@@ -27,6 +27,7 @@ import { buildLlmFiller, probeTranslator } from './translate-llm.mjs'
 import { buildRoster, createDigestGenerator, selectPendingDigests } from './digests.mjs'
 import { createCardGenerator, pendingCardsFromStore } from './cards.mjs'
 import { loadWikiFacts, wikiCacheSig } from './wiki-facts.mjs'
+import { rebuildNotableWeeks } from './notables.mjs'
 import { mapPool } from './pool.mjs'
 import { fileURLToPath } from 'node:url'
 
@@ -1411,6 +1412,26 @@ if (DIGESTS && DIGEST_MAX > 0 && TRANSLATE_URL && fs.existsSync(DB_PATH)) {
       say(`! cards: ${e.message}`)
     } finally {
       cstore.close()
+    }
+  }
+}
+
+/* notable-week rollup (Phase 4): deterministic rebuild from current monthly
+   digests + posts whenever the digests hook is enabled; writes only changed
+   weeks and prunes weeks that lost all entries. */
+if (DIGESTS && fs.existsSync(DB_PATH)) {
+  const nstore = openDigestStore(DB_PATH, say)
+  if (nstore) {
+    try {
+      const ns = rebuildNotableWeeks(nstore)
+      if (ns.added || ns.updated || ns.pruned)
+        say(
+          `notables: ${ns.weeks} weeks, +${ns.added}/~${ns.updated}/-${ns.pruned} (${ns.entries} entries, ${ns.unchanged} unchanged)`,
+        )
+    } catch (e) {
+      say(`! notables: ${e.message}`)
+    } finally {
+      nstore.close()
     }
   }
 }

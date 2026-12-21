@@ -96,6 +96,32 @@ export interface BlogEntry {
   lead?: string | null
 }
 
+/* global notable feed (/api/digests/notable) */
+export interface NotableEntry {
+  member_key: string
+  member_name?: string
+  site: string | null
+  post_id: string
+  at: string
+  title: string | null
+  kind: string
+  blurb: string
+  from_month?: string
+}
+
+export interface NotableWeek {
+  week: string // ISO 'YYYY-Www'
+  start: string // YYYY-MM-DD Monday
+  end: string // YYYY-MM-DD Sunday
+  entries: NotableEntry[]
+  generated_at?: string | null
+}
+
+export interface NotablePayload {
+  weeks: NotableWeek[]
+  generated: { weeks: number; entries: number; latest_at: string | null }
+}
+
 /* monthly AI digest / member card payload (/api/digests/member/<key>) */
 export interface DigestBullet {
   text: string

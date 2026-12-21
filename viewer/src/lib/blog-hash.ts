@@ -196,7 +196,8 @@ export function parseBlogHash(hash: string): BlogRoute {
   const month = posMonth(qs.get('month'))
   if (qPost && /^\d+$/.test(qPost)) {
     const f = qs.get('from')
-    const from = f === 'feed' || f === 'blog-search' || f === 'blog-member-search' ? f : null
+    const from =
+      f === 'feed' || f === 'blog-search' || f === 'blog-member-search' || f === 'notable' ? f : null
     return {
       kind: 'post',
       site,

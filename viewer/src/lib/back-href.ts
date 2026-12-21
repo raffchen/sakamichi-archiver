@@ -82,6 +82,7 @@ export function postBackHref(s: BlogUrlState): string {
       slug: null,
       blogMember: s.blogMember,
     })
+  if (s.blogPostFrom === 'notable') return '#/notable'
   return memberListHref(s)
 }
 

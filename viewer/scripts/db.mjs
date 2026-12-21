@@ -689,6 +689,85 @@ function digestStore(db) {
           body: r.body ?? '',
         }))
     },
+    /* notable-week feed derivation (Phase 4) */
+    digestNotables() {
+      return db
+        .prepare('SELECT member_key, month, notable FROM member_digests ORDER BY member_key, month')
+        .all()
+        .map((r) => ({
+          member_key: r.member_key,
+          month: r.month,
+          notable: parseJson(r.notable, []),
+        }))
+    },
+    postMetaRows() {
+      return db
+        .prepare(
+          `SELECT member_key, post_id, at, title, site, member_name
+             FROM posts ORDER BY member_key, at, post_id`,
+        )
+        .all()
+        .map((r) => ({
+          member_key: r.member_key,
+          post_id: String(r.post_id),
+          at: r.at ?? '',
+          title: r.title ?? null,
+          site: r.site ?? null,
+          member_name: r.member_name ?? null,
+        }))
+    },
+    notableRows() {
+      return db
+        .prepare(
+          `SELECT week, payload, input_hash, src, prompt, generated_at
+             FROM notable_weeks ORDER BY week DESC`,
+        )
+        .all()
+        .map((r) => ({
+          week: r.week,
+          payload: parseJson(r.payload, { entries: [] }),
+          input_hash: r.input_hash,
+          src: r.src ?? null,
+          prompt: r.prompt ?? null,
+          generated_at: r.generated_at,
+        }))
+    },
+    upsertNotableWeek(row) {
+      if (!row || !row.week) throw new Error('upsertNotableWeek: week required')
+      const payloadJson =
+        typeof row.payload === 'string' ? row.payload : JSON.stringify(row.payload ?? { entries: [] })
+      const inputHash = String(row.input_hash ?? '')
+      const prev = db.prepare('SELECT input_hash FROM notable_weeks WHERE week = ?').get(String(row.week))
+      if (prev && prev.input_hash === inputHash) return 'unchanged'
+      db.prepare(
+        `INSERT INTO notable_weeks (week, payload, src, prompt, input_hash, generated_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(week) DO UPDATE SET
+           payload = excluded.payload,
+           src = excluded.src,
+           prompt = excluded.prompt,
+           input_hash = excluded.input_hash,
+           generated_at = excluded.generated_at`,
+      ).run(
+        String(row.week),
+        payloadJson,
+        row.src ?? null,
+        row.prompt ?? null,
+        inputHash,
+        String(row.generated_at ?? new Date().toISOString()),
+      )
+      return prev ? 'updated' : 'added'
+    },
+    pruneNotableWeeks(keepWeeks = []) {
+      const keep = [...new Set((keepWeeks ?? []).map(String))].filter(Boolean)
+      if (!keep.length) {
+        const info = db.prepare('DELETE FROM notable_weeks').run()
+        return Number(info.changes ?? 0)
+      }
+      const ph = keep.map(() => '?').join(',')
+      const info = db.prepare(`DELETE FROM notable_weeks WHERE week NOT IN (${ph})`).run(...keep)
+      return Number(info.changes ?? 0)
+    },
   }
 }
 

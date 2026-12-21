@@ -53,6 +53,7 @@ import {
 import { AUTH_TTL_MS, makeAuthConfig, parseSessionCookie, sessionCookieValue } from './scripts/auth.mjs'
 import { needsAuth } from './scripts/auth-gate.mjs'
 import { createDigestApi, emptyDigestPayload, memberKeyFromDigestPath } from './scripts/digest-api.mjs'
+import { createNotableApi, emptyNotablePayload, normalizeWeekParam, weekBounds } from './scripts/notables.mjs'
 import { cleanDisplayName, loadProfiles, profileName, saveProfiles, setProfileName } from './scripts/profiles.mjs'
 import { slimIndex } from './scripts/slim-index.mjs'
 import { createSearchGate, searchKey } from './scripts/search-gate.mjs'
@@ -267,6 +268,7 @@ const getFeedDb = () => {
 /* shared digests + member card API (docs/digests.md §3): shares getFeedDb's
    lazy read DB handle; cached per member behind a table-revision stamp. */
 const digestApi = createDigestApi({ getDb: getFeedDb })
+const notableApi = createNotableApi({ getDb: getFeedDb })
 
 const PORT = Number(process.env.PORT || 8080)
 const INDEX = path.join(PUB, 'index.json')
@@ -1384,6 +1386,35 @@ const app = http.createServer(async (req, res) => {
       say(`! /api/translations failed (${e.message})`)
       return sendJson(res, 503, { error: 'translations unavailable' })
     }
+  }
+
+  /* shared notable feed (docs/digests.md Phase 4): deterministic rollup of
+     monthly digest notables into ISO weeks. Public like the digests. With
+     ?week= returns that week (empty entries when no row); without it the
+     available week groups newest-first. */
+  if (p === '/api/digests/notable') {
+    const qp = new URL(req.url, 'http://x').searchParams
+    const raw = qp.get('week')
+    let week = null
+    if (raw != null && raw !== '') {
+      week = normalizeWeekParam(raw)
+      if (!week) return sendJson(res, 400, { error: 'bad week (expected YYYY-Www)' })
+    }
+    let payload
+    try {
+      payload = notableApi.getNotable(week)
+    } catch (e) {
+      say(`! /api/digests/notable failed (${e.message})`)
+      return sendJson(res, 503, { error: 'notables unavailable' })
+    }
+    if (!payload) {
+      if (week) {
+        const b = weekBounds(week)
+        return sendJson(res, 200, { week, start: b.start, end: b.end, entries: [], generated_at: null })
+      }
+      return sendJson(res, 200, emptyNotablePayload())
+    }
+    return sendJson(res, 200, payload)
   }
 
   /* shared AI digests + member card for one member (docs/digests.md §3):

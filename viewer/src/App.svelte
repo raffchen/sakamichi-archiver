@@ -24,6 +24,7 @@
   import { SITE_CHROME } from './lib/site-colors'
   import Gallery from './components/Gallery.svelte'
   import Blog from './components/Blog.svelte'
+  import Notable from './components/Notable.svelte'
   import BlogFilterSheet from './components/BlogFilterSheet.svelte'
   import Home from './components/Home.svelte'
   import InfoSheet from './components/InfoSheet.svelte'
@@ -85,7 +86,7 @@
   const publicBlogSearch = $derived(
     ui.view === 'search' && (ui.searchScope === 'blog' || ui.searchScope === 'blog-member'),
   )
-  const talkView = $derived(!(ui.view === 'blog' || publicBlogSearch))
+  const talkView = $derived(!(ui.view === 'blog' || ui.view === 'notable' || publicBlogSearch))
   const loginOpen = $derived(
     auth.open || (auth.checked && auth.required && !auth.authed && talkView),
   )
@@ -115,6 +116,7 @@
      the Blogs directory), "Messages" on the talk side. ui.slug intentionally
      lingers when a blog is open, so the blog view must be checked first. */
   const viewWho = $derived.by(() => {
+    if (ui.view === 'notable') return 'Notable'
     if (ui.view === 'blog' || publicBlogSearch) {
       const b = archive.blogs?.members.find((m) => m.key === ui.blogMember)
       return ui.blogMember ? (b?.roman ?? b?.name ?? ui.blogMember.replace(/_/g, ' ')) : 'Blogs'
@@ -172,6 +174,7 @@
       if (ui.blogMember) return `${viewWho} — Blog`
       return `Blogs — ${site}`
     }
+    if (ui.view === 'notable') return 'Notable — shared blog digest'
     return 'Member not found'
   })
 
@@ -309,9 +312,11 @@
   /* the tab sides, in tab-bar order — the slide direction for a switch between
      them. Blog searches belong to the blog side (they are public, like the
      blog itself), everything else to Talk. */
-  function tabSide(): 'talk' | 'blog' {
+  function tabSide(): 'talk' | 'blog' | 'notable' {
+    if (ui.view === 'notable') return 'notable'
     return ui.view === 'blog' || publicBlogSearch ? 'blog' : 'talk'
   }
+  const TAB_ORDER: Record<'talk' | 'blog' | 'notable', number> = { talk: 0, blog: 1, notable: 2 }
 
   /* every route change animates: the parse swaps the screen under a View
      Transition crossfade (lib/view-transition.svelte.ts). The first parse —
@@ -350,7 +355,7 @@
         }
         const to = tabSide()
         if (to === from) return null
-        return to === 'blog' ? 'fwd' : 'back'
+        return TAB_ORDER[to] > TAB_ORDER[from] ? 'fwd' : 'back'
       },
       route: true,
     })
@@ -417,7 +422,18 @@
       }
     }
 
-    if (talk) {
+    if (section === 'notable') {
+      /* global shared notable digest — no site segment; route is #/notable */
+      ui.view = 'notable'
+      ui.searchScope = 'message'
+      ui.slug = null
+      ui.focusId = null
+      ui.blogMember = null
+      ui.blogPost = null
+      ui.blogMonth = null
+      if (parts.length > 1) hashStale = true
+      closeLightbox({ morph: false })
+    } else if (talk) {
       if (!talk.site) {
         /* bare #/ or #/talk: the current site's directory, quietly */
         deadAddress('talk', ui.site)
@@ -682,7 +698,14 @@
 
   $effect(() => {
     if (!routed) return
-    const want = ui.view === 'blog' ? blogHash(ui) : ui.view === 'search' ? searchUrl() : talkUrl()
+    const want =
+      ui.view === 'blog'
+        ? blogHash(ui)
+        : ui.view === 'search'
+          ? searchUrl()
+          : ui.view === 'notable'
+            ? '#/notable'
+            : talkUrl()
     /* consume the one-shot replace marks up front — whatever branch runs,
        they must not leak into a later push. The stale mark matters here
        because the media branch below can return before the rewrite branch
@@ -799,6 +822,8 @@
         {/key}
       {:else if ui.view === 'blog'}
         <Blog {archive} />
+      {:else if ui.view === 'notable'}
+        <Notable {archive} />
       {:else}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <div id="main" class="screen" role="main" tabindex="0" use:screenFocus>

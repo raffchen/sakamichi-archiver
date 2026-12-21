@@ -17,6 +17,7 @@ describe('needsAuth', () => {
     expect(needsAuth('/api/digests/member/test-member', q())).toBe(false)
     expect(needsAuth('/api/digests/member/%E4%B8%8A%E6%9D%91_%E3%81%B2%E3%81%AA%E3%81%AE', q())).toBe(false)
     expect(needsAuth('/api/digests/member/', q())).toBe(false)
+    expect(needsAuth('/api/digests/notable', q())).toBe(false)
     expect(needsAuth('/api/search', q('type=blog'))).toBe(false)
     expect(needsAuth('/api/search', q('type=message'))).toBe(true)
     expect(needsAuth('/api/search', q())).toBe(true)

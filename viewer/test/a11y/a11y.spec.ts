@@ -104,6 +104,12 @@ test('blog post has no axe violations', async ({ page }) => {
   await scan(page, 'blog post')
 })
 
+test('notable digest has no axe violations', async ({ page }) => {
+  await open(page, '/#/notable')
+  await page.locator('.notable-entry').first().waitFor()
+  await scan(page, 'notable digest')
+})
+
 test('blog filter sheet has no axe violations', async ({ page }) => {
   await open(page, '/#/blog/nogizaka46')
   await page.locator('.blog-card').first().waitFor()

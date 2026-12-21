@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { archive, blogEntries, feedPosts, memberDigests, searchHits, translations } from './fixture'
+import { archive, blogEntries, feedPosts, memberDigests, notableFeed, searchHits, translations } from './fixture'
 
 /* Serve the fixture through the same URLs the app uses. Routes are registered
    per page, so a test can opt into the login gate without affecting others. */
@@ -27,6 +27,8 @@ export async function mockBackend(
       })
     if (path === '/api/blog')
       return route.fulfill({ json: { posts: feedPosts, total: feedPosts.length } })
+    if (path === '/api/digests/notable')
+      return route.fulfill({ json: notableFeed })
     if (path.startsWith('/api/digests/member/'))
       return route.fulfill({ json: memberDigests })
 

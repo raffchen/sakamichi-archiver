@@ -295,3 +295,57 @@ export const translations = {
     '3': { en: 'See you.', src: 'gemma4' },
   } as Record<string, { en: string; src: string }>,
 }
+
+/* global notable feed (/api/digests/notable): one week with two Nagizaka
+   entries and an older week with a Sakurazaka entry (site filter coverage) */
+export const notableFeed = {
+  weeks: [
+    {
+      week: '2026-W49',
+      start: '2026-11-30',
+      end: '2026-12-06',
+      generated_at: '2026-12-07T00:00:00Z',
+      entries: [
+        {
+          member_key: 'test-member',
+          member_name: 'テスト 花',
+          site: 'nogizaka46',
+          post_id: '1',
+          at: '2026/12/01 10:00:00',
+          title: 'はじめまして',
+          kind: 'milestone',
+          blurb: 'Hana reached a milestone.',
+        },
+        {
+          member_key: 'test-member',
+          member_name: 'テスト 花',
+          site: 'nogizaka46',
+          post_id: '2',
+          at: '2026/12/02 10:00:00',
+          title: '今日の出来事',
+          kind: 'promo',
+          blurb: 'Hana promoted an event.',
+        },
+      ],
+    },
+    {
+      week: '2026-W48',
+      start: '2026-11-23',
+      end: '2026-11-29',
+      generated_at: '2026-11-30T00:00:00Z',
+      entries: [
+        {
+          member_key: 'sakura-member',
+          member_name: '桜 花',
+          site: 'sakurazaka46',
+          post_id: '99',
+          at: '2026/11/25 10:00:00',
+          title: 'Sakura post',
+          kind: 'announcement',
+          blurb: 'Sakura announced something.',
+        },
+      ],
+    },
+  ],
+  generated: { weeks: 2, entries: 3, latest_at: '2026-12-07T00:00:00Z' },
+}

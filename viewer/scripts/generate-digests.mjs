@@ -23,6 +23,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { openDigestStore } from './db.mjs'
 import { DigestGenerationError, buildRoster, createDigestGenerator, selectPendingDigests } from './digests.mjs'
 import { createCardGenerator, pendingCardsFromStore } from './cards.mjs'
+import { rebuildNotableWeeks } from './notables.mjs'
 import { mapPool } from './pool.mjs'
 import { probeTranslator } from './translate-llm.mjs'
 
@@ -175,6 +176,20 @@ export async function runCli(
   try {
     const wantDigests = opts.kind === 'digest' || opts.kind === 'all'
     const wantCards = opts.kind === 'card' || opts.kind === 'all'
+    const rebuildNotables = () => {
+      if (!wantDigests) return 0
+      try {
+        const ns = rebuildNotableWeeks(store)
+        if (ns.added || ns.updated || ns.pruned)
+          log(
+            `notables: ${ns.weeks} weeks, +${ns.added}/~${ns.updated}/-${ns.pruned} (${ns.entries} entries, ${ns.unchanged} unchanged)`,
+          )
+        return 0
+      } catch (e) {
+        error(`! notables: ${e.message}`)
+        return 1
+      }
+    }
     const asOf = store.latestPostMonth()
     const roster = wantCards ? loadRoster(opts.config, opts.publicDir, log) : []
     const pendingDigests = wantDigests
@@ -219,7 +234,7 @@ export async function runCli(
     }
     if (!digestWork.length && !cardWork.length) {
       log('digests: nothing to do')
-      return 0
+      return rebuildNotables()
     }
     if (digestWork.length < pendingDigests.length)
       log(`digests: capping at ${digestWork.length}/${pendingDigests.length} this run`)
@@ -271,6 +286,9 @@ export async function runCli(
       }
       log(`digests: ${ok} written, ${dfailed} failed — ${((Date.now() - t0) / 1000).toFixed(1)}s`)
       failed += dfailed
+      failed += rebuildNotables()
+    } else if (wantDigests) {
+      failed += rebuildNotables()
     }
 
     if (cardWork.length) {
