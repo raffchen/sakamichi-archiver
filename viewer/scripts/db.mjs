@@ -333,6 +333,228 @@ export function enVectors(bodyEn) {
   return { work, digest: md5(`${bodyEn}\u0000${work.map((w) => w.text).join('\u0000')}`) }
 }
 
+/* ------------------------------ digest store -------------------------------
+   Read/write helpers for the v15 digest tables (docs/digests.md). Shared by
+   the full search-DB handle (build-index) and the lightweight
+   openDigestStore() handle (generate-digests CLI / build hook) so both go
+   through the same serialization + bucketing rules. */
+function digestStore(db) {
+  const parseJson = (s, fallback) => {
+    try {
+      return JSON.parse(s)
+    } catch {
+      return fallback
+    }
+  }
+  const rowToDigest = (r) =>
+    r
+      ? {
+          member_key: r.member_key,
+          month: r.month,
+          post_count: Number(r.post_count ?? 0),
+          title: r.title ?? '',
+          summary: r.summary ?? '',
+          bullets: parseJson(r.bullets, []),
+          notable: parseJson(r.notable, []),
+          src: r.src,
+          prompt: r.prompt,
+          input_hash: r.input_hash,
+          generated_at: r.generated_at,
+        }
+      : null
+  return {
+    /**
+     * All non-empty (member, month) buckets with the compact post fields the
+     * input hash covers — no bodies. Used to compute pending work without
+     * loading the corpus text.
+     */
+    digestBuckets() {
+      const rows = db
+        .prepare(
+          `SELECT member_key, site, member_name, post_id, at, title, body_md5
+             FROM posts
+            WHERE at IS NOT NULL AND length(at) >= 7
+            ORDER BY member_key, at, post_id`,
+        )
+        .all()
+      const map = new Map()
+      for (const r of rows) {
+        const month = String(r.at).slice(0, 7)
+        if (!/^\d{4}\/\d{2}$/.test(month)) continue
+        const key = `${r.member_key}\u0000${month}`
+        let b = map.get(key)
+        if (!b) {
+          b = {
+            member_key: r.member_key,
+            month,
+            site: r.site ?? null,
+            member_name: r.member_name ?? '',
+            posts: [],
+          }
+          map.set(key, b)
+        }
+        if (!b.site && r.site) b.site = r.site
+        if (!b.member_name && r.member_name) b.member_name = r.member_name
+        b.posts.push({
+          post_id: String(r.post_id),
+          at: r.at ?? '',
+          title: r.title ?? '',
+          body_md5: r.body_md5 ?? '',
+        })
+      }
+      const out = [...map.values()].map((b) => ({ ...b, post_count: b.posts.length }))
+      out.sort((a, b) =>
+        a.member_key !== b.member_key
+          ? a.member_key < b.member_key
+            ? -1
+            : 1
+          : a.month < b.month
+            ? -1
+            : a.month > b.month
+              ? 1
+              : 0,
+      )
+      return out
+    },
+    /**
+     * Full text for one bucket, chronological. English translation wins
+     * (post_trans.body_en already carries the translated title); a post with
+     * no translation falls back to "<title>\n\n<body>".
+     */
+    digestBucketPosts(memberKey, month) {
+      const rows = db
+        .prepare(
+          `SELECT p.post_id, p.at, p.title, p.body, p.body_md5, t.body_en AS en, t.src AS en_src
+             FROM posts p
+             LEFT JOIN post_trans t ON t.post_rowid = p.rowid
+            WHERE p.member_key = ? AND substr(p.at, 1, 7) = ?
+            ORDER BY p.at, p.post_id`,
+        )
+        .all(String(memberKey), String(month))
+      return rows.map((r) => {
+        const title = String(r.title ?? '').trim()
+        const body = String(r.body ?? '').trim()
+        const en = String(r.en ?? '').trim()
+        return {
+          post_id: String(r.post_id),
+          at: r.at ?? '',
+          title,
+          body_md5: r.body_md5 ?? '',
+          en: en || [title, body].filter(Boolean).join('\n\n'),
+          en_src: r.en_src ?? null,
+        }
+      })
+    },
+    /** Lightweight metadata for every stored digest row (no JSON parse). */
+    digestRows() {
+      return db
+        .prepare(
+          `SELECT member_key, month, src, prompt, input_hash, generated_at
+             FROM member_digests`,
+        )
+        .all()
+    },
+    getDigest(memberKey, month) {
+      const r = db
+        .prepare('SELECT * FROM member_digests WHERE member_key = ? AND month = ?')
+        .get(String(memberKey), String(month))
+      return rowToDigest(r)
+    },
+    /** Stored digests with parsed JSON; optional filters for API/CLI use. */
+    listDigests({ memberKey = null, site = null, from = null, to = null } = {}) {
+      const where = []
+      const params = []
+      if (memberKey) {
+        where.push('member_key = ?')
+        params.push(String(memberKey))
+      }
+      if (site) {
+        where.push('member_key IN (SELECT DISTINCT member_key FROM posts WHERE site = ?)')
+        params.push(String(site))
+      }
+      if (from) {
+        where.push('month >= ?')
+        params.push(String(from).replace('-', '/'))
+      }
+      if (to) {
+        where.push('month <= ?')
+        params.push(String(to).replace('-', '/'))
+      }
+      const sql =
+        'SELECT * FROM member_digests' +
+        (where.length ? ` WHERE ${where.join(' AND ')}` : '') +
+        ' ORDER BY member_key, month'
+      return db
+        .prepare(sql)
+        .all(...params)
+        .map(rowToDigest)
+    },
+    /** Insert/replace one digest row; JSON columns accept arrays or strings. */
+    upsertDigest(row) {
+      if (!row || !row.member_key || !row.month) throw new Error('upsertDigest: member_key and month required')
+      const json = (v, fallback) => (typeof v === 'string' ? v : JSON.stringify(v ?? fallback))
+      const existed = !!db
+        .prepare('SELECT 1 FROM member_digests WHERE member_key = ? AND month = ?')
+        .get(row.member_key, row.month)
+      db.prepare(
+        `INSERT INTO member_digests
+           (member_key, month, post_count, title, summary, bullets, notable, src, prompt, input_hash, generated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(member_key, month) DO UPDATE SET
+           post_count = excluded.post_count,
+           title = excluded.title,
+           summary = excluded.summary,
+           bullets = excluded.bullets,
+           notable = excluded.notable,
+           src = excluded.src,
+           prompt = excluded.prompt,
+           input_hash = excluded.input_hash,
+           generated_at = excluded.generated_at`,
+      ).run(
+        String(row.member_key),
+        String(row.month),
+        Number(row.post_count ?? 0),
+        String(row.title ?? ''),
+        String(row.summary ?? ''),
+        json(row.bullets, []),
+        json(row.notable, []),
+        String(row.src ?? ''),
+        String(row.prompt ?? ''),
+        String(row.input_hash ?? ''),
+        String(row.generated_at ?? new Date().toISOString()),
+      )
+      return existed ? 'updated' : 'added'
+    },
+  }
+}
+
+/**
+ * Lightweight open for the digest generator (CLI + build hook): only the
+ * v15 tables, no tokenizer/embedder/vector/FTS work. Returns null when the DB
+ * is missing or unopenable; an existing DB keeps its other tables untouched.
+ */
+export function openDigestStore(dbPath, log = () => {}) {
+  if (!dbPath || !fs.existsSync(dbPath)) return null
+  try {
+    const db = new DatabaseSync(dbPath, { timeout: 30000 })
+    db.exec('PRAGMA journal_mode = WAL')
+    db.exec(SCHEMA_DIGEST)
+    return {
+      ...digestStore(db),
+      close() {
+        try {
+          db.close()
+        } catch {
+          /* best effort */
+        }
+      },
+    }
+  } catch (e) {
+    log(`! digest store unavailable (${e.message})`)
+    return null
+  }
+}
+
 /**
  * Open (and migrate) the search DB. Async: loads the vec extension when an
  * embedder is wired in. Returns null when the DB is disabled — missing
@@ -609,6 +831,7 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
     }
     return {
       path: dbPath,
+      ...digestStore(db),
       /**
        * Mirror blog posts. rowsByMember: Map<member_key, { site, uuid, name,
        * src_mtime, posts: [{ id, title, at, body, content?, thumb }] }>.

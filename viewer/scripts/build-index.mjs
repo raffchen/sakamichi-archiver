@@ -19,11 +19,12 @@ import { spawnSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { dbSignature, openSearchDb, readDbMeta } from './db.mjs'
+import { dbSignature, openDigestStore, openSearchDb, readDbMeta } from './db.mjs'
 import { buildTokenizer } from './tokenize.mjs'
 import { buildEmbedder, EN_MODEL_ID } from './embed.mjs'
 import { buildFuguMTFiller } from './translate-fugumt.mjs'
 import { buildLlmFiller, probeTranslator } from './translate-llm.mjs'
+import { createDigestGenerator, selectPendingDigests } from './digests.mjs'
 import { mapPool } from './pool.mjs'
 import { fileURLToPath } from 'node:url'
 
@@ -93,6 +94,13 @@ const UPGRADE_FROM = Object.keys(FILLER_RANK).filter(
   (s) => (FILLER_RANK[s] ?? 0) < (FILLER_RANK[FILLER_SRC] ?? 0),
 )
 const FILLER_MAX = 200
+/* Shared AI digests (docs/digests.md): opt-in via DIGESTS=1, reusing the same
+   translate sidecar/TRANSLATE_SRC as the translation filler. DIGEST_MAX caps
+   the buckets generated per build (each bucket is one direct call or a
+   map-reduce calls; E4B is ~4 tok/s per slot, so keep this small). */
+const DIGESTS = process.env.DIGESTS === '1'
+const DIGEST_MAX_N = Number(process.env.DIGEST_MAX ?? 8)
+const DIGEST_MAX = Number.isFinite(DIGEST_MAX_N) ? Math.max(0, Math.floor(DIGEST_MAX_N)) : 8
 /* commit filler work in chunks (by count and elapsed time) so a killed build
    keeps its finished translations instead of redoing the whole batch — a full
    200-post cap of long relay posts is ~2 h of FuguMT at ~55 chars/s, all of
@@ -1231,6 +1239,84 @@ if (
       say(`! search DB sync failed (${e.message}) — continuing without it`)
     } finally {
       db.close()
+    }
+  }
+}
+
+/* shared AI digests (docs/digests.md Phase 1): opt-in via DIGESTS=1. Runs
+   after the search-DB sync (and also on builds where that block was skipped
+   as unchanged), so a digest failure can never block index/DB readiness and
+   a pending digest retries on the next build. Priority: open archive month
+   first, then newest closed months descending (selectPendingDigests). Each
+   finished row commits immediately; failures leave the bucket pending.
+   /api/health is served before build-index starts (server.mjs listens
+   first), so a capped digest batch does not hold health. */
+if (DIGESTS && DIGEST_MAX > 0) {
+  if (!TRANSLATE_URL) say('digests: DIGESTS=1 but TRANSLATE_URL is unset — skipped')
+  else if (!fs.existsSync(DB_PATH)) say('digests: search DB missing — skipped')
+  else {
+    const dstore = openDigestStore(DB_PATH, say)
+    if (dstore) {
+      try {
+        const pending = selectPendingDigests({
+          buckets: dstore.digestBuckets(),
+          existing: dstore.digestRows(),
+          src: TRANSLATE_SRC,
+        })
+        if (pending.length) {
+          const work = pending.slice(0, DIGEST_MAX)
+          say(
+            `digests: ${pending.length} pending, generating ${work.length}` +
+              (work.length < pending.length ? ` (cap ${DIGEST_MAX})` : ''),
+          )
+          const ready = await probeTranslator(TRANSLATE_URL, say)
+          if (!ready) say('digests: translator unavailable — pending buckets wait for the next build')
+          else {
+            const roster = Object.entries(config.members ?? {}).map(([slug, m]) => ({
+              slug,
+              roman: m?.roman ?? null,
+              site: m?.site ?? null,
+            }))
+            const gen = createDigestGenerator({
+              endpoint: TRANSLATE_URL,
+              src: TRANSLATE_SRC,
+              members: roster,
+              concurrency: TRANSLATE_CONCURRENCY,
+              timeoutMs: TRANSLATE_TIMEOUT_MS,
+              log: say,
+            })
+            let done = 0
+            let ok = 0
+            let failed = 0
+            const tDig = Date.now()
+            for await (const { item: job, res: row, error: err } of mapPool(work, TRANSLATE_CONCURRENCY, async (job) => {
+              const posts = dstore.digestBucketPosts(job.bucket.member_key, job.bucket.month)
+              if (!posts.length) throw new Error(`${job.bucket.member_key}/${job.bucket.month}: no posts`)
+              return gen.digestBucket({ ...job.bucket, posts })
+            })) {
+              done++
+              if (err) {
+                failed++
+                say(`! digest: ${job.bucket.member_key} ${job.bucket.month}: ${err.message}`)
+              } else {
+                try {
+                  const action = dstore.upsertDigest(row)
+                  ok++
+                  say(`digest: ${job.bucket.member_key} ${job.bucket.month} ${action} — "${row.title}" (${done}/${work.length})`)
+                } catch (e) {
+                  failed++
+                  say(`! digest: ${job.bucket.member_key} ${job.bucket.month}: ${e.message}`)
+                }
+              }
+            }
+            say(`digests: ${ok} written, ${failed} failed — ${((Date.now() - tDig) / 1000).toFixed(1)}s`)
+          }
+        }
+      } catch (e) {
+        say(`! digests: ${e.message}`)
+      } finally {
+        dstore.close()
+      }
     }
   }
 }

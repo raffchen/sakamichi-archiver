@@ -6,7 +6,14 @@ import os from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
-import { SCHEMA_VERSION, cardInputHash, digestInputHash, factsInputHash, openSearchDb } from './db.mjs'
+import {
+  SCHEMA_VERSION,
+  cardInputHash,
+  digestInputHash,
+  factsInputHash,
+  openDigestStore,
+  openSearchDb,
+} from './db.mjs'
 
 let tmp = null
 afterEach(() => {
@@ -152,5 +159,138 @@ describe('cardInputHash', () => {
     expect(cardInputHash({ ...base, stats: { ...base.stats, total_posts: 11 } })).not.toBe(h)
     expect(cardInputHash({ ...base, factsHash: 'fh2' })).not.toBe(h)
     expect(cardInputHash({ ...base, asOf: '2026/02' })).not.toBe(h)
+  })
+})
+
+
+async function seededDb() {
+  const p = newDbPath()
+  const db = await openSearchDb(p, () => {})
+  await db.syncBlogPosts(
+    new Map([
+      [
+        'member_a',
+        {
+          site: 'nogizaka46',
+          uuid: 'u1',
+          name: 'Member A',
+          src_mtime: 1,
+          posts: [
+            { id: 1, title: 'A1', at: '2026/01/02 10:00:00', body: 'Body one', thumb: null },
+            { id: 2, title: 'A2', at: '2026/01/15 10:00:00', body: 'Body two', thumb: null },
+          ],
+        },
+      ],
+      [
+        'member_b',
+        {
+          site: 'sakurazaka46',
+          uuid: 'u2',
+          name: 'Member B',
+          src_mtime: 2,
+          posts: [{ id: 3, title: 'B1', at: '2025/12/01 09:30:00', body: 'Body three', thumb: null }],
+        },
+      ],
+    ]),
+  )
+  db.syncTranslations(new Map([['member_a/1', { en: 'Translated title\n\nTranslated body', src: 'gemma4' }]]))
+  db.close()
+  return p
+}
+
+describe('digest store helpers', () => {
+  it('digestBuckets groups compact post fields by member/month', async () => {
+    const p = await seededDb()
+    const store = openDigestStore(p)
+    expect(store).not.toBeNull()
+    const buckets = store.digestBuckets()
+    expect(buckets.map((b) => [b.member_key, b.month, b.post_count, b.site])).toEqual([
+      ['member_a', '2026/01', 2, 'nogizaka46'],
+      ['member_b', '2025/12', 1, 'sakurazaka46'],
+    ])
+    expect(buckets[0].posts).toHaveLength(2)
+    expect(Object.keys(buckets[0].posts[0]).sort()).toEqual(['at', 'body_md5', 'post_id', 'title'])
+    expect(digestInputHash(buckets[0].posts)).toMatch(/^[0-9a-f]{64}$/)
+    store.close()
+  })
+
+  it('digestBucketPosts prefers translated EN and falls back to title + body', async () => {
+    const p = await seededDb()
+    const store = openDigestStore(p)
+    const posts = store.digestBucketPosts('member_a', '2026/01')
+    expect(posts.map((x) => x.post_id)).toEqual(['1', '2'])
+    expect(posts[0].en).toBe('Translated title\n\nTranslated body')
+    expect(posts[0].en_src).toBe('gemma4')
+    expect(posts[1].en).toBe('A2\n\nBody two')
+    expect(posts[1].en_src).toBeNull()
+    expect(store.digestBucketPosts('member_a', '1999/01')).toEqual([])
+    store.close()
+  })
+
+  it('upsertDigest inserts/updates and get/listDigests round-trip JSON fields', async () => {
+    const p = await seededDb()
+    const store = openDigestStore(p)
+    expect(store.getDigest('member_a', '2026/01')).toBeNull()
+    const row = {
+      member_key: 'member_a',
+      month: '2026/01',
+      post_count: 2,
+      title: 'January',
+      summary: 'Things happened.',
+      bullets: [{ text: 'b1', post_ids: ['1'] }],
+      notable: [{ post_id: '2', kind: 'promo', blurb: 'why' }],
+      src: 'e4b',
+      prompt: 'md-v1',
+      input_hash: 'hash1',
+      generated_at: '2026-01-31T00:00:00.000Z',
+    }
+    expect(store.upsertDigest(row)).toBe('added')
+    expect(store.upsertDigest({ ...row, title: 'January v2', bullets: [{ text: 'b2', post_ids: ['2'] }] })).toBe(
+      'updated',
+    )
+    const got = store.getDigest('member_a', '2026/01')
+    expect(got.title).toBe('January v2')
+    expect(got.bullets).toEqual([{ text: 'b2', post_ids: ['2'] }])
+    expect(got.notable).toEqual(row.notable)
+    expect(store.upsertDigest({ ...row, member_key: 'member_b', month: '2025/12', input_hash: 'hash2' })).toBe(
+      'added',
+    )
+    expect(store.digestRows().map((r) => r.member_key)).toEqual(expect.arrayContaining(['member_a', 'member_b']))
+    expect(store.listDigests().map((r) => `${r.member_key}/${r.month}`)).toEqual([
+      'member_a/2026/01',
+      'member_b/2025/12',
+    ])
+    expect(store.listDigests({ memberKey: 'member_a' })).toHaveLength(1)
+    expect(store.listDigests({ site: 'sakurazaka46' }).map((r) => r.member_key)).toEqual(['member_b'])
+    expect(store.listDigests({ from: '2026/01' }).map((r) => r.member_key)).toEqual(['member_a'])
+    expect(store.listDigests({ to: '2025/12' }).map((r) => r.member_key)).toEqual(['member_b'])
+    expect(() => store.upsertDigest({ month: '2026/01' })).toThrow(/member_key and month required/)
+    store.close()
+  })
+
+  it('openDigestStore returns null for a missing DB and reopens an existing one', async () => {
+    const p = await seededDb()
+    const before = newDbPath()
+    expect(openDigestStore(before)).toBeNull()
+    expect(fs.existsSync(before)).toBe(false)
+    const a = openDigestStore(p)
+    a.upsertDigest({
+      member_key: 'member_a',
+      month: '2026/01',
+      post_count: 2,
+      title: 't',
+      summary: 's',
+      bullets: [],
+      notable: [],
+      src: 'e4b',
+      prompt: 'md-v1',
+      input_hash: 'h',
+      generated_at: 'now',
+    })
+    a.close()
+    const b = openDigestStore(p)
+    expect(b.getDigest('member_a', '2026/01').title).toBe('t')
+    expect(b.digestBuckets()).toHaveLength(2)
+    b.close()
   })
 })
