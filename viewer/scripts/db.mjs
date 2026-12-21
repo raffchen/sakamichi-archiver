@@ -14,7 +14,7 @@ import path from 'node:path'
 import { EMBED_DIM, EMBED_MODEL, EN_DIM, EN_MODEL_ID } from './embed.mjs'
 import { hasTranslatableJapanese } from './translate-llm.mjs'
 
-export const SCHEMA_VERSION = 14
+export const SCHEMA_VERSION = 15
 
 /* identifies the *derived* search-DB shape: a change here (schema step, model,
    dim) means every vector must be rebuilt even when the media is unchanged —
@@ -167,6 +167,98 @@ CREATE INDEX IF NOT EXISTS post_chunks_en_vec_rowid ON post_chunks_en(vec_rowid)
 CREATE VIRTUAL TABLE IF NOT EXISTS vec_posts_en USING vec0(site text partition key, embedding float[${EN_DIM}] distance_metric=cosine);
 CREATE VIRTUAL TABLE IF NOT EXISTS vec_messages_en USING vec0(embedding float[${EN_DIM}] distance_metric=cosine);`
 
+/* v15: shared AI digests / member cards / fan-wiki career facts
+   (docs/digests.md §1). Plain tables (no vectors, no FTS): read paths are
+   per-member or per-month keyed lookups, and everything here is derived from
+   posts + the reference sources, so it is safe to rebuild. `input_hash` is the
+   regeneration gate (digestInputHash / cardInputHash / factsInputHash below);
+   `src` + `prompt` carry the model/prompt provenance and the tier rule
+   (stronger src may replace weaker; prompt bump invalidates). */
+const SCHEMA_DIGEST = `
+CREATE TABLE IF NOT EXISTS member_facts (
+  member_key TEXT PRIMARY KEY,
+  site       TEXT,
+  facts      TEXT NOT NULL,     -- JSON: birthdate, birthplace, height_cm, blood_type, generation,
+                                --       joined, graduated, active_years, teams, units, singles_a_sides,
+                                --       nicknames, agency (absent fields simply omitted)
+  source     TEXT NOT NULL,     -- wiki host, e.g. 'akb48.fandom.com'
+  source_rev INTEGER,           -- wiki revision id at crawl time
+  fetched_at TEXT NOT NULL,
+  input_hash TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS member_digests (
+  member_key  TEXT NOT NULL,
+  month       TEXT NOT NULL,     -- 'YYYY/MM' — same prefix as posts.at
+  post_count  INTEGER NOT NULL,
+  title       TEXT,
+  summary     TEXT,
+  bullets     TEXT,              -- JSON [{ text, post_ids: [id] }]
+  notable     TEXT,              -- JSON [{ post_id, kind, blurb }]
+  src         TEXT NOT NULL,     -- e4b | e2b | gemma4 | ...
+  prompt      TEXT NOT NULL,     -- 'md-v1' ...
+  input_hash  TEXT NOT NULL,     -- digestInputHash(posts in bucket)
+  generated_at TEXT NOT NULL,
+  PRIMARY KEY (member_key, month)
+);
+CREATE INDEX IF NOT EXISTS member_digests_month ON member_digests(month);
+CREATE TABLE IF NOT EXISTS member_cards (
+  member_key TEXT PRIMARY KEY,
+  card       TEXT NOT NULL,      -- JSON { as_of, stats, sections: { ...items with evidence/first_seen/last_seen } }
+  src        TEXT NOT NULL,
+  prompt     TEXT NOT NULL,      -- 'card-v1' ...
+  input_hash TEXT NOT NULL,      -- cardInputHash(digest hashes + stats + factsHash + as_of)
+  generated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS notable_weeks (
+  week       TEXT PRIMARY KEY,   -- ISO 'YYYY-Www'
+  payload    TEXT NOT NULL,      -- JSON { entries: [...] }
+  src        TEXT,
+  prompt     TEXT,
+  input_hash TEXT NOT NULL,
+  generated_at TEXT NOT NULL
+);`
+
+/* --------------------------------- hashing ---------------------------------
+   Canonical input hashes for the digest/card/facts regeneration gates
+   (docs/digests.md §1). Stable JSON sorts object keys so the same fact object
+   from a re-crawl produces the same hash regardless of key order. */
+const stableJson = (v) => {
+  if (v === null || typeof v !== 'object') return JSON.stringify(v) ?? 'null'
+  if (Array.isArray(v)) return `[${v.map(stableJson).join(',')}]`
+  const keys = Object.keys(v)
+    .filter((k) => v[k] !== undefined)
+    .sort()
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableJson(v[k])}`).join(',')}}`
+}
+
+/** Hash over one bucket's posts: sorted (post_id, at, title, body_md5). */
+export function digestInputHash(posts = []) {
+  const lines = posts
+    .map((p) => {
+      const id = String(p.post_id ?? p.id ?? '')
+      return [id, String(p.at ?? ''), String(p.title ?? ''), String(p.body_md5 ?? '')].join('\u0000')
+    })
+    .sort()
+  return createHash('sha256').update(lines.join('\n')).digest('hex')
+}
+
+/** Hash over a wiki-facts entry + the revision it was parsed from. */
+export function factsInputHash({ source = '', sourceRev = null, facts = null } = {}) {
+  return createHash('sha256')
+    .update(stableJson({ source, sourceRev: sourceRev ?? null, facts: facts ?? null }))
+    .digest('hex')
+}
+
+/** Hash over everything a member card is derived from. */
+export function cardInputHash({ digests = [], stats = null, factsHash = '', asOf = '' } = {}) {
+  const ds = digests
+    .map((d) => [String(d.month ?? ''), String(d.input_hash ?? d.inputHash ?? '')])
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+  return createHash('sha256')
+    .update(stableJson({ digests: ds, stats: stats ?? null, factsHash: String(factsHash ?? ''), asOf: String(asOf ?? '') }))
+    .digest('hex')
+}
+
 /* sentence-boundary chunking for the embedding model's context. ~280 chars is
    ~160 tokens for XLM-R on Japanese — comfortably inside the 512-token window,
    while small enough that one chunk ≈ one topic (the eval in
@@ -267,6 +359,7 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
     }
     db.exec(SCHEMA)
     db.exec(SCHEMA_EN_PLAIN) // plain table: safe on fresh DBs and every migration path
+    db.exec(SCHEMA_DIGEST) // plain tables: safe on fresh DBs and every migration path
     const ver = db.prepare('PRAGMA user_version').get().user_version
     if (ver > 0 && ver < 3) {
       // v1/v2 base tables lack the reading columns — add them, then drop FTS
@@ -371,6 +464,13 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
           'CREATE INDEX posts_site_at ON posts(site, at, post_id, member_key)',
       )
       log('search schema v10 → v11: feed indexes (posts_at, posts_site_at)')
+    }
+    if (ver > 0 && ver < 15) {
+      // v15: digest stack tables (docs/digests.md). Fresh plain tables, no
+      // data migration and nothing re-embeds; the version bump only defeats
+      // build_sig's skip so an existing DB gets them created on the next
+      // open.
+      log('search schema v14 → v15: digest tables added (member_facts, member_digests, member_cards, notable_weeks)')
     }
     if (ver > 0 && ver < 12) {
       // v12: the post HTML itself (posts.content_html) so the detail route is

@@ -64,6 +64,9 @@ services:
       TRANSLATIONS_EN: /data/translations/en.jsonl   # routed EN index source (§5.7)
       TRANSLATIONS_MSG: /data/translations/messages.jsonl   # message translation file, same tier (§7 item 8); absent = FuguMT filler only
       EN_FILLER: ${EN_FILLER:-1}   # =0 disables the server-side filler for uncovered posts (§7.1)
+      # AI digests (docs/digests.md): opt-in; uses the translate sidecar above
+      DIGESTS: ${DIGESTS:-0}
+      DIGEST_MAX: ${DIGEST_MAX:-8}
       # ja→en filler (search-db.md §3.2): with the `translate` profile up this
       # is the Gemma E2B sidecar; unset ⇒ FuguMT (the pre-E-tier behaviour)
       TRANSLATE_URL: ${TRANSLATE_URL:-}
