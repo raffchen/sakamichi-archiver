@@ -51,6 +51,8 @@ import {
   siteNeighbors,
 } from './scripts/blog-feed.mjs'
 import { AUTH_TTL_MS, makeAuthConfig, parseSessionCookie, sessionCookieValue } from './scripts/auth.mjs'
+import { needsAuth } from './scripts/auth-gate.mjs'
+import { createDigestApi, emptyDigestPayload, memberKeyFromDigestPath } from './scripts/digest-api.mjs'
 import { cleanDisplayName, loadProfiles, profileName, saveProfiles, setProfileName } from './scripts/profiles.mjs'
 import { slimIndex } from './scripts/slim-index.mjs'
 import { createSearchGate, searchKey } from './scripts/search-gate.mjs'
@@ -142,34 +144,8 @@ const parseCookies = (req) => {
   return out
 }
 
-/** which paths carry talk/message data — the login boundary; the blog
-    archive (and its media) is deliberately public. /index.json is the RAW
-    on-disk index (unslimmed, full texts) so it must never reach an
-    anonymous client; the slimmed /api/index handles that (anon variant
-    below). Fail closed on media: everything under /media/ and /thumbs/ is
-    gated EXCEPT the blog trees — media/**…/blogs/** (site-scoped + legacy
-    flat) and /thumbs/blog/** — so talk thumbnails (/thumbs/<slug>/<id>.jpg,
-    which carry no /messages/ segment; build-index uses the bare slug as
-    thumbDirName) can't leak. Anything un-decodable stays gated. */
-function needsAuth(p, qp) {
-  if (p.startsWith('/api/member/')) return true
-  if (p.startsWith('/api/translations/')) return true // translations of private messages
-  if (p === '/api/search') return qp.get('type') !== 'blog' // blog search stays public
-  /* the reader's state (blog read/unread + talk seen markers) — personal
-     data, so it rides the login boundary even though the blog archive
-     itself is public */
-  if (p === '/api/blog-read') return true
-  if (p === '/index.json') return true
-  if (/^\/thumbs\//.test(p)) return !/^\/thumbs\/blog(\/|$)/.test(p)
-  if (/^\/media\//.test(p)) {
-    try {
-      return !/\/blogs\//.test(decodeURIComponent(p))
-    } catch {
-      return true // un-decodable path — treat as sensitive
-    }
-  }
-  return false
-}
+/* needsAuth (the login boundary) lives in scripts/auth-gate.mjs so its
+   path table is unit-tested — imported above. */
 
 /* A5: state-changing POSTs must declare JSON — a cross-site form (the
    text/plain enctype trick that SameSite=Lax doesn't fully cover) can't
@@ -288,6 +264,10 @@ const getFeedDb = () => {
   }
   return feedDb || null
 }
+/* shared digests + member card API (docs/digests.md §3): shares getFeedDb's
+   lazy read DB handle; cached per member behind a table-revision stamp. */
+const digestApi = createDigestApi({ getDb: getFeedDb })
+
 const PORT = Number(process.env.PORT || 8080)
 const INDEX = path.join(PUB, 'index.json')
 /* stage 4: the slim /api/index payload (scripts/slim-index.mjs) — message
@@ -1404,6 +1384,22 @@ const app = http.createServer(async (req, res) => {
       say(`! /api/translations failed (${e.message})`)
       return sendJson(res, 503, { error: 'translations unavailable' })
     }
+  }
+
+  /* shared AI digests + member card for one member (docs/digests.md §3):
+     read from the v15 tables; absent DB = empty payload, read failure = 503.
+     Auth-gated by needsAuth above (summaries quote post content). */
+  if (p.startsWith('/api/digests/member/')) {
+    const key = memberKeyFromDigestPath(p)
+    if (!key) return sendJson(res, 400, { error: 'bad member key' })
+    let payload
+    try {
+      payload = digestApi.getMemberDigest(key)
+    } catch (e) {
+      say(`! /api/digests/member failed (${e.message})`)
+      return sendJson(res, 503, { error: 'digests unavailable' })
+    }
+    return sendJson(res, 200, payload ?? emptyDigestPayload())
   }
 
   // search (stage 2): exact matches over messages + blog posts via FTS5.

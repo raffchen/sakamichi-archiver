@@ -96,6 +96,52 @@ export interface BlogEntry {
   lead?: string | null
 }
 
+/* monthly AI digest / member card payload (/api/digests/member/<key>) */
+export interface DigestBullet {
+  text: string
+  post_ids: string[]
+}
+
+export interface DigestNotable {
+  post_id: string
+  kind: string
+  blurb: string
+}
+
+export interface DigestMonth {
+  month: string // 'YYYY-MM' (URL/UI month form)
+  post_count: number
+  title: string
+  summary: string
+  bullets: DigestBullet[]
+  notable: DigestNotable[]
+  src: string // translationSourceLabel keys: e4b/e2b/gemma4...
+  prompt: string
+  generated_at: string
+}
+
+/* Phase 3 fills the card; the slot carries whatever the v15 table stores */
+export interface MemberDigestCard {
+  as_of?: string
+  stats?: unknown
+  sections?: Record<string, unknown>
+  src?: string | null
+  prompt?: string | null
+  generated_at?: string | null
+  [key: string]: unknown
+}
+
+export interface MemberDigests {
+  card: MemberDigestCard | null
+  months: DigestMonth[]
+  generated: {
+    count: number
+    newest_month: string | null
+    oldest_month: string | null
+    latest_at: string | null
+  }
+}
+
 /* trailing windows for the Info panel's timescale selector (1m / 6m / 1y),
    anchored at the newest dated post and bounded to the longest window — see
    build-index.mjs. Days are site-local calendar labels ('YYYY/MM/DD'). */

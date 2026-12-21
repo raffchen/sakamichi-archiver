@@ -220,6 +220,34 @@ export const searchHits = [
 ]
 
 /* the thread's per-message translation payload (/api/translations/<slug>) */
+/* the member digest payload (/api/digests/member/<key>): one month with a
+   bullet citation and a notable entry, matching the two fixture posts */
+export const memberDigests = {
+  card: null,
+  months: [
+    {
+      month: '2026-11',
+      post_count: 2,
+      title: 'November reflections',
+      summary: 'Hana shared a greeting and a photo update.',
+      bullets: [
+        { text: 'Hana wrote a greeting.', post_ids: ['1'] },
+        { text: 'She shared a photo update.', post_ids: ['2'] },
+      ],
+      notable: [{ post_id: '2', kind: 'announcement', blurb: 'Hana announced a photo update.' }],
+      src: 'e4b',
+      prompt: 'md-v1',
+      generated_at: '2026-11-30T00:00:00Z',
+    },
+  ],
+  generated: {
+    count: 1,
+    newest_month: '2026-11',
+    oldest_month: '2026-11',
+    latest_at: '2026-11-30T00:00:00Z',
+  },
+}
+
 export const translations = {
   slug: 'test-member',
   translations: {

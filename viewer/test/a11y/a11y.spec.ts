@@ -88,7 +88,14 @@ test('blog directory has no axe violations', async ({ page }) => {
 test('blog member list has no axe violations', async ({ page }) => {
   await open(page, '/#/blog/nogizaka46/test-member')
   await page.locator('.blog-post-row').first().waitFor()
+  await page.locator('.digest-timeline').waitFor()
   await scan(page, 'blog member')
+})
+
+test('blog member month digest has no axe violations', async ({ page }) => {
+  await open(page, '/#/blog/nogizaka46/test-member?month=2026-11')
+  await page.locator('.digest-panel').waitFor()
+  await scan(page, 'blog member digest')
 })
 
 test('blog post has no axe violations', async ({ page }) => {

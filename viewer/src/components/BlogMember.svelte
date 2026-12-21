@@ -29,7 +29,11 @@
   import Scrollbar from './Scrollbar.svelte'
   import BlogPager from './BlogPager.svelte'
   import SelectionBar from './SelectionBar.svelte'
+  import MemberDigests from './MemberDigests.svelte'
   import { fmtBlogStamp, fmtMonthKey } from '../lib/format'
+  import { loadMemberDigests } from '../lib/digests'
+  import { auth } from '../lib/auth.svelte'
+  import type { MemberDigests as MemberDigestsData } from '../lib/types'
   import { icon } from '../lib/icons'
   import { announce } from '../lib/announce.svelte'
   import { askConfirm } from '../lib/confirm.svelte'
@@ -79,6 +83,25 @@
   let total = $state(0)
   let error = $state('')
   let colW = $state(0) // .col width — picks the numbered-window size
+
+  /* shared monthly digests + card (Phase 2): loaded once per member; the
+     timeline chips and month-filter panel react to ui.blogMonth locally.
+     Auth-gated endpoint: anonymous/gated readers and a not-yet-built DB get
+     null and simply see no digest surfaces (the blog archive stays public). */
+  let digests = $state<MemberDigestsData | null>(null)
+  $effect(() => {
+    const k = key
+    const blocked = auth.checked && auth.required && !auth.authed
+    digests = null
+    if (!k || blocked) return
+    let alive = true
+    loadMemberDigests(k).then((d) => {
+      if (alive && k === ui.blogMember) digests = d
+    })
+    return () => {
+      alive = false
+    }
+  })
 
   /* read/unread: unread dot (or an in-progress % chip) on each row; the
      strip below the search bar carries the member's overall progress and
@@ -372,6 +395,7 @@
   <div class="col blog-member" class:selmode={selState.selMode} bind:clientWidth={colW}>
     <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{loadStatus}</p>
     <Scrollbar />
+  {#if digests}<MemberDigests digest={digests} />{/if}
   {#if error}
     <div class="muted-note" role="alert">Could not load — {error}</div>
   {:else if !entries}
