@@ -305,6 +305,41 @@ describe('runCli', () => {
     expect(calls).toHaveLength(0)
   })
 
+  it('rebuilds notable weeks with --kind notable without needing a sidecar', async () => {
+    const dir = mkTmp()
+    const db = await seededDb(dir, { two: false })
+    const cfg = writeConfig(dir)
+    const store = openDigestStore(db)
+    store.upsertDigest({
+      member_key: 'member_a',
+      month: '2026/01',
+      post_count: 1,
+      title: 'January',
+      summary: 'Summary',
+      bullets: [{ text: 'Thing', post_ids: ['101'] }],
+      notable: [{ post_id: '101', kind: 'milestone', blurb: 'Big milestone' }],
+      src: 'e4b',
+      prompt: 'md-v1',
+      input_hash: 'h-notable',
+      generated_at: '2026-01-31T00:00:00Z',
+    })
+    store.close()
+    const r = await run(['--db', db, '--config', cfg, '--kind', 'notable'])
+    expect(r.code).toBe(0)
+    expect(r.logs.join('\n')).toMatch(/notables: 1 weeks, \+1\/~0\/-0/)
+    const check = openDigestStore(db)
+    expect(check.notableRows().map((w) => w.week)).toEqual(['2026-W01'])
+    expect(check.notableRows()[0].payload.entries[0]).toMatchObject({
+      post_id: '101',
+      kind: 'milestone',
+      blurb: 'Big milestone',
+    })
+    check.close()
+    const again = await run(['--db', db, '--config', cfg, '--kind', 'notable'])
+    expect(again.code).toBe(0)
+    expect(again.logs.join('\n')).toMatch(/notables: 1 weeks, \+0\/~0\/-0 \(1 entries, 1 unchanged\)/)
+  })
+
   it('returns 1 when the sidecar is unreachable', async () => {
     const dir = mkTmp()
     const db = await seededDb(dir, { two: false })

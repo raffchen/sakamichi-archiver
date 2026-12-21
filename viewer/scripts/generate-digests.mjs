@@ -38,7 +38,7 @@ export const USAGE = `Usage: node scripts/generate-digests.mjs [options]
   --site <site>      restrict to archive site (nogizaka46/sakurazaka46/hinatazaka46)
   --from <YYYY/MM>   first month inclusive (YYYY-MM accepted)
   --to <YYYY/MM>     last month inclusive
-  --kind <digest|card|all>  what to generate (default digest)
+  --kind <digest|card|notable|all>  what to generate (default digest)
   --limit <n>        cap buckets selected this run
   --concurrency <n>  in-flight sidecar requests (default: $TRANSLATE_CONCURRENCY or 4)
   --timeout-ms <n>   per-request timeout (default: $TRANSLATE_TIMEOUT_MS or 900000)
@@ -156,15 +156,15 @@ export async function runCli(
     log(USAGE)
     return 0
   }
-  if (!['digest', 'card', 'all'].includes(opts.kind)) {
-    error(`generate-digests: unsupported --kind "${opts.kind}" (use digest, card or all)`)
+  if (!['digest', 'card', 'notable', 'all'].includes(opts.kind)) {
+    error(`generate-digests: unsupported --kind "${opts.kind}" (use digest, card, notable or all)`)
     return 2
   }
   if (!fs.existsSync(opts.db)) {
     error(`generate-digests: search DB not found: ${opts.db} (run npm run index or pass --db)`)
     return 2
   }
-  if (!opts.dryRun && !opts.url) {
+  if (!opts.dryRun && opts.kind !== 'notable' && !opts.url) {
     error('generate-digests: no sidecar URL (set TRANSLATE_URL or pass --url)')
     return 2
   }
@@ -176,11 +176,12 @@ export async function runCli(
   try {
     const wantDigests = opts.kind === 'digest' || opts.kind === 'all'
     const wantCards = opts.kind === 'card' || opts.kind === 'all'
+    const wantNotables = opts.kind === 'notable' || opts.kind === 'all'
     const rebuildNotables = () => {
-      if (!wantDigests) return 0
+      if (!wantNotables) return 0
       try {
         const ns = rebuildNotableWeeks(store)
-        if (ns.added || ns.updated || ns.pruned)
+        if (ns.added || ns.updated || ns.pruned || opts.kind === 'notable')
           log(
             `notables: ${ns.weeks} weeks, +${ns.added}/~${ns.updated}/-${ns.pruned} (${ns.entries} entries, ${ns.unchanged} unchanged)`,
           )
@@ -233,7 +234,7 @@ export async function runCli(
       return 0
     }
     if (!digestWork.length && !cardWork.length) {
-      log('digests: nothing to do')
+      if (opts.kind !== 'notable') log('digests: nothing to do')
       return rebuildNotables()
     }
     if (digestWork.length < pendingDigests.length)
