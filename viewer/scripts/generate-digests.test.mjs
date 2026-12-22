@@ -204,6 +204,43 @@ describe('runCli', () => {
     store.close()
   })
 
+  it('model switch drill: stronger src refills once, then no-op and no downgrade', async () => {
+    const dir = mkTmp()
+    const db = await seededDb(dir, { two: false })
+    const cfg = writeConfig(dir)
+    const base = ['--db', db, '--url', 'http://sidecar/v1/chat/completions', '--config', cfg, '--concurrency', '1']
+    const calls = installFetch(validCompletion)
+    const e2b = await run([...base, '--src', 'e2b'])
+    expect(e2b.code).toBe(0)
+    expect(e2b.logs.join('\n')).toMatch(/1 written, 0 failed/)
+    let store = openDigestStore(db)
+    expect(store.digestRows()[0].src).toBe('e2b')
+    store.close()
+
+    calls.length = 0
+    const noop = await run([...base, '--src', 'e2b'])
+    expect(noop.code).toBe(0)
+    expect(noop.logs.join('\n')).toMatch(/0 pending bucket\(s\)/)
+    expect(calls).toHaveLength(0)
+
+    // Switching to e4b refills the weaker row once ...
+    const up = await run([...base, '--src', 'e4b'])
+    expect(up.code).toBe(0)
+    expect(up.logs.join('\n')).toMatch(/1 pending bucket\(s\)/)
+    expect(calls.filter((c) => c.url.endsWith('/chat/completions'))).toHaveLength(1)
+    store = openDigestStore(db)
+    expect(store.digestRows()[0].src).toBe('e4b')
+    store.close()
+
+    // ... then settles; a weaker tier never downgrades it.
+    calls.length = 0
+    const settled = await run([...base, '--src', 'e4b'])
+    expect(settled.logs.join('\n')).toMatch(/0 pending bucket\(s\)/)
+    const lower = await run([...base, '--src', 'e2b'])
+    expect(lower.logs.join('\n')).toMatch(/0 pending bucket\(s\)/)
+    expect(calls).toHaveLength(0)
+  })
+
   it('returns 1 and leaves the bucket pending when the generator fails', async () => {
     const dir = mkTmp()
     const db = await seededDb(dir, { two: false })

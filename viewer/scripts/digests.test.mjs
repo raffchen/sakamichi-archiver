@@ -131,6 +131,21 @@ describe('selectPendingDigests', () => {
     expect(selectPendingDigests({ buckets, src: 'e4b', limit: 1 }).map((j) => j.bucket.month)).toEqual(['2026/01'])
   })
 
+  it('reopens on partial-month churn: add, edit or remove a post', () => {
+    const b = compact('member_a', '2026/01', ['1', '2'])
+    const hash = digestInputHash(b.posts)
+    const existing = [{ member_key: b.member_key, month: b.month, src: 'e4b', prompt: DIGEST_PROMPT_ID, input_hash: hash }]
+    expect(selectPendingDigests({ buckets: [b], existing, src: 'e4b' })).toHaveLength(0)
+    const added = { ...b, posts: [...b.posts, { post_id: '3', at: '2026/01/03 10:00:00', title: 'T3', body_md5: 'm3' }] }
+    expect(selectPendingDigests({ buckets: [added], existing, src: 'e4b' })).toHaveLength(1)
+    const edited = { ...b, posts: [{ ...b.posts[0], body_md5: 'changed' }, b.posts[1]] }
+    expect(selectPendingDigests({ buckets: [edited], existing, src: 'e4b' })).toHaveLength(1)
+    const removed = { ...b, posts: [b.posts[0]] }
+    expect(selectPendingDigests({ buckets: [removed], existing, src: 'e4b' })).toHaveLength(1)
+    // removing the whole bucket leaves no work (orphan row is ignored)
+    expect(selectPendingDigests({ buckets: [], existing, src: 'e4b' })).toHaveLength(0)
+  })
+
   it('isDigestPending exposes the same rule', () => {
     const row = { src: 'e4b', prompt: DIGEST_PROMPT_ID, input_hash: 'h' }
     expect(isDigestPending(null, 'h', { src: 'e4b' })).toBe(true)

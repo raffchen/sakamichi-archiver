@@ -121,7 +121,7 @@ export function parseArgs(argv, env = process.env) {
   return opts
 }
 
-function loadRoster(configFile, publicDir, log = () => {}) {
+export function loadRoster(configFile, publicDir, log = () => {}) {
   let config = null
   try {
     config = JSON.parse(fs.readFileSync(configFile, 'utf8'))
