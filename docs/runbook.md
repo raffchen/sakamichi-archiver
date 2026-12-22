@@ -358,6 +358,16 @@ tag can only ever name something that was built and tested.
   automatic boot mirror); server sidecar handles the incremental recent
   window only. Never run a second model copy beside the NAS sidecar
   (one-model RAM budget). See the off-box digest recipe in §6.
+  Gotchas: digest `input_hash` uses post ids/at/trimmed title/`body_md5`,
+  **not** the EN translation text — after fixing a translation you must
+  regenerate affected digests with `--force` (the automatic gate won't see
+  it). The translation name roster merges `archive.config.json`, archived
+  message members, and archived blog member keys (blog-only members otherwise
+  have no glossary and guessed names like `Aio Sato`); the digest/card guard
+  uses `archive.config.json` + `public/blog-generations.json` and skips
+  `relay: true` collective accounts. Citation links preserve the current
+  month/page context (`?month=…&post=…`), and career facts render
+  independently of the LLM card.
 - **`/api/index`** serves a slim index (texts truncated except the 5 newest
   messages per member); threads/gallery fetch `/api/member/<slug>` on demand.
   Dev mode (`vite`) serves the raw file — full texts + client-scan fallback.
