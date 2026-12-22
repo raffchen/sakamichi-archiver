@@ -142,8 +142,8 @@ function personOf(m) {
     roman,
     surname,
     given,
-    givenRo: words[0],
-    surnameRo: words.slice(1).join(' ') || roman,
+    givenRo: words.length > 1 ? words.slice(0, -1).join(' ') : words[0],
+    surnameRo: words.length > 1 ? words.at(-1) : roman,
   }
 }
 

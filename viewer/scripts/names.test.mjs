@@ -66,6 +66,23 @@ describe('buildTranslationRoster / blog-only members', () => {
     ],
   })
 
+  it('treats blog-generation names as canonical over config/members and splits multiword given names', () => {
+    const r = buildTranslationRoster({
+      config: { members: { 佐藤_愛桜: { site: 'sakurazaka46', roman: 'Aio Sato' } } },
+      members: [{ slug: '佐藤_愛桜', roman: 'Mio Sato', site: 'sakurazaka46' }],
+      blogMembers: [{ key: '佐藤_愛桜', roman: 'Neo Sato', site: 'sakurazaka46' }],
+    })
+    expect(r).toEqual([{ slug: '佐藤_愛桜', roman: 'Neo Sato', site: 'sakurazaka46' }])
+    const f = buildNameForms([
+      { slug: '吉田_綾乃クリスティー', roman: 'Ayano Christie Yoshida' },
+      { slug: '佐藤_愛桜', roman: 'Neo Sato' },
+    ])('吉田_綾乃クリスティー')
+    expect(romanizeNames('吉田 綾乃クリスティーです', f)).toBe('Ayano Christie Yoshidaです')
+    expect(romanizeNames('吉田です', f)).toBe('Yoshidaです')
+    expect(romanizeNames('綾乃クリスティーです', f)).toBe('Ayano Christieです')
+    expect(f.some(([k]) => k === '吉田')).toBe(true)
+  })
+
   it('merges config, archived members and blog-only archived members', () => {
     expect(roster).toEqual([
       { slug: '池田_瑛紗', roman: 'Teresa Ikeda', site: 'nogizaka46' },

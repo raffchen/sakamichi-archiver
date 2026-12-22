@@ -189,12 +189,13 @@ def load_names(path, generations_path=None):
                 if "_" in clean:
                     surname, _, given = clean.partition("_")
                     words = roman.split()
-                    out.setdefault(clean, {
+                    out[clean] = {
                         "name": name.replace("_", " "), "roman": roman,
                         "surname": surname, "given": given,
-                        "surname_ro": " ".join(words[1:]) if len(words) > 1 else roman,
-                        "given_ro": words[0], "site": str(site),
-                    })
+                        "surname_ro": words[-1] if len(words) > 1 else roman,
+                        "given_ro": " ".join(words[:-1]) if len(words) > 1 else words[0],
+                        "site": str(site),
+                    }
                 else:
                     # unspaced wiki name: keep as a loose full-name form until
                     # a corpus slug supplies its surname/given boundary
@@ -246,12 +247,13 @@ def resolve_loose_names(names, slugs):
         surname, _, given = slug.partition("_")
         words = n["roman"].split()
         names.pop(key, None)
-        names.setdefault(slug, {
+        names[slug] = {
             "name": f"{surname} {given}", "roman": n["roman"],
             "surname": surname, "given": given,
-            "surname_ro": " ".join(words[1:]) if len(words) > 1 else n["roman"],
-            "given_ro": words[0], "site": n.get("site") or "",
-        })
+            "surname_ro": words[-1] if len(words) > 1 else n["roman"],
+            "given_ro": " ".join(words[:-1]) if len(words) > 1 else words[0],
+            "site": n.get("site") or "",
+        }
 
 
 def name_prompt(names, slug):

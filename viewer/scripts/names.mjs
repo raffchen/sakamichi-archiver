@@ -33,9 +33,11 @@ export function buildNameForms(members) {
     if (!roman || i <= 0) continue // need a romanization and a surname_given slug
     const surname = slug.slice(0, i)
     const given = slug.slice(i + 1)
+    /* canonical western order: surname is the last word; multi-word given
+       names (e.g. "Ayano Christie Yoshida") keep all preceding words */
     const words = roman.split(/\s+/)
-    const givenRo = words[0]
-    const surnameRo = words.slice(1).join(' ') || roman
+    const givenRo = words.length > 1 ? words.slice(0, -1).join(' ') : words[0]
+    const surnameRo = words.length > 1 ? words.at(-1) : roman
     if (given) {
       for (const sep of ['', ' ', '\u3000']) allFull.set(`${surname}${sep}${given}`, roman)
     }
@@ -78,19 +80,31 @@ const normSlug = (s) => String(s ?? '').trim().replace(/[\s\u3000]+/g, '_')
 export function buildTranslationRoster({ config = null, members = [], blogMembers = [] } = {}) {
   const out = []
   const seen = new Set()
-  const add = (slug, roman, site, relay = false) => {
+  const byKey = new Map()
+  const add = (slug, roman, site, relay = false, priority = 0) => {
     if (relay) return
     const s = normSlug(slug)
     const r = String(roman ?? '').trim()
     if (!s || !r) return
     const key = `${site ?? ''}\u0000${s}`
-    if (seen.has(key)) return
-    seen.add(key)
-    out.push({ slug: s, roman: r, site: site ?? null })
+    const prev = byKey.get(key)
+    if (prev) {
+      /* wiki/blog-generation names are canonical (priority 3) over the
+         hand-maintained config/message list */
+      if (priority > prev.priority) {
+        prev.roman = r
+        prev.priority = priority
+      }
+      return
+    }
+    const rec = { slug: s, roman: r, site: site ?? null, priority }
+    byKey.set(key, rec)
+    out.push(rec)
   }
-  for (const [slug, m] of Object.entries(config?.members ?? {})) add(slug, m?.roman, m?.site)
-  for (const m of members ?? []) add(m?.slug, m?.roman, m?.site)
-  for (const b of blogMembers ?? []) add(b?.key, b?.roman, b?.site, b?.relay)
+  for (const [slug, m] of Object.entries(config?.members ?? {})) add(slug, m?.roman, m?.site, false, 1)
+  for (const m of members ?? []) add(m?.slug, m?.roman, m?.site, false, 2)
+  for (const b of blogMembers ?? []) add(b?.key, b?.roman, b?.site, b?.relay, 3)
+  for (const r of out) delete r.priority
   return out
 }
 

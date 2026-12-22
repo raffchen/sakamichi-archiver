@@ -362,9 +362,11 @@ tag can only ever name something that was built and tested.
   **not** the EN translation text — after fixing a translation you must
   regenerate affected digests with `--force` (the automatic gate won't see
   it). The translation name roster merges `archive.config.json`, archived
-  message members, and archived blog member keys (blog-only members otherwise
-  have no glossary and guessed names like `Aio Sato`); the digest/card guard
-  uses `archive.config.json` + `public/blog-generations.json` and skips
+  message members, and archived blog member keys, with the wiki-sourced
+  `public/blog-generations.json` names canonical (blog-only members otherwise
+  have no glossary and guessed names like `Aio Sato`); western order puts the
+  surname last, including multi-word given names (e.g. `Ayano Christie
+  Yoshida`). The digest/card guard also uses the canonical roster and skips
   `relay: true` collective accounts. Citation links preserve the current
   month/page context (`?month=…&post=…`), and career facts render
   independently of the LLM card.
