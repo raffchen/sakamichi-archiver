@@ -606,6 +606,14 @@ tag can only ever name something that was built and tested.
   to the server's `translations/en.jsonl` (or `messages.jsonl`), restart the
   viewer so the boot sync mirrors/embeds them, then `generate-digests.mjs
   --kind digest --force ...` for the affected buckets and rebuild notables.
+  Faster targeted repair for existing translations: add `--enriched` to
+  `export-song-repair.mjs` (current EN + source refs), run
+  `node viewer/scripts/repair-song-variants.mjs <enriched.jsonl> <out.jsonl>`
+  against the local llama.cpp server — it asks only for the old English phrase
+  for each missing song and substitutes the canonical title in place instead
+  of re-translating the post; preserve each row's `src` (`--retries 2`); rows
+  it logs to `<out>.fail.jsonl` go through the full `gemma-translate.py`
+  retranslation path.
   `node --no-warnings /app/scripts/export-song-repair.mjs --db /data/db/index.sqlite`
   runs against the full archive; local `public/index.sqlite` is only a
   partial mirror. Refresh the canonical list with

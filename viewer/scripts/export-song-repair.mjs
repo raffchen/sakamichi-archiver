@@ -37,6 +37,7 @@ export const USAGE = `Usage: node scripts/export-song-repair.mjs [out.jsonl] [op
   --member <keys>   comma-separated member keys
   --site <site>     restrict to archive site
   --limit <n>       cap affected posts/messages exported
+  --enriched        include current en/src + song refs for repair-song-variants.mjs
   --dry-run         report counts/samples without writing
   -h, --help        print this message`
 
@@ -55,6 +56,7 @@ export function parseArgs(argv, env = process.env) {
     members: null,
     site: null,
     limit: 0,
+    enriched: false,
     dryRun: false,
     help: false,
   }
@@ -79,6 +81,7 @@ export function parseArgs(argv, env = process.env) {
       for (const k of String(next()).split(',').map((s) => s.trim()).filter(Boolean)) memberSet.add(k)
     } else if (a === '--site') opts.site = next()
     else if (a === '--limit') opts.limit = positiveInt(next(), '--limit')
+    else if (a === '--enriched') opts.enriched = true
     else if (a === '--dry-run') opts.dryRun = true
     else if (a.startsWith('--')) throw new Error(`unknown option: ${a}`)
     else if (!outSet) {
@@ -141,14 +144,28 @@ export function runCli(
             st.sample.push({ id: `${row.member_key}/${row.post_id}`, src: row.body_en?.slice(0, 220) ?? '' })
           songStats.set(m.title, st)
         }
-        affectedPosts.push({
+        const rec = {
           member_key: row.member_key,
           post_id: row.post_id,
           site: row.site,
           title: String(row.title ?? ''),
           body: String(row.body ?? '').trim(),
           missing: missing.map((m) => m.title),
-        })
+        }
+        if (opts.enriched) {
+          rec.en = String(row.body_en ?? '')
+          rec.src = row.src ?? 'gemma4'
+          rec.refs = missing.map((m) => {
+            const sp = hits.find((h) => h.song.title === m.title)
+            const i = sp?.start ?? 0
+            return {
+              title: m.title,
+              alias: m.alias,
+              ctx: src.slice(Math.max(0, i - 70), (sp?.end ?? i) + 110).replace(/\s+/g, ' '),
+            }
+          })
+        }
+        affectedPosts.push(rec)
       }
     }
     if (opts.kind === 'message' || opts.kind === 'all') {
@@ -169,7 +186,22 @@ export function runCli(
             st.sample.push({ id: `${row.slug}/${row.msg_id}`, src: row.body_en?.slice(0, 220) ?? '' })
           songStats.set(m.title, st)
         }
-        affectedMsgs.push({ slug: row.slug, msg_id: row.msg_id, site: row.site, at: row.at, type: row.type, text: src })
+        const mrec = { slug: row.slug, msg_id: row.msg_id, site: row.site, at: row.at, type: row.type, text: src }
+        if (opts.enriched) {
+          const spans = findSongSpans(src, songs, { site: row.site })
+          mrec.en = String(row.body_en ?? '')
+          mrec.src = row.src ?? 'gemma4'
+          mrec.refs = missing.map((m) => {
+            const sp = spans.find((h) => h.song.title === m.title)
+            const i = sp?.start ?? 0
+            return {
+              title: m.title,
+              alias: m.alias,
+              ctx: src.slice(Math.max(0, i - 60), (sp?.end ?? i) + 90).replace(/\s+/g, ' '),
+            }
+          })
+        }
+        affectedMsgs.push(mrec)
       }
     }
     const workPosts = opts.limit > 0 ? affectedPosts.slice(0, opts.limit) : affectedPosts
@@ -201,6 +233,7 @@ export function runCli(
             kind: 'post',
             title: p.title,
             text: p.body,
+            ...(opts.enriched ? { en: p.en, src: p.src, refs: p.refs } : {}),
           }),
         )
       }
@@ -222,6 +255,7 @@ export function runCli(
           if (!target && !affectedKeys.has(key)) {
             // context-only neighbour
           }
+          const mAffected = workMsgs.find((m) => `${m.slug}/${m.msg_id}` === key)
           write(
             JSON.stringify({
               k: key,
@@ -230,6 +264,9 @@ export function runCli(
               type: row.type ?? 'text',
               text: String(row.text ?? ''),
               target,
+              ...(opts.enriched && target
+                ? { en: mAffected?.en ?? '', src: mAffected?.src ?? 'gemma4', refs: mAffected?.refs ?? [] }
+                : {}),
             }),
           )
         }
