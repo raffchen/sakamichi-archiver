@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './harness'
+import { memberDigests } from './fixture'
 
 /* Phase 2 digest surfaces on the member page: timeline chip selects the month
    filter, the month panel shows the digest with its provenance label, and
@@ -128,6 +129,29 @@ test('the month digest panel is collapsible too', async ({ page }) => {
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await expect(page.locator('#digest-month-body')).toBeHidden()
+})
+
+test('career facts render independently before any card or monthly digest exists', async ({ page }) => {
+  await mockBackend(page)
+  await page.route('**/api/digests/member/**', (route) =>
+    route.fulfill({
+      json: {
+        ...memberDigests,
+        card: null,
+        months: [],
+        generated: { count: 0, newest_month: null, oldest_month: null, latest_at: null },
+      },
+    }),
+  )
+  await page.goto('/#/blog/nogizaka46/test-member')
+  await page.locator('.blog-post-row').first().waitFor()
+  const facts = page.locator('.facts-panel')
+  await expect(facts).toBeVisible()
+  await expect(page.locator('.card-panel')).toHaveCount(0)
+  await expect(page.locator('.digest-timeline')).toHaveCount(0)
+  await facts.getByRole('button', { name: 'Career facts' }).click()
+  await expect(facts).toContainText('2004-04-12')
+  await expect(facts).toContainText('Test Single')
 })
 
 test('a member with no digests, card or facts shows the empty state', async ({ page }) => {

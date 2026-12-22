@@ -112,7 +112,7 @@ export function runCli(
     e('import-digests: JSONL file required')
     return { code: 2, stat: {}, logs, errors }
   }
-  if (!fs.existsSync(opts.file)) {
+  if (opts.file !== '-' && !fs.existsSync(opts.file)) {
     e(`import-digests: file not found: ${opts.file}`)
     return { code: 2, stat: {}, logs, errors }
   }
@@ -120,7 +120,8 @@ export function runCli(
     e(`import-digests: search DB not found: ${opts.db}`)
     return { code: 2, stat: {}, logs, errors }
   }
-  const lines = fs.readFileSync(opts.file, 'utf8').split('\n')
+  const rawInput = opts.file === '-' ? fs.readFileSync(0, 'utf8') : fs.readFileSync(opts.file, 'utf8')
+  const lines = rawInput.split('\n')
   const latest = new Map()
   let malformed = 0
   for (const line of lines) {

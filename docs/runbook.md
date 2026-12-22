@@ -335,6 +335,29 @@ tag can only ever name something that was built and tested.
   `RERANK_BATCH` (1 — one pair at a time is both faster and deterministic
   here, see search-db.md E26). A search is 0.5 s (CJK) to 1.5 s (EN-routed) of
   blocked event loop, so unbounded concurrency was a self-inflicted outage.
+- **Shared AI digests / member cards / notable feed** (schema v15,
+  `viewer/scripts/{digest-llm,digests,cards,notables,digest-api}.mjs`):
+  monthly per-member digests (`member_digests`, prompt `md-v1`), recency-
+  weighted member cards (`member_cards`, prompt `card-v2`), verbatim fan-wiki
+  career facts (`member_facts`, mirrored from the syncer's v2
+  `logs/wiki-members-*.json` behind `wiki_sig`), and deterministic ISO-week
+  notable rollups (`notable_weeks` from digest `notable` entries; feed keeps
+  milestone/announcement/promo and drops `other`). All generation is offline
+  and capped: `DIGESTS=1` enables the build hook (`DIGEST_MAX=4` pending
+  buckets/cards per build, translator probe-gated, failures stay pending);
+  the CLI `generate-digests.mjs` takes the same hashes/tier rules and
+  `--limit`, with `--kind digest|card|notable|all`. `input_hash` gates:
+  digest = sorted post `(id, at, trimmed title, body_md5)`, card = digest
+  hashes + stats + facts hash + `as_of` (corpus newest month); tier order
+  `gemma4 > e4b > e2b > fugumt` and prompt-id bumps refill weaker/stale rows.
+  Public APIs: `GET /api/digests/member/<key>` (member card + facts + months),
+  `GET /api/digests/notable[?week=YYYY-Www]` — both public like the blog
+  archive. Historical backfill runs **off-box** on the 3090/26B as file tier
+  (`src=gemma4`) via `export-digests.mjs` -> `generate-digests-offbox.mjs` ->
+  `import-digests.mjs` (explicit hash/citation revalidation on import, no
+  automatic boot mirror); server sidecar handles the incremental recent
+  window only. Never run a second model copy beside the NAS sidecar
+  (one-model RAM budget). See the off-box digest recipe in §6.
 - **`/api/index`** serves a slim index (texts truncated except the 5 newest
   messages per member); threads/gallery fetch `/api/member/<slug>` on demand.
   Dev mode (`vite`) serves the raw file — full texts + client-scan fallback.
@@ -437,7 +460,10 @@ tag can only ever name something that was built and tested.
   refresh automatically when the gallery image differs from the infobox
   one. The only members left on their post thumb are the
   期生リレー/運営/研究生 group accounts (no portrait exists anywhere).
-  Delete the cache to re-crawl.
+  Facts/portraits refresh **manually** (no TTL): run
+  `docker compose run --rm syncer python grab-blog.py --all --singles-only --refresh-wiki`
+  after graduations, senbatsu announcements or roster changes; the viewer
+  mirrors the new v2 caches behind `wiki_sig` on the next build.
 - One-off manual grabs: `docker compose run --rm syncer python grab-blog.py …`
   on the server (`--all`, optionally `--site`; entries are incremental per
   member). Use `--full` only to force a refetch.
@@ -658,6 +684,28 @@ tag can only ever name something that was built and tested.
      embedded …` for posts (`msg EN translations mirrored` / `msg EN vectors
      embedded` for messages), and verify `post_trans` / `message_trans` by
      `src` with §6's in-container DB recipe.
+- **Off-box 3090/26B digest backfill (Phase 5 file tier)**: export pending
+  buckets from the server, generate rows off-box, import validated rows back
+  (run from repo root after `source deploy.env`; full-history run is ~8–12 h
+  on the 3090 at ~1.8k src chars/s for 26B, resumable):
+  ```bash
+  ssh "$SSH_TARGET" 'docker exec sakamichiarchive-viewer-1 node --no-warnings /app/scripts/export-digests.mjs - --src gemma4 --db /data/db/index.sqlite' > /tmp/digests-export.jsonl
+  # start llama-server as in the translation backfill bullet (26B, 4 slots, port 8099)
+  node viewer/scripts/generate-digests-offbox.mjs --input /tmp/digests-export.jsonl --output /tmp/digests-out.jsonl --url http://127.0.0.1:8099/v1/chat/completions --src gemma4 --concurrency 4
+  # import incrementally (stdin supported) or once at the end; stale/weak rows skipped
+  ssh "$SSH_TARGET" 'docker exec -i sakamichiarchive-viewer-1 node --no-warnings /app/scripts/import-digests.mjs - --db /data/db/index.sqlite' < /tmp/digests-out.jsonl
+  ```
+  `import-digests.mjs` revalidates every row against the current bucket hash,
+  prompt id and citations, never downgrades a stronger `src`, and rebuilds
+  `notable_weeks`; progress = `generate-digests-offbox` log + DB
+  `member_digests` counts. The generator is resumable: rerunning skips keys
+  already in the output with the same `input_hash`; failed buckets stay
+  unwritten for the next run. `export-digests.mjs --dry-run` shows pending
+  count; `--src e4b` can hand pending rows to the server sidecar CLI instead.
+  Local `DIGESTS=0` keeps tests/dev from generating; server-side incremental
+  operation uses `DIGESTS=1 DIGEST_MAX=4` with the sidecar probe gate. Full
+  history backfill is intentionally explicit-import, not an append-only boot
+  mirror, so a stale export cannot overwrite newer rows.
 - **Sync health**: `ssh … docker logs sakamichiarchive-syncer-1 --tail 20`
   (per-site rounds every 30 min); one-off backfills log to their
   `sakamichiarchive-syncer-run-*` container — `docker logs -f` it.
