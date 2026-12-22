@@ -156,10 +156,18 @@ describe('selectPendingDigests', () => {
 })
 
 describe('checkDigestNames', () => {
-  it('flags another-site roster names and same-site names absent from the source', () => {
+  it('flags ungrounded another-site names and allows source-grounded cross-site names', () => {
     expect(checkDigestNames('Konomi Asai stopped by', { sourceText: 'nothing', members: roster, site: 'nogizaka46' })).toEqual([
       { name: 'Konomi Asai', message: 'mentioned Konomi Asai from another site (sakurazaka46)' },
     ])
+    // a post by a Nogizaka member may legitimately mention a Sakurazaka member
+    expect(
+      checkDigestNames('Kira Masumoto joined the trip', {
+        sourceText: "Went to Ishigaki with Sakurazaka46's Kira Masumoto-chan",
+        members: [...roster, { slug: 'sato_rika', roman: 'Kira Masumoto', site: 'sakurazaka46' }],
+        site: 'nogizaka46',
+      }),
+    ).toEqual([])
     expect(
       checkDigestNames('Satsuki Sugawara wrote in', { sourceText: 'Airi Taniguchi wrote', members: roster, site: 'nogizaka46' }),
     ).toEqual([{ name: 'Satsuki Sugawara', message: 'mentioned Satsuki Sugawara, which does not appear in the posts' }])

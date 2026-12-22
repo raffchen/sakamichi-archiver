@@ -231,7 +231,7 @@ export async function runCli(
     for await (const { item: job, res: result, error: err } of mapPool(work, opts.concurrency, async (job) => {
       const messages = buildGroupSummaryMessages(job)
       let lastErr = null
-      for (let attempt = 0; attempt < 2; attempt++) {
+      for (let attempt = 0; attempt < 4; attempt++) {
         try {
           const raw = await call(opts.url, messages, { maxTokens: opts.maxTokens, timeoutMs: opts.timeoutMs })
           if (!raw) throw new Error('empty completion')
@@ -242,6 +242,9 @@ export async function runCli(
           return { summary }
         } catch (e) {
           lastErr = e
+          // sidecar slots can return 503 / drop connections while translation
+          // filler or another job is using them; retry with a short backoff.
+          if (attempt < 3) await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)))
         }
       }
       throw lastErr ?? new Error('summary failed')

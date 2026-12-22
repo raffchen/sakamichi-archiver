@@ -105,8 +105,10 @@ const normText = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim(
 /**
  * Member-name guard for outputs derived from English post text. Roster
  * member names are the canonical romanizations; an output must not introduce
- * a member from another site, and must not introduce a roster name that is
- * absent from the source text it was shown.
+ * a roster name that is absent from the source text it was shown. A member
+ * from another site is allowed only when the source text itself names them
+ * (e.g. a blog post mentioning a Sakurazaka46 member); otherwise that is a
+ * wrong-site drift and is rejected.
  * @returns {Array<{name: string, message: string}>}
  */
 /**
@@ -152,11 +154,12 @@ export function checkDigestNames(text, { sourceText = '', members = [], site = n
     const key = normText(roman)
     if (!key || !hay.includes(key)) continue
     const mSite = m?.site ? String(m.site) : null
-    if (site && mSite && mSite !== site) {
+    const inSource = src.includes(key)
+    if (!inSource && site && mSite && mSite !== site) {
       if (seen.has(`site:${key}`)) continue
       seen.add(`site:${key}`)
       out.push({ name: roman, message: `mentioned ${roman} from another site (${mSite})` })
-    } else if (!src.includes(key)) {
+    } else if (!inSource) {
       if (seen.has(`src:${key}`)) continue
       seen.add(`src:${key}`)
       out.push({ name: roman, message: `mentioned ${roman}, which does not appear in the posts` })
