@@ -7,7 +7,14 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { DatabaseSync } from 'node:sqlite'
 import { openDigestStore } from './db.mjs'
-import { buildGroupSummaryMessages, cleanGroupSummary, runCli } from './summarize-notables.mjs'
+import {
+  buildGroupSummaryMessages,
+  canonicalMemberName,
+  cleanGroupSummary,
+  loadMemberNameMap,
+  replaceMemberNames,
+  runCli,
+} from './summarize-notables.mjs'
 
 let tmp = null
 afterEach(() => {
@@ -40,6 +47,48 @@ describe('summary cleanup and prompt', () => {
     expect(user.content).toContain('Topic: 16th Single BACKS LIVE!!')
     expect(user.content).toContain('- A: A performed at the 16th Single BACKS LIVE!!')
     expect(user.content).toContain('- B: B promoted the upcoming 16th Single BACKS LIVE!!')
+  })
+
+  it('uses canonical romanized member names and rewrites Japanese name forms', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'summary-names-'))
+    try {
+      const cfg = path.join(tmp, 'config.json')
+      const gens = path.join(tmp, 'gens.json')
+      fs.writeFileSync(cfg, JSON.stringify({ members: {} }))
+      fs.writeFileSync(
+        gens,
+        JSON.stringify({
+          nogizaka46: {
+            1: { name: '賀喜 遥香', roman: 'Haruka Kaki' },
+            2: { name: '大越 ひなの', roman: 'Hinano Okoshi' },
+          },
+          hinatazaka46: {
+            3: { name: '鶴崎仁香', roman: 'Niko Tsurusaki' },
+            4: { name: '松尾桜', roman: 'Sakura Matsuo' },
+          },
+        }),
+      )
+      const map = loadMemberNameMap({ configFile: cfg, generationsFile: gens })
+      expect(canonicalMemberName({ member_key: '賀喜_遥香' }, map)).toBe('Haruka Kaki')
+      expect(canonicalMemberName({ member_key: '鶴崎_仁香' }, map)).toBe('Niko Tsurusaki')
+      expect(replaceMemberNames('賀喜 遥香 and 大越 ひなの and 鶴崎 仁香', map)).toBe(
+        'Haruka Kaki and Hinano Okoshi and Niko Tsurusaki',
+      )
+      const g = {
+        label: 'NHK Kohaku',
+        entries: [
+          { member_key: '賀喜_遥香', member_name: '賀喜 遥香', blurb: 'Nogizaka46 was selected.' },
+          { member_key: '大越_ひなの', member_name: '大越 ひなの', blurb: 'Nogizaka46 was selected.' },
+        ],
+      }
+      const [, user] = buildGroupSummaryMessages(g, map)
+      expect(user.content).toContain('- Haruka Kaki:')
+      expect(user.content).toContain('- Hinano Okoshi:')
+      expect(user.content).toContain('Haruka Kaki, Hinano Okoshi')
+      expect(user.content).not.toContain('賀喜')
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true })
+    }
   })
 })
 

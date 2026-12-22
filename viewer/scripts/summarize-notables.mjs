@@ -46,9 +46,86 @@ export const USAGE = `Usage: node scripts/summarize-notables.mjs [options]
 
 export const SUMMARY_SYSTEM =
   'You write one concise topic summary for a group of related notable blog posts in an idol blog archive. ' +
-  'Use ONLY the facts, exact member names and exact song titles in the supplied post summaries; never invent names, dates, events, or details. ' +
+  'Use ONLY the facts, exact romanized member names and exact canonical song titles in the supplied post summaries; never invent names, dates, events, or details. ' +
+  'Never output Japanese characters or translate member names into Japanese; use the canonical romanized names supplied in the prompt. ' +
   'Combine what the posts collectively say about the shared topic into one or two natural sentences of at most 55 words. ' +
   'Do not use markdown, bullets, labels, or quotation marks. Output only the summary.'
+
+const normMember = (s) =>
+  String(s ?? '')
+    .replace(/[\s_\u3000]+/g, '')
+    .replace(/﨑/g, '崎')
+    .replace(/髙/g, '高')
+    .toLowerCase()
+
+/** Canonical romanized member-name map from config + blog generations. */
+export function loadMemberNameMap({
+  configFile = process.env.ARCHIVE_CONFIG || path.join(VIEWER, 'archive.config.json'),
+  generationsFile = path.join(VIEWER, 'public', 'blog-generations.json'),
+} = {}) {
+  const romans = new Map()
+  const jpForms = new Map()
+  const add = (jp, roman) => {
+    const j = String(jp ?? '').trim()
+    const r = String(roman ?? '').trim()
+    if (!j || !r) return
+    const key = normMember(j)
+    if (key && !romans.has(key)) romans.set(key, r)
+    const forms = [j, j.replace(/[\s_\u3000]+/g, ' '), j.replace(/[\s_\u3000]+/g, '')]
+    /* wiki generation names are often unspaced (`鶴崎仁香`) while posts use
+       spaced display names (`鶴崎 仁香`): add Japanese split forms too */
+    const tight = j.replace(/[\s_\u3000_]+/g, '')
+    if (tight.length >= 2 && tight.length <= 8) {
+      for (let i = 1; i < tight.length; i++) forms.push(`${tight.slice(0, i)} ${tight.slice(i)}`)
+    }
+    for (const f of forms) if (f && !jpForms.has(f)) jpForms.set(f, r)
+  }
+  try {
+    const config = JSON.parse(fs.readFileSync(configFile, 'utf8'))
+    for (const [slug, m] of Object.entries(config?.members ?? {})) add(slug, m?.roman)
+  } catch {
+    /* optional */
+  }
+  try {
+    const gens = JSON.parse(fs.readFileSync(generationsFile, 'utf8'))
+    for (const [site, map] of Object.entries(gens ?? {})) {
+      if (String(site).startsWith('_') || !map || typeof map !== 'object') continue
+      for (const g of Object.values(map)) {
+        if (!g || typeof g !== 'object') continue
+        add(g.name, g.roman)
+      }
+    }
+  } catch {
+    /* optional */
+  }
+  return { romans, jpForms }
+}
+
+export function canonicalMemberName(entry, map) {
+  const candidates = [entry?.member_key, entry?.member_name]
+  for (const c of candidates) {
+    const key = normMember(c)
+    if (key && map?.romans?.has(key)) return map.romans.get(key)
+    // relay keys like 4期生リレー -> strip suffix and look up 4期生
+    const stripped = String(c ?? '').replace(/_?リレー$/, '')
+    const skey = normMember(stripped)
+    if (skey && map?.romans?.has(skey)) return map.romans.get(skey)
+  }
+  const fallback = String(entry?.member_name || entry?.member_key || '').replace(/_/g, ' ').trim()
+  return fallback || 'member'
+}
+
+/** Replace any Japanese roster member names in an English summary with their
+ *  canonical romanization (longest form first). */
+export function replaceMemberNames(text, map) {
+  let out = String(text ?? '')
+  if (!map?.jpForms?.size) return out
+  const forms = [...map.jpForms.entries()].sort((a, b) => b[0].length - a[0].length)
+  for (const [jp, roman] of forms) {
+    if (out.includes(jp)) out = out.split(jp).join(roman)
+  }
+  return out
+}
 
 export function cleanGroupSummary(raw) {
   let s = String(raw ?? '').trim()
@@ -64,13 +141,21 @@ export function cleanGroupSummary(raw) {
   return s
 }
 
-export function buildGroupSummaryMessages(group) {
+export function buildGroupSummaryMessages(group, memberMap = null) {
+  const names = []
   const posts = (group.entries ?? [])
-    .map((e) => `- ${e.member_name || e.member_key.replace(/_/g, ' ')}: ${e.blurb}`)
+    .map((e) => {
+      const name = memberMap ? canonicalMemberName(e, memberMap) : e.member_name || e.member_key.replace(/_/g, ' ')
+      if (name && !names.includes(name)) names.push(name)
+      return `- ${name}: ${e.blurb}`
+    })
     .join('\n')
+  const nameHint = names.length
+    ? `Member names in these posts — if naming any of them, use exactly these romanized names: ${names.join(', ')}.\n`
+    : ''
   return [
     { role: 'system', content: SUMMARY_SYSTEM },
-    { role: 'user', content: `Topic: ${group.label}\nRelated post summaries:\n${posts}` },
+    { role: 'user', content: `Topic: ${group.label}\n${nameHint}Related post summaries:\n${posts}` },
   ]
 }
 
@@ -175,6 +260,7 @@ export async function runCli(
     return 1
   }
   try {
+    const memberMap = loadMemberNameMap()
     const rows = new Map(store.notableRows().map((r) => [r.week, r]))
     const jobs = []
     const weekOrder = [...rows.keys()].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0))
@@ -229,7 +315,7 @@ export async function runCli(
       })
     }
     for await (const { item: job, res: result, error: err } of mapPool(work, opts.concurrency, async (job) => {
-      const messages = buildGroupSummaryMessages(job)
+      const messages = buildGroupSummaryMessages(job, memberMap)
       let lastErr = null
       for (let attempt = 0; attempt < 4; attempt++) {
         try {
@@ -237,8 +323,10 @@ export async function runCli(
           if (!raw) throw new Error('empty completion')
           if (looksLikeThinking(raw)) throw new Error('completion looks like a thinking trace')
           if (looksJapanese(raw)) throw new Error('completion looks Japanese')
-          const summary = cleanGroupSummary(raw)
+          const summary = replaceMemberNames(cleanGroupSummary(raw), memberMap)
           if (!summary) throw new Error('invalid summary length/shape')
+          if (/[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/.test(summary))
+            throw new Error('summary contains Japanese characters')
           return { summary }
         } catch (e) {
           lastErr = e
