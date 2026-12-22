@@ -62,6 +62,38 @@ export function romanizeNames(text, forms) {
   return out
 }
 
+const normSlug = (s) => String(s ?? '').trim().replace(/[\s\u3000]+/g, '_')
+
+/**
+ * Merge the viewer's three member sources into one translation roster:
+ * `config.members` (message accounts), the archived message `members`, and
+ * the archived blog `blogMembers` (which carry the directory key as slug and
+ * the wiki-sourced romanization). Blog-only members are absent from
+ * archive.config.json/message members; without them the translator has no
+ * glossary or name guard and invents readings (2026-12: 佐藤_愛桜 → "Aio",
+ * 下田_衣珠季 → "Kizuki"/"Koda").
+ * @param {{config?: object|null, members?: Array, blogMembers?: Array}} [sources]
+ * @returns {Array<{slug: string, roman: string, site: string | null}>}
+ */
+export function buildTranslationRoster({ config = null, members = [], blogMembers = [] } = {}) {
+  const out = []
+  const seen = new Set()
+  const add = (slug, roman, site, relay = false) => {
+    if (relay) return
+    const s = normSlug(slug)
+    const r = String(roman ?? '').trim()
+    if (!s || !r) return
+    const key = `${site ?? ''}\u0000${s}`
+    if (seen.has(key)) return
+    seen.add(key)
+    out.push({ slug: s, roman: r, site: site ?? null })
+  }
+  for (const [slug, m] of Object.entries(config?.members ?? {})) add(slug, m?.roman, m?.site)
+  for (const m of members ?? []) add(m?.slug, m?.roman, m?.site)
+  for (const b of blogMembers ?? []) add(b?.key, b?.roman, b?.site, b?.relay)
+  return out
+}
+
 /** Names present in the source whose canonical romanization the translation is
  *  missing — the signal for the pre-romanization retry (both clients).
  *  Case-insensitive: Gemma writes "Teresa" but also "teresa" in lowercase

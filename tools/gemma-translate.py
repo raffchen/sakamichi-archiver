@@ -90,10 +90,14 @@ reader-name placeholder), greedy decoding. The client enforces the placeholder:
 a dropped %%% triggers a context-free retry, and an unambiguous leading/trailing
 placeholder is restored automatically if the retry still drops it.
 
-Member names (--names, default viewer/archive.config.json): the prompt carries
-the canonical romanization of the author's site's configured members and, per
-request, the author's own name + surname/given forms (a message thread is
-written by one member, so 愛季/谷口 can be resolved without guessing). After a
+Member names (--names, default viewer/archive.config.json, merged with
+--generations, default viewer/public/blog-generations.json): the prompt carries
+the canonical romanization of every same-site member, including blog-only
+members absent from the message config, and per request the author's own name
++ surname/given forms (a message thread is written by one member, so 愛季/谷口
+can be resolved without guessing). Generation names are unspaced for some
+sites; corpus slugs (which are surname_given) resolve them into surname/given
+parts before the prompt is built. After a
 completion the client checks the names that actually occur in the target: a missing expected
 romanization triggers one retry with the *source* pre-romanized (longest form
 first), so the model copies "Airi" instead of inventing "Aiki"/"Aki". This is
@@ -127,6 +131,9 @@ INSTR_POST = ("Translate the following Japanese idol blog post into natural Engl
 NAME_CONFIG_DEFAULT = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     "viewer", "archive.config.json")
+GENERATIONS_DEFAULT = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "viewer", "public", "blog-generations.json")
 
 INSTR_MSG = ("Translate ONE message from a Japanese idol fan-message app into natural "
              "English. Anything above the --- line is other messages from the same "
@@ -139,33 +146,113 @@ INSTR_MSG = ("Translate ONE message from a Japanese idol fan-message app into na
              "exactly as-is (it is the reader's name), keep the casual tone and the "
              "line breaks. Output only the translation.")
 
-def load_names(path):
-    """slug -> canonical name pieces from archive.config.json.
+def load_names(path, generations_path=None):
+    """slug -> canonical name pieces from archive.config.json, merged with the
+    wiki-sourced blog generations map.
 
-    `members.<slug>.roman` is western order ("Airi Taniguchi"), so the first
-    word is the given name and the rest the surname; `slug` is kanji western
-    order ("谷口_愛季"). Missing/unreadable config just disables the fix."""
-    if not path or not os.path.exists(path):
-        return {}
-    try:
-        with open(path, encoding="utf-8") as f:
-            cfg = json.load(f)
-    except Exception:
-        return {}
+    Config/slug keys already carry surname_given. Generation names may be
+    spaced or unspaced (sakurazaka/hinatazaka): spaced names become the slug
+    immediately; unspaced names are matched against corpus slugs later
+    (`resolve_loose_names`) so the surname/given split comes from the archive
+    key. Missing/unreadable files just disable that source."""
     out = {}
-    for slug, m in (cfg.get("members") or {}).items():
-        roman = (m.get("roman") or "").strip()
-        if not roman:
+
+    def add_config(data):
+        for slug, m in (data.get("members") or {}).items():
+            if not isinstance(m, dict):
+                continue
+            roman = (m.get("roman") or "").strip()
+            if not roman:
+                continue
+            surname, _, given = slug.partition("_")
+            words = roman.split()
+            out[slug] = {
+                "name": f"{surname} {given}".strip(), "roman": roman,
+                "surname": surname, "given": given,
+                "surname_ro": " ".join(words[1:]) if len(words) > 1 else roman,
+                "given_ro": words[0],
+                "site": (m.get("site") or "").strip(),
+            }
+
+    def add_generations(data):
+        for site, members in data.items():
+            if str(site).startswith("_") or not isinstance(members, dict):
+                continue
+            for _uuid, g in members.items():
+                if not isinstance(g, dict) or g.get("relay"):
+                    continue
+                roman = (g.get("roman") or "").strip()
+                name = (g.get("name") or "").strip()
+                if not roman or not name:
+                    continue
+                clean = re.sub(r"\s+", "_", name)
+                if "_" in clean:
+                    surname, _, given = clean.partition("_")
+                    words = roman.split()
+                    out.setdefault(clean, {
+                        "name": name.replace("_", " "), "roman": roman,
+                        "surname": surname, "given": given,
+                        "surname_ro": " ".join(words[1:]) if len(words) > 1 else roman,
+                        "given_ro": words[0], "site": str(site),
+                    })
+                else:
+                    # unspaced wiki name: keep as a loose full-name form until
+                    # a corpus slug supplies its surname/given boundary
+                    loose = f"\u0000{name}"
+                    out.setdefault(loose, {
+                        "name": name, "roman": roman, "site": str(site),
+                        "surname": "", "given": "", "surname_ro": "",
+                        "given_ro": "", "loose": True,
+                    })
+
+    if path and os.path.exists(path):
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict) and isinstance(data.get("members"), dict):
+                add_config(data)
+            elif isinstance(data, dict):
+                add_generations(data)
+        except Exception:
+            pass
+    if generations_path and os.path.exists(generations_path):
+        try:
+            with open(generations_path, encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict) and isinstance(data.get("members"), dict):
+                add_generations(data.get("generations") or {})
+            elif isinstance(data, dict):
+                add_generations(data)
+        except Exception:
+            pass
+    return out
+
+
+def resolve_loose_names(names, slugs):
+    """Bind unspaced generation names to corpus slugs (surname_given)."""
+    by_norm = {}
+    for slug in slugs:
+        key = re.sub(r"[\s_]+", "", slug)
+        if key:
+            by_norm.setdefault(key, slug)
+    for key in list(names):
+        n = names[key]
+        if not n.get("loose"):
+            continue
+        norm = re.sub(r"[\s_]+", "", n.get("name") or key.lstrip("\u0000"))
+        slug = by_norm.get(norm)
+        if not slug or "_" not in slug:
             continue
         surname, _, given = slug.partition("_")
-        words = roman.split()
-        given_ro = words[0]
-        surname_ro = " ".join(words[1:]) if len(words) > 1 else ""
-        out[slug] = {"name": f"{surname} {given}".strip(), "roman": roman,
-                     "surname": surname, "given": given,
-                     "surname_ro": surname_ro or roman, "given_ro": given_ro,
-                     "site": (m.get("site") or "").strip()}
-    return out
+        words = n["roman"].split()
+        names.pop(key, None)
+        names.setdefault(slug, {
+            "name": f"{surname} {given}", "roman": n["roman"],
+            "surname": surname, "given": given,
+            "surname_ro": " ".join(words[1:]) if len(words) > 1 else n["roman"],
+            "given_ro": words[0], "site": n.get("site") or "",
+        })
+
 
 def name_prompt(names, slug):
     """Compact glossary for the system prompt: members of the author's site,
@@ -200,7 +287,9 @@ def name_forms(names, slug):
         if n["surname"] and n["given"]:
             for sep in ("", " ", "　"):
                 forms[f"{n['surname']}{sep}{n['given']}"] = n["roman"]
-        if s == slug:
+        elif n.get("name"):
+            forms[re.sub(r"[\s_]+", "", n["name"])] = n["roman"]
+        if s == slug and n.get("surname") and n.get("given"):
             if len(n["surname"]) >= 2:
                 forms[n["surname"]] = n["surname_ro"]
             if len(n["given"]) >= 2:
@@ -437,6 +526,8 @@ def main():
                     help="neighbouring messages on each side as translation context (0 = off)")
     ap.add_argument("--context-chars", type=int, default=2500,
                     help="cap on the context characters per request, farthest neighbours dropped first (0 = no cap)")
+    ap.add_argument("--generations", default=GENERATIONS_DEFAULT,
+                    help="blog-generations.json merged into the name roster")
     ap.add_argument("--names", default=NAME_CONFIG_DEFAULT,
                     help="member names for the romanization glossary (default: viewer/archive.config.json; empty disables)")
     ap.add_argument("--max-tokens", type=int, default=8192)
@@ -445,9 +536,9 @@ def main():
                     help="print the prompt for every pending target and exit (no server needed)")
     args = ap.parse_args()
 
-    names = load_names(args.names)
-    if args.names:
-        print(f"names: {len(names)} members from {args.names}", flush=True)
+    names = load_names(args.names, args.generations)
+    if args.names or args.generations:
+        print(f"names: {len(names)} members from {args.names} + {args.generations}", flush=True)
         if not names:
             print("! no names loaded — continuing without the name glossary", flush=True)
 
@@ -455,6 +546,7 @@ def main():
         items = [json.loads(line) for line in f if line.strip()]
     groups, pos = msg_groups(items)
     done = load_done(args.out_file)
+    resolve_loose_names(names, {slug_of(r["k"]) for r in items})
     todo = [r for r in items if r["k"] not in done and is_target(r)]
     skipped = sum(1 for r in items if r["k"] not in done and not is_target(r))
     order = {r["k"]: i for i, r in enumerate(items)}

@@ -24,6 +24,7 @@ import { buildTokenizer } from './tokenize.mjs'
 import { buildEmbedder, EN_MODEL_ID } from './embed.mjs'
 import { buildFuguMTFiller } from './translate-fugumt.mjs'
 import { buildLlmFiller, probeTranslator } from './translate-llm.mjs'
+import { buildTranslationRoster } from './names.mjs'
 import { buildRoster, createDigestGenerator, selectPendingDigests } from './digests.mjs'
 import { createCardGenerator, pendingCardsFromStore } from './cards.mjs'
 import { loadWikiFacts, wikiCacheSig } from './wiki-facts.mjs'
@@ -974,6 +975,10 @@ if (!contentChanged) {
   say(`thumbs: ${thumbNote}`)
 }
 
+/* Names for the translation glossary/guard: the 11 message accounts alone miss
+   every blog-only member, so the sidecar guessed their romanizations. */
+const translationMembers = buildTranslationRoster({ config, members, blogMembers })
+
 // search DB mirror (stage 1/3/5)
 // Runs after index.json is written so a DB problem can never block serving.
 // Derived + rebuildable: delete the file and the next build recreates it.
@@ -1118,14 +1123,14 @@ if (
             ? buildLlmFiller({
                 endpoint: TRANSLATE_URL,
                 src: FILLER_SRC,
-                members,
+                members: translationMembers,
                 contextChars: TRANSLATE_CONTEXT_CHARS,
                 maxChars: TRANSLATE_MAX_CHARS,
                 maxTokens: TRANSLATE_MAX_TOKENS,
                 timeoutMs: TRANSLATE_TIMEOUT_MS,
                 log: say,
               })
-            : await buildFuguMTFiller({ say, members })
+            : await buildFuguMTFiller({ say, members: translationMembers })
           if (!filler) {
             // no downgrade, no partial writes: the rows stay targets and the
             // next rebuild (minutes away) retries with the filler available
