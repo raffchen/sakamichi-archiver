@@ -19,6 +19,8 @@
      --kind <digest|card|all>  default all
      --limit <n>        cap rows this run
      --state <file>     resumable completed-keys log (optional)
+     --export <file>    write candidate jobs JSONL for local model repair (no calls)
+     --import <file>    import locally repaired job fields back into the DB
      --dry-run          report candidates without calling the model
      -h, --help         print this message */
 import fs from 'node:fs'
@@ -62,7 +64,7 @@ const VARIANTS_SCHEMA = {
   additionalProperties: false,
 }
 
-const SYSTEM_DIGEST =
+export const SYSTEM_DIGEST =
   'You identify translated song-title variants in an existing English monthly summary of Japanese idol blog posts. ' +
   'You are given the summary text and canonical romanized wiki titles of songs referenced in its source posts, ' +
   'each with the Japanese title and a snippet of the source post. For EVERY listed canonical title, return the ' +
@@ -70,12 +72,45 @@ const SYSTEM_DIGEST =
   'canonical title, or does not mention that song, return an empty phrase. Copy the phrase exactly as it appears in ' +
   'the summary. Return only the JSON object.'
 
-const SYSTEM_CARD =
+export const SYSTEM_CARD =
   'You identify translated song-title variants in an existing English member profile card for a Japanese idol blog archive. ' +
   'You are given the card text and canonical romanized wiki titles of songs referenced in the member posts, each with the ' +
   'Japanese title and a snippet of the source post. For EVERY listed canonical title, return the exact English phrase the ' +
   'CARD uses for that song if the card mentions it. If the card already uses the canonical title, or does not mention ' +
   'that song, return an empty phrase. Copy the phrase exactly as it appears in the card. Return only the JSON object.'
+
+export function jobText(job) {
+  if (job.kind === 'digest') return digestTextFieldList(job.fields).join('\n')
+  return cardTextList(job.fields).join('\n')
+}
+
+export function buildJobMessages(job) {
+  const lines = (job.refs ?? [])
+    .map((r) => `- Japanese ${r.alias} -> canonical title "${r.title}"\n  source context: ${r.ctx}`)
+    .join('\n')
+  return [
+    { role: 'system', content: job.kind === 'digest' ? SYSTEM_DIGEST : SYSTEM_CARD },
+    { role: 'user', content: `${job.kind === 'digest' ? 'Summary' : 'Card'} text:\n${jobText(job)}\n\nSong references:\n${lines}` },
+  ]
+}
+
+/** Apply model variants to an exported job's fields in place. */
+export function applyVariantsToJob(job, variants) {
+  const map = new Map((variants ?? []).map((v) => [String(v.title || ''), cleanPhrase(v.phrase)]))
+  let changed = false
+  for (const ref of job.refs ?? []) {
+    const phrase = map.get(ref.title) ?? ''
+    if (!phrase || phrase === ref.title) continue
+    const n =
+      job.kind === 'digest'
+        ? replaceInDigest(job.fields, phrase, ref.title)
+        : replaceInCard(job.fields, phrase, ref.title)
+    if (!n) return { changed, error: `phrase not found for ${ref.title}: ${phrase}` }
+    changed = true
+    if (!jobText(job).includes(ref.title)) return { changed, error: `canonical still absent for ${ref.title}` }
+  }
+  return { changed, error: null }
+}
 
 export function parseArgs(argv, env = process.env) {
   const opts = {
@@ -86,6 +121,8 @@ export function parseArgs(argv, env = process.env) {
     kind: 'all',
     limit: 0,
     state: '',
+    exportFile: '',
+    importFile: '',
     dryRun: false,
     help: false,
   }
@@ -107,6 +144,8 @@ export function parseArgs(argv, env = process.env) {
     else if (a === '--kind') opts.kind = next()
     else if (a === '--limit') opts.limit = Math.max(0, Number(next()) || 0)
     else if (a === '--state') opts.state = next()
+    else if (a === '--export') opts.exportFile = next()
+    else if (a === '--import') opts.importFile = next()
     else if (a === '--dry-run') opts.dryRun = true
     else if (a.startsWith('--')) throw new Error(`unknown option: ${a}`)
     else throw new Error(`unexpected argument: ${a}`)
@@ -115,7 +154,7 @@ export function parseArgs(argv, env = process.env) {
   return opts
 }
 
-function makeRefs(source, songs) {
+export function makeRefs(source, songs) {
   const found = canonicalSongsInText(source, songs)
   const refs = []
   for (const song of found) {
@@ -137,14 +176,14 @@ function makeRefs(source, songs) {
   return refs
 }
 
-function digestTextFieldList(fields) {
+export function digestTextFieldList(fields) {
   const out = [fields.title, fields.summary]
   for (const b of fields.bullets ?? []) out.push(b.text)
   for (const n of fields.notable ?? []) out.push(n.blurb)
   return out.map((s) => String(s ?? ''))
 }
 
-function replaceInDigest(fields, phrase, canonical) {
+export function replaceInDigest(fields, phrase, canonical) {
   let total = 0
   const r1 = replaceVariantPhrase(fields.title, phrase, canonical)
   fields.title = r1.text
@@ -165,7 +204,7 @@ function replaceInDigest(fields, phrase, canonical) {
   return total
 }
 
-function cardTextList(card) {
+export function cardTextList(card) {
   const out = []
   for (const items of Object.values(card?.sections ?? {})) {
     if (!Array.isArray(items)) continue
@@ -174,7 +213,7 @@ function cardTextList(card) {
   return out
 }
 
-function replaceInCard(card, phrase, canonical) {
+export function replaceInCard(card, phrase, canonical) {
   let total = 0
   for (const items of Object.values(card?.sections ?? {})) {
     if (!Array.isArray(items)) continue
@@ -335,6 +374,84 @@ export async function runCli(
         const id = `card:${row.member_key}`
         if (!done.has(id)) jobs.push({ id, kind: 'card', row })
       }
+    }
+    if (opts.exportFile) {
+      const outRows = []
+      for (const job of jobs) {
+        if (job.kind === 'digest') {
+          const refs = makeRefs(store.digestBucketPosts(job.row.member_key, job.row.month).map((p) => p.en ?? '').join('\n'), songs)
+          if (!refs.length) continue
+          const fields = {
+            title: job.row.title ?? '',
+            summary: job.row.summary ?? '',
+            bullets: (job.row.bullets ?? []).map((b) => ({ ...b, post_ids: [...(b.post_ids ?? [])] })),
+            notable: (job.row.notable ?? []).map((n) => ({ ...n })),
+          }
+          outRows.push({ id: job.id, kind: 'digest', member_key: job.row.member_key, month: job.row.month, refs, fields })
+        } else {
+          const digests = store.listDigests({ memberKey: job.row.member_key })
+          const source = digests
+            .map((d) => store.digestBucketPosts(d.member_key, d.month).map((p) => p.en ?? '').join('\n'))
+            .join('\n')
+          const refs = makeRefs(source, songs)
+          if (!refs.length) continue
+          outRows.push({ id: job.id, kind: 'card', member_key: job.row.member_key, refs, fields: job.row.card })
+        }
+        if (opts.limit > 0 && outRows.length >= opts.limit) break
+      }
+      fs.mkdirSync(path.dirname(path.resolve(opts.exportFile)), { recursive: true })
+      fs.writeFileSync(opts.exportFile, outRows.map((r) => JSON.stringify(r)).join('\n') + (outRows.length ? '\n' : ''))
+      log(`repair-digest-songs: exported ${outRows.length} candidate job(s) → ${opts.exportFile}`)
+      return 0
+    }
+    if (opts.importFile) {
+      if (!fs.existsSync(opts.importFile)) {
+        error(`repair-digest-songs: import file not found: ${opts.importFile}`)
+        return 2
+      }
+      let imported = 0
+      let digestsUpdated = 0
+      let failed = 0
+      for (const line of fs.readFileSync(opts.importFile, 'utf8').split('\n')) {
+        if (!line.trim()) continue
+        let rec
+        try {
+          rec = JSON.parse(line)
+        } catch {
+          failed++
+          continue
+        }
+        try {
+          if (rec.kind === 'digest') {
+            const existing = store.getDigest(rec.member_key, rec.month)
+            if (!existing) throw new Error('digest row missing')
+            store.upsertDigest({
+              ...existing,
+              title: rec.fields.title,
+              summary: rec.fields.summary,
+              bullets: rec.fields.bullets,
+              notable: rec.fields.notable,
+              generated_at: now(),
+            })
+            digestsUpdated++
+          } else if (rec.kind === 'card') {
+            store.updateCardContent({ member_key: rec.member_key, card: rec.fields, generated_at: now() })
+          } else {
+            throw new Error(`unknown kind ${rec.kind}`)
+          }
+          imported++
+        } catch (e) {
+          failed++
+          error(`! import ${rec.id ?? rec.member_key}: ${e.message}`)
+        }
+      }
+      let notables = ''
+      if (digestsUpdated) {
+        const ns = rebuildNotableWeeks(store)
+        notables = `; notables ${ns.weeks} weeks +${ns.added}/~${ns.updated}/-${ns.pruned}`
+      }
+      log(`repair-digest-songs: imported ${imported} row(s) (${failed} failed)${notables}`)
+      return failed ? 1 : 0
     }
     const work = opts.limit > 0 ? jobs.slice(0, opts.limit) : jobs
     if (opts.dryRun) {
