@@ -137,7 +137,10 @@ const topicPhrases = (text) => {
       if (out.has(key)) continue
       const end = slice[n - 1].end
       const tail = raw.slice(end).match(/^[!?！？'"”’)+)）\]]+/)?.[0] ?? ''
-      const label = `${raw.slice(toks[i].start, end)}${tail}`.replace(/\s+/g, ' ').trim()
+      const label = `${raw.slice(toks[i].start, end)}${tail}`
+        .replace(/["'“”‘’]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
       out.set(key, { key, words, distinctive: distinctive.length, label })
     }
   }
