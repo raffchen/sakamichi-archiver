@@ -84,7 +84,12 @@ test('an empty notable feed for the site shows the empty state', async ({ page }
 
 test('similar notable posts are grouped under one topic card with related links', async ({ page }) => {
   await mockBackend(page)
-  const group = { key: '16th single backs live', label: '16th Single BACKS LIVE!!', count: 3 }
+  const group = {
+    key: '16th single backs live',
+    label: '16th Single BACKS LIVE!!',
+    count: 3,
+    summary: 'Three members posted about the 16th Single BACKS LIVE!!.',
+  }
   const entries: NotableEntry[] = [
     {
       member_key: '松本_和子',
@@ -143,6 +148,9 @@ test('similar notable posts are grouped under one topic card with related links'
   await expect(page.locator('.notable-group')).toHaveCount(1)
   await expect(page.locator('.notable-group-label')).toHaveText('16th Single BACKS LIVE!!')
   await expect(page.locator('.notable-group-count')).toHaveText('3 related posts')
+  await expect(page.locator('.notable-group-summary')).toHaveText(
+    'Three members posted about the 16th Single BACKS LIVE!!.',
+  )
   await expect(page.locator('.notable-group .notable-entry')).toHaveCount(0)
   await expect(page.locator('.notable-group .notable-blurb')).toHaveCount(0)
   await expect(page.locator('.notable-group-item')).toHaveCount(3)

@@ -147,8 +147,40 @@ const topicPhrases = (text) => {
   return out
 }
 
-/** Deterministically group similar entries (same week input, sorted first). */
-export function groupSimilarEntries(entries = []) {
+/** Stable signature of one grouped topic cluster; used to preserve LLM
+ *  summaries across rebuilds only while every member post/blurb is unchanged. */
+export function notableGroupSignature(week, groupKey, entries = []) {
+  const rows = [...entries]
+    .map((e) => ({
+      member_key: String(e?.member_key ?? ''),
+      post_id: String(e?.post_id ?? ''),
+      site: e?.site ?? null,
+      title: e?.title ?? null,
+      blurb: String(e?.blurb ?? ''),
+    }))
+    .sort((a, b) =>
+      a.member_key !== b.member_key
+        ? a.member_key < b.member_key
+          ? -1
+          : 1
+        : a.post_id !== b.post_id
+          ? a.post_id < b.post_id
+            ? -1
+            : 1
+          : a.blurb < b.blurb
+            ? -1
+            : a.blurb > b.blurb
+              ? 1
+              : 0,
+    )
+  return createHash('sha256')
+    .update(JSON.stringify({ week: String(week ?? ''), group: String(groupKey ?? ''), rows }))
+    .digest('hex')
+}
+
+/** Deterministically group similar entries (same week input, sorted first).
+ *  `summaries` maps notableGroupSignature() -> already-generated topic summary. */
+export function groupSimilarEntries(entries = [], { week = '', summaries = null } = {}) {
   if (!Array.isArray(entries) || entries.length < 2) return [...(entries ?? [])]
   const candidates = entries.map((e) => topicPhrases(e?.blurb ?? ''))
   const remaining = new Set(entries.map((_, i) => i))
@@ -185,7 +217,15 @@ export function groupSimilarEntries(entries = []) {
     const indices = [...new Set(best.indices)].sort((a, b) => a - b)
     if (indices.length < 2) break
     const firstCand = candidates[indices[0]].get(best.key)
-    const group = { key: best.key, label: firstCand?.label || best.words.join(' '), count: indices.length }
+    const groupEntries = indices.map((i) => entries[i])
+    const sig = notableGroupSignature(week, best.key, groupEntries)
+    const summary = typeof summaries?.[sig] === 'string' ? summaries[sig].trim() : ''
+    const group = {
+      key: best.key,
+      label: firstCand?.label || best.words.join(' '),
+      count: indices.length,
+      ...(summary ? { summary } : {}),
+    }
     clusters.push({ min: indices[0], indices, group })
     for (const i of indices) remaining.delete(i)
   }
@@ -202,8 +242,24 @@ export function groupSimilarEntries(entries = []) {
 }
 
 
+/** Canonical input hash of one week payload (entries + group metadata). */
+export function notableWeekInputHash(week, entries = []) {
+  const canonical = entries.map((e) => ({
+    member_key: e.member_key,
+    post_id: e.post_id,
+    at: e.at,
+    title: e.title,
+    kind: e.kind,
+    blurb: e.blurb,
+    ...(e.group ? { group: e.group } : {}),
+  }))
+  return createHash('sha256')
+    .update(JSON.stringify({ v: NOTABLE_FEED_VERSION, week, entries: canonical }))
+    .digest('hex')
+}
+
 /** Build deterministic weekly payloads from digest notables + post metadata. */
-export function buildNotableWeeks({ digests = [], posts = [] } = {}) {
+export function buildNotableWeeks({ digests = [], posts = [], groupSummaries = null } = {}) {
   const postMap = new Map(posts.map((p) => [`${p.member_key}\u0000${p.post_id}`, p]))
   const digestsSorted = [...(digests ?? [])].sort((a, b) =>
     a.member_key !== b.member_key
@@ -258,19 +314,8 @@ export function buildNotableWeeks({ digests = [], posts = [] } = {}) {
           (a.post_id > b.post_id ? -1 : a.post_id < b.post_id ? 1 : 0) ||
           (a.member_key < b.member_key ? -1 : a.member_key > b.member_key ? 1 : 0),
       )
-      const grouped = groupSimilarEntries(entries)
-      const canonical = grouped.map((e) => ({
-        member_key: e.member_key,
-        post_id: e.post_id,
-        at: e.at,
-        title: e.title,
-        kind: e.kind,
-        blurb: e.blurb,
-        ...(e.group ? { group: e.group } : {}),
-      }))
-      const input_hash = createHash('sha256')
-        .update(JSON.stringify({ v: NOTABLE_FEED_VERSION, week, entries: canonical }))
-        .digest('hex')
+      const grouped = groupSimilarEntries(entries, { week, summaries: groupSummaries })
+      const input_hash = notableWeekInputHash(week, grouped)
       const b = weekBounds(week)
       return {
         week,
@@ -287,11 +332,29 @@ export function buildNotableWeeks({ digests = [], posts = [] } = {}) {
 
 /** Rebuild/refresh notable_weeks from the store's current digests + posts. */
 export function rebuildNotableWeeks(store, { now = () => new Date().toISOString() } = {}) {
+  const existing = new Map(store.notableRows().map((r) => [r.week, r]))
+  /* keep already-generated group summaries only while the ranked members/
+     blurbs (the summary signature) are unchanged */
+  const groupSummaries = {}
+  for (const row of existing.values()) {
+    const byGroup = new Map()
+    for (const e of row.payload?.entries ?? []) {
+      const g = e?.group
+      if (!g || typeof g.key !== 'string' || typeof g.summary !== 'string' || !g.summary.trim()) continue
+      const k = `${e.site ?? ''}\u0000${g.key}`
+      const arr = byGroup.get(k) ?? { key: g.key, summary: g.summary.trim(), entries: [] }
+      arr.entries.push(e)
+      byGroup.set(k, arr)
+    }
+    for (const g of byGroup.values()) {
+      groupSummaries[notableGroupSignature(row.week, g.key, g.entries)] = g.summary
+    }
+  }
   const built = buildNotableWeeks({
     digests: store.digestNotables(),
     posts: store.postMetaRows(),
+    groupSummaries,
   })
-  const existing = new Map(store.notableRows().map((r) => [r.week, r]))
   const stat = { weeks: built.weeks.length, entries: built.entries, added: 0, updated: 0, unchanged: 0, pruned: 0 }
   const keep = []
   for (const w of built.weeks) {
@@ -352,7 +415,16 @@ const parsePayloadEntries = (value) => {
       blurb: e.blurb,
       ...(typeof e.from_month === 'string' ? { from_month: e.from_month } : {}),
       ...(e.group && typeof e.group === 'object' && typeof e.group.key === 'string' && typeof e.group.label === 'string'
-        ? { group: { key: e.group.key, label: e.group.label, count: Number(e.group.count ?? 0) || 0 } }
+        ? {
+            group: {
+              key: e.group.key,
+              label: e.group.label,
+              count: Number(e.group.count ?? 0) || 0,
+              ...(typeof e.group.summary === 'string' && e.group.summary.trim()
+                ? { summary: e.group.summary.trim() }
+                : {}),
+            },
+          }
         : {}),
     }))
 }

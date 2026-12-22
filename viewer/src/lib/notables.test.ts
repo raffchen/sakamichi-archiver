@@ -149,13 +149,13 @@ describe('sanitize + filter + load', () => {
               post_id: '10',
               member_key: 'a',
               kind: 'milestone',
-              group: { key: '16th single backs live', label: '16th Single BACKS LIVE!!', count: 2 },
+              group: { key: '16th single backs live', label: '16th Single BACKS LIVE!!', count: 2, summary: 'Members marked the live.' },
             }),
             entry({
               post_id: '11',
               member_key: 'b',
               kind: 'promo',
-              group: { key: '16th single backs live', label: '16th Single BACKS LIVE!!', count: 2 },
+              group: { key: '16th single backs live', label: '16th Single BACKS LIVE!!', count: 2, summary: 'Members marked the live.' },
             }),
             entry({ post_id: '12', member_key: 'c' }),
           ],
@@ -167,10 +167,11 @@ describe('sanitize + filter + load', () => {
       key: '16th single backs live',
       label: '16th Single BACKS LIVE!!',
       count: 2,
+      summary: 'Members marked the live.',
     })
     const groups = groupNotableEntries(grouped.weeks[0].entries)
     expect(groups).toHaveLength(2)
-    expect(groups[0]).toMatchObject({ label: '16th Single BACKS LIVE!!' })
+    expect(groups[0]).toMatchObject({ label: '16th Single BACKS LIVE!!', summary: 'Members marked the live.' })
     expect(groups[0].entries.map((e) => e.post_id)).toEqual(['10', '11'])
     expect(groups[1]).toMatchObject({ label: '' })
     expect(groups[1].entries.map((e) => e.post_id)).toEqual(['12'])

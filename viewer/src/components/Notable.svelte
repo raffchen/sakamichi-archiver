@@ -126,6 +126,9 @@
                     <h3 class="notable-group-label">{g.label}</h3>
                     <span class="notable-group-count">{g.entries.length} related posts</span>
                   </div>
+                  {#if g.summary}
+                    <p class="notable-group-summary">{g.summary}</p>
+                  {/if}
                   <ul class="notable-group-list" aria-label={`Posts about ${g.label}`}>
                     {#each g.entries as e (e.member_key + '/' + e.post_id)}
                       <li class="notable-group-item">

@@ -12,6 +12,8 @@ import {
   buildNotableWeeks,
   createNotableApi,
   groupSimilarEntries,
+  notableGroupSignature,
+  notableWeekInputHash,
   emptyNotablePayload,
   isoWeekOf,
   normalizeWeekParam,
@@ -168,6 +170,40 @@ describe('buildNotableWeeks', () => {
       { member_key: 'w', post_id: '4', site: 's', blurb: 'The 19th single is coming.' },
     ])
     expect(generic.every((e) => !e.group)).toBe(true)
+  })
+
+  it('attaches cached summaries by group signature and includes them in the week hash', () => {
+    const weekPosts = [
+      { member_key: 'a', post_id: '10', at: '2026/12/18 10:00:00', title: 'T10', site: 'sakurazaka46', member_name: 'Member A' },
+      { member_key: 'b', post_id: '11', at: '2026/12/17 10:00:00', title: 'T11', site: 'sakurazaka46', member_name: 'Member B' },
+    ]
+    const weekDigests = [
+      { member_key: 'a', month: '2026/12', notable: [{ post_id: '10', kind: 'milestone', blurb: 'Member A performed at the 16th Single BACKS LIVE!!' }] },
+      { member_key: 'b', month: '2026/12', notable: [{ post_id: '11', kind: 'promo', blurb: 'Member B promoted the upcoming 16th Single BACKS LIVE!!' }] },
+    ]
+    const base = buildNotableWeeks({ digests: weekDigests, posts: weekPosts })
+    const entries = base.weeks[0].entries
+    const sig = notableGroupSignature('2026-W51', '16th single backs live', entries)
+    const summarized = buildNotableWeeks({
+      digests: weekDigests,
+      posts: weekPosts,
+      groupSummaries: { [sig]: 'Two members posted about the 16th Single BACKS LIVE!!.' },
+    })
+    expect(summarized.weeks[0].entries[0].group.summary).toBe('Two members posted about the 16th Single BACKS LIVE!!.')
+    expect(summarized.weeks[0].input_hash).not.toBe(base.weeks[0].input_hash)
+    expect(summarized.weeks[0].input_hash).toBe(
+      notableWeekInputHash('2026-W51', summarized.weeks[0].entries),
+    )
+    // changed member blurb changes signature, so stale summary is not reused
+    const changed = buildNotableWeeks({
+      digests: [
+        weekDigests[0],
+        { member_key: 'b', month: '2026/12', notable: [{ post_id: '11', kind: 'promo', blurb: 'Member B promoted the 16th Single BACKS LIVE!! with a new detail.' }] },
+      ],
+      posts: weekPosts,
+      groupSummaries: { [sig]: 'Two members posted about the 16th Single BACKS LIVE!!.' },
+    })
+    expect(changed.weeks[0].entries[0].group.summary).toBeUndefined()
   })
 
   it('is order-independent and hashes blurb/content changes', () => {

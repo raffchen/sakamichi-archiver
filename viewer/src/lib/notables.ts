@@ -89,7 +89,12 @@ const cleanEntry = (raw: unknown): NotableEntry | null => {
   const grp = e.group && typeof e.group === 'object' && !Array.isArray(e.group) ? (e.group as Record<string, unknown>) : null
   const group =
     grp && typeof grp.key === 'string' && grp.key && typeof grp.label === 'string' && grp.label
-      ? { key: grp.key, label: grp.label, count: Math.max(1, Number(grp.count) || 1) }
+      ? {
+          key: grp.key,
+          label: grp.label,
+          count: Math.max(1, Number(grp.count) || 1),
+          ...(typeof grp.summary === 'string' && grp.summary.trim() ? { summary: grp.summary.trim() } : {}),
+        }
       : undefined
   return {
     member_key: e.member_key,
@@ -155,17 +160,24 @@ export function filterNotableWeeks(weeks: NotableWeek[], site: string | null): N
 export function groupNotableEntries(entries: NotableEntry[]): {
   key: string
   label: string
+  summary: string
   entries: NotableEntry[]
 }[] {
-  const out: { key: string; label: string; entries: NotableEntry[] }[] = []
+  const out: { key: string; label: string; summary: string; entries: NotableEntry[] }[] = []
   for (const e of entries) {
     const last = out[out.length - 1]
     if (e.group && last && last.key === e.group.key && last.label === e.group.label) {
       last.entries.push(e)
+      if (!last.summary && e.group.summary) last.summary = e.group.summary
     } else if (e.group) {
-      out.push({ key: e.group.key, label: e.group.label, entries: [e] })
+      out.push({
+        key: e.group.key,
+        label: e.group.label,
+        summary: e.group.summary ?? '',
+        entries: [e],
+      })
     } else {
-      out.push({ key: `${e.member_key}/${e.post_id}`, label: '', entries: [e] })
+      out.push({ key: `${e.member_key}/${e.post_id}`, label: '', summary: '', entries: [e] })
     }
   }
   return out
