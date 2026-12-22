@@ -659,6 +659,17 @@ function digestStore(db) {
       )
       return prev ? 'updated' : 'added'
     },
+    /** Replace stored card text without changing its generation hash (targeted
+     *  song-title repairs preserve the existing card/generation provenance). */
+    updateCardContent({ member_key, card, generated_at = new Date().toISOString() } = {}) {
+      if (!member_key) throw new Error('updateCardContent: member_key required')
+      const cardObj = typeof card === 'string' ? parseJson(card, {}) : (card ?? {})
+      const cardJson = typeof card === 'string' ? card : JSON.stringify(cardObj)
+      const info = db
+        .prepare('UPDATE member_cards SET card = ?, generated_at = ? WHERE member_key = ?')
+        .run(cardJson, String(generated_at), String(member_key))
+      return info.changes ? 'updated' : 'missing'
+    },
     /* post corpus slices for stats/card generation */
     latestPostMonth() {
       const r = db
