@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './harness'
+import type { NotableEntry } from '../../src/lib/types'
 
 /* Phase 4 site-scoped notable digest: nav entry, shared site selector pins,
    weekly groups for the current site, category badges, shared label, empty
@@ -78,4 +79,79 @@ test('an empty notable feed for the site shows the empty state', async ({ page }
   await expect(page.locator('.muted-note')).toHaveText('No notable posts for Nogizaka46 yet.')
   await expect(page.locator('.notable-week')).toHaveCount(0)
   await expect(page.locator('.notable-shared')).toHaveText('Shared digest')
+})
+
+
+test('similar notable posts are grouped under one topic card with related links', async ({ page }) => {
+  await mockBackend(page)
+  const group = { key: '16th single backs live', label: '16th Single BACKS LIVE!!', count: 3 }
+  const entries: NotableEntry[] = [
+    {
+      member_key: '松本_和子',
+      member_name: '松本 和子',
+      site: 'sakurazaka46',
+      post_id: '72198',
+      at: '2026/12/15 12:00:00',
+      title: "It's showtime",
+      kind: 'milestone',
+      blurb: "Wakoko Matsumoto performed as the center for the song 'It's showtime' at the 16th Single BACKS LIVE!!.",
+      group,
+    },
+    {
+      member_key: '佐藤_愛桜',
+      member_name: '佐藤 愛桜',
+      site: 'sakurazaka46',
+      post_id: '72160',
+      at: '2026/12/14 12:00:00',
+      title: 'ありがとうございました',
+      kind: 'promo',
+      blurb: 'The 16th Single BACKS LIVE!! is scheduled to begin soon.',
+      group,
+    },
+    {
+      member_key: '勝又_春',
+      member_name: '勝又 春',
+      site: 'sakurazaka46',
+      post_id: '72156',
+      at: '2026/12/14 10:00:00',
+      title: '眼鏡お貸ししたら',
+      kind: 'promo',
+      blurb: 'The 16th Single BACKS LIVE!! is scheduled to take place.',
+      group,
+    },
+    {
+      member_key: '小田倉_麗奈',
+      member_name: '小田倉 麗奈',
+      site: 'sakurazaka46',
+      post_id: '72191',
+      at: '2026/12/14 09:00:00',
+      title: 'Where there is a will',
+      kind: 'announcement',
+      blurb: 'Reina Odakura is featured in the January/February 2027 issue of EX Taishu.',
+    },
+  ]
+  await page.route('**/api/digests/notable', (route) =>
+    route.fulfill({
+      json: {
+        weeks: [{ week: '2026-W51', start: '2026-12-14', end: '2026-12-20', entries }],
+        generated: { weeks: 1, entries: 4, latest_at: null },
+      },
+    }),
+  )
+  await page.goto('/#/notable/sakurazaka46')
+  await page.locator('.notable-group').waitFor()
+  await expect(page.locator('.notable-group')).toHaveCount(1)
+  await expect(page.locator('.notable-group-label')).toHaveText('16th Single BACKS LIVE!!')
+  await expect(page.locator('.notable-group-count')).toHaveText('3 related posts')
+  await expect(page.locator('.notable-group .notable-entry')).toHaveCount(1)
+  await expect(page.locator('.notable-group .notable-blurb')).toHaveText(
+    "Wakoko Matsumoto performed as the center for the song 'It's showtime' at the 16th Single BACKS LIVE!!.",
+  )
+  await expect(page.locator('.notable-group-item')).toHaveCount(2)
+  await expect(page.locator('.notable-group-item .notable-title')).toHaveText(['ありがとうございました', '眼鏡お貸ししたら'])
+  await expect(page.locator('.notable-week .notable-entry')).toHaveCount(2)
+  await expect(page.locator('.notable-group-item a', { hasText: 'ありがとうございました' })).toHaveAttribute(
+    'href',
+    '#/blog/sakurazaka46/%E4%BD%90%E8%97%A4_%E6%84%9B%E6%A1%9C?post=72160&from=notable',
+  )
 })

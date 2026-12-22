@@ -11,6 +11,7 @@ import {
   NOTABLE_FEED_KINDS,
   buildNotableWeeks,
   createNotableApi,
+  groupSimilarEntries,
   emptyNotablePayload,
   isoWeekOf,
   normalizeWeekParam,
@@ -127,6 +128,46 @@ describe('buildNotableWeeks', () => {
     expect(older.start).toBe('2025-12-29')
     expect(older.end).toBe('2026-01-04')
     expect(older.entries.map((e) => e.post_id)).toEqual(['4'])
+  })
+
+  it('groups entries sharing a distinctive event phrase and ignores generic phrases', () => {
+    const weekPosts = [
+      { member_key: 'a', post_id: '10', at: '2026/12/18 10:00:00', title: 'T10', site: 'sakurazaka46', member_name: 'Member A' },
+      { member_key: 'b', post_id: '11', at: '2026/12/17 10:00:00', title: 'T11', site: 'sakurazaka46', member_name: 'Member B' },
+      { member_key: 'c', post_id: '12', at: '2026/12/16 10:00:00', title: 'T12', site: 'sakurazaka46', member_name: 'Member C' },
+      { member_key: 'd', post_id: '13', at: '2026/12/15 10:00:00', title: 'T13', site: 'sakurazaka46', member_name: 'Member D' },
+      { member_key: 'e', post_id: '14', at: '2026/12/14 10:00:00', title: 'T14', site: 'sakurazaka46', member_name: 'Member E' },
+      { member_key: 'f', post_id: '15', at: '2026/12/14 09:00:00', title: 'T15', site: 'sakurazaka46', member_name: 'Member F' },
+      { member_key: 'g', post_id: '16', at: '2026/12/14 08:00:00', title: 'T16', site: 'sakurazaka46', member_name: 'Member G' },
+    ]
+    const weekDigests = [
+      { member_key: 'a', month: '2026/12', notable: [{ post_id: '10', kind: 'milestone', blurb: 'Member A performed at the 16th Single BACKS LIVE!!' }] },
+      { member_key: 'b', month: '2026/12', notable: [{ post_id: '11', kind: 'promo', blurb: 'Member B promoted the upcoming 16th Single BACKS LIVE starting December 15th.' }] },
+      { member_key: 'c', month: '2026/12', notable: [{ post_id: '12', kind: 'announcement', blurb: 'The 16th Single BACKS LIVE!! is scheduled to begin soon.' }] },
+      { member_key: 'd', month: '2026/12', notable: [{ post_id: '13', kind: 'announcement', blurb: 'Member D announced the 19th single title.' }] },
+      { member_key: 'e', month: '2026/12', notable: [{ post_id: '14', kind: 'promo', blurb: 'The music video for the song was released.' }] },
+      { member_key: 'f', month: '2026/12', notable: [{ post_id: '15', kind: 'promo', blurb: 'The music video for the other song was released.' }] },
+      { member_key: 'g', month: '2026/12', notable: [{ post_id: '16', kind: 'announcement', blurb: 'Member G joined the 19th single formation.' }] },
+    ]
+    const built = buildNotableWeeks({ digests: weekDigests, posts: weekPosts })
+    const entries = built.weeks[0].entries
+    const grouped = entries.filter((e) => e.group)
+    expect(grouped).toHaveLength(3)
+    expect(grouped.every((e) => e.group.key === '16th single backs live')).toBe(true)
+    expect(grouped.every((e) => e.group.label === '16th Single BACKS LIVE!!')).toBe(true)
+    expect(grouped.every((e) => e.group.count === 3)).toBe(true)
+    // the group stays contiguous, led by its top-ranked entry
+    expect(entries[0].group).toBeTruthy()
+    expect(entries.slice(0, 3).every((e) => e.group?.key === '16th single backs live')).toBe(true)
+    expect(entries.slice(3).every((e) => !e.group)).toBe(true)
+    // generic "music video" and bare numeric "19th single" never bridge entries
+    const generic = groupSimilarEntries([
+      { member_key: 'x', post_id: '1', site: 's', blurb: 'The music video was released.' },
+      { member_key: 'y', post_id: '2', site: 's', blurb: 'The music video is out now.' },
+      { member_key: 'z', post_id: '3', site: 's', blurb: 'The 19th single is announced.' },
+      { member_key: 'w', post_id: '4', site: 's', blurb: 'The 19th single is coming.' },
+    ])
+    expect(generic.every((e) => !e.group)).toBe(true)
   })
 
   it('is order-independent and hashes blurb/content changes', () => {

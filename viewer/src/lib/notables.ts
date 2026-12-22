@@ -84,6 +84,11 @@ const cleanEntry = (raw: unknown): NotableEntry | null => {
   const postId = typeof e.post_id === 'string' || typeof e.post_id === 'number' ? String(e.post_id) : ''
   if (!/^\d+$/.test(postId) || typeof e.member_key !== 'string' || !e.member_key.trim()) return null
   if (typeof e.kind !== 'string' || !e.kind.trim() || typeof e.blurb !== 'string' || !e.blurb.trim()) return null
+  const grp = e.group && typeof e.group === 'object' && !Array.isArray(e.group) ? (e.group as Record<string, unknown>) : null
+  const group =
+    grp && typeof grp.key === 'string' && grp.key && typeof grp.label === 'string' && grp.label
+      ? { key: grp.key, label: grp.label, count: Math.max(1, Number(grp.count) || 1) }
+      : undefined
   return {
     member_key: e.member_key,
     member_name: typeof e.member_name === 'string' && e.member_name.trim() ? e.member_name : e.member_key.replace(/_/g, ' '),
@@ -94,6 +99,7 @@ const cleanEntry = (raw: unknown): NotableEntry | null => {
     kind: e.kind,
     blurb: e.blurb,
     ...(typeof e.from_month === 'string' && e.from_month ? { from_month: e.from_month } : {}),
+    ...(group ? { group } : {}),
   }
 }
 
@@ -140,6 +146,27 @@ export function filterNotableWeeks(weeks: NotableWeek[], site: string | null): N
   return weeks
     .map((w) => ({ ...w, entries: w.entries.filter((e) => e.site === site) }))
     .filter((w) => w.entries.length > 0)
+}
+
+/** Collapse consecutive server-grouped entries into one display card group;
+   ungrouped or non-consecutive entries stay standalone. */
+export function groupNotableEntries(entries: NotableEntry[]): {
+  key: string
+  label: string
+  entries: NotableEntry[]
+}[] {
+  const out: { key: string; label: string; entries: NotableEntry[] }[] = []
+  for (const e of entries) {
+    const last = out[out.length - 1]
+    if (e.group && last && last.key === e.group.key && last.label === e.group.label) {
+      last.entries.push(e)
+    } else if (e.group) {
+      out.push({ key: e.group.key, label: e.group.label, entries: [e] })
+    } else {
+      out.push({ key: `${e.member_key}/${e.post_id}`, label: '', entries: [e] })
+    }
+  }
+  return out
 }
 
 export async function loadNotableFeed(fetchImpl: typeof fetch = fetch): Promise<NotablePayload> {

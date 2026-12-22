@@ -107,6 +107,8 @@ export interface NotableEntry {
   kind: string
   blurb: string
   from_month?: string
+  /** Present when this entry is one of several similar posts grouped in the week. */
+  group?: { key: string; label: string; count: number }
 }
 
 export interface NotableWeek {

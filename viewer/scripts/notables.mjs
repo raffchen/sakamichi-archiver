@@ -15,7 +15,7 @@ import { normalizeMonth } from './member-stats.mjs'
 
 export const NOTABLE_FEED_KINDS = ['milestone', 'announcement', 'promo']
 export const NOTABLE_KIND_RANK = { milestone: 0, announcement: 1, promo: 2, other: 3 }
-const NOTABLE_FEED_VERSION = 'notable-feed-v1'
+const NOTABLE_FEED_VERSION = 'notable-feed-v2'
 const DAY_MS = 86_400_000
 
 const pad2 = (n) => String(n).padStart(2, '0')
@@ -68,6 +68,136 @@ export function normalizeWeekParam(value) {
 }
 
 const rankOf = (kind) => NOTABLE_KIND_RANK[kind] ?? 99
+
+/* ---- similar-entry grouping -------------------------------------------------
+   Weekly feeds can contain several posts about one event (e.g. 5–6 members
+   posting about the same BACKS LIVE / single announcement). Group entries
+   deterministically from shared content phrases without another model call:
+   - tokenize each blurb into lower-cased words, dropping grammar/verb filler;
+   - collect contiguous phrases (2..6 words) that contain at least one
+     non-generic, non-numeric topic word (generic nouns like single/live/music
+     video alone never bridge unrelated entries);
+   - greedily take the phrase with the widest coverage (then longest/most
+     specific phrase) within the same site, remove those entries, repeat.
+   Groups are flattened contiguously in rank order; every grouped entry carries
+   `group: { key, label, count }`. */
+const GROUP_STOP = new Set(
+  (
+    'a an the and or but nor so yet for of in on at to from by with without as than then that this these those ' +
+    'it its is are was were be been being am has have had do does did not no yes into over under after before during ' +
+    'until since while when where who whom whose which what how why about against between among through across per ' +
+    'via also more most very just only even still too such some any many much few other another own same each every ' +
+    'both either neither all up out off again once here there now then ' +
+    'set sets held hold holds take takes took taking make makes made performed perform performs participated participate ' +
+    'celebrated celebrate announced announce shared share featured feature features promoted promote released release ' +
+    'revealed reveal attended attend appear appeared appearing appears discussed discuss reflect reflected reflects ' +
+    'expressed express thanked thank thanks began begin begins starting start starts includes include including featuring ' +
+    'following followed according based launched launch posted post posts written write wrote served serve serves ' +
+    'appointed appoint named name names named marks mark marking celebrates celebrating continues continue continues ' +
+    'joined join joins joining announced announcing announces'
+  ).split(/\s+/).filter(Boolean),
+)
+const GROUP_DOMAIN = new Set(
+  (
+    'single singles album albums song songs music video videos mv live lives concert concerts tour tours event events ' +
+    'performance performances stage shows show radio tv television magazine magazines issue issues photo photos photobook ' +
+    'photobooks blog blogs birthday birthdays anniversary member members group groups unit units release releases ' +
+    'appearance appearances collaboration collaborations official special new upcoming first last day days week weeks ' +
+    'month months year years season episode episodes volume vol meet greet meeting handshake online real part parts ' +
+    'setlist regular personality guest center center role title titles track tracks coupling lead solo duo trio ' +
+    'generation generations live_stream livestream broadcast broadcasts program programme campaign feature features ' +
+    'january february march april may june july august september october november december ' +
+    'nogizaka46 sakurazaka46 hinatazaka46 keyakizaka46 sakurazaka nogizaka hinatazaka sakamichi hiragana keyaki ' +
+    'buddies ohisama'
+  ).split(/\s+/).filter(Boolean),
+)
+
+const topicTokens = (text) => {
+  const out = []
+  for (const m of String(text ?? '').normalize('NFKC').matchAll(/[\p{L}\p{N}]+/gu)) {
+    const norm = m[0].toLowerCase()
+    if ((norm.length < 2 && !/^\d+$/.test(norm)) || GROUP_STOP.has(norm)) continue
+    out.push({ norm, start: m.index, end: m.index + m[0].length })
+  }
+  return out
+}
+
+const topicPhrases = (text) => {
+  const raw = String(text ?? '')
+  const toks = topicTokens(raw)
+  const out = new Map()
+  for (let i = 0; i < toks.length; i++) {
+    for (let n = 2; n <= 6 && i + n <= toks.length; n++) {
+      const slice = toks.slice(i, i + n)
+      const words = slice.map((t) => t.norm)
+      const distinctive = words.filter((w) => !/^\d/.test(w) && !GROUP_DOMAIN.has(w))
+      /* no non-numeric topic word = generic filler (single / live / music video) */
+      if (!distinctive.length) continue
+      const key = words.join(' ')
+      if (out.has(key)) continue
+      const end = slice[n - 1].end
+      const tail = raw.slice(end).match(/^[!?！？'"”’)+)）\]]+/)?.[0] ?? ''
+      const label = `${raw.slice(toks[i].start, end)}${tail}`.replace(/\s+/g, ' ').trim()
+      out.set(key, { key, words, distinctive: distinctive.length, label })
+    }
+  }
+  return out
+}
+
+/** Deterministically group similar entries (same week input, sorted first). */
+export function groupSimilarEntries(entries = []) {
+  if (!Array.isArray(entries) || entries.length < 2) return [...(entries ?? [])]
+  const candidates = entries.map((e) => topicPhrases(e?.blurb ?? ''))
+  const remaining = new Set(entries.map((_, i) => i))
+  const clusters = []
+  while (remaining.size >= 2) {
+    const byPhrase = new Map()
+    for (const i of remaining) {
+      const site = String(entries[i]?.site ?? '')
+      for (const [key, cand] of candidates[i]) {
+        const pk = `${site}\u0000${key}`
+        let rec = byPhrase.get(pk)
+        if (!rec) {
+          rec = { site, key, words: cand.words, distinctive: cand.distinctive, indices: [] }
+          byPhrase.set(pk, rec)
+        }
+        rec.indices.push(i)
+      }
+    }
+    let best = null
+    let bestScore = 0
+    for (const rec of byPhrase.values()) {
+      if (rec.indices.length < 2) continue
+      /* coverage first, then longer/more distinctive phrase for a specific label */
+      const score = rec.indices.length * 1000 + rec.words.length * 10 + rec.distinctive * 20
+      if (
+        score > bestScore ||
+        (score === bestScore && best && (rec.words.length > best.words.length || (rec.words.length === best.words.length && rec.key < best.key)))
+      ) {
+        best = rec
+        bestScore = score
+      }
+    }
+    if (!best) break
+    const indices = [...new Set(best.indices)].sort((a, b) => a - b)
+    if (indices.length < 2) break
+    const firstCand = candidates[indices[0]].get(best.key)
+    const group = { key: best.key, label: firstCand?.label || best.words.join(' '), count: indices.length }
+    clusters.push({ min: indices[0], indices, group })
+    for (const i of indices) remaining.delete(i)
+  }
+  for (const i of remaining) clusters.push({ min: i, indices: [i], group: null })
+  clusters.sort((a, b) => a.min - b.min)
+  const out = []
+  for (const c of clusters) {
+    for (const i of c.indices) {
+      const e = entries[i]
+      out.push(c.group ? { ...e, group: { ...c.group } } : e)
+    }
+  }
+  return out
+}
+
 
 /** Build deterministic weekly payloads from digest notables + post metadata. */
 export function buildNotableWeeks({ digests = [], posts = [] } = {}) {
@@ -125,13 +255,15 @@ export function buildNotableWeeks({ digests = [], posts = [] } = {}) {
           (a.post_id > b.post_id ? -1 : a.post_id < b.post_id ? 1 : 0) ||
           (a.member_key < b.member_key ? -1 : a.member_key > b.member_key ? 1 : 0),
       )
-      const canonical = entries.map((e) => ({
+      const grouped = groupSimilarEntries(entries)
+      const canonical = grouped.map((e) => ({
         member_key: e.member_key,
         post_id: e.post_id,
         at: e.at,
         title: e.title,
         kind: e.kind,
         blurb: e.blurb,
+        ...(e.group ? { group: e.group } : {}),
       }))
       const input_hash = createHash('sha256')
         .update(JSON.stringify({ v: NOTABLE_FEED_VERSION, week, entries: canonical }))
@@ -141,9 +273,9 @@ export function buildNotableWeeks({ digests = [], posts = [] } = {}) {
         week,
         start: b?.start ?? null,
         end: b?.end ?? null,
-        entries,
+        entries: grouped,
         input_hash,
-        payload: { entries },
+        payload: { entries: grouped },
       }
     })
     .sort((a, b) => (a.week < b.week ? 1 : a.week > b.week ? -1 : 0))
@@ -216,6 +348,9 @@ const parsePayloadEntries = (value) => {
       kind: e.kind,
       blurb: e.blurb,
       ...(typeof e.from_month === 'string' ? { from_month: e.from_month } : {}),
+      ...(e.group && typeof e.group === 'object' && typeof e.group.key === 'string' && typeof e.group.label === 'string'
+        ? { group: { key: e.group.key, label: e.group.label, count: Number(e.group.count ?? 0) || 0 } }
+        : {}),
     }))
 }
 

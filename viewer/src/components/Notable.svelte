@@ -10,6 +10,7 @@
   import { fitGap, screenFocus } from '../lib/actions'
   import {
     filterNotableWeeks,
+    groupNotableEntries,
     loadNotableFeed,
     notableEntryHref,
     notableHash,
@@ -51,6 +52,7 @@
   const entryHref = (e: { member_key: string; post_id: string; site: string | null }) =>
     notableEntryHref(ui, e)
   const entriesOf = (w: NotableWeek) => w.entries
+  const groupsOf = (w: NotableWeek) => groupNotableEntries(w.entries)
 </script>
 
 <header class="head">
@@ -116,19 +118,51 @@
             <span class="notable-week-code">{week.week}</span>
           </h2>
           <ul class="notable-list">
-            {#each entriesOf(week) as e (e.member_key + '/' + e.post_id)}
-              <li class="notable-entry">
-                <div class="notable-entry-top">
-                  <span class="digest-kind" data-kind={e.kind}>{notableKindLabel(e.kind)}</span>
-                  <a class="notable-title" href={entryHref(e)}>{e.title || '(Untitled)'}</a>
-                </div>
-                <p class="notable-blurb">{e.blurb}</p>
-                <p class="notable-meta">
-                  <span class="notable-member">{e.member_name || e.member_key.replace(/_/g, ' ')}</span>
-                  {#if e.site}<span class="notable-site">{siteLabel(e.site)}</span>{/if}
-                  <span>{fmtBlogStamp(e.at)}</span>
-                </p>
-              </li>
+            {#each groupsOf(week) as g (g.key)}
+              {@const lead = g.entries[0]}
+              {#if g.entries.length > 1}
+                <li class="notable-group" data-notable-group={g.label}>
+                  <div class="notable-group-head">
+                    <span class="notable-group-label">{g.label}</span>
+                    <span class="notable-group-count">{g.entries.length} related posts</span>
+                  </div>
+                  <div class="notable-entry notable-entry-lead">
+                    <div class="notable-entry-top">
+                      <span class="digest-kind" data-kind={lead.kind}>{notableKindLabel(lead.kind)}</span>
+                      <a class="notable-title" href={entryHref(lead)}>{lead.title || '(Untitled)'}</a>
+                    </div>
+                    <p class="notable-blurb">{lead.blurb}</p>
+                    <p class="notable-meta">
+                      <span class="notable-member">{lead.member_name || lead.member_key.replace(/_/g, ' ')}</span>
+                      {#if lead.site}<span class="notable-site">{siteLabel(lead.site)}</span>{/if}
+                      <span>{fmtBlogStamp(lead.at)}</span>
+                    </p>
+                  </div>
+                  <ul class="notable-group-list" aria-label={`More posts about ${g.label}`}>
+                    {#each g.entries.slice(1) as e (e.member_key + '/' + e.post_id)}
+                      <li class="notable-group-item">
+                        <span class="digest-kind" data-kind={e.kind}>{notableKindLabel(e.kind)}</span>
+                        <a class="notable-title" href={entryHref(e)}>{e.title || '(Untitled)'}</a>
+                        <span class="notable-member">{e.member_name || e.member_key.replace(/_/g, ' ')}</span>
+                        <span class="notable-group-date">{fmtBlogStamp(e.at)}</span>
+                      </li>
+                    {/each}
+                  </ul>
+                </li>
+              {:else}
+                <li class="notable-entry">
+                  <div class="notable-entry-top">
+                    <span class="digest-kind" data-kind={lead.kind}>{notableKindLabel(lead.kind)}</span>
+                    <a class="notable-title" href={entryHref(lead)}>{lead.title || '(Untitled)'}</a>
+                  </div>
+                  <p class="notable-blurb">{lead.blurb}</p>
+                  <p class="notable-meta">
+                    <span class="notable-member">{lead.member_name || lead.member_key.replace(/_/g, ' ')}</span>
+                    {#if lead.site}<span class="notable-site">{siteLabel(lead.site)}</span>{/if}
+                    <span>{fmtBlogStamp(lead.at)}</span>
+                  </p>
+                </li>
+              {/if}
             {/each}
           </ul>
         </section>

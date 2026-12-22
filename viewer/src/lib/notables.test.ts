@@ -4,6 +4,7 @@ import { parseBlogHash } from './blog-hash'
 import { postBackHref } from './back-href'
 import {
   filterNotableWeeks,
+  groupNotableEntries,
   loadNotableFeed,
   normalizeWeekKey,
   notableEntryHref,
@@ -132,6 +133,45 @@ describe('sanitize + filter + load', () => {
     expect(filterNotableWeeks(feed.weeks, null).map((w) => w.week)).toEqual(['2026-W01', '2025-W53'])
     expect(filterNotableWeeks(feed.weeks, 'sakurazaka46')).toEqual([])
     expect(filterNotableWeeks(feed.weeks, 'nogizaka46').map((w) => w.week)).toEqual(['2025-W53'])
+  })
+
+  it('preserves groups and collapses consecutive grouped entries for display', () => {
+    const grouped = sanitizeNotablePayload({
+      weeks: [
+        {
+          week: '2026-W51',
+          start: '2026-12-14',
+          end: '2026-12-20',
+          entries: [
+            entry({
+              post_id: '10',
+              member_key: 'a',
+              kind: 'milestone',
+              group: { key: '16th single backs live', label: '16th Single BACKS LIVE!!', count: 2 },
+            }),
+            entry({
+              post_id: '11',
+              member_key: 'b',
+              kind: 'promo',
+              group: { key: '16th single backs live', label: '16th Single BACKS LIVE!!', count: 2 },
+            }),
+            entry({ post_id: '12', member_key: 'c' }),
+          ],
+        },
+      ],
+      generated: { weeks: 1, entries: 3, latest_at: null },
+    })
+    expect(grouped.weeks[0].entries[0].group).toEqual({
+      key: '16th single backs live',
+      label: '16th Single BACKS LIVE!!',
+      count: 2,
+    })
+    const groups = groupNotableEntries(grouped.weeks[0].entries)
+    expect(groups).toHaveLength(2)
+    expect(groups[0]).toMatchObject({ label: '16th Single BACKS LIVE!!' })
+    expect(groups[0].entries.map((e) => e.post_id)).toEqual(['10', '11'])
+    expect(groups[1]).toMatchObject({ label: '' })
+    expect(groups[1].entries.map((e) => e.post_id)).toEqual(['12'])
   })
 
   it('loads and sanitizes', async () => {
