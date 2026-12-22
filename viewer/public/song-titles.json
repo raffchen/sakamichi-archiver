@@ -1,0 +1,5702 @@
+{
+ "_provenance": {
+  "source": "https://akb48.fandom.com",
+  "categories": {
+   "nogizaka46": [
+    "Category:Nogizaka46 Songs"
+   ],
+   "sakurazaka46": [
+    "Category:Sakurazaka46 Songs",
+    "Category:Keyakizaka46 Songs"
+   ],
+   "hinatazaka46": [
+    "Category:Hinatazaka46 Songs"
+   ]
+  },
+  "rule": "canonical title = wiki page title with trailing ' (Song)' stripped; jp = Japanese title fields/lead aliases; sites from song categories (Keyakizaka46 mapped to sakurazaka46)",
+  "fetched_at": "2026-12-22T15:42:07Z",
+  "count": 648
+ },
+ "songs": [
+  {
+   "title": "\"Jaane\" ga Setsunai",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "「じゃあね」が切ない"
+   ]
+  },
+  {
+   "title": "100 Nichime",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "100日目"
+   ]
+  },
+  {
+   "title": "100nen Matteba",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "100年待てば"
+   ]
+  },
+  {
+   "title": "10byou Tenshi",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "10秒天使"
+   ]
+  },
+  {
+   "title": "10gatsu no Pool ni Tobikonda",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "10月のプールに飛び込んだ"
+   ]
+  },
+  {
+   "title": "13-Nichi no Kinyobi",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "13日の金曜日"
+   ]
+  },
+  {
+   "title": "17-funkan",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "17分間"
+   ]
+  },
+  {
+   "title": "19-sai no Galette",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "19歳のガレット"
+   ]
+  },
+  {
+   "title": "1gyou Dake no Air Mail",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "1行だけのエアメール"
+   ]
+  },
+  {
+   "title": "1mm mo Tobanai Tori",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "1mmも飛ばない鳥"
+   ]
+  },
+  {
+   "title": "1・2・3",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "2dome no Kiss Kara",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "2度目のキスから"
+   ]
+  },
+  {
+   "title": "302-Goshitsu",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "302号室"
+   ]
+  },
+  {
+   "title": "43-nen Machi no Croquette",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "43年待ちのコロッケ"
+   ]
+  },
+  {
+   "title": "AM1:27",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Abesen",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "アベセン"
+   ]
+  },
+  {
+   "title": "Abunakkashii Keikaku",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "危なっかしい計画"
+   ]
+  },
+  {
+   "title": "Abura wo Sase!",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "油を注せ!"
+   ]
+  },
+  {
+   "title": "Actually...",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Addiction",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Additional Time",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "アディショナルタイム"
+   ]
+  },
+  {
+   "title": "Against",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Ai MUST BE",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "愛MUST BE"
+   ]
+  },
+  {
+   "title": "Ai no Hikikomori",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "愛のひきこもり"
+   ]
+  },
+  {
+   "title": "Ai wa Kocchi no Mono da",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "愛はこっちのものだ"
+   ]
+  },
+  {
+   "title": "Ai wa Kocchi no Mono da 2025",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "愛はこっちのものだ 2025"
+   ]
+  },
+  {
+   "title": "Aimai",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "曖昧"
+   ]
+  },
+  {
+   "title": "Aishiai Nasai",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "愛し合いなさい"
+   ]
+  },
+  {
+   "title": "Aitakatta Kamoshirenai",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "会いたかったかもしれない"
+   ]
+  },
+  {
+   "title": "Aitte Urayamashii",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "愛って羨ましい"
+   ]
+  },
+  {
+   "title": "Akubi Letter",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "あくびLetter"
+   ]
+  },
+  {
+   "title": "Alter ego",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Am I Loving?",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Am I ready?",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Amai Evidence",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "甘いエビデンス"
+   ]
+  },
+  {
+   "title": "Ambivalent",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "アンビバレント"
+   ]
+  },
+  {
+   "title": "Ame ga Futtatte",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "雨が降ったって"
+   ]
+  },
+  {
+   "title": "Anastasia",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "アナスターシャ"
+   ]
+  },
+  {
+   "title": "Anata Kara no Sotsugyou",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "あなたからの卒業"
+   ]
+  },
+  {
+   "title": "Anna ni Sukidatta no ni...",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "あんなに君を好きだったのに"
+   ]
+  },
+  {
+   "title": "Ano Hi Boku ha Tossa ni Uso wo Tsuita",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "あの日 僕は咄嗟に嘘をついた"
+   ]
+  },
+  {
+   "title": "Ano Hi no Watashi de",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "あの日の私で"
+   ]
+  },
+  {
+   "title": "Ano Hikari",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "あの光"
+   ]
+  },
+  {
+   "title": "Ano Ko ni Guigui",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "あの娘にグイグイ"
+   ]
+  },
+  {
+   "title": "Ano Koro ni Okaeri",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "あの頃におかえり"
+   ]
+  },
+  {
+   "title": "Ano ne Sono ne",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "あのね そのね"
+   ]
+  },
+  {
+   "title": "Anthem time",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Aozora ga Chigau",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "青空が違う"
+   ]
+  },
+  {
+   "title": "Arakajime Katarareru Romance",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "あらかじめ語られるロマンス"
+   ]
+  },
+  {
+   "title": "Arashi no Mae, Sekai no Owari",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "嵐の前、世界の終わり"
+   ]
+  },
+  {
+   "title": "Arigachi na Renai",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ありがちな恋愛"
+   ]
+  },
+  {
+   "title": "Ashi no Koyubi wo Tansu no Kado ni Butsuketa",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "足の小指を箪笥の角にぶつけた"
+   ]
+  },
+  {
+   "title": "Ashita ga Aru Riyuu",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "明日がある理由"
+   ]
+  },
+  {
+   "title": "Atarashii Sekai",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "新しい世界"
+   ]
+  },
+  {
+   "title": "Ato 7-kyoku",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "あと７曲"
+   ]
+  },
+  {
+   "title": "Ato no Matsuri",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "アトノマツリ"
+   ]
+  },
+  {
+   "title": "Audition",
+   "sites": [
+    "hinatazaka46",
+    "nogizaka46",
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Azato Kawaii",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "アザトカワイイ"
+   ]
+  },
+  {
+   "title": "BAN",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Ballet to Shounen",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "バレエと少年"
+   ]
+  },
+  {
+   "title": "Band-Aid Hagasu Youna Watarekata",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "バンドエイド剥がすような別れ方"
+   ]
+  },
+  {
+   "title": "Barrette",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "バレッタ"
+   ]
+  },
+  {
+   "title": "Bathroom Travel",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "バスルームトラベル"
+   ]
+  },
+  {
+   "title": "Biryani",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ビリヤニ"
+   ]
+  },
+  {
+   "title": "Blanco",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ブランコ"
+   ]
+  },
+  {
+   "title": "Blue moon kiss",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "ブルームーンキス"
+   ]
+  },
+  {
+   "title": "Blueberry & Raspberry",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "ブルーベリー&ラズベリー"
+   ]
+  },
+  {
+   "title": "Bob Dylan wa Kaesanai",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "ボブディランは返さない"
+   ]
+  },
+  {
+   "title": "Boku Dake no Hikari",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "僕だけの光"
+   ]
+  },
+  {
+   "title": "Boku Nanka",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "僕なんか"
+   ]
+  },
+  {
+   "title": "Boku ga Ikanakya Dare ga Ikunda?",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "僕が行かなきゃ誰が行くんだ?"
+   ]
+  },
+  {
+   "title": "Boku ga Te wo Tataku Kata e",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "僕が手を叩く方へ"
+   ]
+  },
+  {
+   "title": "Boku ni Tsuzuke",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "thumb|253x253px|Digital Cover僕に続け"
+   ]
+  },
+  {
+   "title": "Boku no Dilemma",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "僕のジレンマ"
+   ]
+  },
+  {
+   "title": "Boku no Koto, Shitteru?",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "僕のこと、知ってる？"
+   ]
+  },
+  {
+   "title": "Boku no Omoikomi",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "僕の思い込み"
+   ]
+  },
+  {
+   "title": "Boku no Shoudou",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "僕の衝動"
+   ]
+  },
+  {
+   "title": "Boku wa Anytime",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "僕はAnytime"
+   ]
+  },
+  {
+   "title": "Boku wa Boku wo Suki ni Narenai",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "僕は僕を好きになれない"
+   ]
+  },
+  {
+   "title": "Boku wa Boku wo Suki ni Naru",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "僕は僕を好きになる"
+   ]
+  },
+  {
+   "title": "Boku wa Muitenai",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "僕は向いてない"
+   ]
+  },
+  {
+   "title": "Bokutachi no La vie en rose",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "僕たちの La vie en rose"
+   ]
+  },
+  {
+   "title": "Bokutachi no Sayonara",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "僕たちのサヨナラ"
+   ]
+  },
+  {
+   "title": "Bokutachi no Sensou",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "僕たちの戦争"
+   ]
+  },
+  {
+   "title": "Bokutachi wa Tsukiatteiru",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "僕たちは付き合っている"
+   ]
+  },
+  {
+   "title": "Border",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ボーダー"
+   ]
+  },
+  {
+   "title": "Boudai na Yume ni Oshi Tsubusarete",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "膨大な夢に押し潰されて"
+   ]
+  },
+  {
+   "title": "Buddies",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Bunbuku Chagama",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ぶんぶくちゃがま"
+   ]
+  },
+  {
+   "title": "Cage",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Caravan wa Nemuranai",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "キャラバンは眠らない"
+   ]
+  },
+  {
+   "title": "Chance wa Byoudou",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "チャンスは平等"
+   ]
+  },
+  {
+   "title": "Cheat Day",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "チートデイ"
+   ]
+  },
+  {
+   "title": "Chikyuu ga Maruinara",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "地球が丸いなら"
+   ]
+  },
+  {
+   "title": "Chinmoku Shita Koibito yo",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "沈黙した恋人よ"
+   ]
+  },
+  {
+   "title": "Chinmoku ga Ainara",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "沈黙が愛なら"
+   ]
+  },
+  {
+   "title": "Chopin no Usotsuki",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ショパンの嘘つき"
+   ]
+  },
+  {
+   "title": "Christmas Countdown",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "クリスマスカウントダウン"
+   ]
+  },
+  {
+   "title": "Cliffhanger",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "クリフハンガー"
+   ]
+  },
+  {
+   "title": "Coelacanth",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Coin Laundry",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "コインランドリー"
+   ]
+  },
+  {
+   "title": "Cool",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Dai Kirai Na Hazu Datta",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "大嫌いなはずだった"
+   ]
+  },
+  {
+   "title": "Dakishimete Yaru",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "抱きしめてやる"
+   ]
+  },
+  {
+   "title": "Danke Schoen",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ダンケシェーン"
+   ]
+  },
+  {
+   "title": "Danzetsu",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "断絶"
+   ]
+  },
+  {
+   "title": "Dare Yori mo Takaku Tobe!",
+   "sites": [
+    "hinatazaka46",
+    "sakurazaka46"
+   ],
+   "jp": [
+    "誰よりも高く跳べ!"
+   ]
+  },
+  {
+   "title": "Dare Yori soba ni Itai",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "誰よりそばにいたい"
+   ]
+  },
+  {
+   "title": "Dare ga Sono Kane wo Narasu no ka?",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "誰がその鐘を鳴らすのか?"
+   ]
+  },
+  {
+   "title": "Dare no Koto wo Ichiban Aishiteru?",
+   "sites": [
+    "nogizaka46",
+    "sakurazaka46"
+   ],
+   "jp": [
+    "誰のことを一番 愛してる?"
+   ]
+  },
+  {
+   "title": "Dareka no Kata",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "誰かの肩"
+   ]
+  },
+  {
+   "title": "Dash & Rush",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Dead end",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Dekopin",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "でこぴん"
+   ]
+  },
+  {
+   "title": "Docchi ga Saki ni iu?",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "どっちが先に言う？"
+   ]
+  },
+  {
+   "title": "Doko Made ga Michi nanda?",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "どこまでが道なんだ？"
+   ]
+  },
+  {
+   "title": "Don't cut in line!",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Doremisolasido",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "ドレミソラシド"
+   ]
+  },
+  {
+   "title": "Doro Darake",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "泥だらけ"
+   ]
+  },
+  {
+   "title": "Doushite Ame da to Itta Darou?",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "どうして雨だと言ったんだろう?"
+   ]
+  },
+  {
+   "title": "Dousuru? Dousuru? Dousuru?",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "どうする？どうする？どうする？"
+   ]
+  },
+  {
+   "title": "Dried fruit",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "ドライフルーツ"
+   ]
+  },
+  {
+   "title": "Drone Senkai-chuu",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "ドローン旋回中"
+   ]
+  },
+  {
+   "title": "Eccentric",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "エキセントリック"
+   ]
+  },
+  {
+   "title": "Eien no Hakusen",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "永遠の白線"
+   ]
+  },
+  {
+   "title": "Eien no Sofia",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "永遠のソフィア"
+   ]
+  },
+  {
+   "title": "Empty",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Engikatsugi",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "縁起担ぎ"
+   ]
+  },
+  {
+   "title": "Enshuritsu",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "円周率"
+   ]
+  },
+  {
+   "title": "Expected value",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Fake Doctor",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Fantastic Sanshokupan",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ファンタスティック三色パン"
+   ]
+  },
+  {
+   "title": "Footsteps",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Fortissimo",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "フォルテシモ"
+   ]
+  },
+  {
+   "title": "Fubunritsu",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "不文律"
+   ]
+  },
+  {
+   "title": "Fudoutoku na Natsu",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "不道徳な夏"
+   ]
+  },
+  {
+   "title": "Fukayomi",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "深読み"
+   ]
+  },
+  {
+   "title": "Fukyouwaon",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "不協和音"
+   ]
+  },
+  {
+   "title": "Fuminsho",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "不眠症"
+   ]
+  },
+  {
+   "title": "Funde Shimatta",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "踏んでしまった"
+   ]
+  },
+  {
+   "title": "Futari Saison",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "二人セゾン"
+   ]
+  },
+  {
+   "title": "Futougou",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "不等号"
+   ]
+  },
+  {
+   "title": "Fuusen wa Ikiteiru",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "風船は生きてい"
+   ]
+  },
+  {
+   "title": "Genkyo",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "元凶"
+   ]
+  },
+  {
+   "title": "German Iris",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "ジャーマンアイリス"
+   ]
+  },
+  {
+   "title": "Getsuyoubi no Asa, Skirt wo Kirareta",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "月曜日の朝、スカートを切られた"
+   ]
+  },
+  {
+   "title": "Girl's Rule",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ガールズルール"
+   ]
+  },
+  {
+   "title": "Glass Made ga Yogore Teru",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "ガラス窓が汚れてる"
+   ]
+  },
+  {
+   "title": "Glass wo Ware!",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "ガラスを割れ!"
+   ]
+  },
+  {
+   "title": "Gomen ne Christmas",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "ごめんね クリスマス"
+   ]
+  },
+  {
+   "title": "Gomen ne Fingers crossed",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ごめんねFingers crossed"
+   ]
+  },
+  {
+   "title": "Gomen ne Zutto...",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ごめんね ずっと・・・"
+   ]
+  },
+  {
+   "title": "Guru Guru Curtain",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ぐるぐるカーテン"
+   ]
+  },
+  {
+   "title": "Guuzen no Kotae",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "偶然の答え"
+   ]
+  },
+  {
+   "title": "Guuzen wo Iiwake ni Shite",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "偶然を言い訳にして"
+   ]
+  },
+  {
+   "title": "HEY! OHISAMA!",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Hadashi de Summer",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "裸足でSummer"
+   ]
+  },
+  {
+   "title": "Hakumai Sama",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "白米様"
+   ]
+  },
+  {
+   "title": "Halloween no Kabocha ga Wareta",
+   "sites": [
+    "hinatazaka46",
+    "sakurazaka46"
+   ],
+   "jp": [
+    "ハロウィンのカボチャが割れた"
+   ]
+  },
+  {
+   "title": "Halloween no Kabocha ga Wareta 2025",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "ハロウィンのカボチャが割れた 2025"
+   ]
+  },
+  {
+   "title": "Hanbun no Kioku",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "半分の記憶"
+   ]
+  },
+  {
+   "title": "Hane no Kioku",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "羽根の記憶"
+   ]
+  },
+  {
+   "title": "Hanshinhangi",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "半信半疑"
+   ]
+  },
+  {
+   "title": "Happy Aura",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "ハッピーオーラ"
+   ]
+  },
+  {
+   "title": "Hard to say",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Haru no Melody",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "春のメロディー"
+   ]
+  },
+  {
+   "title": "Harujion ga Sakukoro",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ハルジオンが咲く頃"
+   ]
+  },
+  {
+   "title": "Harukanaru Bhutan",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "遥かなるブータン"
+   ]
+  },
+  {
+   "title": "Hashire! Bicycle",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "走れ! Bicycle"
+   ]
+  },
+  {
+   "title": "Hatsukoi no Hito wo Ima demo",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "初恋の人を今でも"
+   ]
+  },
+  {
+   "title": "Heel no Taka-sa",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "ヒールの高さ"
+   ]
+  },
+  {
+   "title": "Heikousen",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "平行線"
+   ]
+  },
+  {
+   "title": "Henshuu",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "編集"
+   ]
+  },
+  {
+   "title": "Hi ga Noboru Made",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "日が昇るまで"
+   ]
+  },
+  {
+   "title": "Hidari Mune no Yuuki",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "左胸の勇気"
+   ]
+  },
+  {
+   "title": "Hikikomoru Jikan wa Nai",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "引きこもる時間はない"
+   ]
+  },
+  {
+   "title": "Hikoukigumo ga Dekiru Riyuu",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "飛行機雲ができる理由"
+   ]
+  },
+  {
+   "title": "Hinatazaka",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "日向坂"
+   ]
+  },
+  {
+   "title": "Hiragana Keyaki",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "ひらがなけやき"
+   ]
+  },
+  {
+   "title": "Hiragana de Koi Shitai",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "ひらがなで恋したい"
+   ]
+  },
+  {
+   "title": "Hiraishin",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "避雷針"
+   ]
+  },
+  {
+   "title": "Hitei Shita Mirai",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "否定した未来"
+   ]
+  },
+  {
+   "title": "Hito Natsu no Nagasa Yori...",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ひと夏の長さより..."
+   ]
+  },
+  {
+   "title": "Hito wa Naze Hashiru no ka?",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "人はなぜ走るのか?"
+   ]
+  },
+  {
+   "title": "Hito wa Yume wo Nido Miru",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "人は夢を二度みる"
+   ]
+  },
+  {
+   "title": "Hitotsu Temae no Interchange",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ひとつ手前のインターチェンジ"
+   ]
+  },
+  {
+   "title": "Hitsujikai yo",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "羊飼いよ"
+   ]
+  },
+  {
+   "title": "Hodoukyou",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "歩道橋"
+   ]
+  },
+  {
+   "title": "Hohoemi ga Kanashii",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "微笑みが悲しい"
+   ]
+  },
+  {
+   "title": "Hoka no Hoshi kara",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "他の星から"
+   ]
+  },
+  {
+   "title": "Honegumi-darake no Natsuyasumi",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "骨組みだらけの夏休み"
+   ]
+  },
+  {
+   "title": "Honshitsuteki na koto",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "本質的なこと"
+   ]
+  },
+  {
+   "title": "Honto no Jikan",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "ホントの時間"
+   ]
+  },
+  {
+   "title": "House!",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ハウス！"
+   ]
+  },
+  {
+   "title": "Hyoushiki",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "標識"
+   ]
+  },
+  {
+   "title": "I see...",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "I want tomorrow to come",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "I'm in",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "I'm out",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "I'm the law",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Icha Icha Mushi",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "イチャイチャ虫"
+   ]
+  },
+  {
+   "title": "Ichiban Sukida to Minna ni Itte ita Shousetsu no Title wo Omoidasenai",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "一番好きだとみんなに言っていた小説のタイトルを思い出せない"
+   ]
+  },
+  {
+   "title": "Ichido Suki ni Natta Hito",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "一度好きになった人"
+   ]
+  },
+  {
+   "title": "Igai BREAK",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "意外BREAK"
+   ]
+  },
+  {
+   "title": "Igokochiwaruku Otona ni Natta",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "居心地悪く大人になった"
+   ]
+  },
+  {
+   "title": "Ikanaide",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "行かないで"
+   ]
+  },
+  {
+   "title": "Ikutsu no Koro ni Modoritai no ka?",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "何歳の頃に戻りたいのか？"
+   ]
+  },
+  {
+   "title": "Ima ni Mite iro",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "イマニミテイロ"
+   ]
+  },
+  {
+   "title": "Ima, Hanashitai Dareka ga Iru",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "今、話したい誰かがいる"
+   ]
+  },
+  {
+   "title": "Imasara Suddenly",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "今さらSuddenly"
+   ]
+  },
+  {
+   "title": "Influencer",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "インフルエンサー"
+   ]
+  },
+  {
+   "title": "Inochi no Boutoku",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "命の冒涜"
+   ]
+  },
+  {
+   "title": "Inochi no Iro",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "命の色"
+   ]
+  },
+  {
+   "title": "Inochi wa Utsukushii",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "命は美しい"
+   ]
+  },
+  {
+   "title": "Instead of you",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Intro",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "イントロ"
+   ]
+  },
+  {
+   "title": "Isabelle ni Tsuite",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "イザベルについて"
+   ]
+  },
+  {
+   "title": "Isshou Ichido no Natsu",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "一生一度の夏"
+   ]
+  },
+  {
+   "title": "Isshun no Uma",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "一瞬の馬"
+   ]
+  },
+  {
+   "title": "Itsu no Hi ka, Ano Uta wo...",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "いつの日か、あの歌を…"
+   ]
+  },
+  {
+   "title": "Itsuka Dekirukara Kyou Dekiru",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "いつかできるから今日できる; You can do it someday, so you can do it today",
+    "いつかできるから今日できる"
+   ],
+   "pages": [
+    "Itsuka Dekirukara Kyou Dekiru",
+    "Itsuka Dekirukara Kyou Dekiru (Song)"
+   ]
+  },
+  {
+   "title": "JOYFUL LOVE",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Jaane.",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "じゃあね。"
+   ]
+  },
+  {
+   "title": "Jamaica Beer",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "ジャマイカビール"
+   ]
+  },
+  {
+   "title": "Jibun janai Kanji",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "自分じゃない感じ"
+   ]
+  },
+  {
+   "title": "Jibun no Kitsugi",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "自分の棺"
+   ]
+  },
+  {
+   "title": "Jibun no Koto",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "自分のこと"
+   ]
+  },
+  {
+   "title": "Jigoujitoku",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "自業自得"
+   ]
+  },
+  {
+   "title": "Jihanki to Shutaisei",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "自販機 と 主体性"
+   ]
+  },
+  {
+   "title": "Jikochuu de Ikou!",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ジコチューで行こう！"
+   ]
+  },
+  {
+   "title": "Jishou Ballet Dancer",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "自称バレエダンサー"
+   ]
+  },
+  {
+   "title": "Joshuseki wo Zutto Aketeita",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "助手席をずっと空けていた"
+   ]
+  },
+  {
+   "title": "Jouken Hansha de Nakete Kuru",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "条件反射で泣けて来る"
+   ]
+  },
+  {
+   "title": "Jumping Joker Flash",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ジャンピングジョーカーフラッシュ"
+   ]
+  },
+  {
+   "title": "Junsui to wa Nani ka?",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "純粋とは何か？"
+   ]
+  },
+  {
+   "title": "Just a sec.",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Kachiaru Mono",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "価値あるもの"
+   ]
+  },
+  {
+   "title": "Kaerimichi wa Toomawari Shitaku Naru",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "帰り道は遠回りしたくなる"
+   ]
+  },
+  {
+   "title": "Kairyuu no Shima yo",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "海流の島よ"
+   ]
+  },
+  {
+   "title": "Kakikoori no Kataomoi",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "かき氷の片想い"
+   ]
+  },
+  {
+   "title": "Kakuekiteisha",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "各駅停車"
+   ]
+  },
+  {
+   "title": "Kakushinteki Croissant",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "確信的クロワッサン"
+   ]
+  },
+  {
+   "title": "Kanashimi no Wasurekata",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "悲しみの忘れ方"
+   ]
+  },
+  {
+   "title": "Kangaenai You ni Suru",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "考えないようにする"
+   ]
+  },
+  {
+   "title": "Kassouro",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "滑走路"
+   ]
+  },
+  {
+   "title": "Katai Kara no You ni Dakishimetai",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "硬い殻のように抱きしめたい"
+   ]
+  },
+  {
+   "title": "Kataru Nara Mirai wo...",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "語るなら未来を…"
+   ]
+  },
+  {
+   "title": "Kawa wa Nagareru",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "川は流れる"
+   ]
+  },
+  {
+   "title": "Kaze ni Fukarete mo",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "風に吹かれても"
+   ]
+  },
+  {
+   "title": "Kaze ni Kinmokusei",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "風にキンモクセイ"
+   ]
+  },
+  {
+   "title": "Kaze no Oto",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "風の音"
+   ]
+  },
+  {
+   "title": "Keep in touch",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Keishasuru",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "傾斜する"
+   ]
+  },
+  {
+   "title": "Kekkyoku, Jaa ne Shika Ienai",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "結局、じゃあねしか言えない"
+   ]
+  },
+  {
+   "title": "Kikkake",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "きっかけ"
+   ]
+  },
+  {
+   "title": "Kimi Bakari",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "君ばかり"
+   ]
+  },
+  {
+   "title": "Kimi Loss",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "君ロス"
+   ]
+  },
+  {
+   "title": "Kimi Shika Katan",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "君しか勝たん"
+   ]
+  },
+  {
+   "title": "Kimi ga Aoi de Kureta",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "君が扇いでくれた"
+   ]
+  },
+  {
+   "title": "Kimi ga Inai",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "キミガイナイ"
+   ]
+  },
+  {
+   "title": "Kimi ga Sayonara Ietatte...",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "君がサヨナラ言えたって・・・"
+   ]
+  },
+  {
+   "title": "Kimi ni Ditto",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "君にDitto"
+   ]
+  },
+  {
+   "title": "Kimi ni Hanashite Okitai Koto",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "君に話しておきたいこと"
+   ]
+  },
+  {
+   "title": "Kimi ni Shikarareta",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "君に叱られた"
+   ]
+  },
+  {
+   "title": "Kimi ni Yarareta!",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "君にやられた！"
+   ]
+  },
+  {
+   "title": "Kimi no Koto wo Omoinagara",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "君のことを想いながら"
+   ]
+  },
+  {
+   "title": "Kimi no Na wa Kibou",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "君の名は希望"
+   ]
+  },
+  {
+   "title": "Kimi no Tame Nani ga Dekiru Darou",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "君のため何ができるだろう"
+   ]
+  },
+  {
+   "title": "Kimi to Boku to Sentakumono",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "君と僕と洗濯物"
+   ]
+  },
+  {
+   "title": "Kimi to Ikiru",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "君と生きる"
+   ]
+  },
+  {
+   "title": "Kimi to Neko",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "君と猫"
+   ]
+  },
+  {
+   "title": "Kimi wa 0 kara 1 ni Nare",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "君は0から1になれ"
+   ]
+  },
+  {
+   "title": "Kimi wa Boku to Awanai Hou ga Yokatta no Kana",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "君は僕と会わない方がよかったのかな"
+   ]
+  },
+  {
+   "title": "Kimi wa Honeydew",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "君はハニーデュー"
+   ]
+  },
+  {
+   "title": "Kimi wa Sakadachi Dekiru ka?",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "君は逆立ちできるか？"
+   ]
+  },
+  {
+   "title": "Kimi wo Mou Sagasanai",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "君をもう探さない"
+   ]
+  },
+  {
+   "title": "Kimi wo Oboetenai",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "君を覚えてない"
+   ]
+  },
+  {
+   "title": "Kind of love",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Kirei ni Naritai",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "キレイになりたい"
+   ]
+  },
+  {
+   "title": "Kiss ga Nigai",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "キスが苦い"
+   ]
+  },
+  {
+   "title": "Kiss no Initiative",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "キスのイニシアティブ"
+   ]
+  },
+  {
+   "title": "Kiss no Shuriken",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "キスの手裏剣"
+   ]
+  },
+  {
+   "title": "Kiss no Silhouette",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "キスのシルエット"
+   ]
+  },
+  {
+   "title": "Kiss no Timing",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "Kissのタイミング"
+   ]
+  },
+  {
+   "title": "Kitai Shitenai Jibun",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "期待していない自分"
+   ]
+  },
+  {
+   "title": "Kitsune",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "キツネ"
+   ]
+  },
+  {
+   "title": "Kizuitara Kataomoi",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "気づいたら片想い"
+   ]
+  },
+  {
+   "title": "Knock wo Suru na!",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "ノックをするな！"
+   ]
+  },
+  {
+   "title": "Kodoku Kyoudai",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "孤独兄弟"
+   ]
+  },
+  {
+   "title": "Kodoku na Aozora",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "孤独な青空"
+   ]
+  },
+  {
+   "title": "Kodokuna Toki",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "孤独な瞬間"
+   ]
+  },
+  {
+   "title": "Kodokutachi yo",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "孤独たちよ"
+   ]
+  },
+  {
+   "title": "Koe no Ashiato",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "声の足跡"
+   ]
+  },
+  {
+   "title": "Koi ga Zetsumetsu Suru Hi",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "恋が絶滅する日"
+   ]
+  },
+  {
+   "title": "Koi to Kansei no Housoku",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "恋と慣性の法則"
+   ]
+  },
+  {
+   "title": "Koi to an Butter",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "恋とあんバター"
+   ]
+  },
+  {
+   "title": "Koi wa Muitenai",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "恋は向いてない"
+   ]
+  },
+  {
+   "title": "Koi wa Nigeashi ga Hayai",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "恋は逃げ足が早い"
+   ]
+  },
+  {
+   "title": "Koko Janai Doko ka",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ここじゃないどこか"
+   ]
+  },
+  {
+   "title": "Koko ni Iru Riyuu",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ここにいる理由"
+   ]
+  },
+  {
+   "title": "Koko ni Nai Ashiato",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "ここにない足跡"
+   ]
+  },
+  {
+   "title": "Koko ni wa Nai Mono",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ここにはなにもの"
+   ]
+  },
+  {
+   "title": "Kokoro ni mo Nai Koto",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "心にもないこと"
+   ]
+  },
+  {
+   "title": "Kokoro no Buranko",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "心のブランコ"
+   ]
+  },
+  {
+   "title": "Kokoro no Kagee",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "心の影絵"
+   ]
+  },
+  {
+   "title": "Kokoro no Kusuri",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "心の薬"
+   ]
+  },
+  {
+   "title": "Kokoro no Monologue",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "心のモノローグ"
+   ]
+  },
+  {
+   "title": "Kokuhaku Shitai Byou",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "告白したい病"
+   ]
+  },
+  {
+   "title": "Kokuhaku no Junban",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "告白の順番"
+   ]
+  },
+  {
+   "title": "Konbinato",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "コンビナート"
+   ]
+  },
+  {
+   "title": "Konna Nichiyoubi ni...",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "こんな日曜日に…"
+   ]
+  },
+  {
+   "title": "Konna Seiretsu wo Dare ga Saseru no ka?",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "こんな整列を誰がさせるのか？"
+   ]
+  },
+  {
+   "title": "Konna ni Suki ni Natchatte Ii no?",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Kono Natsu wo Jam ni Shiyou",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "この夏をジャムにしよ"
+   ]
+  },
+  {
+   "title": "Kore kara",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "これから"
+   ]
+  },
+  {
+   "title": "Korogatta Kane o Narase!",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "転がった鐘を鳴らせ!"
+   ]
+  },
+  {
+   "title": "Kotoba no Genkai",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "言葉の限界"
+   ]
+  },
+  {
+   "title": "Kotodamaho",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "言霊砲"
+   ]
+  },
+  {
+   "title": "Kougen",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "光源"
+   ]
+  },
+  {
+   "title": "Koukanshinkei Yuui",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "交感神経優位"
+   ]
+  },
+  {
+   "title": "Koumori yo",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "コウモリよ"
+   ]
+  },
+  {
+   "title": "Kuchi Hodo ni mo Nai Kiss",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "口ほどにもないKISS"
+   ]
+  },
+  {
+   "title": "Kuchiyakusoku",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "口約束"
+   ]
+  },
+  {
+   "title": "Kumo ni Nareba ii",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "雲になればいい"
+   ]
+  },
+  {
+   "title": "Kuragerashiku",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "くらげらしく"
+   ]
+  },
+  {
+   "title": "Kuroi Hitsuji",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "黒い羊"
+   ]
+  },
+  {
+   "title": "Kyun",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "キュン"
+   ]
+  },
+  {
+   "title": "Kyuushamen",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "急斜面"
+   ]
+  },
+  {
+   "title": "Live Kami",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ライブ神"
+   ]
+  },
+  {
+   "title": "Lonesome rabbit",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Love yourself!",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Machine Gun Rain",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "マシンガンレイン"
+   ]
+  },
+  {
+   "title": "Mado wo Hirakenakute mo",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "窓を開けなくても"
+   ]
+  },
+  {
+   "title": "Mainichi ga Brand New Day",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "毎日がBrand new day"
+   ]
+  },
+  {
+   "title": "Make or Break",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Mama no Dress",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "ママのドレス"
+   ]
+  },
+  {
+   "title": "Mamoribito",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "マモリビト"
+   ]
+  },
+  {
+   "title": "Manatsu ni Nani ka Okiru no Kashira",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "真夏に何か起きるのかしら"
+   ]
+  },
+  {
+   "title": "Manatsu no Daitouryou",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "真夏の大旅行"
+   ]
+  },
+  {
+   "title": "Manatsubiyo",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "真夏日よ"
+   ]
+  },
+  {
+   "title": "Manhole no Futa no Ue",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "マンホールの蓋の上"
+   ]
+  },
+  {
+   "title": "Masaka Guuzen...",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "まさか 偶然・・・"
+   ]
+  },
+  {
+   "title": "Masatsukeisu",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "摩擦係数"
+   ]
+  },
+  {
+   "title": "Mata Atte Kudasai",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "また会ってください"
+   ]
+  },
+  {
+   "title": "Mayonaka no Zange Taikai",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "真夜中の懺悔大会"
+   ]
+  },
+  {
+   "title": "Mazariau Mono",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "混ざり合うもの"
+   ]
+  },
+  {
+   "title": "Megumare sugite",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "恵まれ過ぎて"
+   ]
+  },
+  {
+   "title": "Microscope",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Mijuku na Ikari",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "未熟な怒り"
+   ]
+  },
+  {
+   "title": "Mimi ni Ochiru Namida",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "耳に落ちる涙"
+   ]
+  },
+  {
+   "title": "Minato-ku Parsley",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "港区パセリ"
+   ]
+  },
+  {
+   "title": "Mirai no Kotae",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "未来の答え"
+   ]
+  },
+  {
+   "title": "Miss Tiara",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Mita koto Nai Mamono",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "見たことない魔物"
+   ]
+  },
+  {
+   "title": "Mizutama Moyou",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "水玉模様"
+   ]
+  },
+  {
+   "title": "Monopoly",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Monshirochou ga Tashika ton Deta",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "紋白蝶が確か飛んでた"
+   ]
+  },
+  {
+   "title": "Moshi Kimi ga Inakereba",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "もし君がいなければ"
+   ]
+  },
+  {
+   "title": "Moshika Shitara Shinjitsu",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "もしかしたら真実"
+   ]
+  },
+  {
+   "title": "Moshimo Kokoro ga Toumei Nara",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "もしも心が透明なら"
+   ]
+  },
+  {
+   "title": "Mosugu ~ Zambi Densetsu ~",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "もうすぐ～ザンビ伝説～"
+   ]
+  },
+  {
+   "title": "Mou Hitotsu no Taiyou",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "もう一つの太陽"
+   ]
+  },
+  {
+   "title": "Mou Ii-kyoku Hoshii no Kai?",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "もう一曲 欲しいのかい？"
+   ]
+  },
+  {
+   "title": "Mou Mori e Kaerou ka?",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "もう森へ帰ろうか？"
+   ]
+  },
+  {
+   "title": "Mou Sukoshi no Yume",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "もう少しの夢"
+   ]
+  },
+  {
+   "title": "Mousou Cosmos",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "妄想コスモス"
+   ]
+  },
+  {
+   "title": "Mug Cup to Sink",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "マグカップとシンク"
+   ]
+  },
+  {
+   "title": "Mugon no Uchuu",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "無言の宇宙"
+   ]
+  },
+  {
+   "title": "Muhyoujou",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "無表情"
+   ]
+  },
+  {
+   "title": "Mukuchi na Lion",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "無口なライオン"
+   ]
+  },
+  {
+   "title": "Munen",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "無念"
+   ]
+  },
+  {
+   "title": "My Rule",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "My fans",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "My god",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "My respect",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "NO WAR in the future",
+   "sites": [
+    "hinatazaka46",
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Nagaredama",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "流れ弾"
+   ]
+  },
+  {
+   "title": "Nageki no Delete",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "嘆きのDelete"
+   ]
+  },
+  {
+   "title": "Naimononedari",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ないものねだり"
+   ]
+  },
+  {
+   "title": "Naitatte Iijanaika?",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "泣いたっていいじゃないか?"
+   ]
+  },
+  {
+   "title": "Nakasete Hold me tight!",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "泣かせて Hold me tight!"
+   ]
+  },
+  {
+   "title": "Namida ga Mada Kanashimi Datta Koro",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "涙がまだ悲しみだった頃"
+   ]
+  },
+  {
+   "title": "Namida no Suberidai",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "泪のすべり台"
+   ]
+  },
+  {
+   "title": "Namidame no Taiyou",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "涙目の太陽"
+   ]
+  },
+  {
+   "title": "Namiuchigiwa wo Hashiranai ka?",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "波打ち際を走らないか?"
+   ]
+  },
+  {
+   "title": "Nando LOVE SONG no Kashi wo Yomikaeshitadarou",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "何度 LOVE SONGの歌詞を読み返しただろう"
+   ]
+  },
+  {
+   "title": "Nandodemo Nandodemo",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "何度でも何度でも"
+   ]
+  },
+  {
+   "title": "Nandome no Aozora Ka?",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "何度目の青空か?"
+   ]
+  },
+  {
+   "title": "Nani mo Dekizu ni Soba ni Iru",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "何もできずにそばにいる"
+   ]
+  },
+  {
+   "title": "Natsu no Chikamichi",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "夏の近道"
+   ]
+  },
+  {
+   "title": "Natsu no Free & Easy",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "夏のFree&Easy"
+   ]
+  },
+  {
+   "title": "Natsu no Hana wa Himawari Dake Ja Nai",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "夏の花は向日葵だけじゃない"
+   ]
+  },
+  {
+   "title": "Natsuiro no Mule",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "夏色のミュール"
+   ]
+  },
+  {
+   "title": "Natsukanai Koneko",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "懐かない仔猫"
+   ]
+  },
+  {
+   "title": "Natsukashisa no Saki",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "懐かしさの先"
+   ]
+  },
+  {
+   "title": "Natsuzakura",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "夏桜"
+   ]
+  },
+  {
+   "title": "Navel Orange",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ネーブルオレンジ"
+   ]
+  },
+  {
+   "title": "Naze Bokutachi wa Hashiru no ka?",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "なぜ 僕たちは走るのか？"
+   ]
+  },
+  {
+   "title": "Naze Koi wo Shite Konakattan darou?",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "なぜ 恋をして来なかったんだろう？"
+   ]
+  },
+  {
+   "title": "Nazee",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "ナゼー"
+   ]
+  },
+  {
+   "title": "Nekkyou no Hakeguchi",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "熱狂の捌け口"
+   ]
+  },
+  {
+   "title": "Neko no Namae",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "猫の名前"
+   ]
+  },
+  {
+   "title": "Nekojita Chamomile Tea",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "猫舌カモミールティー"
+   ]
+  },
+  {
+   "title": "Nenrei no Kyokaisen",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "年齢の境界線"
+   ]
+  },
+  {
+   "title": "Never Say Never",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Nichijou",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "日常"
+   ]
+  },
+  {
+   "title": "Nigemizu",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "逃げ水"
+   ]
+  },
+  {
+   "title": "Nightmare Shoukogun",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "Nightmare症候群"
+   ]
+  },
+  {
+   "title": "Ningen to Iu Gakki",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "人間という楽器"
+   ]
+  },
+  {
+   "title": "No You na Sonzai",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "のような存在"
+   ]
+  },
+  {
+   "title": "Nobody",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Nobody's Fault",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Nogizaka Manjuu",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "乃木坂饅頭"
+   ]
+  },
+  {
+   "title": "Nogizaka no Uta",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "乃木坂の詩"
+   ]
+  },
+  {
+   "title": "Non-Alcohol",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Noriokureta Bus",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "乗り遅れたバス"
+   ]
+  },
+  {
+   "title": "Nothing special",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Offshore Girl",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "オフショアガール"
+   ]
+  },
+  {
+   "title": "Ohitorisama Tengoku",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "おひとりさま天国"
+   ]
+  },
+  {
+   "title": "Oide Natsu no Kyoukaisen",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "おいで夏の境界線"
+   ]
+  },
+  {
+   "title": "Oide Shampoo",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "おいでシャンプー"
+   ]
+  },
+  {
+   "title": "Omaera",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "おまえら"
+   ]
+  },
+  {
+   "title": "Omoide First",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "思い出ファースト"
+   ]
+  },
+  {
+   "title": "Omoide ga Tomaranakunaru",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "思い出が止まらなくなる"
+   ]
+  },
+  {
+   "title": "Omoigakenai Double Rainbow",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "思いがけないダブルレインボー"
+   ]
+  },
+  {
+   "title": "Omotta Yori mo Sabishikunai",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "思ったよりも寂しくない"
+   ]
+  },
+  {
+   "title": "On my way",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "One-way stairs",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Onegai Bach!",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "お願いバッハ！"
+   ]
+  },
+  {
+   "title": "Ongaku Shitsu ni Kataomoi",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "音楽室に片想い"
+   ]
+  },
+  {
+   "title": "Onna wa Hitori ja Nemurenai",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "女は一人じゃ眠れない"
+   ]
+  },
+  {
+   "title": "Ookami ni Kuchibue wo",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "狼に口笛を"
+   ]
+  },
+  {
+   "title": "Ookamitachi yo",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "狼たちよ"
+   ]
+  },
+  {
+   "title": "Oto ga Denai Guitar",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "音が出ないギター"
+   ]
+  },
+  {
+   "title": "Otoko Tomodachi Dakara",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "男友達だから"
+   ]
+  },
+  {
+   "title": "Otona e no Chikamichi",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "大人への近道"
+   ]
+  },
+  {
+   "title": "Otona wa Shinjitekurenai",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "大人は信じてくれない"
+   ]
+  },
+  {
+   "title": "Otonatachi ni wa Shijisarenai",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "大人たちには指示されない"
+   ]
+  },
+  {
+   "title": "Otoshimono",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "落とし物"
+   ]
+  },
+  {
+   "title": "Out of the blue",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Overture",
+   "sites": [
+    "hinatazaka46",
+    "nogizaka46",
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Owakare Tacos",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "お別れタコス"
+   ]
+  },
+  {
+   "title": "Pacific League ni Tsuretette",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "パシフィック・リーグに連れてって"
+   ]
+  },
+  {
+   "title": "Pakuchii, Piiman, Green Peas",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "パクチーピーマン グリーンピース"
+   ]
+  },
+  {
+   "title": "Passion Fruit no Tabekata",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "パッションフルーツの食べ方"
+   ]
+  },
+  {
+   "title": "Pink no Cosmos",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "ピンクのコスモス"
+   ]
+  },
+  {
+   "title": "Plastic regret",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Popipapapa",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ポピパッパパー"
+   ]
+  },
+  {
+   "title": "Psychokinesis no Kanosei",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "サイコキネシスの可能性"
+   ]
+  },
+  {
+   "title": "Renai Musou",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "恋愛無双"
+   ]
+  },
+  {
+   "title": "Right?",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Rival Osugi Mondai",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "ライバル多すぎ問題"
+   ]
+  },
+  {
+   "title": "Rock Climbing",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "ロッククライミング"
+   ]
+  },
+  {
+   "title": "Romance no Start",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ロマンスのスタート"
+   ]
+  },
+  {
+   "title": "Romantic Ikayaki",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ロマンティックいか焼き"
+   ]
+  },
+  {
+   "title": "Romendensha no Machi",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "路面電車の街"
+   ]
+  },
+  {
+   "title": "Route 246",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "SHUWA SHUWA",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "SUZUKA",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "鈴花"
+   ]
+  },
+  {
+   "title": "Sabi Tsukanai Ken wo Mote!",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "錆つかない剣を持て！"
+   ]
+  },
+  {
+   "title": "Sabita Compass",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "錆びたコンパス"
+   ]
+  },
+  {
+   "title": "Saigo ni Kaidan wo Kake Agatta no wa Itsuda?",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "最後に階段を駆け上がったのはいつだ？"
+   ]
+  },
+  {
+   "title": "Saisei Suru Saibo",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "再生する細胞"
+   ]
+  },
+  {
+   "title": "Saisho no Byakuya",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "最初の白夜"
+   ]
+  },
+  {
+   "title": "Saishuu no Chikatetsu ni Notte",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "最終の地下鉄に乗って"
+   ]
+  },
+  {
+   "title": "Saizenretsu e",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "最前列へ"
+   ]
+  },
+  {
+   "title": "Sakanatachi no LOVE SONG",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "魚たちのLOVE SONG"
+   ]
+  },
+  {
+   "title": "Sakurabashi wo Oshiete Kureta",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "桜橋を教えてくれた"
+   ]
+  },
+  {
+   "title": "Sakurazaka no Uta",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "櫻坂の詩"
+   ]
+  },
+  {
+   "title": "Sakurazuki",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "桜月"
+   ]
+  },
+  {
+   "title": "Salvia no Hana wo Oboeteirukai?",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "サルビアの花を覚えているかい？"
+   ]
+  },
+  {
+   "title": "Same numbers",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Samidare yo",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "五月雨よ"
+   ]
+  },
+  {
+   "title": "Sanbanme no Kaze",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "三番目の風"
+   ]
+  },
+  {
+   "title": "Sankaku no Akichi",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "三角の空き地"
+   ]
+  },
+  {
+   "title": "Sanrinsha ni Noritai",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "三輪車に乗りたい"
+   ]
+  },
+  {
+   "title": "Saraba Saraba",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "サラバ サラバ"
+   ]
+  },
+  {
+   "title": "Sayonara Stay With Me",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "サヨナラ Stay with me"
+   ]
+  },
+  {
+   "title": "Sayonara no Imi",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "サヨナラの意味"
+   ]
+  },
+  {
+   "title": "Sayuringo Boshuchu",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "さゆりんご募集中"
+   ]
+  },
+  {
+   "title": "Sazanami wa Modoranai",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "さざなみは戻らない"
+   ]
+  },
+  {
+   "title": "Sa~ Yu~ Ready?",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "さ～ゆ～Ready？"
+   ]
+  },
+  {
+   "title": "Scout Man",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "スカウトマン"
+   ]
+  },
+  {
+   "title": "Second Jump",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Secret Graffiti",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "シークレットグラフィティー"
+   ]
+  },
+  {
+   "title": "See Through",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Seifuku no Mannequin",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "制服のマネキン"
+   ]
+  },
+  {
+   "title": "Seifuku no Ningyo",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "制服の人魚"
+   ]
+  },
+  {
+   "title": "Seifuku to Taiyou",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "制服と太陽"
+   ]
+  },
+  {
+   "title": "Seifuku wo Nuide Sayonara wo...",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Seijaku no Boryoku",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "静寂の暴力"
+   ]
+  },
+  {
+   "title": "Seishun Popcorn",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "青春 Popcorn"
+   ]
+  },
+  {
+   "title": "Seishun no Uma",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "青春の馬"
+   ]
+  },
+  {
+   "title": "Sekai de Ichiban Kodoku na Lover",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "世界で一番 孤独なLover"
+   ]
+  },
+  {
+   "title": "Sekai ni wa Ai Shika Nai",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "世界には愛しかない"
+   ]
+  },
+  {
+   "title": "Sekai ni wa Thank you! ga Afurete Iru",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "世界にはThank you！が溢れている"
+   ]
+  },
+  {
+   "title": "Sekai wa Koko ni Aru",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "世界はここにある"
+   ]
+  },
+  {
+   "title": "Sekaiichi no Diamond",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "世界一のダイヤモンド"
+   ]
+  },
+  {
+   "title": "Sekaijuu no Rinjin yo",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "世界中の隣人よ"
+   ]
+  },
+  {
+   "title": "Sekkachi na Katatsumuri",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "せっかちなかたつむり"
+   ]
+  },
+  {
+   "title": "Senkou Hanabi ga Kieru Made",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "線香花火が消えるまで"
+   ]
+  },
+  {
+   "title": "Senpuuki",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "扇風機"
+   ]
+  },
+  {
+   "title": "Sento Rhapsody",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "銭湯ラプソディー"
+   ]
+  },
+  {
+   "title": "Sesshoku to Kanjou",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "接触と感情"
+   ]
+  },
+  {
+   "title": "Settei Ondo",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "設定温度"
+   ]
+  },
+  {
+   "title": "Shadougawa",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "車道側"
+   ]
+  },
+  {
+   "title": "Shakan Kyori",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "車間距離"
+   ]
+  },
+  {
+   "title": "Shakiiism",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "シャキイズム"
+   ]
+  },
+  {
+   "title": "Sharin ga Kishimu you ni Kimi ga Naku",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "車輪が軋むように君が泣く"
+   ]
+  },
+  {
+   "title": "Shiawase no Hogosyoku",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "しあわせの保護色"
+   ]
+  },
+  {
+   "title": "Shibuya Blues",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "渋谷ブルース"
+   ]
+  },
+  {
+   "title": "Shibuya Kara PARCO ga Kieta Hi",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "渋谷からPARCOが消えた日"
+   ]
+  },
+  {
+   "title": "Shibuyagawa",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "渋谷川"
+   ]
+  },
+  {
+   "title": "Shiei Dance Hall",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "市営ダンスホール"
+   ]
+  },
+  {
+   "title": "Shindafuri",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "しんだふり"
+   ]
+  },
+  {
+   "title": "Shinjuku Back Off",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "新宿バックオフ"
+   ]
+  },
+  {
+   "title": "Shiranai Uchi ni Aisareteita",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "知らないうちに愛されていた"
+   ]
+  },
+  {
+   "title": "Shiritai Koto",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "知りたいこと"
+   ]
+  },
+  {
+   "title": "Shiroi Kumo ni Notte",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "白い雲にのって"
+   ]
+  },
+  {
+   "title": "Shitsuren Osoujinin",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "失恋お掃除人"
+   ]
+  },
+  {
+   "title": "Shitto no Kenri",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "嫉妬の権利"
+   ]
+  },
+  {
+   "title": "Shoninyokkyu",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "承認欲求"
+   ]
+  },
+  {
+   "title": "Shoujo ni wa Modorenai",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "少女には戻れない"
+   ]
+  },
+  {
+   "title": "Silent Majority",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "サイレントマジョリティー"
+   ]
+  },
+  {
+   "title": "Sing Out!",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Skydiving",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Sonia",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "ソニア"
+   ]
+  },
+  {
+   "title": "Sonna Baka na...",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "そんなバカな…"
+   ]
+  },
+  {
+   "title": "Sonna Koto Nai yo",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "ソンナコトナイヨ"
+   ]
+  },
+  {
+   "title": "Sono Hi Made",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "その日まで"
+   ]
+  },
+  {
+   "title": "Sono Hito",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "その女"
+   ]
+  },
+  {
+   "title": "Sono Saki no Deguchi",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "その先の出口"
+   ]
+  },
+  {
+   "title": "Sonota Ozei Type",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "その他大勢タイプ"
+   ]
+  },
+  {
+   "title": "Sora Tobira",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "空扉"
+   ]
+  },
+  {
+   "title": "Soratobu Kuruma",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "空飛ぶ車"
+   ]
+  },
+  {
+   "title": "Sore Made no Yuuyo",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "それまでの猶予"
+   ]
+  },
+  {
+   "title": "Sore ga Ai Nano ne",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "それが愛なのね"
+   ]
+  },
+  {
+   "title": "Soredemo Aruiteru",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "それでも歩いてる"
+   ]
+  },
+  {
+   "title": "Soredemo Itsuka",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "それでもいつか"
+   ]
+  },
+  {
+   "title": "Sotsugyou Shashin Dake ga Shitteru",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "卒業写真だけが知ってる"
+   ]
+  },
+  {
+   "title": "Soutaiseiriron ni Igi wo Tonaeru",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "相対性理論に異議を唱える"
+   ]
+  },
+  {
+   "title": "Spark a revolution!",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Start over!",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Student Dance",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Stylish",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Suki ni Naru Crescendo",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "好きになるクレッシェンド"
+   ]
+  },
+  {
+   "title": "Suki ni Natte Mita",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "好きになってみた"
+   ]
+  },
+  {
+   "title": "Suki to Iu Koto wa...",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "好きということは…"
+   ]
+  },
+  {
+   "title": "Suki to Iu no wa Rock daze!",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "好きというのはロックだぜ！"
+   ]
+  },
+  {
+   "title": "Sukima",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "隙間"
+   ]
+  },
+  {
+   "title": "Sukimakaze yo",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "隙間風よ"
+   ]
+  },
+  {
+   "title": "Sunny side up",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Suppai Jiko Kenno",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "酸っぱい自己嫌悪"
+   ]
+  },
+  {
+   "title": "Surf's up girl",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Synchronicity",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "シンクロニシティ"
+   ],
+   "pages": [
+    "Synchronicity",
+    "Synchronicity (Song)"
+   ]
+  },
+  {
+   "title": "TOKYO SNOW",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Tachinaorichuu",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "立ち直り中"
+   ]
+  },
+  {
+   "title": "Tada Gamushara ni",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "ただがむしゃらに"
+   ]
+  },
+  {
+   "title": "Taiyou Knock",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "太陽ノック"
+   ]
+  },
+  {
+   "title": "Taiyou ni Kudokarete",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "太陽に口説かれて"
+   ]
+  },
+  {
+   "title": "Taiyou wa Miageru Hito wo Erabanai",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "太陽は見上げる人を選ばない"
+   ]
+  },
+  {
+   "title": "Tamashi no Liar",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "魂のLiar"
+   ]
+  },
+  {
+   "title": "Tanin no Sorani",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "他人のそら似"
+   ]
+  },
+  {
+   "title": "Tasogare wa Itsumo",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "黄昏はいつも"
+   ]
+  },
+  {
+   "title": "Te wo Tsunaide Kaerouka",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "手を繋いで帰ろうか"
+   ]
+  },
+  {
+   "title": "Tegone Hamburg",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "手ごねハンバーグ"
+   ]
+  },
+  {
+   "title": "Tender days",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Tenku no Mame no Ki",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "天空の豆の木"
+   ]
+  },
+  {
+   "title": "The growing up train",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Time Limit Kataomoi",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "タイムリミット片想い"
+   ]
+  },
+  {
+   "title": "Time Machine de Yeah!",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "タイムマシーンでYeah!"
+   ]
+  },
+  {
+   "title": "Todokanaku tatte...",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "届かなくたって..."
+   ]
+  },
+  {
+   "title": "Toiki no Method",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "吐息のメソッド"
+   ]
+  },
+  {
+   "title": "Toki no Wadachi",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "歳月の轍"
+   ]
+  },
+  {
+   "title": "Tokidoki Omoidashite Kudasai",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "時々 思い出してください"
+   ]
+  },
+  {
+   "title": "Tokimeki Sou",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "ときめき草"
+   ]
+  },
+  {
+   "title": "Tokitokimekimeki",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "トキトキメキメキ"
+   ]
+  },
+  {
+   "title": "Tokyo Tower wa Doko Kara Mieru?",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "東京タワーはどこから見える?"
+   ]
+  },
+  {
+   "title": "Tomo yo, Ichibanboshi da",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "友よ 一番星だ"
+   ]
+  },
+  {
+   "title": "Toomawari no Aijou",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "遠回りの愛情"
+   ]
+  },
+  {
+   "title": "Toshoshitsu no Kimi e",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "図書室の君へ"
+   ]
+  },
+  {
+   "title": "Tsudzuku",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "つづく"
+   ]
+  },
+  {
+   "title": "Tsuki no Ookisa",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "月の大きさ"
+   ]
+  },
+  {
+   "title": "Tsuki to Hoshi ga Odoru Midnight",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "月と星が踊るMidnight"
+   ]
+  },
+  {
+   "title": "Tsumetai Mizu no Naka",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "冷たい水の中"
+   ]
+  },
+  {
+   "title": "Tsuyogaru Tsubomi",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "強がる蕾"
+   ]
+  },
+  {
+   "title": "Tteka",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "ってか"
+   ]
+  },
+  {
+   "title": "Tteka sa",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ってかさ"
+   ]
+  },
+  {
+   "title": "Tuning",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "チューニング"
+   ]
+  },
+  {
+   "title": "UDAGAWA GENERATION",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "ULTRAVIOLET",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Umareta Mama de",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "生まれたままで"
+   ]
+  },
+  {
+   "title": "Umikaze to Wagamama",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "海風とわがまま"
+   ]
+  },
+  {
+   "title": "Under",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "アンダー"
+   ]
+  },
+  {
+   "title": "Under's Love",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Unubore Beach",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "自惚れビーチ"
+   ]
+  },
+  {
+   "title": "Ushinaitakunai Kara",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Utsukushiki Nervous",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "美しきNervous"
+   ]
+  },
+  {
+   "title": "W-KEYAKIZAKA no Uta",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "W-KEYAKIZAKAの詩"
+   ]
+  },
+  {
+   "title": "Wakaregiwa, Motto Suki ni Naru",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "別れ際、もっと好きになる"
+   ]
+  },
+  {
+   "title": "Warenai Shabondama",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "割れないシャボン玉"
+   ]
+  },
+  {
+   "title": "Wareta Smartphone",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "割れたスマホ"
+   ]
+  },
+  {
+   "title": "Warui Seibun",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "悪い成分"
+   ]
+  },
+  {
+   "title": "Wasurenai to Ii na",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "忘れないといいな"
+   ]
+  },
+  {
+   "title": "Watashi no Iro",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "私の色"
+   ]
+  },
+  {
+   "title": "Watashi no Tame ni, Dareka no Tame ni",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "私のために 誰かのために"
+   ]
+  },
+  {
+   "title": "Watashi, Okiru",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "私、起きる。"
+   ]
+  },
+  {
+   "title": "Wazuka na Hikari",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "わずかな光"
+   ]
+  },
+  {
+   "title": "We got your back",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "What you like!",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "What's \"KAZOKU\"?",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Wilderness world",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Yakusoku no Tamago",
+   "sites": [
+    "hinatazaka46",
+    "sakurazaka46"
+   ],
+   "jp": [
+    "約束の卵"
+   ]
+  },
+  {
+   "title": "Yamanotesen",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "山手線"
+   ]
+  },
+  {
+   "title": "Yarakashita",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "やらかした"
+   ]
+  },
+  {
+   "title": "Yaru Shikanai jan",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "やるしかないじゃん"
+   ]
+  },
+  {
+   "title": "Yasashii Dake Nara",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "やさしいだけなら"
+   ]
+  },
+  {
+   "title": "Yasashira Nara Ma ni Atteru",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "やさしさなら間に合ってる"
+   ]
+  },
+  {
+   "title": "Yasashisa ga Jama wo Suru",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "やさしさが邪魔をする"
+   ]
+  },
+  {
+   "title": "Yasashisa to wa",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "やさしさとは"
+   ]
+  },
+  {
+   "title": "Yoake no Kodoku",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "夜明けの孤独"
+   ]
+  },
+  {
+   "title": "Yoake no Speed",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "夜明けのスピード"
+   ]
+  },
+  {
+   "title": "Yoakemade Tsuyogaranakutemoii",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "夜明けまで強がらなくてもいい"
+   ]
+  },
+  {
+   "title": "Yonbanme no Hikari",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "4番目の光"
+   ]
+  },
+  {
+   "title": "You are forever",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "You're in my way",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Yozora de Ichiban Kagayaiteru Hoshi no Namae wo Boku wa Shiranai",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": []
+  },
+  {
+   "title": "Yubi Bouenkyou",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "指望遠鏡"
+   ]
+  },
+  {
+   "title": "Yuki ga Furu Hi ni Mata Aou",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "雪が降る日にまた会おう"
+   ]
+  },
+  {
+   "title": "Yuki wa Furu Kokoro no Sekai ni",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "雪は降る 心の世界に"
+   ]
+  },
+  {
+   "title": "Yukkuri to Sakuhana",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ゆっくりと咲く花"
+   ]
+  },
+  {
+   "title": "Yume no Nioi",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "夢の匂い"
+   ]
+  },
+  {
+   "title": "Yume wa Nansai Made?",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "夢は何歳まで？"
+   ]
+  },
+  {
+   "title": "Yume wo Miru Kinniku",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "夢を見る筋肉"
+   ]
+  },
+  {
+   "title": "Yuuhi 1/3",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "夕陽1/3"
+   ]
+  },
+  {
+   "title": "Yuuhi Dance",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "夕陽Dance"
+   ]
+  },
+  {
+   "title": "Yuuhi wa Naniiro ka?",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "夕陽は何色か？"
+   ]
+  },
+  {
+   "title": "Yuujou Pierce",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "友情ピアス"
+   ]
+  },
+  {
+   "title": "Yuutsu to Fuusen Gum",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "憂鬱と風船ガム"
+   ]
+  },
+  {
+   "title": "Zabunzazabun",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "ざぶんざざぶん"
+   ]
+  },
+  {
+   "title": "Zehi ni Oyobazu",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "是非に及ばず"
+   ]
+  },
+  {
+   "title": "Zenbu Yume no Mama",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "全部 夢のまま"
+   ]
+  },
+  {
+   "title": "Zenmai Shikake no Yume",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "ゼンマイ仕掛けの夢"
+   ]
+  },
+  {
+   "title": "Zenryoku Lap Time",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "全力ラップタイム"
+   ]
+  },
+  {
+   "title": "Zetsubou no Ichibyou Mae",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "絶望の一秒前"
+   ]
+  },
+  {
+   "title": "Zettaiteki Dairokkan",
+   "sites": [
+    "hinatazaka46"
+   ],
+   "jp": [
+    "絶対的第六感"
+   ]
+  },
+  {
+   "title": "Zutto Haru Dattara Naa",
+   "sites": [
+    "sakurazaka46"
+   ],
+   "jp": [
+    "ずっと 春だったらなあ"
+   ]
+  },
+  {
+   "title": "~Do my best~ Ja Imi wa Nai",
+   "sites": [
+    "nogizaka46"
+   ],
+   "jp": [
+    "～Do my best～じゃ意味はない"
+   ]
+  }
+ ]
+}

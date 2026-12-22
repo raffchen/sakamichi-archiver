@@ -148,6 +148,36 @@ describe('post rendering', () => {
     expect(content).toContain('Wiki facts: {"joined":"2019-09-07"}')
     expect(content).toContain('As of: 2026/12')
   })
+
+  it('adds a canonical song-title hint to digest/notes/reduce/card prompts when songs appear', () => {
+    const songs = [
+      { title: 'Ichido Suki ni Natta Hito', sites: ['nogizaka46'], jp: ['一度好きになった人'] },
+      { title: 'Kimi Loss', sites: ['nogizaka46'], jp: ['君ロス'] },
+    ]
+    const p = { id: '40319', at: '2026/12/01 10:00:00', en: 'We released the Ichido Suki ni Natta Hito MV.' }
+    const [sys] = digestMessages({ member_name: 'M', site: 'nogizaka46', month: '2026/12', posts: [p], songs })
+    expect(sys.content).toContain(INSTR_DIGEST)
+    expect(sys.content).toContain('Ichido Suki ni Natta Hito')
+    expect(sys.content).toContain('never translate, shorten, or rephrase')
+    const [nsys] = notesMessages({ member_name: 'M', month: '2026/12', posts: [p], songs })
+    expect(nsys.content).toContain('Ichido Suki ni Natta Hito')
+    expect(nsys.content).not.toContain('Kimi Loss')
+    const [rsys] = reduceMessages({
+      member_name: 'M',
+      month: '2026/12',
+      notes: [{ points: [{ text: 'Performed Kimi Loss', post_ids: ['1'] }], notable: [] }],
+      songs,
+    })
+    expect(rsys.content).toContain('Kimi Loss')
+    const [csys] = cardMessages({
+      member_name: 'M',
+      facts: null,
+      stats: {},
+      digests: [{ month: '2026/12', title: 'Kimi Loss release', summary: 'x', bullets: [], notable: [] }],
+      songs,
+    })
+    expect(csys.content).toContain('Kimi Loss')
+  })
 })
 
 describe('normalizePostId', () => {

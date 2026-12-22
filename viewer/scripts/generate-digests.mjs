@@ -26,6 +26,7 @@ import { createCardGenerator, pendingCardsFromStore } from './cards.mjs'
 import { rebuildNotableWeeks } from './notables.mjs'
 import { mapPool } from './pool.mjs'
 import { probeTranslator } from './translate-llm.mjs'
+import { loadSongRoster } from './songs.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const VIEWER = path.resolve(HERE, '..')
@@ -193,6 +194,7 @@ export async function runCli(
     }
     const asOf = store.latestPostMonth()
     const roster = wantCards ? loadRoster(opts.config, opts.publicDir, log) : []
+    const songs = loadSongRoster(path.join(opts.publicDir, 'song-titles.json'))
     const pendingDigests = wantDigests
       ? selectPendingDigests({
           buckets: store.digestBuckets(),
@@ -257,6 +259,7 @@ export async function runCli(
         endpoint: opts.url,
         src: opts.src,
         members: wantCards ? roster : loadRoster(opts.config, opts.publicDir, log),
+        songs,
         concurrency: opts.concurrency,
         timeoutMs: opts.timeoutMs,
         log,
@@ -297,6 +300,7 @@ export async function runCli(
         endpoint: opts.url,
         src: opts.src,
         roster,
+        songs,
         timeoutMs: opts.timeoutMs,
         log,
       })

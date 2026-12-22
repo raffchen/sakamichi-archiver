@@ -46,7 +46,7 @@ export const USAGE = `Usage: node scripts/summarize-notables.mjs [options]
 
 export const SUMMARY_SYSTEM =
   'You write one concise topic summary for a group of related notable blog posts in an idol blog archive. ' +
-  'Use ONLY the facts and exact member names in the supplied post summaries; never invent names, dates, events, or details. ' +
+  'Use ONLY the facts, exact member names and exact song titles in the supplied post summaries; never invent names, dates, events, or details. ' +
   'Combine what the posts collectively say about the shared topic into one or two natural sentences of at most 55 words. ' +
   'Do not use markdown, bullets, labels, or quotation marks. Output only the summary.'
 

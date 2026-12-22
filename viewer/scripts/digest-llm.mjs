@@ -12,6 +12,8 @@
    member names / career facts are guarded like the translation filler. All
    prompts are pinned by digest-llm.test.mjs so they cannot drift silently. */
 
+import { canonicalSongsInText, songTitlesHint } from './songs.mjs'
+
 export const DIGEST_PROMPT_ID = 'md-v1'
 export const CARD_PROMPT_ID = 'card-v2'
 
@@ -204,33 +206,37 @@ const postHeader = (post) => {
   return `### post_id=${id} | ${String(post.at ?? '')}`
 }
 
+const promptSongHint = (text, songs) => songTitlesHint(canonicalSongsInText(text, songs ?? []))
+
 /** Render one digest prompt from a bucket's posts (chronological). */
-export function digestMessages({ member_name: memberName = '', site = '', month = '', posts = [] }) {
+export function digestMessages({ member_name: memberName = '', site = '', month = '', posts = [], songs = [] }) {
   const body = posts
     .map((p) => `${postHeader(p)}\n${String(p.en ?? p.body ?? '').trim()}`)
     .join('\n\n')
   const who = memberName ? `${memberName}${memberName === '' ? '' : ''}` : 'member'
   const head = `Member: ${who}${site ? ` (${site})` : ''}\nMonth: ${month}\nPosts: ${posts.length}`
+  const hint = promptSongHint(body, songs)
   return [
-    { role: 'system', content: INSTR_DIGEST },
+    { role: 'system', content: hint ? `${INSTR_DIGEST} ${hint}` : INSTR_DIGEST },
     { role: 'user', content: `${head}\n\n${body}` },
   ]
 }
 
 /** Render one map-stage notes prompt for a slice of a bucket. */
-export function notesMessages({ member_name: memberName = '', site = '', month = '', chunk = 0, chunks = 1, posts = [] }) {
+export function notesMessages({ member_name: memberName = '', site = '', month = '', chunk = 0, chunks = 1, posts = [], songs = [] }) {
   const body = posts
     .map((p) => `${postHeader(p)}\n${String(p.en ?? p.body ?? '').trim()}`)
     .join('\n\n')
   const head = `Member: ${memberName || 'member'}${site ? ` (${site})` : ''}\nMonth: ${month}\nPart: ${chunk + 1}/${chunks}\nPosts: ${posts.length}`
+  const hint = promptSongHint(body, songs)
   return [
-    { role: 'system', content: INSTR_NOTES },
+    { role: 'system', content: hint ? `${INSTR_NOTES} ${hint}` : INSTR_NOTES },
     { role: 'user', content: `${head}\n\n${body}` },
   ]
 }
 
 /** Render the reduce prompt from map-stage notes. */
-export function reduceMessages({ member_name: memberName = '', site = '', month = '', notes = [] }) {
+export function reduceMessages({ member_name: memberName = '', site = '', month = '', notes = [], songs = [] }) {
   const block = notes
     .map((n, i) => {
       const pts = (n.points || [])
@@ -243,14 +249,15 @@ export function reduceMessages({ member_name: memberName = '', site = '', month 
     })
     .join('\n\n')
   const head = `Member: ${memberName || 'member'}${site ? ` (${site})` : ''}\nMonth: ${month}`
+  const hint = promptSongHint(block, songs)
   return [
-    { role: 'system', content: INSTR_REDUCE },
+    { role: 'system', content: hint ? `${INSTR_REDUCE} ${hint}` : INSTR_REDUCE },
     { role: 'user', content: `${head}\n\n${block}` },
   ]
 }
 
 /** Render the member-card prompt. `digests` newest first. */
-export function cardMessages({ member_name: memberName = '', site = '', facts = null, stats = {}, digests = [], asOf = '' }) {
+export function cardMessages({ member_name: memberName = '', site = '', facts = null, stats = {}, digests = [], asOf = '', songs = [] }) {
   const factsStr = facts ? JSON.stringify(facts) : '(no wiki facts available)'
   const statsStr = JSON.stringify(stats ?? {})
   const digestBlock = [...digests]
@@ -272,8 +279,9 @@ export function cardMessages({ member_name: memberName = '', site = '', facts = 
     'Monthly digests (newest first):',
     digestBlock || '(none)',
   ].join('\n')
+  const hint = promptSongHint(`${factsStr}\n${digestBlock}`, songs)
   return [
-    { role: 'system', content: INSTR_CARD },
+    { role: 'system', content: hint ? `${INSTR_CARD} ${hint}` : INSTR_CARD },
     { role: 'user', content: user },
   ]
 }

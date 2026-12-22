@@ -30,6 +30,7 @@ import {
   validateNotes,
 } from './digest-llm.mjs'
 import { digestInputHash } from './db.mjs'
+import { canonicalizeSongStrings } from './songs.mjs'
 
 /* Matches the translation filler's tier ladder (search-db.md §7.1): a
    stronger label may replace a weaker one; a weaker generator never
@@ -213,6 +214,7 @@ export function createDigestGenerator({
   endpoint,
   src = 'e4b',
   members = [],
+  songs = [],
   timeoutMs = 900000,
   chunkChars = DIGEST_CHUNK_CHARS,
   concurrency = 4,
@@ -267,7 +269,8 @@ export function createDigestGenerator({
         raw = await requestOnce(messages, schema, maxTokens)
         if (!raw) throw new Error('empty completion')
         if (looksLikeThinking(raw)) throw new Error('completion looks like a thinking trace')
-        const out = validate(raw)
+        let out = validate(raw)
+        if (songs?.length) out = canonicalizeSongStrings(out, songs)
         if (sourceText != null && members?.length) {
           const bad = checkDigestNames(getText(out), { sourceText, members, site })
           if (bad.length) throw new Error(bad.map((b) => b.message).join('; '))
@@ -297,7 +300,7 @@ export function createDigestGenerator({
       digest = await callValidated({
         tag: `${bucket.member_key}/${bucket.month} digest`,
         site: bucket.site,
-        buildMessages: () => digestMessages({ ...meta, posts }),
+        buildMessages: () => digestMessages({ ...meta, posts, songs }),
         schema: DIGEST_SCHEMA,
         maxTokens: digestMaxTokens,
         validate: (raw) => validateDigest(raw, { allowedIds: allowedAll }),
@@ -313,7 +316,7 @@ export function createDigestGenerator({
             tag: `${bucket.member_key}/${bucket.month} notes#${i}`,
             site: bucket.site,
             buildMessages: () =>
-              notesMessages({ ...meta, chunk: i, chunks: chunks.length, posts: chunk }),
+              notesMessages({ ...meta, chunk: i, chunks: chunks.length, posts: chunk, songs }),
             schema: NOTES_SCHEMA,
             maxTokens: notesMaxTokens,
             validate: (raw) => validateNotes(raw, { allowedIds: ids }),
@@ -330,7 +333,7 @@ export function createDigestGenerator({
       digest = await callValidated({
         tag: `${bucket.member_key}/${bucket.month} reduce`,
         site: bucket.site,
-        buildMessages: () => reduceMessages({ ...meta, notes }),
+        buildMessages: () => reduceMessages({ ...meta, notes, songs }),
         schema: DIGEST_SCHEMA,
         maxTokens: digestMaxTokens,
         validate: (raw) => validateDigest(raw, { allowedIds: noteIds }),

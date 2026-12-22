@@ -16,6 +16,7 @@ import { createDigestGenerator } from './digests.mjs'
 import { loadRoster } from './generate-digests.mjs'
 import { mapPool } from './pool.mjs'
 import { probeTranslator } from './translate-llm.mjs'
+import { loadSongRoster } from './songs.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const VIEWER = path.resolve(HERE, '..')
@@ -208,6 +209,7 @@ export async function runCli(
   const gen = createDigestGenerator({
     endpoint: opts.url,
     src: opts.src,
+    songs: loadSongRoster(path.join(opts.publicDir, 'song-titles.json')),
     members: roster,
     concurrency: opts.concurrency,
     timeoutMs: opts.timeoutMs,

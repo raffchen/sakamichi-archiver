@@ -16,6 +16,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildNameForms, romanizeNames } from './names.mjs'
+import { romanizeDetectedSongs } from './songs.mjs'
 
 const VIEWER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -68,20 +69,26 @@ export async function buildFuguMT(log = () => {}) {
  * @param {{say: Function, members: Array}} o
  * @returns {Promise<{src: string, post: Function, message: Function} | null>}
  */
-export async function buildFuguMTFiller({ say, members = [] }) {
+export async function buildFuguMTFiller({ say, members = [], songs = [] }) {
   const filler = await buildFuguMT(say)
   if (!filler) return null
   const formsFor = buildNameForms(members)
+  const siteOf = new Map((members ?? []).map((m) => [String(m?.slug ?? ''), m?.site ?? null]))
+  const prep = (text, forms, site) => romanizeNames(romanizeDetectedSongs(text, songs, { site }), forms)
   return {
     src: 'fugumt',
     async post(p) {
-      const forms = formsFor(String(p.member_key ?? ''))
-      const en = await filler(romanizeNames(p.title, forms), romanizeNames(p.body, forms)).catch(() => null)
+      const slug = String(p.member_key ?? '')
+      const forms = formsFor(slug)
+      const site = siteOf.get(slug) ?? null
+      const en = await filler(prep(p.title, forms, site), prep(p.body, forms, site)).catch(() => null)
       return en ? { en, src: 'fugumt' } : null
     },
     async message(m) {
-      const forms = formsFor(String(m.slug ?? ''))
-      const en = await filler('', romanizeNames(m.text, forms)).catch(() => null)
+      const slug = String(m.slug ?? '')
+      const forms = formsFor(slug)
+      const site = siteOf.get(slug) ?? null
+      const en = await filler('', prep(m.text, forms, site)).catch(() => null)
       return en ? { en, src: 'fugumt' } : null
     },
   }

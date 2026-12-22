@@ -15,6 +15,7 @@ import {
 import { cardInputHash } from './db.mjs'
 import { checkDigestNames, digestSrcRank } from './digests.mjs'
 import { computeMemberStats, normalizeMonth, shiftMonth } from './member-stats.mjs'
+import { canonicalizeSongStrings } from './songs.mjs'
 
 export class CardGenerationError extends Error {}
 
@@ -223,6 +224,7 @@ export function createCardGenerator({
   endpoint,
   src = 'e4b',
   roster = [],
+  songs = [],
   timeoutMs = 900000,
   maxTokens = 2400,
   maxAttempts = 2,
@@ -246,6 +248,7 @@ export function createCardGenerator({
         stats: prep.stats,
         digests: prep.promptDigests,
         asOf: prep.asOf,
+        songs,
       })
       const messages =
         attempt === 0
@@ -265,7 +268,8 @@ export function createCardGenerator({
         raw = await call(endpoint, messages, { maxTokens, timeoutMs, schema: CARD_SCHEMA })
         if (!raw) throw new Error('empty completion')
         if (looksLikeThinking(raw)) throw new Error('completion looks like a thinking trace')
-        const validated = validateCard(raw, { allowedIds: prep.allowedIds })
+        let validated = validateCard(raw, { allowedIds: prep.allowedIds })
+        if (songs?.length) validated = canonicalizeSongStrings(validated, songs)
         if (roster?.length) {
           const bad = checkDigestNames(sectionText(validated), {
             sourceText: prep.sourceText,

@@ -134,6 +134,9 @@ NAME_CONFIG_DEFAULT = os.path.join(
 GENERATIONS_DEFAULT = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     "viewer", "public", "blog-generations.json")
+SONGS_DEFAULT = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "viewer", "public", "song-titles.json")
 
 INSTR_MSG = ("Translate ONE message from a Japanese idol fan-message app into natural "
              "English. Anything above the --- line is other messages from the same "
@@ -256,6 +259,172 @@ def resolve_loose_names(names, slugs):
         }
 
 
+
+# ---------------------------------------------------------------------------
+# Canonical song titles (viewer/public/song-titles.json, wiki page titles)
+# ---------------------------------------------------------------------------
+
+AMBIGUOUS_SONG_ALIASES = {
+    "これから", "ってか", "きっかけ", "日常", "自分のこと", "キュン", "編集",
+    "隙間", "曖昧", "夏桜", "空扉", "標識", "断絶", "元凶", "無念", "光源",
+    "桜月", "鈴花", "君と生きる", "ひらがなけやき", "夕陽1/3", "アンダー",
+}
+SONG_QUOTE_PAIRS = [
+    ("「", "」"), ("『", "』"), ("“", "”"), ('"', '"'), ("【", "】"),
+    ("〔", "〕"), ("｢", "｣"),
+]
+SONG_AFTER_STRICT_RE = re.compile(
+    r"^(?:[」』”\"】〕]|｣)?\s*の?(?:MV|Music Video|ミュージックビデオ|ミュージック・ビデオ|歌詞|曲|シングル|"
+    r"カップリング|アルバム|収録|を聴|を聞|聴いて|聞いて|を歌|歌って|歌った|歌う|を踊|踊って|"
+    r"の?センター|ダンス|振付|振り付け|のMV|ミーグリ|握手会)", re.I)
+SONG_AFTER_ANY_RE = re.compile(
+    r"^(?:[」』”\"】〕]|｣)?\s*の?(?:MV|Music Video|ミュージックビデオ|ミュージック・ビデオ|歌詞|曲|シングル|"
+    r"カップリング|アルバム|タイトル|センター|ダンス|振付|振り付け|サビ|イントロ|アウトロ|音源|世界観|"
+    r"リリース|配信|発売|披露|収録|再生|歌唱|カバー|ミーグリ|握手会|を聴|を聞|聴いて|聞いて|が流れ|"
+    r"を歌|歌って|歌った|歌う|を踊|踊って|の歌|の曲|の振付|の振り付け|のミュージック)", re.I)
+SONG_BEFORE_STRICT_RE = re.compile(
+    r"(?:曲名|新曲|楽曲|表題曲|リード曲|シングル|カップリング|アルバム|タイトル|収録曲)"
+    r"\s*[「『“\"【〔｢]?\s*$", re.I)
+SONG_BEFORE_ANY_RE = re.compile(
+    r"(?:曲名|新曲|楽曲|表題曲|リード曲|シングル|カップリング|アルバム|タイトル|という|収録曲)"
+    r"(?:の)?\s*[「『“\"【〔｢]?\s*$", re.I)
+SONG_NEAR_KW_RE = re.compile(
+    r"(?:MV|Music Video|ミュージックビデオ|ミュージック・ビデオ|歌詞|シングル|カップリング|アルバム|"
+    r"表題曲|リード曲|楽曲|新曲|収録|披露|歌唱|カバー|リリース|配信|発売|音源|ライブ|LIVE|"
+    r"コンサート|YouTube|ミーグリ|握手会|センター|振付|振り付け)", re.I)
+
+def load_songs(path=None):
+    """Load the wiki-sourced canonical song roster; missing/broken disables."""
+    if not path or not os.path.exists(path):
+        return []
+    try:
+        with open(path, encoding="utf-8") as f:
+            raw = json.load(f)
+    except Exception:
+        return []
+    items = raw.get("songs") if isinstance(raw, dict) else raw
+    if not isinstance(items, list):
+        return []
+    out, seen = [], set()
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        title = str(it.get("title") or "").strip()
+        if not title or title.lower() in seen:
+            continue
+        seen.add(title.lower())
+        out.append({
+            "title": title,
+            "sites": [str(s) for s in (it.get("sites") or []) if s],
+            "jp": [str(j).strip() for j in (it.get("jp") or []) if str(j).strip()],
+        })
+    out.sort(key=lambda x: x["title"])
+    return out
+
+def _song_ambiguous(alias):
+    return len(alias) <= 2 or alias in AMBIGUOUS_SONG_ALIASES
+
+def _song_occurrence_evidence(text, start, end, alias):
+    before = text[max(0, start - 32):start]
+    after = text[end:end + 32]
+    b_trim = before.rstrip()
+    a_trim = after.lstrip()
+    quoted = any(b_trim.endswith(o) and a_trim.startswith(c) for o, c in SONG_QUOTE_PAIRS)
+    if _song_ambiguous(alias):
+        if SONG_AFTER_STRICT_RE.search(after):
+            return "adj-after"
+        if SONG_BEFORE_STRICT_RE.search(before):
+            return "adj-before"
+        return None
+    if quoted:
+        return "quote"
+    if SONG_AFTER_ANY_RE.search(after):
+        return "adj-after"
+    if SONG_BEFORE_ANY_RE.search(before):
+        return "adj-before"
+    for seg in (after[:14], before[-14:]):
+        if re.search(r"[。！？!?\n]", seg):
+            continue
+        if SONG_NEAR_KW_RE.search(seg):
+            return "near-kw"
+    return None
+
+def song_spans(text, songs, site=None):
+    text = text or ""
+    if not text or not songs:
+        return []
+    aliases = {}
+    for song in songs:
+        for jp in song.get("jp", []):
+            aliases.setdefault(jp, []).append(song)
+    spans = []
+    for alias, candidates in aliases.items():
+        if alias not in text:
+            continue
+        from_i = 0
+        while True:
+            start = text.find(alias, from_i)
+            if start < 0:
+                break
+            end = start + len(alias)
+            ev = _song_occurrence_evidence(text, start, end, alias)
+            if ev:
+                preferred = next(
+                    (s for s in candidates if not site or not s.get("sites") or site in s["sites"]),
+                    candidates[0],
+                )
+                spans.append({"song": preferred, "alias": alias, "start": start, "end": end, "evidence": ev})
+            from_i = start + max(1, len(alias))
+    spans.sort(key=lambda sp: (sp["start"], -(sp["end"] - sp["start"])))
+    out, last_end = [], -1
+    for sp in spans:
+        if sp["start"] < last_end:
+            continue
+        out.append(sp)
+        last_end = sp["end"]
+    return out
+
+def song_glossary(text, songs, site=None):
+    pairs, seen = [], set()
+    for hit in song_spans(text, songs, site):
+        title = hit["song"]["title"]
+        alias = hit["alias"]
+        key = (alias, title)
+        if key in seen:
+            continue
+        seen.add(key)
+        pairs.append(f"{alias} = {title}")
+    if not pairs:
+        return ""
+    return ("Song titles — when these Japanese titles appear, use exactly these "
+            "canonical romanized wiki titles verbatim (never translate or rephrase them): "
+            + "; ".join(pairs) + ".")
+
+def missing_songs(src, en, songs, site=None):
+    out, seen = [], set()
+    low_en = en or ""
+    for hit in song_spans(src, songs, site):
+        title = hit["song"]["title"]
+        if title in seen:
+            continue
+        seen.add(title)
+        if title in low_en:
+            continue
+        out.append((hit["alias"], title))
+    return out
+
+def romanize_songs(text, songs, site=None):
+    src = text or ""
+    spans = song_spans(src, songs, site)
+    out = src
+    for sp in reversed(spans):
+        out = out[:sp["start"]] + sp["song"]["title"] + out[sp["end"]:]
+    return out
+
+def song_site(names, slug):
+    n = names.get(slug) or {}
+    return (n.get("site") or "").strip() or None
+
 def name_prompt(names, slug):
     """Compact glossary for the system prompt: members of the author's site,
     plus the author's own surname/given forms (threads are written by one
@@ -329,19 +498,22 @@ def ctx_line(r):
     text = (r.get("text") or "").strip()
     return text if text else f"[{r.get('type') or 'media'}]"
 
-def post_prompt(r, names, romanize=False):
+def post_prompt(r, names, romanize=False, songs=None, site=None):
     slug = slug_of(r["k"])
     forms = name_forms(names, slug)
     title = (r.get("title") or "").strip()
     text = (r.get("text") or "").strip()
     if romanize:
-        title, text = romanize_names(title, forms), romanize_names(text, forms)
-    glossary = name_prompt(names, slug)
+        title = romanize_names(romanize_songs(title, songs or [], site), forms)
+        text = romanize_names(romanize_songs(text, songs or [], site), forms)
+    hits_text = f"{title}\n{text}"
+    glossary = " ".join(x for x in (name_prompt(names, slug),
+                                    song_glossary(hits_text, songs or [], site)) if x)
     head = f"{INSTR_POST} {glossary}" if glossary else INSTR_POST
     return (f"{head}\n\n---\nTitle: {title}\n\n{text}" if title
             else f"{head}\n\n---\n{text}")
 
-def msg_messages(r, before, after, names, romanize=False):
+def msg_messages(r, before, after, names, romanize=False, songs=None, site=None):
     """Messages always travel as [system = instructions, user = context + target]:
     the role boundary is what keeps a window from being translated along with the
     target (a flat prompt relies on the model obeying a '---' marker)."""
@@ -349,13 +521,17 @@ def msg_messages(r, before, after, names, romanize=False):
     forms = name_forms(names, slug)
     text = (r.get("text") or "").strip()
     if romanize:
-        text = romanize_names(text, forms)
-    glossary = name_prompt(names, slug)
+        text = romanize_names(romanize_songs(text, songs or [], site), forms)
+    hits_text = (r.get("text") or "").strip()
+    glossary = " ".join(x for x in (name_prompt(names, slug),
+                                    song_glossary(hits_text, songs or [], site)) if x)
     system = f"{INSTR_MSG} {glossary}" if glossary else INSTR_MSG
     if not (before or after):
         return [{"role": "system", "content": system},
                 {"role": "user", "content": text}]
-    ctx = lambda x: romanize_names(ctx_line(x), forms) if romanize else ctx_line(x)
+    def ctx(x):
+        line = ctx_line(x)
+        return romanize_names(romanize_songs(line, songs or [], site), forms) if romanize else line
     block = "\n".join([f"[earlier] {ctx(x)}" for x in before]
                       + [f"[later] {ctx(x)}" for x in after])
     return [{"role": "system", "content": system},
@@ -364,11 +540,12 @@ def msg_messages(r, before, after, names, romanize=False):
                                          f"(reference only, do not translate):\n"
                                          f"{block}\n\n---\n{text}"}]
 
-def request_messages(r, ctx, names, romanize=False):
+def request_messages(r, ctx, names, romanize=False, songs=None):
     """chat-completions `messages` for one target; ctx = (before, after) neighbours."""
+    site = song_site(names, slug_of(r["k"]))
     if kind_of(r) != "message":
-        return [{"role": "user", "content": post_prompt(r, names, romanize)}]
-    return msg_messages(r, *ctx, names=names, romanize=romanize)
+        return [{"role": "user", "content": post_prompt(r, names, romanize, songs, site)}]
+    return msg_messages(r, *ctx, names=names, romanize=romanize, songs=songs, site=site)
 
 def trim_window(before, after, cap):
     """Keep the nearest neighbours inside a character budget: drop the farthest
@@ -532,6 +709,8 @@ def main():
                     help="blog-generations.json merged into the name roster")
     ap.add_argument("--names", default=NAME_CONFIG_DEFAULT,
                     help="member names for the romanization glossary (default: viewer/archive.config.json; empty disables)")
+    ap.add_argument("--songs", default=SONGS_DEFAULT,
+                    help="canonical song titles JSON (default: viewer/public/song-titles.json; empty disables)")
     ap.add_argument("--max-tokens", type=int, default=8192)
     ap.add_argument("--retries", type=int, default=3)
     ap.add_argument("--dump-prompts", action="store_true",
@@ -543,6 +722,11 @@ def main():
         print(f"names: {len(names)} members from {args.names} + {args.generations}", flush=True)
         if not names:
             print("! no names loaded — continuing without the name glossary", flush=True)
+    songs = load_songs(args.songs)
+    if args.songs:
+        print(f"songs: {len(songs)} canonical titles from {args.songs}", flush=True)
+        if not songs:
+            print("! no songs loaded — continuing without the song glossary", flush=True)
 
     with open(args.in_file, encoding="utf-8") as f:
         items = [json.loads(line) for line in f if line.strip()]
@@ -569,7 +753,7 @@ def main():
         return trim_window(rows[max(0, j - nctx):j], rows[j + 1:j + 1 + nctx], args.context_chars)
 
     def prompt_with(r, use_ctx, romanize=False):
-        return request_messages(r, window(r) if use_ctx else ([], []), names, romanize)
+        return request_messages(r, window(r) if use_ctx else ([], []), names, romanize, songs)
 
     if args.dump_prompts:
         for r in todo:
@@ -587,8 +771,12 @@ def main():
 
     def work(r):
         src = (r.get("text") or "").strip()
-        forms = name_forms(names, slug_of(r["k"]))
-        use_ctx = bool(nctx and kind_of(r) == "message" and any(window(r)))
+        slug = slug_of(r["k"])
+        site = song_site(names, slug)
+        kind = kind_of(r)
+        song_src = (f"{(r.get('title') or '').strip()}\n{src}" if kind != "message" else src)
+        forms = name_forms(names, slug)
+        use_ctx = bool(nctx and kind == "message" and any(window(r)))
         romanize = False
         for attempt in range(args.retries):
             body = json.dumps({"messages": prompt_with(r, use_ctx, romanize),
@@ -628,14 +816,25 @@ def main():
                         repaired[0] += 1
                 if not romanize:
                     missing = missing_names(src, en, forms)
-                    if missing:
+                    bad_songs = missing_songs(song_src, en, songs, site)
+                    if missing or bad_songs:
                         romanize = True  # deterministic fallback: replace the kanji in the source
+                        parts = []
+                        if missing:
+                            parts.append("names " + ", ".join(f"{k}→{v}" for k, v in missing))
+                        if bad_songs:
+                            parts.append("songs " + ", ".join(f"{k}→{v}" for k, v in bad_songs))
                         with lock:
                             renamed[0] += 1
-                            print(f"  ~ {r['k']}: name not romanized as "
-                                  + ", ".join(f"{k}→{v}" for k, v in missing)
-                                  + " — retrying with pre-romanized names", flush=True)
+                            print(f"  ~ {r['k']}: not canonically romanized ({'; '.join(parts)})"
+                                  + " — retrying with pre-romanized source", flush=True)
                         continue
+                else:
+                    still = missing_songs(song_src, en, songs, site)
+                    if still:
+                        raise ValueError(
+                            "song title missing after pre-romanization: "
+                            + ", ".join(v for _, v in still))
                 with lock:
                     with open(args.out_file, "a", encoding="utf-8") as f:
                         f.write(json.dumps({"k": r["k"], "en": en}, ensure_ascii=False) + "\n")

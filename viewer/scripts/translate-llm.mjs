@@ -29,6 +29,7 @@
    Prompts are asserted against tools/gemma-translate.py by
    translate-llm.test.mjs, so the two cannot drift silently. */
 import { buildNameForms, missingNames, romanizeNames } from './names.mjs'
+import { findSongSpans, missingSongTitles, romanizeDetectedSongs, songGlossary } from './songs.mjs'
 
 export const INSTR_POST =
   'Translate the following Japanese idol blog post into natural English. ' +
@@ -180,11 +181,18 @@ export function nameGlossary(members, slug) {
   return lines.join(' ')
 }
 
-export function postMessages({ title = '', text = '', slug = '', members = [], romanize = false }) {
+function preRomanize(text, forms, songs, site) {
+  let s = romanizeDetectedSongs(String(text ?? ''), songs, { site })
+  if (forms?.length) s = romanizeNames(s, forms)
+  return s
+}
+
+export function postMessages({ title = '', text = '', slug = '', members = [], romanize = false, songs = [], site = null }) {
   const forms = buildNameForms(members)(slug)
-  const t = romanize ? romanizeNames(title, forms) : String(title)
-  const body = romanize ? romanizeNames(text, forms) : String(text)
-  const glossary = nameGlossary(members, slug)
+  const t = romanize ? preRomanize(title, forms, songs, site) : String(title)
+  const body = romanize ? preRomanize(text, forms, songs, site) : String(text)
+  const hits = [...findSongSpans(String(title ?? ''), songs, { site }), ...findSongSpans(String(text ?? ''), songs, { site })]
+  const glossary = [nameGlossary(members, slug), songGlossary(hits)].filter(Boolean).join(' ')
   const head = glossary ? `${INSTR_POST} ${glossary}` : INSTR_POST
   const titleLine = t.trim()
   const content = titleLine
@@ -205,17 +213,20 @@ export function messageMessages({
   before = [],
   after = [],
   romanize = false,
+  songs = [],
+  site = null,
 }) {
   const forms = buildNameForms(members)(slug)
-  const target = romanize ? romanizeNames(text, forms) : String(text)
-  const glossary = nameGlossary(members, slug)
+  const target = romanize ? preRomanize(text, forms, songs, site) : String(text)
+  const hits = findSongSpans(String(text ?? ''), songs, { site })
+  const glossary = [nameGlossary(members, slug), songGlossary(hits)].filter(Boolean).join(' ')
   const system = glossary ? `${INSTR_MSG} ${glossary}` : INSTR_MSG
   if (!before.length && !after.length)
     return [
       { role: 'system', content: system },
       { role: 'user', content: target.trim() },
     ]
-  const line = (m) => (romanize ? romanizeNames(ctxLine(m), forms) : ctxLine(m))
+  const line = (m) => (romanize ? preRomanize(ctxLine(m), forms, songs, site) : ctxLine(m))
   const block = [
     ...before.map((m) => `[earlier] ${line(m)}`),
     ...after.map((m) => `[later] ${line(m)}`),
@@ -344,6 +355,7 @@ export function buildLlmFiller({
   endpoint,
   src = 'gemma',
   members = [],
+  songs = [],
   contextChars = 2500,
   maxChars = 5000,
   maxTokens = 3000,
@@ -353,6 +365,7 @@ export function buildLlmFiller({
 }) {
   const formsFor = buildNameForms(members)
   const stat = { requests: 0, posts: 0, messages: 0, failed: 0, woke: 0 }
+  const memberSite = new Map((members ?? []).map((m) => [String(m?.slug ?? ''), m?.site ?? null]))
 
   async function complete(messages) {
     stat.requests++
@@ -373,6 +386,7 @@ export function buildLlmFiller({
   /** One unit of source text through the guards; throws on failure. */
   async function translateUnit({ build, srcText, slug, label, useCtxInitially }) {
     const forms = formsFor(slug)
+    const site = memberSite.get(slug) ?? null
     let useCtx = Boolean(useCtxInitially)
     let romanize = false
     let lastErr = null
@@ -395,15 +409,19 @@ export function buildLlmFiller({
         }
         if (!romanize) {
           const missing = missingNames(srcText, en, forms)
-          if (missing.length) {
+          const badSongs = missingSongTitles(srcText, en, songs, { site })
+          if (missing.length || badSongs.length) {
             romanize = true
-            log(
-              `  ~ ${label}: name not romanized as ` +
-                missing.map(([k, v]) => `${k}→${v}`).join(', ') +
-                ' — retrying with pre-romanized source',
-            )
+            const parts = []
+            if (missing.length) parts.push('names: ' + missing.map(([k, v]) => `${k}→${v}`).join(', '))
+            if (badSongs.length) parts.push('songs: ' + badSongs.map((b) => `${b.alias}→${b.title}`).join(', '))
+            log(`  ~ ${label}: ${parts.join('; ')} — retrying with pre-romanized source`)
             continue
           }
+        } else {
+          const badSongs = missingSongTitles(srcText, en, songs, { site })
+          if (badSongs.length)
+            throw new Error('song title missing after pre-romanization: ' + badSongs.map((b) => b.title).join(', '))
         }
         return en
       } catch (e) {
@@ -424,6 +442,7 @@ export function buildLlmFiller({
     stat,
     async post(p) {
       const slug = String(p.member_key ?? '')
+      const site = memberSite.get(slug) ?? null
       const title = String(p.title ?? '').trim()
       const body = String(p.body ?? '').trim()
       const parts = splitSentences(body, maxChars)
@@ -438,7 +457,7 @@ export function buildLlmFiller({
               label: `${slug}/${p.post_id}${parts.length > 1 ? `#${i + 1}` : ''}`,
               useCtxInitially: false,
               build: ({ useCtx, romanize }) =>
-                postMessages({ title: head, text: parts[i], slug, members, romanize }),
+                postMessages({ title: head, text: parts[i], slug, members, romanize, songs, site }),
             }),
           )
         }
@@ -453,6 +472,7 @@ export function buildLlmFiller({
     /** window: { before, after } rows from the caller's DB query. */
     async message(m, window = { before: [], after: [] }) {
       const slug = String(m.slug ?? '')
+      const site = memberSite.get(slug) ?? null
       const text = String(m.text ?? '').trim()
       const trimmed = trimWindow(window, contextChars)
       const hasCtx = Boolean(trimmed.before.length || trimmed.after.length)
@@ -470,6 +490,8 @@ export function buildLlmFiller({
               before: useCtx ? trimmed.before : [],
               after: useCtx ? trimmed.after : [],
               romanize,
+              songs,
+              site,
             }),
         })
         stat.messages++

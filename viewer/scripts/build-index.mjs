@@ -29,6 +29,7 @@ import { buildRoster, createDigestGenerator, selectPendingDigests } from './dige
 import { createCardGenerator, pendingCardsFromStore } from './cards.mjs'
 import { loadWikiFacts, wikiCacheSig } from './wiki-facts.mjs'
 import { rebuildNotableWeeks } from './notables.mjs'
+import { loadSongRoster } from './songs.mjs'
 import { mapPool } from './pool.mjs'
 import { fileURLToPath } from 'node:url'
 
@@ -153,6 +154,8 @@ const PUB = path.resolve(process.env.PUBLIC_DIR || path.join(VIEWER, 'public'))
 const CONFIG = path.resolve(process.env.ARCHIVE_CONFIG || path.join(VIEWER, 'archive.config.json'))
 const THUMBS = path.join(PUB, 'thumbs')
 const BLOG_THUMBS = path.join(THUMBS, 'blog') // square card crops for blog lists
+/* canonical song titles (wiki page titles) for translation/digest prompts */
+const SONGS = loadSongRoster(path.join(PUB, 'song-titles.json'))
 
 const argv = process.argv.slice(2)
 const makeThumbs = !argv.includes('--no-thumbs')
@@ -1124,13 +1127,14 @@ if (
                 endpoint: TRANSLATE_URL,
                 src: FILLER_SRC,
                 members: translationMembers,
+                songs: SONGS,
                 contextChars: TRANSLATE_CONTEXT_CHARS,
                 maxChars: TRANSLATE_MAX_CHARS,
                 maxTokens: TRANSLATE_MAX_TOKENS,
                 timeoutMs: TRANSLATE_TIMEOUT_MS,
                 log: say,
               })
-            : await buildFuguMTFiller({ say, members: translationMembers })
+            : await buildFuguMTFiller({ say, members: translationMembers, songs: SONGS })
           if (!filler) {
             // no downgrade, no partial writes: the rows stay targets and the
             // next rebuild (minutes away) retries with the filler available
@@ -1321,6 +1325,7 @@ if (DIGESTS && DIGEST_MAX > 0) {
               endpoint: TRANSLATE_URL,
               src: TRANSLATE_SRC,
               members: roster,
+              songs: SONGS,
               concurrency: TRANSLATE_CONCURRENCY,
               timeoutMs: TRANSLATE_TIMEOUT_MS,
               log: say,
@@ -1383,6 +1388,7 @@ if (DIGESTS && DIGEST_MAX > 0 && TRANSLATE_URL && fs.existsSync(DB_PATH)) {
             endpoint: TRANSLATE_URL,
             src: TRANSLATE_SRC,
             roster,
+            songs: SONGS,
             timeoutMs: TRANSLATE_TIMEOUT_MS,
             log: say,
           })

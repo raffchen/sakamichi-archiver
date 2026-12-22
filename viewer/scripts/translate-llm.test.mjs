@@ -42,6 +42,11 @@ const members = [
   { slug: '山川_宇衣', roman: 'Ui Yamakawa' },
 ]
 
+const songs = [
+  { title: 'Ichido Suki ni Natta Hito', sites: ['nogizaka46'], jp: ['一度好きになった人'] },
+  { title: 'Henshuu', sites: ['nogizaka46'], jp: ['編集'] },
+]
+
 /** --- prompt parity ------------------------------------------------------ */
 const pyConst = (name) => {
   const src = fs.readFileSync(PY, 'utf8')
@@ -124,6 +129,22 @@ describe('postMessages / messageMessages', () => {
   it('drops the role boundary when there is no window', () => {
     const msgs = messageMessages({ text: 'おつかれ〜', slug: '谷口_愛季', members })
     expect(msgs[1]).toEqual({ role: 'user', content: 'おつかれ〜' })
+  })
+
+  it('adds a canonical song-title glossary for detected Japanese titles only', () => {
+    const [m] = postMessages({
+      title: '',
+      text: '「一度好きになった人」 MVが公開されました',
+      slug: '谷口_愛季',
+      members,
+      songs,
+    })
+    expect(m.content).toContain('一度好きになった人 = Ichido Suki ni Natta Hito')
+    expect(m.content).toContain('never translate or rephrase them')
+    const [plain] = postMessages({ title: '', text: '動画を編集しました', slug: '谷口_愛季', members, songs })
+    expect(plain.content).not.toContain('Song titles')
+    const [msg] = messageMessages({ text: '編集のMV観た?', slug: '谷口_愛季', members, songs })
+    expect(msg.content).toContain('編集 = Henshuu')
   })
 })
 
@@ -243,6 +264,25 @@ describe('buildLlmFiller retries', () => {
     expect(r.en).toBe('Airi Taniguchi writes.')
     expect(calls[1].messages[0].content).toContain('Airi Taniguchiが書きました')
     expect(calls[1].messages[0].content).not.toContain('谷口愛季が書きました')
+  })
+
+  it('retries with the source song title pre-romanized when a variant was translated', async () => {
+    replies = [ok('The "Once I Fell For You" MV is out.'), ok('The "Ichido Suki ni Natta Hito" MV is out.')]
+    const f = buildLlmFiller({ endpoint: 'http://x/v1/chat/completions', src: 'e2b', members, songs })
+    const r = await f.post({ ...post, title: '', body: '「一度好きになった人」 MVが公開されました' })
+    expect(r).toEqual({ en: 'The "Ichido Suki ni Natta Hito" MV is out.', src: 'e2b' })
+    expect(calls).toHaveLength(2)
+    expect(calls[0].messages.at(-1).content).toContain('一度好きになった人 = Ichido Suki ni Natta Hito')
+    expect(calls[1].messages.at(-1).content).toContain('「Ichido Suki ni Natta Hito」 MVが公開されました')
+    expect(calls[1].messages.at(-1).content).not.toContain('「一度好きになった人」')
+  })
+
+  it('only pre-romanizes contextual song occurrences, not ordinary words', async () => {
+    replies = [ok('I edited the video.'), ok('I edited the video. The Henshuu MV is out.')]
+    const f = buildLlmFiller({ endpoint: 'http://x/v1/chat/completions', src: 'e2b', members, songs })
+    const r = await f.post({ ...post, title: '', body: '動画を編集しました。編集のMV観た?' })
+    expect(r).not.toBeNull()
+    expect(calls[1].messages.at(-1).content).toContain('動画を編集しました。HenshuuのMV観た?')
   })
 
   it('keeps a repaired placeholder row and refuses an unrecoverable one', async () => {
