@@ -78,6 +78,9 @@ describe('contextual Japanese song detection', () => {
     expect(findSongsInJapanese('映像編集って待ちの時間があまりにもストレス', songs)).toEqual([])
     expect(findSongsInJapanese('これから観てくださる皆さんも', songs)).toEqual([])
     expect(findSongsInJapanese('日常の私やメンバーをたくさんお届けします', songs)).toEqual([])
+    expect(findSongsInJapanese('初めてこのイントロを聞いた瞬間から', songs)).toEqual([])
+    expect(findSongsInJapanese('今日はこれからミーグリです', songs)).toEqual([])
+    expect(findSongsInJapanese('これから歌う時は同じ曲でも', songs)).toEqual([])
     expect(findSongsInJapanese('アンダー楽曲『編集』のMV', songs).map((h) => h.song.title)).toEqual(['Henshuu'])
   })
 
