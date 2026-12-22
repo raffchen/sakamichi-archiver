@@ -123,23 +123,11 @@
               {#if g.entries.length > 1}
                 <li class="notable-group" data-notable-group={g.label}>
                   <div class="notable-group-head">
-                    <span class="notable-group-label">{g.label}</span>
+                    <h3 class="notable-group-label">{g.label}</h3>
                     <span class="notable-group-count">{g.entries.length} related posts</span>
                   </div>
-                  <div class="notable-entry notable-entry-lead">
-                    <div class="notable-entry-top">
-                      <span class="digest-kind" data-kind={lead.kind}>{notableKindLabel(lead.kind)}</span>
-                      <a class="notable-title" href={entryHref(lead)}>{lead.title || '(Untitled)'}</a>
-                    </div>
-                    <p class="notable-blurb">{lead.blurb}</p>
-                    <p class="notable-meta">
-                      <span class="notable-member">{lead.member_name || lead.member_key.replace(/_/g, ' ')}</span>
-                      {#if lead.site}<span class="notable-site">{siteLabel(lead.site)}</span>{/if}
-                      <span>{fmtBlogStamp(lead.at)}</span>
-                    </p>
-                  </div>
-                  <ul class="notable-group-list" aria-label={`More posts about ${g.label}`}>
-                    {#each g.entries.slice(1) as e (e.member_key + '/' + e.post_id)}
+                  <ul class="notable-group-list" aria-label={`Posts about ${g.label}`}>
+                    {#each g.entries as e (e.member_key + '/' + e.post_id)}
                       <li class="notable-group-item">
                         <span class="digest-kind" data-kind={e.kind}>{notableKindLabel(e.kind)}</span>
                         <a class="notable-title" href={entryHref(e)}>{e.title || '(Untitled)'}</a>

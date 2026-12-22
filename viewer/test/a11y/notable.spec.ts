@@ -143,13 +143,19 @@ test('similar notable posts are grouped under one topic card with related links'
   await expect(page.locator('.notable-group')).toHaveCount(1)
   await expect(page.locator('.notable-group-label')).toHaveText('16th Single BACKS LIVE!!')
   await expect(page.locator('.notable-group-count')).toHaveText('3 related posts')
-  await expect(page.locator('.notable-group .notable-entry')).toHaveCount(1)
-  await expect(page.locator('.notable-group .notable-blurb')).toHaveText(
-    "Wakoko Matsumoto performed as the center for the song 'It's showtime' at the 16th Single BACKS LIVE!!.",
+  await expect(page.locator('.notable-group .notable-entry')).toHaveCount(0)
+  await expect(page.locator('.notable-group .notable-blurb')).toHaveCount(0)
+  await expect(page.locator('.notable-group-item')).toHaveCount(3)
+  await expect(page.locator('.notable-group-item .notable-title')).toHaveText([
+    "It's showtime",
+    'ありがとうございました',
+    '眼鏡お貸ししたら',
+  ])
+  // only the unrelated singleton keeps the normal full entry card
+  await expect(page.locator('.notable-week .notable-entry')).toHaveCount(1)
+  await expect(page.locator('.notable-week .notable-entry .notable-title')).toHaveText(
+    'Where there is a will',
   )
-  await expect(page.locator('.notable-group-item')).toHaveCount(2)
-  await expect(page.locator('.notable-group-item .notable-title')).toHaveText(['ありがとうございました', '眼鏡お貸ししたら'])
-  await expect(page.locator('.notable-week .notable-entry')).toHaveCount(2)
   await expect(page.locator('.notable-group-item a', { hasText: 'ありがとうございました' })).toHaveAttribute(
     'href',
     '#/blog/sakurazaka46/%E4%BD%90%E8%97%A4_%E6%84%9B%E6%A1%9C?post=72160&from=notable',
