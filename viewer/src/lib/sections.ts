@@ -35,7 +35,7 @@ export function sectionTabs(archive: Archive): SectionTab[] {
   const out: SectionTab[] = [
     { id: 'talk', label: 'Talk', ic: 'talk', href: talkHomeHref(ui), on: onTalk() },
     { id: 'blog', label: 'Blog', ic: 'blog', href: blogTabHref(ui), on: onBlog() },
-    { id: 'notable', label: 'Notable', ic: 'notable', href: notableHash(ui.site), on: onNotable() },
+    { id: 'notable', label: 'Digest', ic: 'notable', href: notableHash(ui.site), on: onNotable() },
   ]
   if (newsTpl) out.push({ id: 'news', label: 'News', ic: 'news', url: fillNewsMonth(newsTpl) })
   if (officialUrl)

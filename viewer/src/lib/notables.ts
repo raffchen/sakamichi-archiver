@@ -19,19 +19,21 @@ const parseDay = (s: string | null | undefined): { y: number; m: number; d: numb
   return { y, m: mo, d }
 }
 
-/** Canonical site-scoped notable route: `#/notable/<site>`. */
+/** Canonical site-scoped Digest route: `#/digest/<site>`. */
 export function notableHash(site: string): string {
-  return `#/notable/${encodeURIComponent(site)}`
+  return `#/digest/${encodeURIComponent(site)}`
 }
 
 export type NotableRoute = { site: string | null; stale: boolean }
 
-/** Parse `#/notable/<site>` (bare `#/notable` adopts the current site and is
- *  rewritten; extra path/query tails are stale and rewritten in place). */
+/** Parse `#/digest/<site>` (bare `#/digest` adopts the current site and is
+ *  rewritten; the legacy `#/notable` prefix is accepted and canonically
+ *  rewritten to `#/digest`, as are extra path/query tails). */
 export function parseNotableHash(hash: string): NotableRoute | null {
   const qi = hash.indexOf('?')
   const parts = (qi >= 0 ? hash.slice(0, qi) : hash).replace(/^#\/?/, '').split('/')
-  if (parts[0] !== 'notable') return null
+  const section = parts[0]
+  if (section !== 'digest' && section !== 'notable') return null
   let site = null
   if (parts[1]) {
     try {
@@ -40,7 +42,7 @@ export function parseNotableHash(hash: string): NotableRoute | null {
       site = null
     }
   }
-  return { site, stale: parts.length > 2 || qi >= 0 }
+  return { site, stale: parts.length > 2 || qi >= 0 || section !== 'digest' }
 }
 
 export function normalizeWeekKey(week: string | null | undefined): string | null {

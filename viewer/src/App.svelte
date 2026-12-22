@@ -117,7 +117,7 @@
      the Blogs directory), "Messages" on the talk side. ui.slug intentionally
      lingers when a blog is open, so the blog view must be checked first. */
   const viewWho = $derived.by(() => {
-    if (ui.view === 'notable') return 'Notable'
+    if (ui.view === 'notable') return 'Digest'
     if (ui.view === 'blog' || publicBlogSearch) {
       const b = archive.blogs?.members.find((m) => m.key === ui.blogMember)
       return ui.blogMember ? (b?.roman ?? b?.name ?? ui.blogMember.replace(/_/g, ' ')) : 'Blogs'
@@ -175,7 +175,7 @@
       if (ui.blogMember) return `${viewWho} — Blog`
       return `Blogs — ${site}`
     }
-    if (ui.view === 'notable') return 'Notable — shared blog digest'
+    if (ui.view === 'notable') return 'Digest — shared notable posts'
     return 'Member not found'
   })
 
@@ -426,12 +426,13 @@
       }
     }
 
-    if (section === 'notable') {
-      /* site-scoped shared notable digest: #/notable/<site>; bare #/notable
-         adopts the current site and is rewritten in place */
+    if (section === 'digest' || section === 'notable') {
+      /* site-scoped shared Digest: #/digest/<site> (legacy #/notable is
+         parsed and canonically rewritten); bare /digest adopts the current
+         site and is rewritten in place */
       const route_ = parseNotableHash(location.hash)
       if (route_?.site && !archive.sites[route_.site]) {
-        deadAddress('notable', ui.site, 'Unknown site. Showing Notable.')
+        deadAddress('notable', ui.site, 'Unknown site. Showing Digest.')
       } else {
         if (!route_?.site) hashStale = true
         else ui.site = route_.site

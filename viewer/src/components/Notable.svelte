@@ -1,5 +1,5 @@
 <script lang="ts">
-  /* Global shared notable digest (/notable): weekly groups of notable posts
+  /* Global shared Digest (/digest): weekly groups of notable posts
      from every member, filtered by site, with category badges and links into
      each post (from=notable so the post's back chevron returns here). */
   import { onDestroy } from 'svelte'
@@ -56,7 +56,7 @@
 </script>
 
 <header class="head">
-  <h1 class="title-left blog-title">Notable</h1>
+  <h1 class="title-left blog-title">Digest</h1>
   <span class="sp"></span>
   <button
     class="ic"

@@ -42,12 +42,14 @@ const entry = (over = {}) => ({
 })
 
 describe('notable route', () => {
-  it('is site-scoped and marks bare/extra/query shapes stale', () => {
-    expect(notableHash('sakurazaka46')).toBe('#/notable/sakurazaka46')
-    expect(parseNotableHash('#/notable/nogizaka46')).toEqual({ site: 'nogizaka46', stale: false })
-    expect(parseNotableHash('#/notable')).toEqual({ site: null, stale: false })
-    expect(parseNotableHash('#/notable/nogizaka46?x=1')).toEqual({ site: 'nogizaka46', stale: true })
-    expect(parseNotableHash('#/notable/nogizaka46/extra')).toEqual({ site: 'nogizaka46', stale: true })
+  it('uses #/digest, accepts legacy #/notable as stale, and marks bare/extra/query shapes stale', () => {
+    expect(notableHash('sakurazaka46')).toBe('#/digest/sakurazaka46')
+    expect(parseNotableHash('#/digest/nogizaka46')).toEqual({ site: 'nogizaka46', stale: false })
+    expect(parseNotableHash('#/digest')).toEqual({ site: null, stale: false })
+    expect(parseNotableHash('#/digest/nogizaka46?x=1')).toEqual({ site: 'nogizaka46', stale: true })
+    expect(parseNotableHash('#/digest/nogizaka46/extra')).toEqual({ site: 'nogizaka46', stale: true })
+    expect(parseNotableHash('#/notable/nogizaka46')).toEqual({ site: 'nogizaka46', stale: true })
+    expect(parseNotableHash('#/notable')).toEqual({ site: null, stale: true })
     expect(parseNotableHash('#/talk/nogizaka46')).toBeNull()
   })
 })
@@ -87,7 +89,7 @@ describe('entry href', () => {
       from: 'notable',
     })
     // the post's back chevron returns to the global notable page
-    expect(postBackHref({ ...base, site: 'hinatazaka46', blogPost: 72105, blogMember: '上村_ひなの', blogPostFrom: 'notable' })).toBe('#/notable/hinatazaka46')
+    expect(postBackHref({ ...base, site: 'hinatazaka46', blogPost: 72105, blogMember: '上村_ひなの', blogPostFrom: 'notable' })).toBe('#/digest/hinatazaka46')
   })
 })
 

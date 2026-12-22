@@ -6,14 +6,14 @@ import type { NotableEntry } from '../../src/lib/types'
    weekly groups for the current site, category badges, shared label, empty
    state, and entry → post navigation returning to the site's notable page. */
 
-test('the Notable tab is site-scoped and lists that site’s week groups', async ({ page }) => {
+test('the Digest tab is site-scoped and lists that site’s week groups', async ({ page }) => {
   await mockBackend(page)
   await page.goto('/#/talk/nogizaka46')
 
-  const tab = page.locator('nav.tabs').getByRole('link', { name: 'Notable', exact: true })
-  await expect(tab).toHaveAttribute('href', '#/notable/nogizaka46')
+  const tab = page.locator('nav.tabs').getByRole('link', { name: 'Digest', exact: true })
+  await expect(tab).toHaveAttribute('href', '#/digest/nogizaka46')
   await tab.click()
-  await expect(page).toHaveURL(/#\/notable\/nogizaka46$/)
+  await expect(page).toHaveURL(/#\/digest\/nogizaka46$/)
   await expect(tab).toHaveAttribute('aria-current', 'page')
 
   await page.locator('.notable-entry').first().waitFor()
@@ -33,35 +33,35 @@ test('the Notable tab is site-scoped and lists that site’s week groups', async
   await link.click()
   await expect(page.locator('.bp-title')).toHaveText('はじめまして')
   const back = page.locator('a.ic.back')
-  await expect(back).toHaveAttribute('href', '#/notable/nogizaka46')
+  await expect(back).toHaveAttribute('href', '#/digest/nogizaka46')
   await back.click()
-  await expect(page).toHaveURL(/#\/notable\/nogizaka46$/)
+  await expect(page).toHaveURL(/#\/digest\/nogizaka46$/)
   await expect(page.locator('.notable-entry')).toHaveCount(2)
 })
 
 test('notable reuses the shared site selector and switches site in place', async ({ page }) => {
   await mockBackend(page)
-  await page.goto('/#/notable/nogizaka46')
+  await page.goto('/#/digest/nogizaka46')
   await page.locator('.notable-entry').first().waitFor()
 
   const pills = page.locator('nav.sites a')
   await expect(pills).toHaveCount(2)
   await expect(page.locator('nav.sites a[aria-current="page"]')).toContainText('乃木坂46')
-  await expect(page.locator('nav.sites a[href="#/notable/sakurazaka46"]')).toHaveCount(1)
+  await expect(page.locator('nav.sites a[href="#/digest/sakurazaka46"]')).toHaveCount(1)
   await expect(page.locator('.notable-filter')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'All sites', exact: true })).toHaveCount(0)
 
-  await page.locator('nav.sites a[href="#/notable/sakurazaka46"]').click()
-  await expect(page).toHaveURL(/#\/notable\/sakurazaka46$/)
+  await page.locator('nav.sites a[href="#/digest/sakurazaka46"]').click()
+  await expect(page).toHaveURL(/#\/digest\/sakurazaka46$/)
   await expect(page.locator('nav.sites a[aria-current="page"]')).toContainText('櫻坂46')
   await expect(page.locator('.notable-count')).toContainText('1 notable post · 1 week')
   await expect(page.locator('.notable-week-code')).toHaveText('2026-W48')
   await expect(page.locator('.notable-entry')).toHaveCount(1)
   await expect(page.locator('.digest-kind')).toHaveText('Announcement')
 
-  // a bare #/notable adopts the current site (sakura here) and rewrites in place
-  await page.goto('/#/notable')
-  await expect(page).toHaveURL(/#\/notable\/sakurazaka46$/)
+  // a bare #/digest adopts the current site (sakura here) and rewrites in place
+  await page.goto('/#/digest')
+  await expect(page).toHaveURL(/#\/digest\/sakurazaka46$/)
   await page.locator('.notable-entry').first().waitFor()
 })
 
@@ -75,7 +75,7 @@ test('an empty notable feed for the site shows the empty state', async ({ page }
       },
     }),
   )
-  await page.goto('/#/notable/nogizaka46')
+  await page.goto('/#/digest/nogizaka46')
   await expect(page.locator('.muted-note')).toHaveText('No notable posts for Nogizaka46 yet.')
   await expect(page.locator('.notable-week')).toHaveCount(0)
   await expect(page.locator('.notable-shared')).toHaveText('Shared digest')
@@ -138,7 +138,7 @@ test('similar notable posts are grouped under one topic card with related links'
       },
     }),
   )
-  await page.goto('/#/notable/sakurazaka46')
+  await page.goto('/#/digest/sakurazaka46')
   await page.locator('.notable-group').waitFor()
   await expect(page.locator('.notable-group')).toHaveCount(1)
   await expect(page.locator('.notable-group-label')).toHaveText('16th Single BACKS LIVE!!')
@@ -153,5 +153,18 @@ test('similar notable posts are grouped under one topic card with related links'
   await expect(page.locator('.notable-group-item a', { hasText: 'ありがとうございました' })).toHaveAttribute(
     'href',
     '#/blog/sakurazaka46/%E4%BD%90%E8%97%A4_%E6%84%9B%E6%A1%9C?post=72160&from=notable',
+  )
+})
+
+
+test('a legacy #/notable URL redirects to the canonical #/digest route', async ({ page }) => {
+  await mockBackend(page)
+  await page.goto('/#/notable/nogizaka46')
+  await expect(page).toHaveURL(/#\/digest\/nogizaka46$/)
+  await expect(page.locator('.blog-title')).toHaveText('Digest')
+  await page.locator('.notable-entry').first().waitFor()
+  await expect(page.locator('nav.tabs').getByRole('link', { name: 'Digest', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
   )
 })
