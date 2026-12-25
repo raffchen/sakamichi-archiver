@@ -35,13 +35,10 @@ describe('dayKey / isSameDay', () => {
 })
 
 describe('fmtStamp', () => {
-  it('formats "M/D h:mm" on a 12-hour clock', () => {
-    expect(fmtStamp(T)).toBe('11/12 2:57')
-    expect(fmtStamp('2026-11-12T13:05:00Z')).toBe('11/12 1:05')
-  })
-
-  it('maps hour 0 to 12 (12 AM)', () => {
-    expect(fmtStamp('2026-11-12T00:01:00Z')).toBe('11/12 12:01')
+  it('formats "M/D HH:mm" on a 24-hour clock, zero-padded', () => {
+    expect(fmtStamp(T)).toBe('11/12 02:57')
+    expect(fmtStamp('2026-11-12T13:05:00Z')).toBe('11/12 13:05')
+    expect(fmtStamp('2026-11-12T00:01:00Z')).toBe('11/12 00:01')
   })
 })
 

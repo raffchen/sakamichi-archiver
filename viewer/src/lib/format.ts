@@ -13,12 +13,10 @@ export function dayKey(iso: string): string {
 
 export const isSameDay = (a: string, b: string) => dayKey(a) === dayKey(b)
 
-/** "11/12 3:57" — the app's per-message stamp (12-hour clock) */
+/** "11/12 03:57" — the per-message stamp (24-hour clock, zero-padded) */
 export function fmtStamp(iso: string): string {
   const x = d(iso)
-  let h = x.getHours() % 12
-  if (h === 0) h = 12
-  return `${x.getMonth() + 1}/${x.getDate()} ${h}:${String(x.getMinutes()).padStart(2, '0')}`
+  return `${x.getMonth() + 1}/${x.getDate()} ${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`
 }
 
 /** "11/12 15:57" — for the gallery / search rows */
