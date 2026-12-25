@@ -652,10 +652,6 @@ img {
 .rail-sites .site-unread {
   box-shadow: 0 0 0 2px var(--bar);
 }
-/* the site glint: inert outside a site transition */
-.site-glint {
-  display: none;
-}
 /* the site switch's traveling ring: inert until html[data-vt-kind='site'];
    it wraps the active pill box and morphs horizontally between pills without
    removing the pill fill/label from the snapshots (no contrast gap) */
@@ -4353,25 +4349,8 @@ html[data-vt-route]::view-transition-new(root) {
 }
 
 /* Site switches are a theme/scope swap: the content swaps instantly with no
-   move or fade. Motion lives only in the controls — a short accent glint runs
-   along the header line in site-pill order and the active site pill's ring
-   travels horizontally between the pills. */
-@keyframes vt-site-glint-fwd {
-  from {
-    transform: translateX(-144px);
-  }
-  to {
-    transform: translateX(100vw);
-  }
-}
-@keyframes vt-site-glint-back {
-  from {
-    transform: translateX(100vw);
-  }
-  to {
-    transform: translateX(-144px);
-  }
-}
+   move or fade. The only motion is the active site pill's ring traveling
+   horizontally between the pills. */
 /* the stage/head names exist at every width for a site switch (desktop also
    names them for every route); the root background/shell swaps statically */
 html[data-vt-route][data-vt-kind='site'] .app-main {
@@ -4379,24 +4358,6 @@ html[data-vt-route][data-vt-kind='site'] .app-main {
 }
 html[data-vt-route][data-vt-kind='site'] .head {
   view-transition-name: vt-head;
-}
-html[data-vt-route][data-vt-kind='site'] .site-glint {
-  display: block;
-  position: fixed;
-  top: calc(var(--head-h) - 3px);
-  left: 0;
-  width: 144px;
-  height: 3px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    var(--accent-2) 24%,
-    #fff 50%,
-    var(--accent) 76%,
-    transparent
-  );
-  view-transition-name: vt-site-glint;
-  pointer-events: none;
 }
 html[data-vt-route][data-vt-kind='site']::view-transition-old(root) {
   animation: none;
@@ -4408,8 +4369,8 @@ html[data-vt-route][data-vt-kind='site']::view-transition-new(root) {
   mix-blend-mode: normal;
 }
 /* the page shell (rail + header) and the stage all show the new state at once:
-   no content movement, scale, clip or fade; the glint and pill marker carry
-   the transition */
+   no content movement, scale, clip or fade; the pill marker carries the
+   transition */
 html[data-vt-route][data-vt-kind='site']::view-transition-group(vt-stage) {
   animation: none;
   z-index: 1;
@@ -4431,28 +4392,6 @@ html[data-vt-route][data-vt-kind='site']::view-transition-old(vt-head) {
   opacity: 0;
 }
 html[data-vt-route][data-vt-kind='site']::view-transition-new(vt-head) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-/* Keep the group's UA keyframes: they place the group at the glint's box
-   (top: --head-h - 3px) and size it. Animating the image pair travels the
-   rendered glint without losing that placement — an `animation` shorthand on
-   the group replaces the UA keyframes and drops it to the viewport's top edge. */
-html[data-vt-route][data-vt-kind='site']::view-transition-group(vt-site-glint) {
-  animation-duration: var(--t-site);
-  z-index: 3;
-}
-html[data-vt-route][data-vt-kind='site']::view-transition-image-pair(vt-site-glint) {
-  animation: vt-site-glint-fwd var(--t-site) linear both;
-}
-html[data-vt-route][data-vt-kind='site'][data-vt-dir='back']::view-transition-image-pair(vt-site-glint) {
-  animation-name: vt-site-glint-back;
-}
-html[data-vt-route][data-vt-kind='site']::view-transition-old(vt-site-glint) {
-  animation: none;
-  opacity: 0;
-}
-html[data-vt-route][data-vt-kind='site']::view-transition-new(vt-site-glint) {
   animation: none;
   mix-blend-mode: normal;
 }

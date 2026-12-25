@@ -58,7 +58,7 @@ Defined in `viewer/src/app.css` `:root`, next to `--press`.
 | `--t-move` | `0.1s ease` | a transform that answers a press |
 | `--t-view` | `240ms` | a route change's arrival settle, and the tab/rail marker's travel |
 | `--t-view-out` | `110ms` | the outgoing screen's press-away on a route change |
-| `--t-site` | `180ms` | the site-switch accent-line glint and site-marker travel |
+| `--t-site` | `180ms` | the site-marker travel on a site switch |
 | `--e-view` | `cubic-bezier(.25, 1, .4, 1)` | the settle curve for arrivals and marker travel — settle-out, not a plain ease |
 | `--e-view-out` | `cubic-bezier(.4, 0, 1, 1)` | the ease-in curve for the outgoing press-away |
 | `--tap` | `0.92` | press scale for icon buttons (≤36px) |
@@ -156,7 +156,7 @@ runs under it — tab switch, site pill, member card, blog post, Back/Forward.
 | lightbox opened/closed | the viewer is its own slide/fade on its own history entry; the thread behind it must not also crossfade |
 | `prefers-reduced-motion` | motion is dropped, not shortened |
 | route flag (`data-vt-route`) | CSS keys the press-and-lift and desktop shell layers off it; the media morph has no route flag and keeps the plain crossfade |
-| site kind (`data-vt-kind='site'`) | swaps a site change to the control-only glint + site marker choreography; other routes keep press-and-lift |
+| site kind (`data-vt-kind='site'`) | swaps a site change to the control-only site-marker choreography; other routes keep press-and-lift |
 
 How it looks (CSS, `app.css`):
 
@@ -170,18 +170,15 @@ How it looks (CSS, `app.css`):
 - **Site switches are control-only motion.** A site change is a theme/scope
   swap: the root background/header, desktop rail and stage all swap instantly
   with no content movement, scale, clip or opacity transition. Motion lives
-  only in the controls — a 144px accent glint sweeps along the existing
-  header accent line in site-pill order (`fwd` left→right, `back`
-  right→left) over `--t-site` (180ms, linear), and the active site pill keeps
-  its normal accent fill/label while its `.site-mark` ring is a nested named
-  layer that travels from the old pill box to the new one over `--t-site` on
-  `--e-view`.
+  only in the controls — the active site pill keeps its normal accent
+  fill/label while its `.site-mark` ring is a nested named layer that travels
+  from the old pill box to the new one over `--t-site` (180ms) on `--e-view`.
 - **The horizontal push survives only where the bottom bar exists.** Below
   `45rem`, Talk sits left of Blog in the bar, so a tab switch still pushes the
   page (`fwd` / `back`: outgoing 24px, incoming 32px, asymmetric on purpose)
   while `tabbar` stays put. Non-tab routes below `45rem` take the root
   press-and-lift with the tab bar pinned. A site switch uses the control-only
-  glint/marker choreography at every width instead.
+  marker choreography at every width instead.
 - **Desktop pins the shell.** At `45rem` and up, `<html data-vt-route>` names
   the main column `vt-stage`, the rail `vt-rail`, the header `vt-head` and the
   active rail marker `rail-mark`. The rail and header are shown in their new
@@ -191,8 +188,8 @@ How it looks (CSS, `app.css`):
   to the new one while the active ink snaps — the same rule as the bottom bar.
   On Talk → Blog (`fwd`) the incoming stage lifts from below; Blog → Talk
   (`back`) it comes from above, matching the rail's vertical order. A site
-  switch keeps the stage/head names but swaps both statically; only the
-  control glint and site marker animate.
+  switch keeps the stage/head names but swaps both statically; only the site
+  marker animates.
 - **The bottom tab bar is a named layer** (`view-transition-name: tabbar`,
   animation disabled). Chrome stays solid while the screen under it changes, and
   it is why the push does not drag the bar along. The active tab's *ink* is a
