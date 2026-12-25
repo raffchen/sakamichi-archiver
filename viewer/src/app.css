@@ -4434,11 +4434,18 @@ html[data-vt-route][data-vt-kind='site']::view-transition-new(vt-head) {
   animation: none;
   mix-blend-mode: normal;
 }
+/* Keep the group's UA keyframes: they place the group at the glint's box
+   (top: --head-h - 3px) and size it. Animating the image pair travels the
+   rendered glint without losing that placement — an `animation` shorthand on
+   the group replaces the UA keyframes and drops it to the viewport's top edge. */
 html[data-vt-route][data-vt-kind='site']::view-transition-group(vt-site-glint) {
-  animation: vt-site-glint-fwd var(--t-site) linear both;
+  animation-duration: var(--t-site);
   z-index: 3;
 }
-html[data-vt-route][data-vt-kind='site'][data-vt-dir='back']::view-transition-group(vt-site-glint) {
+html[data-vt-route][data-vt-kind='site']::view-transition-image-pair(vt-site-glint) {
+  animation: vt-site-glint-fwd var(--t-site) linear both;
+}
+html[data-vt-route][data-vt-kind='site'][data-vt-dir='back']::view-transition-image-pair(vt-site-glint) {
   animation-name: vt-site-glint-back;
 }
 html[data-vt-route][data-vt-kind='site']::view-transition-old(vt-site-glint) {
