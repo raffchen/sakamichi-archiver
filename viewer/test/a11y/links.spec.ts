@@ -299,20 +299,24 @@ test('the desktop rail marker travels between sections', async ({ page }) => {
   await expect(rail.getByRole('link', { name: 'Blog', exact: true }).locator('.rail-mark')).toHaveCount(1)
 })
 
-test('the site pill marker moves between the active site pills', async ({ page }) => {
+test('the active site pill moves between sites', async ({ page }) => {
   await mockBackend(page)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/#/talk/nogizaka46')
 
   const rail = page.locator('aside.rail-left')
-  await expect(rail.locator('.rail-sites .site-mark')).toHaveCount(1)
-  await expect(rail.locator('a[href="#/talk/nogizaka46"] .site-mark')).toHaveCount(1)
+  const nogi = rail.locator('.rail-sites a[href="#/talk/nogizaka46"]')
+  const saku = rail.locator('.rail-sites a[href="#/talk/sakurazaka46"]')
+  await expect(rail.locator('.rail-sites a.on')).toHaveCount(1)
+  await expect(nogi).toHaveClass(/\bon\b/)
+  await expect(nogi).toHaveAttribute('aria-current', 'page')
 
-  await rail.locator('a[href="#/talk/sakurazaka46"]').click()
+  await saku.click()
   await expect(page).toHaveURL(/#\/talk\/sakurazaka46$/)
-  await expect(rail.locator('.rail-sites .site-mark')).toHaveCount(1)
-  await expect(rail.locator('a[href="#/talk/sakurazaka46"] .site-mark')).toHaveCount(1)
-  await expect(rail.locator('a[href="#/talk/nogizaka46"] .site-mark')).toHaveCount(0)
+  await expect(rail.locator('.rail-sites a.on')).toHaveCount(1)
+  await expect(saku).toHaveClass(/\bon\b/)
+  await expect(saku).toHaveAttribute('aria-current', 'page')
+  await expect(nogi).not.toHaveClass(/\bon\b/)
 })
 
 test('a site with no blog archive still opens the Blog tab and says so', async ({ page }) => {
