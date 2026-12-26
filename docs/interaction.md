@@ -170,9 +170,10 @@ How it looks (CSS, `app.css`):
 - **Site switches are control-only motion.** A site change is a theme/scope
   swap: the root background/header, desktop rail and stage all swap instantly
   with no content movement, scale, clip or opacity transition. Motion lives
-  only in the controls — the active site pill keeps its normal accent
-  fill/label while its `.site-mark` ring is a nested named layer that travels
-  from the old pill box to the new one over `--t-site` (180ms) on `--e-view`.
+  only in the controls — the active site pill itself (accent fill + white
+  label) is the named shared layer, so it travels from the old pill box to the
+  new one over `--t-site` (180ms) on `--e-view` while the inactive pills swap
+  instantly.
 - **The horizontal push survives only where the bottom bar exists.** Below
   `45rem`, Talk sits left of Blog in the bar, so a tab switch still pushes the
   page (`fwd` / `back`: outgoing 24px, incoming 32px, asymmetric on purpose)

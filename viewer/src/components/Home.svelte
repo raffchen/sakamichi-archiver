@@ -248,7 +248,6 @@
       aria-current={k === ui.site ? 'page' : undefined}
       href={siteDirectoryHref(k)}
     >
-      {#if k === ui.site}<span class="site-mark" aria-hidden="true"></span>{/if}
       <span lang="ja">{archive.sites[k]?.name ?? k}</span>
       {#if n > 0}
         <span

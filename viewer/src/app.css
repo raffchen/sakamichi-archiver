@@ -652,15 +652,6 @@ img {
 .rail-sites .site-unread {
   box-shadow: 0 0 0 2px var(--bar);
 }
-/* the site switch's traveling ring: inert until html[data-vt-kind='site'];
-   it wraps the active pill box and morphs horizontally between pills without
-   removing the pill fill/label from the snapshots (no contrast gap) */
-.site-mark {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-}
 /* scroll area
    .screen IS the scroll plane and spans the whole window; the phone column
    is the centered white .col inside it */
@@ -4349,7 +4340,7 @@ html[data-vt-route]::view-transition-new(root) {
 }
 
 /* Site switches are a theme/scope swap: the content swaps instantly with no
-   move or fade. The only motion is the active site pill's ring traveling
+   move or fade. The only motion is the active site pill itself traveling
    horizontally between the pills. */
 /* the stage/head names exist at every width for a site switch (desktop also
    names them for every route); the root background/shell swaps statically */
@@ -4395,8 +4386,9 @@ html[data-vt-route][data-vt-kind='site']::view-transition-new(vt-head) {
   animation: none;
   mix-blend-mode: normal;
 }
-/* the site pill marker: nested in the rail on desktop, or in the page's
-   site pills below 45rem. One travel group handles both. */
+/* the active site pill itself is the shared element: the filled pill (with
+   its label) travels from the old pill's box to the new one. The old snapshot
+   is hidden so the new-site pill slides into place instead of crossfading. */
 html[data-vt-route][data-vt-kind='site']::view-transition-group(site-mark) {
   animation-duration: var(--t-site);
   animation-timing-function: var(--e-view);
@@ -4416,12 +4408,14 @@ html[data-vt-route][data-vt-kind='site']::view-transition-group(tabbar) {
 html[data-vt-route][data-vt-kind='site']::view-transition-group(tab-mark) {
   z-index: 6;
 }
-html[data-vt-route][data-vt-kind='site'] .rail-sites .site-mark,
-html[data-vt-route][data-vt-kind='site'] .sites .site-mark {
-  box-shadow: inset 0 0 0 2px var(--accent);
+/* site pills swap their fills instantly during a site switch so the named
+   active pill is captured already filled (no colour-transition ghosting) */
+html[data-vt-route][data-vt-kind='site'] .rail-sites a,
+html[data-vt-route][data-vt-kind='site'] .sites a {
+  transition: none;
 }
 @media (min-width: 45rem) {
-  html[data-vt-route][data-vt-kind='site'] .rail-sites .site-mark {
+  html[data-vt-route][data-vt-kind='site'] .rail-sites a.on {
     view-transition-name: site-mark;
   }
   html[data-vt-route][data-vt-kind='site']::view-transition-group(vt-rail) {
@@ -4429,7 +4423,7 @@ html[data-vt-route][data-vt-kind='site'] .sites .site-mark {
   }
 }
 @media (max-width: 44.999rem) {
-  html[data-vt-route][data-vt-kind='site'] .sites .site-mark {
+  html[data-vt-route][data-vt-kind='site'] .sites a.on {
     view-transition-name: site-mark;
   }
 }
