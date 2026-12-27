@@ -296,56 +296,115 @@ export const translations = {
   } as Record<string, { en: string; src: string }>,
 }
 
-/* global notable feed (/api/digests/notable): one week with two Nagizaka
-   entries and an older week with a Sakurazaka entry (site filter coverage) */
+/* global group Digest feed (/api/digests/notable): one December Nogizaka
+   storyline (key post + related post) and one November Sakurazaka storyline
+   (site filter coverage) */
 export const notableFeed = {
-  weeks: [
+  months: [
     {
-      week: '2026-W49',
-      start: '2026-11-30',
-      end: '2026-12-06',
+      month: '2026-12',
+      start: '2026-12-01',
+      end: '2026-12-31',
       generated_at: '2026-12-07T00:00:00Z',
-      entries: [
+      storylines: [
         {
-          member_key: 'test-member',
-          member_name: 'テスト 花',
+          id: 'nogizaka46:1',
           site: 'nogizaka46',
-          post_id: '1',
-          at: '2026/12/01 10:00:00',
-          title: 'はじめまして',
-          kind: 'milestone',
-          blurb: 'Hana reached a milestone.',
-        },
-        {
-          member_key: 'test-member',
-          member_name: 'テスト 花',
-          site: 'nogizaka46',
-          post_id: '2',
-          at: '2026/12/02 10:00:00',
-          title: '今日の出来事',
-          kind: 'promo',
-          blurb: 'Hana promoted an event.',
+          month: '2026-12',
+          kind: 'live',
+          title: 'Nogizaka46 Selected for Kohaku Uta Gassen',
+          summary: 'Nogizaka46 was selected to perform at the Kohaku Uta Gassen.',
+          significance: 'Kohaku selection',
+          anchor_post_id: '1',
+          anchor_at: '2026/12/01 10:00:00',
+          first_at: '2026/12/01 10:00:00',
+          last_at: '2026/12/02 10:00:00',
+          date_range: { start: '2026/12/01 10:00:00', end: '2026/12/02 10:00:00' },
+          post_count: 2,
+          post_ids: ['1', '2'],
+          key_posts: [
+            {
+              post_id: '1',
+              member_key: 'test-member',
+              member_name: 'Hana Test',
+              angle: 'Shared the news',
+              site: 'nogizaka46',
+              at: '2026/12/01 10:00:00',
+              title: 'はじめまして',
+            },
+          ],
+          posts: [
+            {
+              post_id: '1',
+              member_key: 'test-member',
+              member_name: 'Hana Test',
+              site: 'nogizaka46',
+              at: '2026/12/01 10:00:00',
+              title: 'はじめまして',
+              angle: 'Shared the news',
+              attached: false,
+            },
+            {
+              post_id: '2',
+              member_key: 'test-member',
+              member_name: 'Hana Test',
+              site: 'nogizaka46',
+              at: '2026/12/02 10:00:00',
+              title: '今日の出来事',
+              angle: 'Reacted',
+              attached: true,
+            },
+          ],
         },
       ],
     },
     {
-      week: '2026-W48',
-      start: '2026-11-23',
-      end: '2026-11-29',
+      month: '2026-11',
+      start: '2026-11-01',
+      end: '2026-11-30',
       generated_at: '2026-11-30T00:00:00Z',
-      entries: [
+      storylines: [
         {
-          member_key: 'sakura-member',
-          member_name: '桜 花',
+          id: 'sakurazaka46:99',
           site: 'sakurazaka46',
-          post_id: '99',
-          at: '2026/11/25 10:00:00',
-          title: 'Sakura post',
-          kind: 'announcement',
-          blurb: 'Sakura announced something.',
+          month: '2026-11',
+          kind: 'milestone',
+          title: 'Sakurazaka46 6th Anniversary Live',
+          summary: 'Sakurazaka46 celebrated its 6th anniversary live.',
+          significance: 'Group anniversary',
+          anchor_post_id: '99',
+          anchor_at: '2026/11/25 10:00:00',
+          first_at: '2026/11/25 10:00:00',
+          last_at: '2026/11/25 10:00:00',
+          date_range: { start: '2026/11/25 10:00:00', end: '2026/11/25 10:00:00' },
+          post_count: 1,
+          post_ids: ['99'],
+          key_posts: [
+            {
+              post_id: '99',
+              member_key: 'sakura-member',
+              member_name: 'Sakura Test',
+              angle: 'Performed',
+              site: 'sakurazaka46',
+              at: '2026/11/25 10:00:00',
+              title: 'Sakura post',
+            },
+          ],
+          posts: [
+            {
+              post_id: '99',
+              member_key: 'sakura-member',
+              member_name: 'Sakura Test',
+              site: 'sakurazaka46',
+              at: '2026/11/25 10:00:00',
+              title: 'Sakura post',
+              angle: 'Performed',
+              attached: false,
+            },
+          ],
         },
       ],
     },
   ],
-  generated: { weeks: 2, entries: 3, latest_at: '2026-12-07T00:00:00Z' },
+  generated: { months: 2, storylines: 2, entries: 3, latest_at: '2026-12-07T00:00:00Z' },
 }

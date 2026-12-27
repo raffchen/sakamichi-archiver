@@ -96,32 +96,58 @@ export interface BlogEntry {
   lead?: string | null
 }
 
-/* global notable feed (/api/digests/notable) */
-export interface NotableEntry {
-  member_key: string
-  member_name?: string
-  site: string | null
+/* global group Digest feed (/api/digests/notable) */
+export interface NotableKeyPost {
   post_id: string
+  member_key: string
+  member_name: string
+  angle: string
+  site: string | null
   at: string
   title: string | null
-  kind: string
-  blurb: string
-  from_month?: string
-  /** Present when this entry is one of several similar posts grouped in the week. */
-  group?: { key: string; label: string; count: number; summary?: string }
 }
 
-export interface NotableWeek {
-  week: string // ISO 'YYYY-Www'
-  start: string // YYYY-MM-DD Monday
-  end: string // YYYY-MM-DD Sunday
-  entries: NotableEntry[]
+export interface NotablePost {
+  post_id: string
+  member_key: string
+  member_name: string
+  site: string | null
+  at: string
+  title: string | null
+  angle: string
+  attached: boolean
+}
+
+export interface NotableStoryline {
+  id: string
+  site: string | null
+  month: string // 'YYYY-MM' anchor month
+  kind: string // release | live | roster | solo | milestone
+  title: string
+  summary: string
+  significance: string
+  anchor_post_id: string
+  anchor_at: string
+  first_at: string
+  last_at: string
+  date_range: { start: string; end: string }
+  post_count: number
+  post_ids: string[]
+  key_posts: NotableKeyPost[]
+  posts: NotablePost[]
+}
+
+export interface NotableMonth {
+  month: string // 'YYYY-MM'
+  start: string // YYYY-MM-DD
+  end: string // YYYY-MM-DD
+  storylines: NotableStoryline[]
   generated_at?: string | null
 }
 
 export interface NotablePayload {
-  weeks: NotableWeek[]
-  generated: { weeks: number; entries: number; latest_at: string | null }
+  months: NotableMonth[]
+  generated: { months: number; storylines: number; entries: number; latest_at: string | null }
 }
 
 /* monthly AI digest / member card payload (/api/digests/member/<key>) */

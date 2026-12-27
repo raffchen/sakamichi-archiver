@@ -3,15 +3,18 @@ import type { BlogUrlState } from './blog-hash'
 import { parseBlogHash } from './blog-hash'
 import { postBackHref } from './back-href'
 import {
-  filterNotableWeeks,
-  groupNotableEntries,
+  filterNotableMonths,
   loadNotableFeed,
-  normalizeWeekKey,
+  normalizeMonthKey,
+  notableDateLabel,
+  notableDateSpanLabel,
   notableEntryHref,
   notableHash,
   notableKindLabel,
-  notableWeekLabel,
+  notableMonthLabel,
+  notableTitleText,
   parseNotableHash,
+  relatedNotablePosts,
   sanitizeNotablePayload,
 } from './notables'
 
@@ -29,15 +32,49 @@ const base: BlogUrlState = {
   blogPostFrom: null,
 }
 
-const entry = (over = {}) => ({
-  member_key: '上村_ひなの',
-  member_name: '上村 ひなの',
-  site: 'hinatazaka46',
+const post = (over = {}) => ({
   post_id: '72105',
+  member_key: '上村_ひなの',
+  member_name: 'Hinano Kamimura',
+  site: 'hinatazaka46',
   at: '2026/12/21 10:00:00',
-  title: 'New single',
-  kind: 'announcement',
-  blurb: 'Announced the 19th single.',
+  title: ' New single ',
+  angle: '',
+  attached: false,
+  ...over,
+})
+
+const keyPost = (over = {}) => ({
+  post_id: '72105',
+  member_key: '上村_ひなの',
+  member_name: 'Hinano Kamimura',
+  angle: 'Announced the single',
+  site: 'hinatazaka46',
+  at: '2026/12/21 10:00:00',
+  title: ' New single ',
+  ...over,
+})
+
+const story = (over = {}) => ({
+  id: 'hinatazaka46:72105',
+  site: 'hinatazaka46',
+  month: '2026-12',
+  kind: 'release',
+  title: '19th Single Announced',
+  summary: 'Hinatazaka46 announced its 19th single.',
+  significance: 'New single announcement',
+  anchor_post_id: '72105',
+  anchor_at: '2026/12/21 10:00:00',
+  first_at: '2026/12/21 10:00:00',
+  last_at: '2026/12/22 10:00:00',
+  date_range: { start: '2026/12/21 10:00:00', end: '2026/12/22 10:00:00' },
+  post_count: 2,
+  post_ids: ['72105', '72106'],
+  key_posts: [keyPost()],
+  posts: [
+    post(),
+    post({ post_id: '72106', title: '　', at: '2026/12/22 10:00:00', angle: 'Reacted', attached: true }),
+  ],
   ...over,
 })
 
@@ -54,33 +91,53 @@ describe('notable route', () => {
   })
 })
 
-describe('week labels and keys', () => {
-  it('validates week keys', () => {
-    expect(normalizeWeekKey('2026-W01')).toBe('2026-W01')
-    expect(normalizeWeekKey('2026-W54')).toBeNull()
-    expect(normalizeWeekKey('2026-W1')).toBeNull()
-    expect(normalizeWeekKey('')).toBeNull()
+describe('month, date, kind and title labels', () => {
+  it('normalizes month keys and formats long month labels', () => {
+    expect(normalizeMonthKey('2026-12')).toBe('2026-12')
+    expect(normalizeMonthKey('2026/01')).toBe('2026-01')
+    expect(normalizeMonthKey('2026-13')).toBeNull()
+    expect(normalizeMonthKey('bad')).toBeNull()
+    expect(notableMonthLabel('2026-12')).toBe('December 2026')
+    expect(notableMonthLabel('2025/01')).toBe('January 2025')
+    expect(notableMonthLabel('bad')).toBe('')
   })
-  it('formats same-year and cross-year week ranges', () => {
-    expect(notableWeekLabel({ start: '2026-11-30', end: '2026-12-06' })).toBe(
-      'Nov 30 – Dec 6, 2026',
-    )
-    expect(notableWeekLabel({ start: '2025-12-29', end: '2026-01-04' })).toBe(
-      'Dec 29, 2025 – Jan 4, 2026',
-    )
-    expect(notableWeekLabel({ start: 'bad', end: '2026-01-04' })).toBe('')
-  })
-  it('title-cases notable kinds', () => {
+
+  it('maps domain kinds and title-cases unknown/empty kinds', () => {
+    expect(notableKindLabel('release')).toBe('Release')
+    expect(notableKindLabel('live')).toBe('Live')
+    expect(notableKindLabel('roster')).toBe('Roster')
+    expect(notableKindLabel('solo')).toBe('Solo')
     expect(notableKindLabel('milestone')).toBe('Milestone')
-    expect(notableKindLabel('promo')).toBe('Promo')
+    expect(notableKindLabel('announcement')).toBe('Announcement')
     expect(notableKindLabel('')).toBe('Update')
+  })
+
+  it('trims blank/full-width titles and falls back to (Untitled)', () => {
+    expect(notableTitleText('  Hello  ')).toBe('Hello')
+    expect(notableTitleText('\u3000 \t')).toBe('(Untitled)')
+    expect(notableTitleText(null)).toBe('(Untitled)')
+  })
+
+  it('formats single dates and date spans across years', () => {
+    expect(notableDateLabel('2026/12/21 10:00:00')).toBe('Dec 21')
+    expect(notableDateLabel('2026-12-21T10:00:00Z')).toBe('Dec 21')
+    expect(notableDateLabel('bad')).toBe('')
+    expect(notableDateSpanLabel('2026/11/13 10:00:00', '2026/11/13 18:00:00')).toBe('Nov 13')
+    expect(notableDateSpanLabel('2026/11/13 10:00:00', '2026/12/03 10:00:00')).toBe('Nov 13 – Dec 3')
+    expect(notableDateSpanLabel('2026/12/30 10:00:00', '2027/01/02 10:00:00')).toBe(
+      'Dec 30, 2026 – Jan 2, 2027',
+    )
+    expect(notableDateSpanLabel('', '2026/12/03 10:00:00')).toBe('Dec 3')
+    expect(notableDateSpanLabel('bad', 'also bad')).toBe('')
   })
 })
 
-describe('entry href', () => {
+describe('post href', () => {
   it('opens the post with from=notable and preserves site', () => {
-    const href = notableEntryHref(base, entry())
-    expect(href).toBe('#/blog/hinatazaka46/%E4%B8%8A%E6%9D%91_%E3%81%B2%E3%81%AA%E3%81%AE?post=72105&from=notable')
+    const href = notableEntryHref(base, post())
+    expect(href).toBe(
+      '#/blog/hinatazaka46/%E4%B8%8A%E6%9D%91_%E3%81%B2%E3%81%AA%E3%81%AE?post=72105&from=notable',
+    )
     expect(parseBlogHash(href)).toMatchObject({
       kind: 'post',
       site: 'hinatazaka46',
@@ -88,102 +145,129 @@ describe('entry href', () => {
       post: 72105,
       from: 'notable',
     })
-    // the post's back chevron returns to the global notable page
-    expect(postBackHref({ ...base, site: 'hinatazaka46', blogPost: 72105, blogMember: '上村_ひなの', blogPostFrom: 'notable' })).toBe('#/digest/hinatazaka46')
+    expect(
+      postBackHref({
+        ...base,
+        site: 'hinatazaka46',
+        blogPost: 72105,
+        blogMember: '上村_ひなの',
+        blogPostFrom: 'notable',
+      }),
+    ).toBe('#/digest/hinatazaka46')
   })
 })
 
 describe('sanitize + filter + load', () => {
   const payload = {
-    weeks: [
+    months: [
       {
-        week: '2025-W53',
-        start: '2025-12-22',
-        end: '2025-12-28',
-        entries: [entry({ member_key: 'old', site: 'nogizaka46', post_id: '9', kind: 'milestone' })],
-      },
-      {
-        week: '2026-W01',
-        start: '2025-12-29',
-        end: '2026-01-04',
-        entries: [
-          entry(),
-          entry({ member_key: 'saku', site: 'sakurazaka46', post_id: '100', kind: '' }),
-          { ...entry(), post_id: 'bad', blurb: 'x' },
+        month: '2025-12',
+        start: '2025-12-01',
+        end: '2025-12-31',
+        generated_at: '2026-01-02T00:00:00Z',
+        storylines: [
+          story({
+            id: 'nogizaka46:10',
+            site: 'nogizaka46',
+            month: '2025-12',
+            kind: 'milestone',
+            posts: [post({ member_key: 'old', site: 'nogizaka46', post_id: '10', title: 'Old' })],
+            key_posts: [keyPost({ member_key: 'old', site: 'nogizaka46', post_id: '10', title: 'Old' })],
+            post_ids: ['10'],
+            post_count: 1,
+          }),
         ],
-        generated_at: '2026-01-04T00:00:00Z',
       },
-      { week: 'bad', start: 'x', end: 'y', entries: [entry()] },
+      { month: 'bad', start: 'x', end: 'y', storylines: [story()] },
+      {
+        month: '2026/12',
+        generated_at: '2026-12-31T00:00:00Z',
+        storylines: [
+          story(),
+          story({
+            id: 'sakurazaka46:99',
+            site: 'sakurazaka46',
+            kind: 'live',
+            key_posts: [],
+            posts: [post({ member_key: 'saku', site: 'sakurazaka46', post_id: '99', title: 'Sakura post' })],
+            post_ids: ['99'],
+            post_count: 1,
+          }),
+          { id: '', kind: 'solo', title: 'Broken id' },
+        ],
+      },
+      {
+        month: '2026-12',
+        storylines: [story({ id: 'duplicate-month' })],
+      },
     ],
-    generated: { weeks: 99, entries: 99, latest_at: 'ignored' },
+    generated: { months: 99, storylines: 99, entries: 99, latest_at: 'ignored' },
   }
 
-  it('drops malformed weeks/entries, sorts newest-first and derives generated', () => {
+  it('drops malformed months/storylines/posts, trims titles, derives month bounds and generated', () => {
     const out = sanitizeNotablePayload(payload)
-    expect(out.weeks.map((w) => w.week)).toEqual(['2026-W01', '2025-W53'])
-    expect(out.weeks[0].entries).toHaveLength(1)
-    expect(out.weeks[0].entries[0].post_id).toBe('72105')
-    expect(out.generated).toEqual({ weeks: 2, entries: 2, latest_at: '2026-01-04T00:00:00Z' })
+    expect(out.months.map((m) => m.month)).toEqual(['2026-12', '2025-12'])
+    const dec = out.months[0]
+    expect(dec.start).toBe('2026-12-01')
+    expect(dec.end).toBe('2026-12-31')
+    expect(dec.storylines.map((s) => s.id)).toEqual(['hinatazaka46:72105', 'sakurazaka46:99'])
+    const hina = dec.storylines[0]
+    expect(hina.title).toBe('19th Single Announced')
+    expect(hina.significance).toBe('New single announcement')
+    expect(hina.posts.map((p) => [p.post_id, p.title, p.attached])).toEqual([
+      ['72105', 'New single', false],
+      ['72106', null, true],
+    ])
+    expect(hina.key_posts[0]).toMatchObject({
+      post_id: '72105',
+      member_name: 'Hinano Kamimura',
+      angle: 'Announced the single',
+    })
+    // missing key_posts falls back to the posts list
+    const saka = dec.storylines[1]
+    expect(saka.key_posts.map((k) => k.post_id)).toEqual(['99'])
+    expect(notableTitleText(saka.posts[0].title)).toBe('Sakura post')
+    expect(notableTitleText(hina.posts[1].title)).toBe('(Untitled)')
+    // malformed post entries are dropped and duplicate story/month entries ignored
+    expect(out.months).toHaveLength(2)
+    expect(out.generated).toEqual({
+      months: 2,
+      storylines: 3,
+      entries: 4,
+      latest_at: '2026-12-31T00:00:00Z',
+    })
     expect(sanitizeNotablePayload(null)).toEqual({
-      weeks: [],
-      generated: { weeks: 0, entries: 0, latest_at: null },
+      months: [],
+      generated: { months: 0, storylines: 0, entries: 0, latest_at: null },
     })
   })
 
-  it('filters weeks by site and drops empty groups', () => {
+  it('filters months by site and drops empty month groups', () => {
     const feed = sanitizeNotablePayload(payload)
-    expect(filterNotableWeeks(feed.weeks, null).map((w) => w.week)).toEqual(['2026-W01', '2025-W53'])
-    expect(filterNotableWeeks(feed.weeks, 'sakurazaka46')).toEqual([])
-    expect(filterNotableWeeks(feed.weeks, 'nogizaka46').map((w) => w.week)).toEqual(['2025-W53'])
+    expect(filterNotableMonths(feed.months, null).map((m) => m.month)).toEqual(['2026-12', '2025-12'])
+    expect(filterNotableMonths(feed.months, 'sakurazaka46').map((m) => m.month)).toEqual(['2026-12'])
+    expect(filterNotableMonths(feed.months, 'sakurazaka46')[0].storylines.map((s) => s.id)).toEqual([
+      'sakurazaka46:99',
+    ])
+    expect(filterNotableMonths(feed.months, 'nogizaka46').map((m) => m.month)).toEqual(['2025-12'])
+    expect(filterNotableMonths(feed.months, 'hinatazaka46')[0].storylines.map((s) => s.id)).toEqual([
+      'hinatazaka46:72105',
+    ])
   })
 
-  it('preserves groups and collapses consecutive grouped entries for display', () => {
-    const grouped = sanitizeNotablePayload({
-      weeks: [
-        {
-          week: '2026-W51',
-          start: '2026-12-14',
-          end: '2026-12-20',
-          entries: [
-            entry({
-              post_id: '10',
-              member_key: 'a',
-              kind: 'milestone',
-              group: { key: '16th single backs live', label: '16th Single BACKS LIVE!!', count: 2, summary: 'Members marked the live.' },
-            }),
-            entry({
-              post_id: '11',
-              member_key: 'b',
-              kind: 'promo',
-              group: { key: '16th single backs live', label: '16th Single BACKS LIVE!!', count: 2, summary: 'Members marked the live.' },
-            }),
-            entry({ post_id: '12', member_key: 'c' }),
-          ],
-        },
-      ],
-      generated: { weeks: 1, entries: 3, latest_at: null },
-    })
-    expect(grouped.weeks[0].entries[0].group).toEqual({
-      key: '16th single backs live',
-      label: '16th Single BACKS LIVE!!',
-      count: 2,
-      summary: 'Members marked the live.',
-    })
-    const groups = groupNotableEntries(grouped.weeks[0].entries)
-    expect(groups).toHaveLength(2)
-    expect(groups[0]).toMatchObject({ label: '16th Single BACKS LIVE!!', summary: 'Members marked the live.' })
-    expect(groups[0].entries.map((e) => e.post_id)).toEqual(['10', '11'])
-    expect(groups[1]).toMatchObject({ label: '' })
-    expect(groups[1].entries.map((e) => e.post_id)).toEqual(['12'])
+  it('derives related posts as posts outside the key perspectives', () => {
+    const feed = sanitizeNotablePayload(payload)
+    const hina = feed.months[0].storylines[0]
+    expect(relatedNotablePosts(hina).map((p) => p.post_id)).toEqual(['72106'])
   })
 
-  it('loads and sanitizes', async () => {
+  it('loads and sanitizes; surfaces HTTP errors', async () => {
     const f = vi.fn(async (url: string) => {
       expect(url).toBe('/api/digests/notable')
       return new Response(JSON.stringify(payload), { status: 200 })
     })
     const out = await loadNotableFeed(f as unknown as typeof fetch)
-    expect(out.weeks).toHaveLength(2)
+    expect(out.months).toHaveLength(2)
     const bad = vi.fn(async () => new Response('{}', { status: 503 }))
     await expect(loadNotableFeed(bad as unknown as typeof fetch)).rejects.toThrow(/HTTP 503/)
   })

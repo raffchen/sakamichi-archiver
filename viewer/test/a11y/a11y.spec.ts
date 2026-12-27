@@ -115,7 +115,7 @@ test('blog member expanded digest cards have no axe violations', async ({ page }
 
 test('notable digest has no axe violations', async ({ page }) => {
   await open(page, '/#/digest/nogizaka46')
-  await page.locator('.notable-entry').first().waitFor()
+  await page.locator('.notable-storyline').first().waitFor()
   await scan(page, 'notable digest')
 })
 

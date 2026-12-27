@@ -5690,7 +5690,21 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   color: var(--muted);
 }
 
-/* notable digest page (Phase 4) */
+/* group Digest page: month-grouped happening storylines (v16 notable_months) */
+:root {
+  --notable-release: #7b1fa2;
+  --notable-live: #b33a3a;
+  --notable-roster: #1c5f9c;
+  --notable-solo: #755800;
+  --notable-milestone: #0e6b4f;
+}
+html[data-theme='dark'] {
+  --notable-release: #d89beb;
+  --notable-live: #f0a6a6;
+  --notable-roster: #8fc5f2;
+  --notable-solo: #e8ce7a;
+  --notable-milestone: #87d8be;
+}
 .notable-count {
   display: flex;
   justify-content: space-between;
@@ -5707,12 +5721,12 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   flex-direction: column;
   gap: 14px;
 }
-.notable-week {
+.notable-month {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-.notable-week-head {
+.notable-month-head {
   margin: 0;
   display: flex;
   align-items: baseline;
@@ -5722,10 +5736,10 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   font-weight: 700;
   color: var(--accent-ink);
 }
-.notable-week-code {
+.notable-month-count {
   font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -5737,92 +5751,83 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   flex-direction: column;
   gap: 8px;
 }
-.notable-entry {
+.notable-storyline {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 10px 12px;
+  gap: 7px;
+  min-width: 0;
+  padding: 12px 14px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--bubble);
   color: var(--bubble-ink);
 }
-.notable-entry-top {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.notable-title {
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.4;
-  color: var(--accent-ink);
-  text-decoration: none;
-}
-@media (hover: hover) {
-  .notable-title:hover {
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-}
-.notable-blurb {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--ink);
-}
-.notable-meta {
-  margin: 0;
+.notable-storyline-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
-  font-size: 10.5px;
-  color: var(--muted);
+  align-items: center;
+  gap: 5px 7px;
 }
-.notable-member {
-  color: var(--ink);
-  font-weight: 600;
-}
-.notable-site {
-  color: var(--muted);
-}
-.notable-group {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
+.notable-kind {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--page);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--bubble);
-  color: var(--bubble-ink);
-}
-.notable-group-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-.notable-group-label {
-  margin: 0;
-  font-size: 12px;
+  font-size: 9.5px;
   font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--accent-ink);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
-.notable-group-summary {
-  margin: 0;
-  font-size: 11.5px;
-  line-height: 1.55;
-  color: var(--ink);
+.notable-kind[data-kind='release'] {
+  color: var(--notable-release);
 }
-.notable-group-count {
+.notable-kind[data-kind='live'] {
+  color: var(--notable-live);
+}
+.notable-kind[data-kind='roster'] {
+  color: var(--notable-roster);
+}
+.notable-kind[data-kind='solo'] {
+  color: var(--notable-solo);
+}
+.notable-kind[data-kind='milestone'] {
+  color: var(--notable-milestone);
+}
+.notable-significance {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--page);
+  border: 1px dashed var(--line);
   font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.notable-date {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 600;
   color: var(--muted);
   white-space: nowrap;
 }
-.notable-group-list {
+.notable-headline {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.notable-summary {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+.notable-key-list,
+.notable-related-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -5830,21 +5835,85 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   flex-direction: column;
   gap: 5px;
 }
-.notable-group-item {
+.notable-key-post,
+.notable-related-item {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 7px;
-  font-size: 11px;
+  gap: 3px 7px;
+  min-width: 0;
+  font-size: 11.5px;
   line-height: 1.4;
 }
-.notable-group-item .notable-title {
-  font-size: 11.5px;
+.notable-member {
+  color: var(--ink);
+  font-weight: 700;
 }
-.notable-group-date {
+.notable-angle {
+  color: var(--muted);
+  font-size: 10.5px;
+}
+.notable-post-link {
+  color: var(--accent-ink);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+@media (hover: hover) {
+  .notable-post-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}
+.notable-post-date {
   color: var(--muted);
   font-size: 10px;
   white-space: nowrap;
+}
+.notable-related {
+  border-top: 1px solid var(--line);
+  padding-top: 7px;
+}
+.notable-related-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.notable-related-toggle::-webkit-details-marker {
+  display: none;
+}
+.notable-related-chevron {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  transition: transform var(--t-state), color var(--t-state);
+}
+.notable-related-chevron svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+.notable-related[open] .notable-related-chevron {
+  transform: rotate(180deg);
+}
+.notable-related[open] .notable-related-list {
+  margin-top: 6px;
+}
+@media (hover: hover) {
+  .notable-related-toggle:hover,
+  .notable-related-toggle:hover .notable-related-chevron {
+    color: var(--ink);
+  }
 }
 .notable-more {
   align-self: center;

@@ -175,7 +175,7 @@
       if (ui.blogMember) return `${viewWho} — Blog`
       return `Blogs — ${site}`
     }
-    if (ui.view === 'notable') return 'Digest — shared notable posts'
+    if (ui.view === 'notable') return 'Digest — monthly happenings'
     return 'Member not found'
   })
 
