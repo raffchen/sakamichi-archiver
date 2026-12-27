@@ -1,6 +1,7 @@
 // @vitest-environment node
-/* digest-db.test.mjs — schema v15 migration (digest tables) + the canonical
-   input hashes that gate digest/card regeneration (docs/digests.md §1). */
+/* digest-db.test.mjs — schema v16 migration (digest tables + month-grouped
+   notable_months) and the canonical input hashes that gate digest/card
+   regeneration (docs/digests.md §1). */
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -38,14 +39,14 @@ const tables = (dbPath) => {
   }
 }
 
-describe('schema v15 — digest tables', () => {
-  it('fresh DB creates member_facts/member_digests/member_cards/notable_weeks', async () => {
+describe('schema v16 — digest tables + notable_months', () => {
+  it('fresh DB creates the digest tables and notable_months', async () => {
     const p = newDbPath()
     const db = await openSearchDb(p, () => {})
     db.close()
-    expect(SCHEMA_VERSION).toBe(15)
+    expect(SCHEMA_VERSION).toBe(16)
     const names = tables(p)
-    for (const t of ['member_facts', 'member_digests', 'member_cards', 'notable_weeks']) {
+    for (const t of ['member_facts', 'member_digests', 'member_cards', 'notable_weeks', 'notable_months']) {
       expect(names).toContain(t)
     }
     const raw = new DatabaseSync(p, { readOnly: true })
@@ -53,12 +54,12 @@ describe('schema v15 — digest tables', () => {
     raw.close()
   })
 
-  it('v14 DB gets the tables on reopen and logs the migration', async () => {
+  it('v14 DB gets the digest tables on reopen and logs both migrations', async () => {
     const p = newDbPath()
     const db = await openSearchDb(p, () => {})
     db.close()
     const raw = new DatabaseSync(p)
-    for (const t of ['member_facts', 'member_digests', 'member_cards', 'notable_weeks']) {
+    for (const t of ['member_facts', 'member_digests', 'member_cards', 'notable_weeks', 'notable_months']) {
       raw.exec(`DROP TABLE IF EXISTS ${t}`)
     }
     raw.exec('PRAGMA user_version = 14')
@@ -68,13 +69,63 @@ describe('schema v15 — digest tables', () => {
     const db2 = await openSearchDb(p, (m) => logs.push(m))
     db2.close()
     const names = tables(p)
-    for (const t of ['member_facts', 'member_digests', 'member_cards', 'notable_weeks']) {
+    for (const t of ['member_facts', 'member_digests', 'member_cards', 'notable_weeks', 'notable_months']) {
       expect(names).toContain(t)
     }
     expect(logs.join('\n')).toContain('search schema v14 → v15')
+    expect(logs.join('\n')).toContain('search schema v15 → v16')
     const raw2 = new DatabaseSync(p, { readOnly: true })
     expect(raw2.prepare('PRAGMA user_version').get().user_version).toBe(SCHEMA_VERSION)
     raw2.close()
+  })
+
+  it('v15 DB gains notable_months on reopen without touching digest rows', async () => {
+    const p = newDbPath()
+    const db = await openSearchDb(p, () => {})
+    db.upsertDigest({
+      member_key: 'm_a',
+      month: '2026/11',
+      post_count: 1,
+      title: 'T',
+      summary: 'S',
+      bullets: [],
+      notable: [],
+      src: 'gemma4',
+      prompt: 'md-v1',
+      input_hash: 'h1',
+      generated_at: 't',
+    })
+    db.close()
+    const raw = new DatabaseSync(p)
+    raw.exec('DROP TABLE IF EXISTS notable_months')
+    raw.exec('PRAGMA user_version = 15')
+    raw.close()
+
+    const logs = []
+    const db2 = await openSearchDb(p, (m) => logs.push(m))
+    expect(db2.getDigest('m_a', '2026/11').title).toBe('T')
+    db2.close()
+    expect(tables(p)).toContain('notable_months')
+    expect(logs.join('\n')).toContain('search schema v15 → v16')
+    const raw2 = new DatabaseSync(p, { readOnly: true })
+    expect(raw2.prepare('PRAGMA user_version').get().user_version).toBe(16)
+    raw2.close()
+  })
+
+  it('notable_months uses (site, month) as primary key + month index', async () => {
+    const p = newDbPath()
+    const db = await openSearchDb(p, () => {})
+    db.close()
+    const raw = new DatabaseSync(p, { readOnly: true })
+    const pk = raw
+      .prepare("PRAGMA table_info('notable_months')")
+      .all()
+      .filter((c) => c.pk > 0)
+      .map((c) => c.name)
+    expect(pk).toEqual(['site', 'month'])
+    const idx = raw.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'notable_months_month'").get()
+    expect(idx?.name).toBe('notable_months_month')
+    raw.close()
   })
 
   it('member_digests uses (member_key, month) as primary key + month index', async () => {
@@ -302,6 +353,83 @@ describe('digest store helpers', () => {
     expect(b.getDigest('member_a', '2026/01').title).toBe('t')
     expect(b.digestBuckets()).toHaveLength(2)
     b.close()
+  })
+
+  it('notableMonths round-trip payload/provenance, stay unchanged, and prune', async () => {
+    const p = await seededDb()
+    const store = openDigestStore(p)
+    const payload = {
+      storylines: [
+        {
+          id: 'nogizaka46:1',
+          kind: 'release',
+          title: 'Formation announced',
+          summary: 'The formation was revealed.',
+          significance: 'Single formation reveal',
+          anchor_post_id: '1',
+          post_ids: ['1'],
+          key_posts: [{ post_id: '1', member_name: 'Member A', angle: 'Center' }],
+        },
+      ],
+      attachments: [],
+    }
+    const row = {
+      site: 'nogizaka46',
+      month: '2026/01',
+      payload,
+      src: 'e4b',
+      prompt: 'notable-pass-v1',
+      input_hash: 'nh1',
+      generated_at: '2026-01-31T00:00:00Z',
+    }
+    expect(store.upsertNotableMonth(row)).toBe('added')
+    expect(store.upsertNotableMonth({ ...row, month: '2026-01', generated_at: 'later' })).toBe('unchanged')
+    expect(store.upsertNotableMonth({ ...row, prompt: 'notable-pass-v2' })).toBe('updated')
+    expect(store.upsertNotableMonth({ ...row, input_hash: 'nh2' })).toBe('updated')
+    expect(store.upsertNotableMonth({ ...row, site: 'sakurazaka46', month: '2025/12', payload: { storylines: [], attachments: [] } })).toBe('added')
+
+    const all = store.notableMonthRows()
+    expect(all.map((r) => `${r.site}/${r.month}`)).toEqual(['nogizaka46/2026/01', 'sakurazaka46/2025/12'])
+    expect(all[0].payload.storylines[0].title).toBe('Formation announced')
+    expect(store.notableMonthRows({ site: 'nogizaka46' })).toHaveLength(1)
+    expect(store.notableMonthRows({ month: '2026-01' }).map((r) => r.site)).toEqual(['nogizaka46'])
+    expect(store.notableMonthRows({ month: '1999-01' })).toEqual([])
+    expect(() => store.upsertNotableMonth({ month: '2026/01' })).toThrow(/site and month required/)
+
+    expect(store.pruneNotableMonths([{ site: 'nogizaka46', month: '2026-01' }])).toBe(1)
+    expect(store.notableMonthRows().map((r) => `${r.site}/${r.month}`)).toEqual(['nogizaka46/2026/01'])
+    expect(store.pruneNotableMonths([])).toBe(1)
+    expect(store.notableMonthRows()).toEqual([])
+    store.close()
+  })
+
+  it('digestNotables supports site and month filters', async () => {
+    const p = await seededDb()
+    const store = openDigestStore(p)
+    for (const [member_key, month, post_id] of [
+      ['member_a', '2026/01', '1'],
+      ['member_b', '2025/12', '3'],
+    ]) {
+      store.upsertDigest({
+        member_key,
+        month,
+        post_count: 1,
+        title: 'T',
+        summary: 'S',
+        bullets: [],
+        notable: [{ post_id, kind: 'announcement', blurb: 'why' }],
+        src: 'gemma4',
+        prompt: 'md-v1',
+        input_hash: `h-${member_key}`,
+        generated_at: 't',
+      })
+    }
+    expect(store.digestNotables()).toHaveLength(2)
+    expect(store.digestNotables({ site: 'nogizaka46' }).map((r) => r.member_key)).toEqual(['member_a'])
+    expect(store.digestNotables({ site: 'sakurazaka46' })[0].notable[0].post_id).toBe('3')
+    expect(store.digestNotables({ month: '2026-01' }).map((r) => r.member_key)).toEqual(['member_a'])
+    expect(store.digestNotables({ site: 'nogizaka46', month: '2025/12' })).toEqual([])
+    store.close()
   })
 })
 

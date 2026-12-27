@@ -14,7 +14,7 @@ import path from 'node:path'
 import { EMBED_DIM, EMBED_MODEL, EN_DIM, EN_MODEL_ID } from './embed.mjs'
 import { hasTranslatableJapanese } from './translate-llm.mjs'
 
-export const SCHEMA_VERSION = 15
+export const SCHEMA_VERSION = 16
 
 /* identifies the *derived* search-DB shape: a change here (schema step, model,
    dim) means every vector must be rebuilt even when the media is unchanged —
@@ -216,7 +216,21 @@ CREATE TABLE IF NOT EXISTS notable_weeks (
   prompt     TEXT,
   input_hash TEXT NOT NULL,
   generated_at TEXT NOT NULL
-);`
+);
+/* v16: month-grouped happening storylines (group Digest page). Keyed by
+   (site, month) with one Editor Pass payload per site/month; the legacy
+   notable_weeks table above stays readable until the read-side cutover. */
+CREATE TABLE IF NOT EXISTS notable_months (
+  site         TEXT NOT NULL,
+  month        TEXT NOT NULL,     -- 'YYYY/MM' anchor month
+  payload      TEXT NOT NULL,      -- JSON { storylines: [...], attachments: [...] }
+  src          TEXT,
+  prompt       TEXT,
+  input_hash   TEXT NOT NULL,
+  generated_at TEXT NOT NULL,
+  PRIMARY KEY (site, month)
+);
+CREATE INDEX IF NOT EXISTS notable_months_month ON notable_months(month);`
 
 /* --------------------------------- hashing ---------------------------------
    Canonical input hashes for the digest/card/facts regeneration gates
@@ -700,11 +714,26 @@ function digestStore(db) {
           body: r.body ?? '',
         }))
     },
-    /* notable-week feed derivation (Phase 4) */
-    digestNotables() {
+    /* notable feed derivation (Phase 4/3): monthly digest `notable` entries.
+       Optional filters keep the site/month Editor Pass input queries small. */
+    digestNotables({ site = null, month = null } = {}) {
+      const where = []
+      const params = []
+      if (month) {
+        where.push('d.month = ?')
+        params.push(String(month).replace('-', '/'))
+      }
+      if (site) {
+        where.push('EXISTS (SELECT 1 FROM posts p WHERE p.member_key = d.member_key AND p.site = ?)')
+        params.push(String(site))
+      }
+      const sql =
+        'SELECT d.member_key, d.month, d.notable FROM member_digests d' +
+        (where.length ? ` WHERE ${where.join(' AND ')}` : '') +
+        ' ORDER BY d.member_key, d.month'
       return db
-        .prepare('SELECT member_key, month, notable FROM member_digests ORDER BY member_key, month')
-        .all()
+        .prepare(sql)
+        .all(...params)
         .map((r) => ({
           member_key: r.member_key,
           month: r.month,
@@ -727,6 +756,95 @@ function digestStore(db) {
           member_name: r.member_name ?? null,
         }))
     },
+    /* v16 notable-month storylines (group Digest Editor Pass output) */
+    notableMonthRows({ site = null, month = null } = {}) {
+      const where = []
+      const params = []
+      if (site) {
+        where.push('site = ?')
+        params.push(String(site))
+      }
+      if (month) {
+        where.push('month = ?')
+        params.push(String(month).replace('-', '/'))
+      }
+      const sql =
+        'SELECT site, month, payload, input_hash, src, prompt, generated_at FROM notable_months' +
+        (where.length ? ` WHERE ${where.join(' AND ')}` : '') +
+        ' ORDER BY month DESC, site ASC'
+      return db
+        .prepare(sql)
+        .all(...params)
+        .map((r) => ({
+          site: r.site,
+          month: r.month,
+          payload: parseJson(r.payload, { storylines: [], attachments: [] }),
+          input_hash: r.input_hash,
+          src: r.src ?? null,
+          prompt: r.prompt ?? null,
+          generated_at: r.generated_at,
+        }))
+    },
+    upsertNotableMonth(row) {
+      if (!row || !row.site || !row.month) throw new Error('upsertNotableMonth: site and month required')
+      const site = String(row.site)
+      const month = String(row.month).replace('-', '/')
+      const payloadJson =
+        typeof row.payload === 'string' ? row.payload : JSON.stringify(row.payload ?? { storylines: [], attachments: [] })
+      const inputHash = String(row.input_hash ?? '')
+      const src = row.src == null ? null : String(row.src)
+      const prompt = row.prompt == null ? null : String(row.prompt)
+      const prev = db
+        .prepare('SELECT input_hash, src, prompt FROM notable_months WHERE site = ? AND month = ?')
+        .get(site, month)
+      if (prev && prev.input_hash === inputHash && (prev.src ?? null) === src && (prev.prompt ?? null) === prompt)
+        return 'unchanged'
+      db.prepare(
+        `INSERT INTO notable_months (site, month, payload, src, prompt, input_hash, generated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(site, month) DO UPDATE SET
+           payload = excluded.payload,
+           src = excluded.src,
+           prompt = excluded.prompt,
+           input_hash = excluded.input_hash,
+           generated_at = excluded.generated_at`,
+      ).run(
+        site,
+        month,
+        payloadJson,
+        src,
+        prompt,
+        inputHash,
+        String(row.generated_at ?? new Date().toISOString()),
+      )
+      return prev ? 'updated' : 'added'
+    },
+    pruneNotableMonths(keepKeys = []) {
+      const keyOf = (v) => {
+        if (typeof v === 'string') {
+          const i = v.indexOf('\u0000')
+          if (i < 0) return ''
+          const site = v.slice(0, i)
+          const month = String(v.slice(i + 1)).replace('-', '/')
+          return site && month ? `${site}\u0000${month}` : ''
+        }
+        const site = String(v?.site ?? '')
+        const month = String(v?.month ?? '').replace('-', '/')
+        return site && month ? `${site}\u0000${month}` : ''
+      }
+      const keep = new Set((keepKeys ?? []).map(keyOf).filter(Boolean))
+      const rows = db.prepare('SELECT site, month FROM notable_months').all()
+      const del = db.prepare('DELETE FROM notable_months WHERE site = ? AND month = ?')
+      let pruned = 0
+      for (const r of rows) {
+        if (!keep.has(`${r.site}\u0000${r.month}`)) {
+          const info = del.run(r.site, r.month)
+          pruned += Number(info.changes ?? 0)
+        }
+      }
+      return pruned
+    },
+    /* legacy v15 notable-week helpers (kept until the Phase 3 read cutover) */
     notableRows() {
       return db
         .prepare(
@@ -947,6 +1065,12 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
       // build_sig's skip so an existing DB gets them created on the next
       // open.
       log('search schema v14 → v15: digest tables added (member_facts, member_digests, member_cards, notable_weeks)')
+    }
+    if (ver > 0 && ver < 16) {
+      // v16: month-grouped Digest happenings replace ISO-week rollups. The
+      // new notable_months table is created by SCHEMA_DIGEST above; legacy
+      // notable_weeks stays readable until the read-side cutover/prune.
+      log('search schema v15 → v16: notable_months added (month-grouped Digest storylines)')
     }
     if (ver > 0 && ver < 12) {
       // v12: the post HTML itself (posts.content_html) so the detail route is

@@ -1,0 +1,330 @@
+// @vitest-environment node
+/* notables-llm.mjs — frozen Editor Pass contract for the group Digest feed:
+   taxonomy/rubric prompt pin, JSON schema, stable storyline ids, and strict
+   citation/attachment validation. */
+import { createHash } from 'node:crypto'
+import { describe, expect, it } from 'vitest'
+import {
+  NOTABLE_INCLUSION_RULES,
+  NOTABLE_INSTR,
+  NOTABLE_KIND_DEFS,
+  NOTABLE_KIND_RANK,
+  NOTABLE_KINDS,
+  NOTABLE_PROMPT_ID,
+  NOTABLE_SCHEMA,
+  NotableValidationError,
+  guardNotablePass,
+  notablePassOutputText,
+  notableStorylineId,
+  validateNotablePass,
+} from './notables-llm.mjs'
+
+const sha = (s) => createHash('sha256').update(s).digest('hex')
+
+const baseOpts = {
+  allowedPostIds: ['1', '2', '3', '4', '5'],
+  openStorylineIds: ['nogizaka46:90'],
+}
+
+const validPass = {
+  storylines: [
+    {
+      kind: 'release',
+      title: "43rd Single 'Kimi Loss' Formation Announced",
+      summary: 'Nogizaka46 revealed the formation and centers for the 43rd single.',
+      significance: 'New single formation reveal',
+      anchor_post_id: '1',
+      post_ids: ['1', '2', '2'],
+      key_posts: [{ post_id: '1', member_name: 'Nagi Inoue', angle: 'Named center' }],
+    },
+  ],
+  attachments: [
+    {
+      storyline_id: 'nogizaka46:90',
+      post_id: '4',
+      member_key: 'm_a',
+      angle: 'Reflected on the ceremony',
+    },
+  ],
+}
+
+describe('frozen Editor Pass prompt + taxonomy', () => {
+  it('pins the prompt id and prompt text hash', () => {
+    expect(NOTABLE_PROMPT_ID).toBe('notable-pass-v1')
+    expect(sha(NOTABLE_INSTR)).toBe('6cd84f3aa61b785ddd37ccd5a593eb804c125c36bdd52e2258f9b657730c1180')
+  })
+
+  it('defines the five domain kinds in display/rank order', () => {
+    expect(NOTABLE_KINDS).toEqual(['release', 'live', 'roster', 'solo', 'milestone'])
+    expect(NOTABLE_KIND_RANK).toEqual({ release: 0, live: 1, roster: 2, solo: 3, milestone: 4 })
+    expect(Object.keys(NOTABLE_KIND_DEFS)).toEqual(NOTABLE_KINDS)
+    for (const k of NOTABLE_KINDS) {
+      expect(NOTABLE_INSTR).toContain(`${k} = `)
+      expect(NOTABLE_INSTR).toContain(NOTABLE_KIND_DEFS[k])
+    }
+    expect(NOTABLE_INSTR).toContain(NOTABLE_INCLUSION_RULES)
+  })
+
+  it('carries the inclusion rubric, significance rule and grouping guardrails', () => {
+    for (const p of [
+      NOTABLE_INSTR,
+      NOTABLE_INCLUSION_RULES,
+    ]) {
+      expect(p).toMatch(/Exclude routine diary chatter/i)
+      expect(p).toMatch(/ticket\/meet-and-greet application rounds/i)
+      expect(p).toMatch(/merchandise\/cafe plugs/i)
+      expect(p).toMatch(/non-cover magazine mentions/i)
+    }
+    expect(NOTABLE_INSTR).toContain('significance')
+    expect(NOTABLE_INSTR).toMatch(/empty storylines/i)
+    expect(NOTABLE_INSTR).toMatch(/generic headings/i)
+    expect(NOTABLE_INSTR).toContain('bare post_id value only')
+    expect(NOTABLE_INSTR).toContain('never a prefixed form like "POST 40319"')
+    expect(NOTABLE_INSTR).toMatch(/do not output Japanese characters/i)
+  })
+
+  it('JSON schema matches the contract and kinds', () => {
+    expect(NOTABLE_SCHEMA.required).toEqual(['storylines', 'attachments'])
+    expect(NOTABLE_SCHEMA.additionalProperties).toBe(false)
+    const st = NOTABLE_SCHEMA.properties.storylines.items
+    expect(st.required).toEqual(['kind', 'title', 'summary', 'significance', 'anchor_post_id', 'post_ids', 'key_posts'])
+    expect(st.properties.kind.enum).toEqual(NOTABLE_KINDS)
+    expect(st.properties.post_ids.minItems).toBe(1)
+    expect(st.properties.key_posts.minItems).toBe(1)
+    expect(st.properties.key_posts.maxItems).toBe(3)
+    expect(st.additionalProperties).toBe(false)
+    const att = NOTABLE_SCHEMA.properties.attachments.items
+    expect(att.required).toEqual(['storyline_id', 'post_id', 'member_key', 'angle'])
+    expect(att.additionalProperties).toBe(false)
+  })
+})
+
+describe('notableStorylineId', () => {
+  it('is stable, lowercase site-prefixed, and anchored on the lead post', () => {
+    expect(notableStorylineId('nogizaka46', '40319')).toBe('nogizaka46:40319')
+    expect(notableStorylineId(' Nogizaka46 ', ' 40319 ')).toBe('nogizaka46:40319')
+    expect(notableStorylineId('sakurazaka46', '12')).toBe('sakurazaka46:12')
+    expect(() => notableStorylineId('', '1')).toThrow(/site and anchorPostId required/)
+    expect(() => notableStorylineId('nogizaka46', '')).toThrow(/site and anchorPostId required/)
+  })
+})
+
+describe('validateNotablePass', () => {
+  it('normalizes a valid pass, dedupes post ids and prepends a missing anchor', () => {
+    const out = validateNotablePass(JSON.stringify(validPass), baseOpts)
+    expect(out.storylines).toHaveLength(1)
+    expect(out.storylines[0]).toEqual({
+      kind: 'release',
+      title: "43rd Single 'Kimi Loss' Formation Announced",
+      summary: 'Nogizaka46 revealed the formation and centers for the 43rd single.',
+      significance: 'New single formation reveal',
+      anchor_post_id: '1',
+      post_ids: ['1', '2'],
+      key_posts: [{ post_id: '1', member_name: 'Nagi Inoue', angle: 'Named center' }],
+    })
+    expect(out.attachments).toEqual([
+      {
+        storyline_id: 'nogizaka46:90',
+        post_id: '4',
+        member_key: 'm_a',
+        angle: 'Reflected on the ceremony',
+      },
+    ])
+    expect(notablePassOutputText(out)).toContain('Nagi Inoue Named center')
+    expect(notablePassOutputText(out)).toContain('Reflected on the ceremony')
+
+    const missingAnchor = validateNotablePass(
+      {
+        storylines: [{ ...validPass.storylines[0], post_ids: ['2'] }],
+        attachments: [],
+      },
+      baseOpts,
+    )
+    expect(missingAnchor.storylines[0].post_ids).toEqual(['1', '2'])
+  })
+
+  it('tolerates fenced JSON and allows a quiet month with empty arrays', () => {
+    const quiet = validateNotablePass({ storylines: [], attachments: [] }, baseOpts)
+    expect(quiet).toEqual({ storylines: [], attachments: [] })
+    const fenced = validateNotablePass('```json\n' + JSON.stringify(validPass) + '\n```', baseOpts)
+    expect(fenced.storylines).toHaveLength(1)
+  })
+
+  it('dedupes duplicate anchors/posts and clamps overflow counts', () => {
+    const dup = validateNotablePass(
+      {
+        storylines: [
+          validPass.storylines[0],
+          { ...validPass.storylines[0], title: 'Duplicate anchor' },
+          { ...validPass.storylines[0], anchor_post_id: '3', post_ids: ['2', '3'], key_posts: [{ post_id: '3', member_name: 'Member C', angle: '' }] },
+        ],
+        attachments: [
+          validPass.attachments[0],
+          validPass.attachments[0],
+          { ...validPass.attachments[0], post_id: '1' },
+          { ...validPass.attachments[0], post_id: '5' },
+        ],
+      },
+      baseOpts,
+    )
+    expect(dup.storylines.map((s) => s.anchor_post_id)).toEqual(['1', '3'])
+    expect(dup.storylines[1].post_ids).toEqual(['3'])
+    expect(dup.attachments.map((a) => a.post_id)).toEqual(['4', '5'])
+
+    const capped = validateNotablePass(
+      {
+        storylines: [validPass.storylines[0]],
+        attachments: Array.from({ length: 5 }, (_, i) => ({
+          storyline_id: 'nogizaka46:90',
+          post_id: String(i + 1),
+          member_key: 'm',
+          angle: '',
+        })),
+      },
+      { ...baseOpts, allowedPostIds: ['1', '2', '3', '4', '5', '6', '7'], maxAttachments: 2 },
+    )
+    expect(capped.attachments.map((a) => a.post_id)).toEqual(['3', '4'])
+  })
+
+  it('rejects bad kinds, missing required prose and unknown citations', () => {
+    expect(() =>
+      validateNotablePass({ storylines: [{ ...validPass.storylines[0], kind: 'promo' }], attachments: [] }, baseOpts),
+    ).toThrow(NotableValidationError)
+    for (const field of ['title', 'summary', 'significance']) {
+      expect(() =>
+        validateNotablePass(
+          { storylines: [{ ...validPass.storylines[0], [field]: '  ' }], attachments: [] },
+          baseOpts,
+        ),
+      ).toThrow(/missing/)
+    }
+    expect(() =>
+      validateNotablePass(
+        { storylines: [{ ...validPass.storylines[0], anchor_post_id: '404' }], attachments: [] },
+        baseOpts,
+      ),
+    ).toThrow(/unknown anchor_post_id/)
+    expect(() =>
+      validateNotablePass(
+        { storylines: [{ ...validPass.storylines[0], post_ids: ['1', '404'] }], attachments: [] },
+        baseOpts,
+      ),
+    ).toThrow(/unknown post_id/)
+    expect(() =>
+      validateNotablePass(
+        { storylines: [{ ...validPass.storylines[0], post_ids: [] }], attachments: [] },
+        baseOpts,
+      ),
+    ).toThrow(/post_ids must be a non-empty array/)
+    expect(() =>
+      validateNotablePass(
+        { storylines: [validPass.storylines[0]], attachments: [{ ...validPass.attachments[0], storyline_id: 'nope' }] },
+        baseOpts,
+      ),
+    ).toThrow(/unknown storyline_id/)
+    expect(() =>
+      validateNotablePass(
+        { storylines: [validPass.storylines[0]], attachments: [{ ...validPass.attachments[0], post_id: '404' }] },
+        baseOpts,
+      ),
+    ).toThrow(/unknown post_id/)
+    expect(() =>
+      validateNotablePass(
+        { storylines: [validPass.storylines[0]], attachments: [{ ...validPass.attachments[0], member_key: '' }] },
+        baseOpts,
+      ),
+    ).toThrow(/missing member_key/)
+  })
+
+  it('rejects malformed key_posts', () => {
+    expect(() =>
+      validateNotablePass(
+        { storylines: [{ ...validPass.storylines[0], key_posts: [] }], attachments: [] },
+        baseOpts,
+      ),
+    ).toThrow(/at least one key_post/)
+    expect(() =>
+      validateNotablePass(
+        {
+          storylines: [
+            {
+              ...validPass.storylines[0],
+              key_posts: [{ post_id: '2', member_name: '', angle: '' }],
+            },
+          ],
+          attachments: [],
+        },
+        baseOpts,
+      ),
+    ).toThrow(/missing member_name/)
+    expect(() =>
+      validateNotablePass(
+        {
+          storylines: [
+            {
+              ...validPass.storylines[0],
+              post_ids: ['1'],
+              key_posts: [{ post_id: '2', member_name: 'Someone', angle: '' }],
+            },
+          ],
+          attachments: [],
+        },
+        baseOpts,
+      ),
+    ).toThrow(/not in this storyline's post_ids/)
+  })
+
+  it('rejects non-object output and missing storylines array', () => {
+    expect(() => validateNotablePass('nope', baseOpts)).toThrow(NotableValidationError)
+    expect(() => validateNotablePass({ attachments: [] }, baseOpts)).toThrow(/storylines must be an array/)
+  })
+})
+
+describe('guardNotablePass', () => {
+  const members = [
+    { slug: 'member_a', roman: 'Member A', site: 'nogizaka46' },
+    { slug: 'member_b', roman: 'Member B', site: 'sakurazaka46' },
+  ]
+  const songs = [{ title: 'Kimi Loss', sites: ['nogizaka46'], jp: ['君ロス'] }]
+  const out = validateNotablePass(validPass, baseOpts)
+
+  it('canonicalizes Japanese song aliases across nested output strings', () => {
+    const withJp = {
+      ...out,
+      storylines: [{ ...out.storylines[0], title: '君ロス release confirmed' }],
+    }
+    const guarded = guardNotablePass(withJp, { sourceText: 'Member A wrote', members, site: 'nogizaka46', songs })
+    expect(guarded.storylines[0].title).toBe('Kimi Loss release confirmed')
+  })
+
+  it('flags ungrounded roster names and accepts source-grounded cross-site names', () => {
+    expect(() =>
+      guardNotablePass(
+        {
+          ...out,
+          storylines: [
+            {
+              ...out.storylines[0],
+              key_posts: [{ post_id: '1', member_name: 'Member B', angle: 'Guest' }],
+            },
+          ],
+        },
+        { sourceText: 'Member A wrote', members, site: 'nogizaka46' },
+      ),
+    ).toThrow(/mentioned Member B from another site \(sakurazaka46\)/)
+
+    const guarded = guardNotablePass(
+      {
+        ...out,
+        storylines: [
+          {
+            ...out.storylines[0],
+            key_posts: [{ post_id: '1', member_name: 'Member B', angle: 'Guest' }],
+          },
+        ],
+      },
+      { sourceText: 'Member A went with Member B', members, site: 'nogizaka46' },
+    )
+    expect(guarded.storylines[0].key_posts[0].member_name).toBe('Member B')
+  })
+})
