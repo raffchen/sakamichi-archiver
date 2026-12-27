@@ -1101,6 +1101,11 @@ img {
 }
 .msg .translate {
   flex: none;
+  /* above the custom scrollbar (z-index 20): same reason as .msg
+     .menu-anchor — the rail's invisible .sb-hit band reaches ~40px inboard
+     and overlaps the chip on narrow screens, eating its pointerdown. */
+  position: relative;
+  z-index: 30;
   width: 30px;
   height: 30px;
   display: grid;
