@@ -74,8 +74,10 @@
       class:on={k === ui.site}
       aria-current={k === ui.site ? 'page' : undefined}
       href={notableHash(k)}
+      data-site={k}
     >
-      <span lang="ja">{archive.sites[k]?.name ?? k}</span>
+      <span class="site-fill" aria-hidden="true"></span>
+      <span class="site-label" lang="ja">{archive.sites[k]?.name ?? k}</span>
       {#if n > 0}
         <span
           class="site-unread"
