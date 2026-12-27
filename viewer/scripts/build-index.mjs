@@ -28,7 +28,7 @@ import { buildTranslationRoster } from './names.mjs'
 import { buildRoster, createDigestGenerator, selectPendingDigests } from './digests.mjs'
 import { createCardGenerator, pendingCardsFromStore } from './cards.mjs'
 import { loadWikiFacts, wikiCacheSig } from './wiki-facts.mjs'
-import { rebuildNotableWeeks } from './notables.mjs'
+import { syncNotableMonths } from './notables.mjs'
 import { loadSongRoster } from './songs.mjs'
 import { mapPool } from './pool.mjs'
 import { fileURLToPath } from 'node:url'
@@ -1427,18 +1427,16 @@ if (DIGESTS && DIGEST_MAX > 0 && TRANSLATE_URL && fs.existsSync(DB_PATH)) {
   }
 }
 
-/* notable-week rollup (Phase 4): deterministic rebuild from current monthly
-   digests + posts whenever the digests hook is enabled; writes only changed
-   weeks and prunes weeks that lost all entries. */
+/* notable-month sync (v16): deterministic prune only — remove months whose
+   source candidates vanished; existing stale rows stay servable until the
+   Editor Pass CLI (generate-notables.mjs) regenerates them. No model calls
+   happen on boot. */
 if (DIGESTS && fs.existsSync(DB_PATH)) {
   const nstore = openDigestStore(DB_PATH, say)
   if (nstore) {
     try {
-      const ns = rebuildNotableWeeks(nstore)
-      if (ns.added || ns.updated || ns.pruned)
-        say(
-          `notables: ${ns.weeks} weeks, +${ns.added}/~${ns.updated}/-${ns.pruned} (${ns.entries} entries, ${ns.unchanged} unchanged)`,
-        )
+      const ns = syncNotableMonths(nstore)
+      if (ns.pruned) say(`notables: ${ns.months} month(s), -${ns.pruned} pruned`)
     } catch (e) {
       say(`! notables: ${e.message}`)
     } finally {

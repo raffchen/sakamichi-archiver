@@ -335,29 +335,43 @@ tag can only ever name something that was built and tested.
   `RERANK_BATCH` (1 — one pair at a time is both faster and deterministic
   here, see search-db.md E26). A search is 0.5 s (CJK) to 1.5 s (EN-routed) of
   blocked event loop, so unbounded concurrency was a self-inflicted outage.
-- **Shared AI digests / member cards / notable feed** (schema v15,
-  `viewer/scripts/{digest-llm,digests,cards,notables,digest-api}.mjs`):
+- **Shared AI digests / member cards / group Digest happenings** (schema v16,
+  `viewer/scripts/{digest-llm,digests,cards,notables-llm,notables-generate,notables,digest-api}.mjs`):
   monthly per-member digests (`member_digests`, prompt `md-v1`), recency-
   weighted member cards (`member_cards`, prompt `card-v2`), verbatim fan-wiki
   career facts (`member_facts`, mirrored from the syncer's v2
-  `logs/wiki-members-*.json` behind `wiki_sig`), and deterministic ISO-week
-  notable rollups (`notable_weeks` from digest `notable` entries; feed keeps
-  milestone/announcement/promo and drops `other`). All generation is offline
-  and capped: `DIGESTS=1` enables the build hook (`DIGEST_MAX=4` pending
-  buckets/cards per build, translator probe-gated, failures stay pending);
-  the CLI `generate-digests.mjs` takes the same hashes/tier rules and
-  `--limit`, with `--kind digest|card|notable|all`. `input_hash` gates:
-  digest = sorted post `(id, at, trimmed title, body_md5)`, card = digest
-  hashes + stats + facts hash + `as_of` (corpus newest month); tier order
-  `gemma4 > e4b > e2b > fugumt` and prompt-id bumps refill weaker/stale rows.
-  Public APIs: `GET /api/digests/member/<key>` (member card + facts + months),
-  `GET /api/digests/notable[?week=YYYY-Www]` — both public like the blog
-  archive. Historical backfill runs **off-box** on the 3090/26B as file tier
-  (`src=gemma4`) via `export-digests.mjs` -> `generate-digests-offbox.mjs` ->
-  `import-digests.mjs` (explicit hash/citation revalidation on import, no
-  automatic boot mirror); server sidecar handles the incremental recent
-  window only. Never run a second model copy beside the NAS sidecar
-  (one-model RAM budget). See the off-box digest recipe in §6.
+  `logs/wiki-members-*.json` behind `wiki_sig`), and month-grouped group Digest
+  happenings (`notable_months`, keyed `(site, month)`, prompt `notable-pass-v1`).
+  The Editor Pass (`generate-notables.mjs`) turns each site/month's non-`other`
+  member-digest notables into **storylines** with five domain kinds
+  (`release`/`live`/`roster`/`solo`/`milestone`), a `significance` why-chosen
+  phrase, 1-3 `key_posts` and all supporting `post_ids`; each month receives
+  the previous two months' stored storylines so late posts attach across
+  months (`attachments`), and the read model folds those attachments in. The
+  v16 migration drops the old ISO-week `notable_weeks` table. All monthly
+  digest/card generation is offline and capped: `DIGESTS=1` enables the build
+  hook (`DIGEST_MAX=4` pending buckets/cards per build, translator probe-gated,
+  failures stay pending); the build hook's notable work is deterministic prune
+  only (`syncNotableMonths` — stale months stay servable until regenerated).
+  The CLI `generate-digests.mjs` takes the same hashes/tier rules and
+  `--limit`, with `--kind digest|card|notable|all` (`--kind notable` only prunes
+  orphan months; `generate-notables.mjs` builds Editor Pass rows).
+  `input_hash` gates: digest = sorted post `(id, at, trimmed title, body_md5)`,
+  card = digest hashes + stats + facts hash + `as_of` (corpus newest month),
+  notable month = candidates + prior-month open-storyline references; tier
+  order `gemma4 > e4b > e2b > fugumt` and prompt-id bumps refill weaker/stale
+  rows. Public APIs: `GET /api/digests/member/<key>` (member card + facts +
+  months), `GET /api/digests/notable[?month=YYYY-MM&site=<site>]` (month/
+  storyline payload with posts enriched from `posts` + canonical romanized
+  member names) — both public like the blog archive. Historical backfill runs
+  **off-box** on the 3090/26B as file tier (`src=gemma4`) via the digest trio
+  (`export-digests.mjs` -> `generate-digests-offbox.mjs` -> `import-digests.mjs`)
+  and the notable trio (`export-notables.mjs` -> `generate-notables-offbox.mjs`
+  -> `import-notables.mjs`; off-box chaining keeps per-site prior-month state,
+  import revalidates hash/prompt/citations/name guards/src tier and processes
+  months ascending); no automatic boot mirror. Server sidecar handles the
+  incremental recent window only. Never run a second model copy beside the NAS
+  sidecar (one-model RAM budget). See the off-box recipes in §6.
   Gotchas: digest `input_hash` uses post ids/at/trimmed title/`body_md5`,
   **not** the EN translation text — after fixing a translation you must
   regenerate affected digests with `--force` (the automatic gate won't see
@@ -391,7 +405,9 @@ tag can only ever name something that was built and tested.
   `export-song-repair.mjs` (inside the viewer on the server) and re-translated
   off-box via `tools/gemma-translate.py --songs …`; append those rows to the
   translation file tier, then regenerate the affected digests/cards (the
-  digest hash ignores EN text, so `--force` is required) and rebuild notables.
+  digest hash ignores EN text, so `--force` is required) and regenerate the
+  affected Editor Pass months with `generate-notables.mjs` (changed digest
+  notables/storyline hash makes those months pending).
   `translate-llm`/`gemma-translate` base `INSTR_POST`/`INSTR_MSG` constants
   remain byte-identical; the song glossary is input-specific like the member
   name glossary. Existing digest/card prose can be patched in-place without a
@@ -399,15 +415,16 @@ tag can only ever name something that was built and tested.
   run `node /app/scripts/repair-digest-songs.mjs --db /data/db/index.sqlite
   --url "$TRANSLATE_URL" --concurrency 4 --state /tmp/digest-song-repair.done`
   inside the viewer (it asks for the old phrase per source song and substitutes
-  the canonical title, rebuilds notables, and logs failures for a full
-  `generate-digests.mjs --kind digest/card --force`); summaries dropped by the
-  notable rebuild are regenerated by `summarize-notables.mjs`. For a much
+  the canonical title, prunes orphaned notable months, and logs failures for a
+  full `generate-digests.mjs --kind digest/card --force`); affected notable
+  months regenerate via `generate-notables.mjs`. For a much
   faster local-GPU pass, use the export/import pair:
   `repair-digest-songs.mjs --export jobs.jsonl` on the server → run
   `node viewer/scripts/repair-digest-local.mjs jobs.jsonl fixed.jsonl
   [http://127.0.0.1:8099/v1/chat/completions] [4]` locally (same schema, writes
   only changed rows + `.fail.jsonl`) → `repair-digest-songs.mjs --import
-  fixed.jsonl` on the server (updates digests/cards, rebuilds notables).
+  fixed.jsonl` on the server (updates digests/cards, prunes orphaned notable
+  months; regenerate affected months via `generate-notables.mjs`).
 - **`/api/index`** serves a slim index (texts truncated except the 5 newest
   messages per member); threads/gallery fetch `/api/member/<slug>` on demand.
   Dev mode (`vite`) serves the raw file — full texts + client-scan fallback.
@@ -618,7 +635,8 @@ tag can only ever name something that was built and tested.
   rows marked `target:false`), translate it off-box, append the `{k, en}` rows
   to the server's `translations/en.jsonl` (or `messages.jsonl`), restart the
   viewer so the boot sync mirrors/embeds them, then `generate-digests.mjs
-  --kind digest --force ...` for the affected buckets and rebuild notables.
+  --kind digest --force ...` for the affected buckets and regenerate affected
+  Editor Pass months with `generate-notables.mjs`.
   Faster targeted repair for existing translations: add `--enriched` to
   `export-song-repair.mjs` (current EN + source refs), run
   `node viewer/scripts/repair-song-variants.mjs <enriched.jsonl> <out.jsonl>`
@@ -768,8 +786,9 @@ tag can only ever name something that was built and tested.
   ssh "$SSH_TARGET" 'docker exec -i sakamichiarchive-viewer-1 node --no-warnings /app/scripts/import-digests.mjs - --db /data/db/index.sqlite' < /tmp/digests-out.jsonl
   ```
   `import-digests.mjs` revalidates every row against the current bucket hash,
-  prompt id and citations, never downgrades a stronger `src`, and rebuilds
-  `notable_weeks`; progress = `generate-digests-offbox` log + DB
+  prompt id and citations, never downgrades a stronger `src`, and prunes
+  orphaned notable months (stale Editor Pass months regenerate separately);
+  progress = `generate-digests-offbox` log + DB
   `member_digests` counts. The generator is resumable: rerunning skips keys
   already in the output with the same `input_hash`; failed buckets stay
   unwritten for the next run. `export-digests.mjs --dry-run` shows pending
@@ -778,6 +797,21 @@ tag can only ever name something that was built and tested.
   operation uses `DIGESTS=1 DIGEST_MAX=4` with the sidecar probe gate. Full
   history backfill is intentionally explicit-import, not an append-only boot
   mirror, so a stale export cannot overwrite newer rows.
+- **Off-box 3090/26B group Digest Editor Pass backfill (`notable_months`)**:
+  export pending site/month jobs, run the chained off-box generator, then
+  import validated rows ascending (resumable; prior-month open-storyline state
+  is maintained per site and import revalidates hash/prompt/citations/name
+  guards/src tier):
+  ```bash
+  ssh "$SSH_TARGET" 'docker exec sakamichiarchive-viewer-1 node --no-warnings /app/scripts/export-notables.mjs - --src gemma4 --db /data/db/index.sqlite' > /tmp/notables-jobs.jsonl
+  node viewer/scripts/generate-notables-offbox.mjs --input /tmp/notables-jobs.jsonl --output /tmp/notables-out.jsonl --url http://127.0.0.1:8099/v1/chat/completions --src gemma4 --concurrency 4
+  ssh "$SSH_TARGET" 'docker exec -i sakamichiarchive-viewer-1 node --no-warnings /app/scripts/import-notables.mjs - --db /data/db/index.sqlite' < /tmp/notables-out.jsonl
+  ```
+  On the server sidecar the same pass runs directly with
+  `generate-notables.mjs --db /data/db/index.sqlite` (processes months
+  ascending; `--dry-run`, `--site`, `--month`, `--from/--to`, `--limit`,
+  `--force` available). The boot build hook only prunes orphan months
+  deterministically and never calls the model.
 - **Sync health**: `ssh … docker logs sakamichiarchive-syncer-1 --tail 20`
   (per-site rounds every 30 min); one-off backfills log to their
   `sakamichiarchive-syncer-run-*` container — `docker logs -f` it.

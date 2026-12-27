@@ -53,7 +53,7 @@ import {
 import { AUTH_TTL_MS, makeAuthConfig, parseSessionCookie, sessionCookieValue } from './scripts/auth.mjs'
 import { needsAuth } from './scripts/auth-gate.mjs'
 import { createDigestApi, emptyDigestPayload, memberKeyFromDigestPath } from './scripts/digest-api.mjs'
-import { createNotableApi, emptyNotablePayload, normalizeWeekParam, weekBounds } from './scripts/notables.mjs'
+import { createNotableApi, emptyNotablePayload, loadMemberNameMap, normalizeMonthParam } from './scripts/notables.mjs'
 import { cleanDisplayName, loadProfiles, profileName, saveProfiles, setProfileName } from './scripts/profiles.mjs'
 import { slimIndex } from './scripts/slim-index.mjs'
 import { createSearchGate, searchKey } from './scripts/search-gate.mjs'
@@ -268,7 +268,11 @@ const getFeedDb = () => {
 /* shared digests + member card API (docs/digests.md §3): shares getFeedDb's
    lazy read DB handle; cached per member behind a table-revision stamp. */
 const digestApi = createDigestApi({ getDb: getFeedDb })
-const notableApi = createNotableApi({ getDb: getFeedDb })
+const notableMemberNames = loadMemberNameMap({
+  configFile: ARCHIVE_CONFIG,
+  generationsFile: path.join(PUB, 'blog-generations.json'),
+})
+const notableApi = createNotableApi({ getDb: getFeedDb, memberNames: notableMemberNames })
 
 const PORT = Number(process.env.PORT || 8080)
 const INDEX = path.join(PUB, 'index.json')
@@ -1388,32 +1392,28 @@ const app = http.createServer(async (req, res) => {
     }
   }
 
-  /* shared notable feed (docs/digests.md Phase 4): deterministic rollup of
-     monthly digest notables into ISO weeks. Public like the digests. With
-     ?week= returns that week (empty entries when no row); without it the
-     available week groups newest-first. */
+  /* shared group Digest feed (v16 notable_months): month-grouped happening
+     storylines with cross-month attachments folded in. Public like the
+     digests. ?month=YYYY-MM returns that month (empty storylines when none);
+     optional ?site=<site> filters storylines to one group. */
   if (p === '/api/digests/notable') {
     const qp = new URL(req.url, 'http://x').searchParams
-    const raw = qp.get('week')
-    let week = null
-    if (raw != null && raw !== '') {
-      week = normalizeWeekParam(raw)
-      if (!week) return sendJson(res, 400, { error: 'bad week (expected YYYY-Www)' })
+    const rawMonth = qp.get('month')
+    const rawSite = qp.get('site')
+    let month = null
+    if (rawMonth != null && rawMonth !== '') {
+      month = normalizeMonthParam(rawMonth)
+      if (!month) return sendJson(res, 400, { error: 'bad month (expected YYYY-MM)' })
     }
+    const site = rawSite != null && rawSite.trim() !== '' ? rawSite.trim().toLowerCase() : null
     let payload
     try {
-      payload = notableApi.getNotable(week)
+      payload = notableApi.getNotable({ month, site })
     } catch (e) {
       say(`! /api/digests/notable failed (${e.message})`)
       return sendJson(res, 503, { error: 'notables unavailable' })
     }
-    if (!payload) {
-      if (week) {
-        const b = weekBounds(week)
-        return sendJson(res, 200, { week, start: b.start, end: b.end, entries: [], generated_at: null })
-      }
-      return sendJson(res, 200, emptyNotablePayload())
-    }
+    if (!payload) return sendJson(res, 200, emptyNotablePayload())
     return sendJson(res, 200, payload)
   }
 

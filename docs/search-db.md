@@ -61,10 +61,15 @@
   to +40 % (E4B, 34.4 cps) and 3–4× the prompt-processing rate, off the 12 CPU
   threads.
 
-## 1. Current stack (schema v14)
+## 1. Current stack (schema v16)
 
 - `viewer/scripts/db.mjs`: `posts` + `messages` mirrored from `media/`, FTS5
   **trigram** index, kuromoji `reading` columns, embeddings in sqlite-vec.
+  Schema v15/v16 also carry the derived digest stack (`member_facts`,
+  `member_digests`, `member_cards`, and month-grouped `notable_months` from
+  the group Digest Editor Pass; `notable_weeks` was dropped in v16). Those
+  tables are described in `docs/runbook.md` §4; the search tables below are
+  unchanged since v14 and nothing in v15/v16 re-embeds.
 - `vec_posts`: cleaned-title vector (`idx=-1`) + ~280-char sentence-boundary
   body chunks (`chunkText(size=280, overlap=60)`), one vector per chunk.
   **v14: `site` is a vec0 PARTITION KEY** on `vec_posts` and `vec_posts_en`,

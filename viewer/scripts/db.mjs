@@ -209,17 +209,9 @@ CREATE TABLE IF NOT EXISTS member_cards (
   input_hash TEXT NOT NULL,      -- cardInputHash(digest hashes + stats + factsHash + as_of)
   generated_at TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS notable_weeks (
-  week       TEXT PRIMARY KEY,   -- ISO 'YYYY-Www'
-  payload    TEXT NOT NULL,      -- JSON { entries: [...] }
-  src        TEXT,
-  prompt     TEXT,
-  input_hash TEXT NOT NULL,
-  generated_at TEXT NOT NULL
-);
 /* v16: month-grouped happening storylines (group Digest page). Keyed by
-   (site, month) with one Editor Pass payload per site/month; the legacy
-   notable_weeks table above stays readable until the read-side cutover. */
+   (site, month) with one Editor Pass payload per site/month; replaces the
+   v15 ISO-week notable_weeks rollup (dropped by the v16 migration). */
 CREATE TABLE IF NOT EXISTS notable_months (
   site         TEXT NOT NULL,
   month        TEXT NOT NULL,     -- 'YYYY/MM' anchor month
@@ -861,65 +853,12 @@ function digestStore(db) {
       }
       return pruned
     },
-    /* legacy v15 notable-week helpers (kept until the Phase 3 read cutover) */
-    notableRows() {
-      return db
-        .prepare(
-          `SELECT week, payload, input_hash, src, prompt, generated_at
-             FROM notable_weeks ORDER BY week DESC`,
-        )
-        .all()
-        .map((r) => ({
-          week: r.week,
-          payload: parseJson(r.payload, { entries: [] }),
-          input_hash: r.input_hash,
-          src: r.src ?? null,
-          prompt: r.prompt ?? null,
-          generated_at: r.generated_at,
-        }))
-    },
-    upsertNotableWeek(row) {
-      if (!row || !row.week) throw new Error('upsertNotableWeek: week required')
-      const payloadJson =
-        typeof row.payload === 'string' ? row.payload : JSON.stringify(row.payload ?? { entries: [] })
-      const inputHash = String(row.input_hash ?? '')
-      const prev = db.prepare('SELECT input_hash FROM notable_weeks WHERE week = ?').get(String(row.week))
-      if (prev && prev.input_hash === inputHash) return 'unchanged'
-      db.prepare(
-        `INSERT INTO notable_weeks (week, payload, src, prompt, input_hash, generated_at)
-         VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT(week) DO UPDATE SET
-           payload = excluded.payload,
-           src = excluded.src,
-           prompt = excluded.prompt,
-           input_hash = excluded.input_hash,
-           generated_at = excluded.generated_at`,
-      ).run(
-        String(row.week),
-        payloadJson,
-        row.src ?? null,
-        row.prompt ?? null,
-        inputHash,
-        String(row.generated_at ?? new Date().toISOString()),
-      )
-      return prev ? 'updated' : 'added'
-    },
-    pruneNotableWeeks(keepWeeks = []) {
-      const keep = [...new Set((keepWeeks ?? []).map(String))].filter(Boolean)
-      if (!keep.length) {
-        const info = db.prepare('DELETE FROM notable_weeks').run()
-        return Number(info.changes ?? 0)
-      }
-      const ph = keep.map(() => '?').join(',')
-      const info = db.prepare(`DELETE FROM notable_weeks WHERE week NOT IN (${ph})`).run(...keep)
-      return Number(info.changes ?? 0)
-    },
   }
 }
 
 /**
  * Lightweight open for the digest generator (CLI + build hook): only the
- * v15 tables, no tokenizer/embedder/vector/FTS work. Returns null when the DB
+ * v16 tables, no tokenizer/embedder/vector/FTS work. Returns null when the DB
  * is missing or unopenable; an existing DB keeps its other tables untouched.
  */
 export function openDigestStore(dbPath, log = () => {}) {
@@ -1085,9 +1024,10 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
     }
     if (ver > 0 && ver < 16) {
       // v16: month-grouped Digest happenings replace ISO-week rollups. The
-      // new notable_months table is created by SCHEMA_DIGEST above; legacy
-      // notable_weeks stays readable until the read-side cutover/prune.
-      log('search schema v15 → v16: notable_months added (month-grouped Digest storylines)')
+      // new notable_months table is created by SCHEMA_DIGEST above; the old
+      // weekly rollup table is derived/disposable, so drop it at cutover.
+      db.exec('DROP TABLE IF EXISTS notable_weeks')
+      log('search schema v15 → v16: notable_months added, legacy notable_weeks dropped')
     }
     if (ver > 0 && ver < 12) {
       // v12: the post HTML itself (posts.content_html) so the detail route is

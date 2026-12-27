@@ -342,7 +342,7 @@ describe('runCli', () => {
     expect(calls).toHaveLength(0)
   })
 
-  it('rebuilds notable weeks with --kind notable without needing a sidecar', async () => {
+  it('syncs/prunes notable months with --kind notable without needing a sidecar', async () => {
     const dir = mkTmp()
     const db = await seededDb(dir, { two: false })
     const cfg = writeConfig(dir)
@@ -360,21 +360,36 @@ describe('runCli', () => {
       input_hash: 'h-notable',
       generated_at: '2026-01-31T00:00:00Z',
     })
+    store.upsertNotableMonth({
+      site: 'nogizaka46',
+      month: '2026/01',
+      payload: { storylines: [], attachments: [] },
+      src: 'e4b',
+      prompt: 'notable-pass-v1',
+      input_hash: 'h-keep',
+      generated_at: 't',
+    })
+    store.upsertNotableMonth({
+      site: 'nogizaka46',
+      month: '2025/12',
+      payload: { storylines: [], attachments: [] },
+      src: 'e4b',
+      prompt: 'notable-pass-v1',
+      input_hash: 'h-orphan',
+      generated_at: 't',
+    })
     store.close()
     const r = await run(['--db', db, '--config', cfg, '--kind', 'notable'])
     expect(r.code).toBe(0)
-    expect(r.logs.join('\n')).toMatch(/notables: 1 weeks, \+1\/~0\/-0/)
+    expect(r.logs.join('\n')).toMatch(/notables: 1 month\(s\), -1 pruned/)
     const check = openDigestStore(db)
-    expect(check.notableRows().map((w) => w.week)).toEqual(['2026-W01'])
-    expect(check.notableRows()[0].payload.entries[0]).toMatchObject({
-      post_id: '101',
-      kind: 'milestone',
-      blurb: 'Big milestone',
-    })
+    expect(check.notableMonthRows().map((w) => `${w.site}/${w.month}:${w.input_hash}`)).toEqual([
+      'nogizaka46/2026/01:h-keep',
+    ])
     check.close()
     const again = await run(['--db', db, '--config', cfg, '--kind', 'notable'])
     expect(again.code).toBe(0)
-    expect(again.logs.join('\n')).toMatch(/notables: 1 weeks, \+0\/~0\/-0 \(1 entries, 1 unchanged\)/)
+    expect(again.logs.join('\n')).toMatch(/notables: 1 month\(s\), -0 pruned/)
   })
 
   it('returns 1 when the sidecar is unreachable', async () => {

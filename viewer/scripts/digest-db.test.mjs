@@ -40,15 +40,16 @@ const tables = (dbPath) => {
 }
 
 describe('schema v16 — digest tables + notable_months', () => {
-  it('fresh DB creates the digest tables and notable_months', async () => {
+  it('fresh DB creates the digest tables and notable_months (no legacy notable_weeks)', async () => {
     const p = newDbPath()
     const db = await openSearchDb(p, () => {})
     db.close()
     expect(SCHEMA_VERSION).toBe(16)
     const names = tables(p)
-    for (const t of ['member_facts', 'member_digests', 'member_cards', 'notable_weeks', 'notable_months']) {
+    for (const t of ['member_facts', 'member_digests', 'member_cards', 'notable_months']) {
       expect(names).toContain(t)
     }
+    expect(names).not.toContain('notable_weeks')
     const raw = new DatabaseSync(p, { readOnly: true })
     expect(raw.prepare('PRAGMA user_version').get().user_version).toBe(SCHEMA_VERSION)
     raw.close()
@@ -69,9 +70,10 @@ describe('schema v16 — digest tables + notable_months', () => {
     const db2 = await openSearchDb(p, (m) => logs.push(m))
     db2.close()
     const names = tables(p)
-    for (const t of ['member_facts', 'member_digests', 'member_cards', 'notable_weeks', 'notable_months']) {
+    for (const t of ['member_facts', 'member_digests', 'member_cards', 'notable_months']) {
       expect(names).toContain(t)
     }
+    expect(names).not.toContain('notable_weeks')
     expect(logs.join('\n')).toContain('search schema v14 → v15')
     expect(logs.join('\n')).toContain('search schema v15 → v16')
     const raw2 = new DatabaseSync(p, { readOnly: true })
@@ -79,7 +81,7 @@ describe('schema v16 — digest tables + notable_months', () => {
     raw2.close()
   })
 
-  it('v15 DB gains notable_months on reopen without touching digest rows', async () => {
+  it('v15 DB gains notable_months and drops legacy notable_weeks on reopen without touching digest rows', async () => {
     const p = newDbPath()
     const db = await openSearchDb(p, () => {})
     db.upsertDigest({
@@ -98,6 +100,7 @@ describe('schema v16 — digest tables + notable_months', () => {
     db.close()
     const raw = new DatabaseSync(p)
     raw.exec('DROP TABLE IF EXISTS notable_months')
+    raw.exec('CREATE TABLE notable_weeks (week TEXT PRIMARY KEY, payload TEXT NOT NULL, src TEXT, prompt TEXT, input_hash TEXT NOT NULL, generated_at TEXT NOT NULL)')
     raw.exec('PRAGMA user_version = 15')
     raw.close()
 
@@ -105,7 +108,9 @@ describe('schema v16 — digest tables + notable_months', () => {
     const db2 = await openSearchDb(p, (m) => logs.push(m))
     expect(db2.getDigest('m_a', '2026/11').title).toBe('T')
     db2.close()
-    expect(tables(p)).toContain('notable_months')
+    const names = tables(p)
+    expect(names).toContain('notable_months')
+    expect(names).not.toContain('notable_weeks')
     expect(logs.join('\n')).toContain('search schema v15 → v16')
     const raw2 = new DatabaseSync(p, { readOnly: true })
     expect(raw2.prepare('PRAGMA user_version').get().user_version).toBe(16)

@@ -8,8 +8,8 @@
    then substitute the canonical wiki page title in-place. Rows without any
    source songs are skipped; failures are logged for a full regenerate pass.
    Unchanged rows keep their src/prompt/input_hash; only the prose is patched.
-   Notables are rebuilt after digest updates (summaries are re-filled by
-   summarize-notables.mjs because their group signatures change).
+   Notables are pruned deterministically after digest updates; affected
+   notable months regenerate their prose via generate-notables.mjs.
 
    Usage: node scripts/repair-digest-songs.mjs [options]
      --db <path>        search DB (default: $DB_PATH, else viewer/public/index.sqlite)
@@ -31,7 +31,7 @@ import { chatCompletion } from './digest-llm.mjs'
 import { mapPool } from './pool.mjs'
 import { canonicalSongsInText, loadSongRoster } from './songs.mjs'
 import { replaceVariantPhrase } from './repair-song-variants.mjs'
-import { rebuildNotableWeeks } from './notables.mjs'
+import { syncNotableMonths } from './notables.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const VIEWER = path.resolve(HERE, '..')
@@ -447,8 +447,8 @@ export async function runCli(
       }
       let notables = ''
       if (digestsUpdated) {
-        const ns = rebuildNotableWeeks(store)
-        notables = `; notables ${ns.weeks} weeks +${ns.added}/~${ns.updated}/-${ns.pruned}`
+        const ns = syncNotableMonths(store)
+        notables = `; notables ${ns.months} month(s) -${ns.pruned} pruned (regenerate stale months with generate-notables.mjs)`
       }
       log(`repair-digest-songs: imported ${imported} row(s) (${failed} failed)${notables}`)
       return failed ? 1 : 0
@@ -527,10 +527,10 @@ export async function runCli(
     log(`repair-digest-songs: ${changed} row(s) changed, ${failed} failed, ${scanned} scanned`)
     if (changed > 0) {
       try {
-        const ns = rebuildNotableWeeks(store)
-        log(`notables: ${ns.weeks} weeks, +${ns.added}/~${ns.updated}/-${ns.pruned} (${ns.entries} entries)`)
+        const ns = syncNotableMonths(store)
+        log(`notables: ${ns.months} month(s), -${ns.pruned} pruned — stale months regenerate via generate-notables.mjs`)
       } catch (e) {
-        error(`! notables rebuild: ${e.message}`)
+        error(`! notables sync: ${e.message}`)
       }
     }
     return failed ? 1 : 0

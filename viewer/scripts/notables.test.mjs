@@ -1,6 +1,7 @@
 // @vitest-environment node
-/* Notable-week feed: ISO-week math, deterministic aggregation/filtering,
-   store rebuild/invalidation/pruning, and the read API cache. */
+/* Group Digest read model (schema v16 notable_months): month bounds,
+   cross-month attachment folding, post/member enrichment, ordering, site/month
+   filters, deterministic sync/prune and cached API behavior. */
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -8,17 +9,14 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
 import { openDigestStore, openSearchDb } from './db.mjs'
 import {
-  NOTABLE_FEED_KINDS,
-  buildNotableWeeks,
+  buildMemberNameMap,
+  buildNotableFeed,
   createNotableApi,
-  groupSimilarEntries,
-  notableGroupSignature,
-  notableWeekInputHash,
   emptyNotablePayload,
-  isoWeekOf,
-  normalizeWeekParam,
-  rebuildNotableWeeks,
-  weekBounds,
+  loadMemberNameMap,
+  monthBounds,
+  normalizeMonthParam,
+  syncNotableMonths,
 } from './notables.mjs'
 
 let tmp = null
@@ -36,190 +34,316 @@ afterEach(() => {
   }
 })
 
-describe('ISO weeks', () => {
-  it('computes week keys and Monday–Sunday bounds across year boundaries', () => {
-    expect(isoWeekOf('2025/12/29 10:00:00')).toEqual({
-      week: '2026-W01',
-      start: '2025-12-29',
-      end: '2026-01-04',
-    })
-    expect(isoWeekOf('2021/01/01 00:00:00')).toEqual({
-      week: '2020-W53',
-      start: '2020-12-28',
-      end: '2021-01-03',
-    })
-    expect(isoWeekOf('2021/01/04 00:00:00')).toEqual({
-      week: '2021-W01',
-      start: '2021-01-04',
-      end: '2021-01-10',
-    })
-    expect(isoWeekOf('2026/02/30 00:00:00')).toBeNull()
-    expect(isoWeekOf('not a date')).toBeNull()
+const digestRow = (member_key, month, notable) => ({
+  member_key,
+  month,
+  post_count: 1,
+  title: 'T',
+  summary: 'S',
+  bullets: [],
+  notable,
+  src: 'gemma4',
+  prompt: 'md-v1',
+  input_hash: `h-${member_key}-${month}`,
+  generated_at: '2026-12-01T00:00:00Z',
+})
+
+describe('month helpers', () => {
+  it('normalizes month params and computes calendar bounds', () => {
+    expect(normalizeMonthParam(' 2026-11 ')).toBe('2026-11')
+    expect(normalizeMonthParam('2026/11')).toBe('2026-11')
+    expect(normalizeMonthParam('2026-13')).toBeNull()
+    expect(normalizeMonthParam('2026-00')).toBeNull()
+    expect(normalizeMonthParam('bad')).toBeNull()
+    expect(monthBounds('2026-11')).toEqual({ month: '2026-11', start: '2026-11-01', end: '2026-11-30' })
+    expect(monthBounds('2024-02')).toEqual({ month: '2024-02', start: '2024-02-01', end: '2024-02-29' })
+    expect(monthBounds('2026/12').end).toBe('2026-12-31')
+    expect(monthBounds('bad')).toBeNull()
   })
-  it('validates week keys including W53 only in 53-week years', () => {
-    expect(weekBounds('2026-W01')).toEqual({ week: '2026-W01', start: '2025-12-29', end: '2026-01-04' })
-    expect(weekBounds('2020-W53')).toEqual({ week: '2020-W53', start: '2020-12-28', end: '2021-01-03' })
-    expect(weekBounds('2025-W53')).toBeNull()
-    expect(weekBounds('2026-W54')).toBeNull()
-    expect(weekBounds('2026-01')).toBeNull()
-    expect(normalizeWeekParam(' 2026-W01 ')).toBe('2026-W01')
-    expect(normalizeWeekParam('2026-W1')).toBeNull()
-    expect(normalizeWeekParam('')).toBeNull()
+
+  it('builds and loads canonical romanized member-name maps', () => {
+    const config = {
+      members: {
+        member_a: { roman: 'Airi Taniguchi' },
+        member_b: { roman: 'Konomi Asai' },
+      },
+    }
+    const generations = {
+      nogizaka46: {
+        1: { name: '井上 和', roman: 'Nagi Inoue' },
+        2: { name: '5期生', roman: '5th Generation', relay: true },
+      },
+      _provenance: 'skipped',
+    }
+    const map = buildMemberNameMap({ config, generations })
+    expect(map.get('membera')).toBe('Airi Taniguchi')
+    expect(map.get('井上和')).toBe('Nagi Inoue')
+    expect(map.get('5期生')).toBe('5th Generation')
+    expect(map.get('')).toBeUndefined()
+  })
+
+  it('loads member names from files and tolerates missing files', () => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'notables-names-'))
+    const cfg = path.join(tmp, 'archive.config.json')
+    const gen = path.join(tmp, 'blog-generations.json')
+    fs.writeFileSync(cfg, JSON.stringify({ members: { member_a: { roman: 'Airi Taniguchi' } } }))
+    fs.writeFileSync(gen, JSON.stringify({ nogizaka46: { 1: { name: '井上 和', roman: 'Nagi Inoue' } } }))
+    const map = loadMemberNameMap({ configFile: cfg, generationsFile: gen })
+    expect(map.get('membera')).toBe('Airi Taniguchi')
+    expect(map.get('井上和')).toBe('Nagi Inoue')
+    const missing = loadMemberNameMap({
+      configFile: path.join(tmp, 'nope.json'),
+      generationsFile: path.join(tmp, 'nope2.json'),
+    })
+    expect(missing.size).toBe(0)
   })
 })
 
-const posts = [
-  { member_key: 'm_a', post_id: '1', at: '2026/12/01 10:00:00', title: 'A1', site: 'nogizaka46', member_name: 'Member A' },
-  { member_key: 'm_a', post_id: '2', at: '2026/12/02 10:00:00', title: 'A2', site: 'nogizaka46', member_name: 'Member A' },
-  { member_key: 'm_b', post_id: '3', at: '2026/12/03 10:00:00', title: 'B1', site: 'sakurazaka46', member_name: 'Member B' },
-  { member_key: 'm_b', post_id: '4', at: '2025/12/30 10:00:00', title: 'B2', site: 'sakurazaka46', member_name: 'Member B' },
-]
-const digests = [
-  {
-    member_key: 'm_a',
-    month: '2026/12',
-    notable: [
-      { post_id: '1', kind: 'promo', blurb: 'Promo from A' },
-      { post_id: '2', kind: 'milestone', blurb: 'Milestone from A' },
-      { post_id: '404', kind: 'milestone', blurb: 'Missing post' },
-    ],
-  },
-  {
-    member_key: 'm_b',
-    month: '2026/12',
-    notable: [
-      { post_id: '3', kind: 'announcement', blurb: 'Announcement from B' },
-      { post_id: '3', kind: 'milestone', blurb: 'Duplicate citation ignored' },
-    ],
-  },
-  {
-    member_key: 'm_b',
-    month: '2025/12',
-    notable: [
-      { post_id: '4', kind: 'milestone', blurb: 'Previous year milestone' },
-      { post_id: '4', kind: 'other', blurb: 'Other dropped' },
-    ],
-  },
-  { member_key: 'm_a', month: '2026/11', notable: [{ post_id: '1', kind: 'other', blurb: 'Daily chatter' }] },
-]
+describe('buildNotableFeed', () => {
+  const posts = [
+    { member_key: 'member_a', post_id: '101', at: '2026/11/01 10:00:00', title: 'Formation', site: 'nogizaka46', member_name: '谷口 愛季' },
+    { member_key: 'member_a', post_id: '102', at: '2026/11/13 10:00:00', title: 'Kohaku', site: 'nogizaka46', member_name: '谷口 愛季' },
+    { member_key: 'member_a', post_id: '103', at: '2026/12/01 10:00:00', title: 'Reflection', site: 'nogizaka46', member_name: '谷口 愛季' },
+    { member_key: 'member_b', post_id: '201', at: '2026/11/14 10:00:00', title: 'Also Kohaku', site: 'nogizaka46', member_name: '浅井 恋乃未' },
+    { member_key: 'member_c', post_id: '301', at: '2026/11/20 10:00:00', title: 'Anniversary', site: 'sakurazaka46', member_name: '増本 綺良' },
+  ]
+  const memberNames = buildMemberNameMap({
+    config: {
+      members: {
+        member_a: { roman: 'Airi Taniguchi' },
+        member_b: { roman: 'Konomi Asai' },
+        member_c: { roman: 'Kira Masumoto' },
+      },
+    },
+  })
 
-describe('buildNotableWeeks', () => {
-  it('keeps only milestone/announcement/promo, resolves posts, ranks kinds then newest', () => {
-    expect(NOTABLE_FEED_KINDS).toEqual(['milestone', 'announcement', 'promo'])
-    const built = buildNotableWeeks({ digests, posts })
-    expect(built.weeks.map((w) => w.week)).toEqual(['2026-W49', '2026-W01'])
-    expect(built.entries).toBe(4)
-    const current = built.weeks[0]
-    expect(current.start).toBe('2026-11-30')
-    expect(current.end).toBe('2026-12-06')
-    expect(current.entries.map((e) => `${e.kind}:${e.post_id}`)).toEqual([
-      'milestone:2',
-      'announcement:3',
-      'promo:1',
-    ])
-    expect(current.entries[1]).toMatchObject({
-      member_key: 'm_b',
-      member_name: 'Member B',
+  const story = (extra = {}) => ({
+    kind: 'release',
+    title: 'Storyline',
+    summary: 'Summary.',
+    significance: 'Why chosen',
+    anchor_post_id: '101',
+    anchor_at: '2026/11/01 10:00:00',
+    post_ids: ['101'],
+    key_posts: [{ post_id: '101', member_name: 'Airi Taniguchi', angle: 'Named center' }],
+    ...extra,
+  })
+
+  const rows = [
+    {
+      site: 'nogizaka46',
+      month: '2026/11',
+      generated_at: '2026-12-05T00:00:00Z',
+      payload: {
+        storylines: [
+          story({
+            id: 'nogizaka46:101',
+            kind: 'release',
+            title: '43rd Single Formation',
+            significance: 'New single formation reveal',
+          }),
+          story({
+            id: 'nogizaka46:102',
+            kind: 'live',
+            title: 'Nogizaka46 Selected for Kohaku',
+            significance: 'Kohaku selection',
+            anchor_post_id: '102',
+            anchor_at: '2026/11/13 10:00:00',
+            post_ids: ['102', '201'],
+            key_posts: [{ post_id: '102', member_name: 'Airi Taniguchi', angle: 'Shared the news' }],
+          }),
+        ],
+        attachments: [],
+      },
+    },
+    {
       site: 'sakurazaka46',
-      post_id: '3',
-      title: 'B1',
-      at: '2026/12/03 10:00:00',
-      from_month: '2026-12',
-    })
-    const older = built.weeks[1]
-    expect(older.start).toBe('2025-12-29')
-    expect(older.end).toBe('2026-01-04')
-    expect(older.entries.map((e) => e.post_id)).toEqual(['4'])
-  })
+      month: '2026/11',
+      generated_at: '2026-12-04T00:00:00Z',
+      payload: {
+        storylines: [
+          story({
+            id: 'sakurazaka46:301',
+            kind: 'milestone',
+            title: 'Sakurazaka46 6th Anniversary Live',
+            significance: 'Group anniversary',
+            anchor_post_id: '301',
+            anchor_at: '2026/11/20 10:00:00',
+            post_ids: ['301'],
+            key_posts: [{ post_id: '301', member_name: 'Kira Masumoto', angle: 'Performed' }],
+          }),
+        ],
+        attachments: [],
+      },
+    },
+    {
+      site: 'nogizaka46',
+      month: '2026/12',
+      generated_at: '2027-01-05T00:00:00Z',
+      payload: {
+        storylines: [],
+        attachments: [
+          { storyline_id: 'nogizaka46:102', post_id: '103', member_key: 'member_a', angle: 'Reflected on Kohaku' },
+          { storyline_id: 'nogizaka46:102', post_id: '103', member_key: 'member_a', angle: 'Duplicate' },
+          { storyline_id: 'nogizaka46:102', post_id: '201', member_key: 'member_b', angle: 'Dup base' },
+          { storyline_id: 'nogizaka46:999', post_id: '103', member_key: 'member_a', angle: 'Orphan' },
+        ],
+      },
+    },
+    {
+      site: 'nogizaka46',
+      month: '2026/01',
+      generated_at: '2026-02-01T00:00:00Z',
+      payload: { storylines: [], attachments: [] },
+    },
+    { site: 'hinatazaka46', month: '2026/11', generated_at: '2026-12-01T00:00:00Z', payload: '{broken' },
+  ]
 
-  it('groups entries sharing a distinctive event phrase and ignores generic phrases', () => {
-    const weekPosts = [
-      { member_key: 'a', post_id: '10', at: '2026/12/18 10:00:00', title: 'T10', site: 'sakurazaka46', member_name: 'Member A' },
-      { member_key: 'b', post_id: '11', at: '2026/12/17 10:00:00', title: 'T11', site: 'sakurazaka46', member_name: 'Member B' },
-      { member_key: 'c', post_id: '12', at: '2026/12/16 10:00:00', title: 'T12', site: 'sakurazaka46', member_name: 'Member C' },
-      { member_key: 'd', post_id: '13', at: '2026/12/15 10:00:00', title: 'T13', site: 'sakurazaka46', member_name: 'Member D' },
-      { member_key: 'e', post_id: '14', at: '2026/12/14 10:00:00', title: 'T14', site: 'sakurazaka46', member_name: 'Member E' },
-      { member_key: 'f', post_id: '15', at: '2026/12/14 09:00:00', title: 'T15', site: 'sakurazaka46', member_name: 'Member F' },
-      { member_key: 'g', post_id: '16', at: '2026/12/14 08:00:00', title: 'T16', site: 'sakurazaka46', member_name: 'Member G' },
-    ]
-    const weekDigests = [
-      { member_key: 'a', month: '2026/12', notable: [{ post_id: '10', kind: 'milestone', blurb: 'Member A performed at the 16th Single BACKS LIVE!!' }] },
-      { member_key: 'b', month: '2026/12', notable: [{ post_id: '11', kind: 'promo', blurb: 'Member B promoted the upcoming 16th Single BACKS LIVE starting December 15th.' }] },
-      { member_key: 'c', month: '2026/12', notable: [{ post_id: '12', kind: 'announcement', blurb: 'The 16th Single BACKS LIVE!! is scheduled to begin soon.' }] },
-      { member_key: 'd', month: '2026/12', notable: [{ post_id: '13', kind: 'announcement', blurb: 'Member D announced the 19th single title.' }] },
-      { member_key: 'e', month: '2026/12', notable: [{ post_id: '14', kind: 'promo', blurb: 'The music video for the song was released.' }] },
-      { member_key: 'f', month: '2026/12', notable: [{ post_id: '15', kind: 'promo', blurb: 'The music video for the other song was released.' }] },
-      { member_key: 'g', month: '2026/12', notable: [{ post_id: '16', kind: 'announcement', blurb: 'Member G joined the 19th single formation.' }] },
-    ]
-    const built = buildNotableWeeks({ digests: weekDigests, posts: weekPosts })
-    const entries = built.weeks[0].entries
-    const grouped = entries.filter((e) => e.group)
-    expect(grouped).toHaveLength(3)
-    expect(grouped.every((e) => e.group.key === '16th single backs live')).toBe(true)
-    expect(grouped.every((e) => e.group.label === '16th Single BACKS LIVE!!')).toBe(true)
-    expect(grouped.every((e) => e.group.count === 3)).toBe(true)
-    // the group stays contiguous, led by its top-ranked entry
-    expect(entries[0].group).toBeTruthy()
-    expect(entries.slice(0, 3).every((e) => e.group?.key === '16th single backs live')).toBe(true)
-    expect(entries.slice(3).every((e) => !e.group)).toBe(true)
-    // generic "music video" and bare numeric "19th single" never bridge entries
-    const generic = groupSimilarEntries([
-      { member_key: 'x', post_id: '1', site: 's', blurb: 'The music video was released.' },
-      { member_key: 'y', post_id: '2', site: 's', blurb: 'The music video is out now.' },
-      { member_key: 'z', post_id: '3', site: 's', blurb: 'The 19th single is announced.' },
-      { member_key: 'w', post_id: '4', site: 's', blurb: 'The 19th single is coming.' },
+  it('folds cross-month attachments, dedupes posts, enriches metadata and orders by kind then anchor', () => {
+    const feed = buildNotableFeed({ rows, posts, memberNames })
+    expect(feed.months.map((m) => m.month)).toEqual(['2026-11'])
+    const nov = feed.months[0]
+    expect(nov).toMatchObject({ start: '2026-11-01', end: '2026-11-30', generated_at: '2026-12-05T00:00:00Z' })
+    expect(nov.storylines.map((s) => s.id)).toEqual([
+      'nogizaka46:101',
+      'nogizaka46:102',
+      'sakurazaka46:301',
     ])
-    expect(generic.every((e) => !e.group)).toBe(true)
+
+    const release = nov.storylines[0]
+    expect(release).toMatchObject({
+      site: 'nogizaka46',
+      month: '2026-11',
+      kind: 'release',
+      title: '43rd Single Formation',
+      summary: 'Summary.',
+      significance: 'New single formation reveal',
+      anchor_post_id: '101',
+      anchor_at: '2026/11/01 10:00:00',
+      first_at: '2026/11/01 10:00:00',
+      last_at: '2026/11/01 10:00:00',
+      date_range: { start: '2026/11/01 10:00:00', end: '2026/11/01 10:00:00' },
+      post_count: 1,
+      post_ids: ['101'],
+    })
+    expect(release.key_posts).toEqual([
+      {
+        post_id: '101',
+        member_key: 'member_a',
+        member_name: 'Airi Taniguchi',
+        angle: 'Named center',
+        site: 'nogizaka46',
+        at: '2026/11/01 10:00:00',
+        title: 'Formation',
+      },
+    ])
+    expect(release.posts[0]).toMatchObject({
+      post_id: '101',
+      member_key: 'member_a',
+      member_name: 'Airi Taniguchi',
+      site: 'nogizaka46',
+      at: '2026/11/01 10:00:00',
+      title: 'Formation',
+      angle: 'Named center',
+      attached: false,
+    })
+
+    const live = nov.storylines[1]
+    expect(live.post_ids).toEqual(['102', '201', '103'])
+    expect(live.post_count).toBe(3)
+    expect(live.first_at).toBe('2026/11/13 10:00:00')
+    expect(live.last_at).toBe('2026/12/01 10:00:00')
+    expect(live.date_range).toEqual({ start: '2026/11/13 10:00:00', end: '2026/12/01 10:00:00' })
+    expect(live.posts.map((p) => p.post_id)).toEqual(['102', '201', '103'])
+    expect(live.posts.find((p) => p.post_id === '201')).toMatchObject({
+      member_name: 'Konomi Asai',
+      attached: false,
+    })
+    expect(live.posts.find((p) => p.post_id === '103')).toMatchObject({
+      member_key: 'member_a',
+      member_name: 'Airi Taniguchi',
+      site: 'nogizaka46',
+      at: '2026/12/01 10:00:00',
+      title: 'Reflection',
+      angle: 'Reflected on Kohaku',
+      attached: true,
+    })
+    expect(live.key_posts).toEqual([
+      {
+        post_id: '102',
+        member_key: 'member_a',
+        member_name: 'Airi Taniguchi',
+        angle: 'Shared the news',
+        site: 'nogizaka46',
+        at: '2026/11/13 10:00:00',
+        title: 'Kohaku',
+      },
+    ])
+
+    expect(feed.generated).toEqual({
+      months: 1,
+      storylines: 3,
+      entries: 5,
+      latest_at: '2026-12-05T00:00:00Z',
+    })
   })
 
-  it('attaches cached summaries by group signature and includes them in the week hash', () => {
-    const weekPosts = [
-      { member_key: 'a', post_id: '10', at: '2026/12/18 10:00:00', title: 'T10', site: 'sakurazaka46', member_name: 'Member A' },
-      { member_key: 'b', post_id: '11', at: '2026/12/17 10:00:00', title: 'T11', site: 'sakurazaka46', member_name: 'Member B' },
-    ]
-    const weekDigests = [
-      { member_key: 'a', month: '2026/12', notable: [{ post_id: '10', kind: 'milestone', blurb: 'Member A performed at the 16th Single BACKS LIVE!!' }] },
-      { member_key: 'b', month: '2026/12', notable: [{ post_id: '11', kind: 'promo', blurb: 'Member B promoted the upcoming 16th Single BACKS LIVE!!' }] },
-    ]
-    const base = buildNotableWeeks({ digests: weekDigests, posts: weekPosts })
-    const entries = base.weeks[0].entries
-    const sig = notableGroupSignature('2026-W51', '16th single backs live', entries)
-    const summarized = buildNotableWeeks({
-      digests: weekDigests,
-      posts: weekPosts,
-      groupSummaries: { [sig]: 'Two members posted about the 16th Single BACKS LIVE!!.' },
-    })
-    expect(summarized.weeks[0].entries[0].group.summary).toBe('Two members posted about the 16th Single BACKS LIVE!!.')
-    expect(summarized.weeks[0].input_hash).not.toBe(base.weeks[0].input_hash)
-    expect(summarized.weeks[0].input_hash).toBe(
-      notableWeekInputHash('2026-W51', summarized.weeks[0].entries),
-    )
-    // changed member blurb changes signature, so stale summary is not reused
-    const changed = buildNotableWeeks({
-      digests: [
-        weekDigests[0],
-        { member_key: 'b', month: '2026/12', notable: [{ post_id: '11', kind: 'promo', blurb: 'Member B promoted the 16th Single BACKS LIVE!! with a new detail.' }] },
+  it('orders same-kind storylines by anchor date newest first', () => {
+    const dup = buildNotableFeed({
+      rows: [
+        {
+          site: 'nogizaka46',
+          month: '2026/11',
+          generated_at: 't',
+          payload: {
+            storylines: [
+              story({ id: 'nogizaka46:1', kind: 'live', anchor_post_id: '1', anchor_at: '2026/11/01 10:00:00' }),
+              story({ id: 'nogizaka46:2', kind: 'live', anchor_post_id: '2', anchor_at: '2026/11/20 10:00:00' }),
+            ],
+            attachments: [],
+          },
+        },
       ],
-      posts: weekPosts,
-      groupSummaries: { [sig]: 'Two members posted about the 16th Single BACKS LIVE!!.' },
     })
-    expect(changed.weeks[0].entries[0].group.summary).toBeUndefined()
+    expect(dup.months[0].storylines.map((s) => s.id)).toEqual(['nogizaka46:2', 'nogizaka46:1'])
   })
 
-  it('is order-independent and hashes blurb/content changes', () => {
-    const a = buildNotableWeeks({ digests, posts })
-    const b = buildNotableWeeks({ digests: [...digests].reverse(), posts: [...posts].reverse() })
-    expect(a.weeks.map((w) => w.input_hash)).toEqual(b.weeks.map((w) => w.input_hash))
-    const changed = buildNotableWeeks({
-      digests: [
-        digests[0],
-        { member_key: 'm_b', month: '2026/12', notable: [{ post_id: '3', kind: 'announcement', blurb: 'Edited blurb' }] },
-        digests[2],
-        digests[3],
-      ],
-      posts,
-    })
-    expect(changed.weeks[0].input_hash).not.toBe(a.weeks[0].input_hash)
+  it('filters by site and month, returns empty month shells, and tolerates malformed data', () => {
+    const nogi = buildNotableFeed({ rows, posts, memberNames, site: 'nogizaka46' })
+    expect(nogi.months.map((m) => m.month)).toEqual(['2026-11'])
+    expect(nogi.months[0].storylines.map((s) => s.id)).toEqual(['nogizaka46:101', 'nogizaka46:102'])
+    expect(nogi.months[0].generated_at).toBe('2026-12-05T00:00:00Z')
+
+    const saka = buildNotableFeed({ rows, posts, memberNames, site: 'sakurazaka46' })
+    expect(saka.months[0].storylines.map((s) => s.id)).toEqual(['sakurazaka46:301'])
+    expect(saka.months[0].generated_at).toBe('2026-12-04T00:00:00Z')
+
+    expect(buildNotableFeed({ rows, posts, memberNames, site: 'hinatazaka46' })).toEqual(emptyNotablePayload())
+
+    const nov = buildNotableFeed({ rows, posts, memberNames, month: '2026-11' })
+    expect(nov.months.map((m) => m.month)).toEqual(['2026-11'])
+    expect(nov.months[0].storylines).toHaveLength(3)
+
+    const dec = buildNotableFeed({ rows, posts, memberNames, month: '2026-12' })
+    expect(dec.months).toEqual([
+      {
+        month: '2026-12',
+        start: '2026-12-01',
+        end: '2026-12-31',
+        storylines: [],
+        generated_at: '2027-01-05T00:00:00Z',
+      },
+    ])
+    expect(dec.generated).toEqual({ months: 1, storylines: 0, entries: 0, latest_at: '2027-01-05T00:00:00Z' })
+
+    const jan = buildNotableFeed({ rows, posts, memberNames, month: '2026-01' })
+    expect(jan.months[0]).toMatchObject({ month: '2026-01', storylines: [], generated_at: '2026-02-01T00:00:00Z' })
+
+    const missing = buildNotableFeed({ rows, posts, memberNames, month: '2026-09' })
+    expect(missing.months[0]).toMatchObject({ month: '2026-09', storylines: [], generated_at: null })
+    expect(missing.generated.latest_at).toBeNull()
+
+    expect(buildNotableFeed({ rows, posts, memberNames, month: 'bad' })).toEqual(emptyNotablePayload())
   })
 })
 
@@ -227,169 +351,236 @@ async function seededStore() {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'notables-'))
   const p = path.join(tmp, 'index.sqlite')
   const db = await openSearchDb(p, () => {})
-  db.close()
-  const raw = new DatabaseSync(p)
-  const ins = raw.prepare(
-    'INSERT INTO posts (member_key, site, post_id, member_name, title, at, body, body_md5, content_html, content_md5) VALUES (?,?,?,?,?,?,?,?,?,?)',
+  await db.syncBlogPosts(
+    new Map([
+      [
+        'member_a',
+        {
+          site: 'nogizaka46',
+          uuid: 'u1',
+          name: 'Airi Taniguchi',
+          src_mtime: 1,
+          posts: [
+            { id: 101, title: 'Formation', at: '2026/11/01 10:00:00', body: 'b', thumb: null },
+            { id: 102, title: 'Kohaku', at: '2026/11/13 10:00:00', body: 'b', thumb: null },
+            { id: 103, title: 'Reflection', at: '2026/12/01 10:00:00', body: 'b', thumb: null },
+          ],
+        },
+      ],
+      [
+        'member_b',
+        {
+          site: 'nogizaka46',
+          uuid: 'u2',
+          name: 'Konomi Asai',
+          src_mtime: 2,
+          posts: [{ id: 201, title: 'Also Kohaku', at: '2026/11/14 10:00:00', body: 'b', thumb: null }],
+        },
+      ],
+      [
+        'member_c',
+        {
+          site: 'sakurazaka46',
+          uuid: 'u3',
+          name: 'Kira Masumoto',
+          src_mtime: 3,
+          posts: [{ id: 301, title: 'Anniversary', at: '2026/11/20 10:00:00', body: 'b', thumb: null }],
+        },
+      ],
+    ]),
   )
-  for (const post of posts) ins.run(post.member_key, post.site, post.post_id, post.member_name, post.title, post.at, '', `m${post.post_id}`, null, null)
-  raw.close()
+  db.close()
   const store = openDigestStore(p)
-  handles.push(store)
-  for (const d of digests.slice(0, 3)) {
-    store.upsertDigest({
-      member_key: d.member_key,
-      month: d.month,
-      post_count: 1,
-      title: 'T',
-      summary: 'S',
-      bullets: [],
-      notable: d.notable,
-      src: 'e4b',
-      prompt: 'md-v1',
-      input_hash: `h-${d.member_key}-${d.month}`,
-      generated_at: '2026-12-20T00:00:00Z',
-    })
-  }
+  store.upsertDigest(
+    digestRow('member_a', '2026/11', [{ post_id: '101', kind: 'announcement', blurb: 'Big reveal' }]),
+  )
+  store.upsertDigest(
+    digestRow('member_a', '2026/12', [{ post_id: '103', kind: 'other', blurb: 'Daily chatter' }]),
+  )
+  store.upsertDigest(
+    digestRow('member_c', '2026/11', [{ post_id: '301', kind: 'milestone', blurb: 'Anniversary live' }]),
+  )
   return { p, store }
 }
 
-describe('rebuildNotableWeeks + notable store', () => {
-  it('adds, stays unchanged, updates on digest edits and prunes emptied weeks', async () => {
+const storyPayload = (id, anchor = '101', extra = {}) => ({
+  storylines: [
+    {
+      id,
+      kind: 'release',
+      title: '43rd Single Formation',
+      summary: 'The formation was revealed.',
+      significance: 'New single formation reveal',
+      anchor_post_id: anchor,
+      anchor_at: '2026/11/01 10:00:00',
+      post_ids: [anchor],
+      key_posts: [{ post_id: anchor, member_name: 'Airi Taniguchi', angle: 'Named center' }],
+      ...extra,
+    },
+  ],
+  attachments: [],
+})
+
+describe('syncNotableMonths', () => {
+  it('prunes months whose source candidates vanished and keeps stale-but-present rows', async () => {
     const { store } = await seededStore()
-    const a = rebuildNotableWeeks(store, { now: () => '2026-12-21T00:00:00Z' })
-    expect(a).toMatchObject({ weeks: 2, entries: 4, added: 2, updated: 0, unchanged: 0, pruned: 0 })
-    const rows = store.notableRows()
-    expect(rows.map((r) => r.week)).toEqual(['2026-W49', '2026-W01'])
-    expect(rows[0].payload.entries).toHaveLength(3)
-    expect(rows[0].generated_at).toBe('2026-12-21T00:00:00Z')
-
-    const b = rebuildNotableWeeks(store, { now: () => '2026-12-22T00:00:00Z' })
-    expect(b).toMatchObject({ added: 0, updated: 0, unchanged: 2, pruned: 0 })
-    expect(store.notableRows()[0].generated_at).toBe('2026-12-21T00:00:00Z')
-
-    // edit one digest notable -> only that week updates
-    store.upsertDigest({
-      member_key: 'm_a',
+    store.upsertNotableMonth({
+      site: 'nogizaka46',
+      month: '2026/11',
+      payload: storyPayload('nogizaka46:101'),
+      src: 'e4b',
+      prompt: 'notable-pass-v1',
+      input_hash: 'old-hash',
+      generated_at: '2026-12-01T00:00:00Z',
+    })
+    store.upsertNotableMonth({
+      site: 'sakurazaka46',
+      month: '2026/11',
+      payload: storyPayload('sakurazaka46:301', '301'),
+      src: 'e4b',
+      prompt: 'notable-pass-v1',
+      input_hash: 'h2',
+      generated_at: '2026-12-01T00:00:00Z',
+    })
+    // member_a 2026/12 has only an `other` notable -> prune
+    store.upsertNotableMonth({
+      site: 'nogizaka46',
       month: '2026/12',
-      post_count: 1,
-      title: 'T',
-      summary: 'S',
-      bullets: [],
-      notable: [{ post_id: '1', kind: 'promo', blurb: 'Changed promo' }],
+      payload: { storylines: [], attachments: [] },
+      input_hash: 'h3',
       src: 'e4b',
-      prompt: 'md-v1',
-      input_hash: 'h-a-new',
-      generated_at: '2026-12-23T00:00:00Z',
+      prompt: 'notable-pass-v1',
+      generated_at: 't',
     })
-    const c = rebuildNotableWeeks(store, { now: () => '2026-12-23T00:00:00Z' })
-    expect(c).toMatchObject({ added: 0, updated: 1, unchanged: 1, pruned: 0 })
-    expect(store.notableRows()[0].payload.entries.map((e) => e.blurb)).toEqual([
-      'Announcement from B',
-      'Changed promo',
+    // no digest source at all -> prune
+    store.upsertNotableMonth({
+      site: 'nogizaka46',
+      month: '2026/10',
+      payload: { storylines: [], attachments: [] },
+      input_hash: 'h4',
+      src: 'e4b',
+      prompt: 'notable-pass-v1',
+      generated_at: 't',
+    })
+    expect(syncNotableMonths(store)).toEqual({ months: 2, pruned: 2 })
+    const left = store.notableMonthRows()
+    expect(left.map((r) => `${r.site}/${r.month}:${r.input_hash}`)).toEqual([
+      'nogizaka46/2026/11:old-hash',
+      'sakurazaka46/2026/11:h2',
     ])
-
-    // clear the older week -> pruned
-    store.upsertDigest({
-      member_key: 'm_b',
-      month: '2025/12',
-      post_count: 1,
-      title: 'T',
-      summary: 'S',
-      bullets: [],
-      notable: [],
-      src: 'e4b',
-      prompt: 'md-v1',
-      input_hash: 'h-old-empty',
-      generated_at: '2026-12-24T00:00:00Z',
-    })
-    const d = rebuildNotableWeeks(store, { now: () => '2026-12-24T00:00:00Z' })
-    expect(d).toMatchObject({ weeks: 1, added: 0, updated: 0, unchanged: 1, pruned: 1 })
-    expect(store.notableRows().map((r) => r.week)).toEqual(['2026-W49'])
+    expect(syncNotableMonths(store)).toEqual({ months: 2, pruned: 0 })
+    store.close()
   })
 })
 
 describe('createNotableApi', () => {
-  it('serves all weeks, one week, missing weeks and absent DB', async () => {
+  it('serves months/site queries, caches per query, invalidates on change, and tolerates bad payloads', async () => {
     const { p, store } = await seededStore()
-    rebuildNotableWeeks(store, { now: () => '2026-12-21T00:00:00Z' })
+    store.upsertNotableMonth({
+      site: 'nogizaka46',
+      month: '2026/11',
+      payload: storyPayload('nogizaka46:101'),
+      src: 'e4b',
+      prompt: 'notable-pass-v1',
+      input_hash: 'h1',
+      generated_at: '2026-12-05T00:00:00Z',
+    })
+    store.upsertNotableMonth({
+      site: 'sakurazaka46',
+      month: '2026/11',
+      payload: storyPayload('sakurazaka46:301', '301'),
+      src: 'e4b',
+      prompt: 'notable-pass-v1',
+      input_hash: 'h2',
+      generated_at: '2026-12-04T00:00:00Z',
+    })
+    store.upsertNotableMonth({
+      site: 'nogizaka46',
+      month: '2026/12',
+      payload: storyPayload('nogizaka46:102', '102', {
+        kind: 'live',
+        anchor_at: '2026/11/13 10:00:00',
+      }),
+      src: 'e4b',
+      prompt: 'notable-pass-v1',
+      input_hash: 'h3',
+      generated_at: '2027-01-05T00:00:00Z',
+    })
+    store.upsertNotableMonth({
+      site: 'hinatazaka46',
+      month: '2026/11',
+      payload: '{broken',
+      src: 'e4b',
+      prompt: 'notable-pass-v1',
+      input_hash: 'h4',
+      generated_at: '2026-12-01T00:00:00Z',
+    })
     const reader = new DatabaseSync(p, { readOnly: true })
     handles.push(reader)
-    const api = createNotableApi({ getDb: () => reader })
+    const memberNames = buildMemberNameMap({
+      config: {
+        members: {
+          member_a: { roman: 'Airi Taniguchi' },
+          member_b: { roman: 'Konomi Asai' },
+          member_c: { roman: 'Kira Masumoto' },
+        },
+      },
+    })
+    const api = createNotableApi({ getDb: () => reader, memberNames })
 
     const all = api.getNotable()
-    expect(all.weeks.map((w) => w.week)).toEqual(['2026-W49', '2026-W01'])
-    expect(all.generated).toEqual({ weeks: 2, entries: 4, latest_at: '2026-12-21T00:00:00Z' })
-    expect(all.weeks[0]).toMatchObject({
-      week: '2026-W49',
-      start: '2026-11-30',
-      end: '2026-12-06',
-      generated_at: '2026-12-21T00:00:00Z',
-    })
-    expect(api.getNotable()).toBe(all) // cached
+    expect(all.months.map((m) => m.month)).toEqual(['2026-12', '2026-11'])
+    expect(all.generated.storylines).toBe(3)
+    expect(all.generated.months).toBe(2)
+    expect(api.getNotable()).toBe(all) // cached per query
 
-    const one = api.getNotable('2026-W49')
-    expect(one.week).toBe('2026-W49')
-    expect(one.entries.map((e) => e.kind)).toEqual(['milestone', 'announcement', 'promo'])
-    expect(api.getNotable('2026-W49')).toBe(one)
-
-    const empty = api.getNotable('2026-W40')
-    expect(empty).toEqual({
-      week: '2026-W40',
-      start: '2026-09-28',
-      end: '2026-10-04',
-      entries: [],
-      generated_at: null,
-    })
-    expect(api.getNotable('bad')).toBeNull()
-    expect(createNotableApi({ getDb: () => null }).getNotable()).toBeNull()
-    expect(emptyNotablePayload()).toEqual({ weeks: [], generated: { weeks: 0, entries: 0, latest_at: null } })
-  })
-
-  it('invalidates cached payloads when notable_weeks changes and tolerates malformed payloads', async () => {
-    const { p, store } = await seededStore()
-    rebuildNotableWeeks(store, { now: () => '2026-12-21T00:00:00Z' })
-    const reader = new DatabaseSync(p, { readOnly: true })
-    handles.push(reader)
-    const api = createNotableApi({ getDb: () => reader })
-    const a = api.getNotable('2026-W49')
-
-    store.upsertNotableWeek({
-      week: '2026-W49',
-      payload: { entries: [{ member_key: 'm_a', post_id: '2', kind: 'milestone', blurb: 'Edited' }] },
-      input_hash: 'newhash',
-      src: null,
-      prompt: null,
-      generated_at: '2026-12-22T00:00:00Z',
-    })
-    const b = api.getNotable('2026-W49')
-    expect(b).not.toBe(a)
-    expect(b.entries).toEqual([
-      { member_key: 'm_a', member_name: 'm a', site: null, post_id: '2', at: '', title: null, kind: 'milestone', blurb: 'Edited' },
+    const nov = api.getNotable({ month: '2026-11' })
+    expect(nov.months.map((m) => m.month)).toEqual(['2026-11'])
+    expect(nov.months[0].storylines.map((s) => s.id)).toEqual(['nogizaka46:101', 'sakurazaka46:301'])
+    expect(api.getNotable({ month: '2026/11' })).toBe(nov) // normalized cache key
+    expect(api.getNotable({ month: '2026-11', site: 'nogizaka46' }).months[0].storylines.map((s) => s.id)).toEqual([
+      'nogizaka46:101',
     ])
-
-    store.upsertNotableWeek({
-      week: '2026-W40',
-      payload: '{broken',
-      input_hash: 'badjson',
-      src: null,
-      prompt: null,
-      generated_at: '2026-12-22T00:00:00Z',
+    expect(api.getNotable({ site: 'sakurazaka46' }).months[0].storylines.map((s) => s.id)).toEqual([
+      'sakurazaka46:301',
+    ])
+    expect(api.getNotable({ month: '2026-09' }).months).toEqual([
+      {
+        month: '2026-09',
+        start: '2026-09-01',
+        end: '2026-09-30',
+        storylines: [],
+        generated_at: null,
+      },
+    ])
+    expect(api.getNotable({ month: 'bad' })).toBeNull()
+    expect(createNotableApi({ getDb: () => null }).getNotable()).toBeNull()
+    expect(emptyNotablePayload()).toEqual({
+      months: [],
+      generated: { months: 0, storylines: 0, entries: 0, latest_at: null },
     })
-    expect(api.getNotable('2026-W40').entries).toEqual([])
-  })
 
-  it('evicts old query caches at the cap', async () => {
-    const { p, store } = await seededStore()
-    rebuildNotableWeeks(store, { now: () => '2026-12-21T00:00:00Z' })
-    const reader = new DatabaseSync(p, { readOnly: true })
-    handles.push(reader)
-    const api = createNotableApi({ getDb: () => reader, maxEntries: 1 })
-    const all1 = api.getNotable()
-    const week = api.getNotable('2026-W49')
-    const all2 = api.getNotable()
-    expect(week.week).toBe('2026-W49')
-    expect(all2).not.toBe(all1)
-    expect(all2).toEqual(all1)
+    // changing a notable_months row invalidates the cached entry
+    store.upsertNotableMonth({
+      site: 'nogizaka46',
+      month: '2026/11',
+      payload: storyPayload('nogizaka46:101', '101', { title: 'Edited Formation' }),
+      src: 'e4b',
+      prompt: 'notable-pass-v1',
+      input_hash: 'h1b',
+      generated_at: '2026-12-06T00:00:00Z',
+    })
+    const after = api.getNotable({ month: '2026-11' })
+    expect(after).not.toBe(nov)
+    expect(after.months[0].storylines[0].title).toBe('Edited Formation')
+
+    const evictApi = createNotableApi({ getDb: () => reader, maxEntries: 1, memberNames })
+    const a1 = evictApi.getNotable()
+    const m1 = evictApi.getNotable({ month: '2026-11' })
+    const a2 = evictApi.getNotable()
+    expect(m1.months[0].month).toBe('2026-11')
+    expect(a2).not.toBe(a1)
+    expect(a2).toEqual(a1)
+    store.close()
   })
 })

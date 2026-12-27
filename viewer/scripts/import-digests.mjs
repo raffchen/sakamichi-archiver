@@ -19,7 +19,7 @@ import { openDigestStore } from './db.mjs'
 import { digestInputHash } from './db.mjs'
 import { DIGEST_PROMPT_ID, validateDigest } from './digest-llm.mjs'
 import { digestSrcRank } from './digests.mjs'
-import { rebuildNotableWeeks } from './notables.mjs'
+import { syncNotableMonths } from './notables.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const VIEWER = path.resolve(HERE, '..')
@@ -232,10 +232,9 @@ export function runCli(
       else stat.updated++
     }
     if (!opts.dryRun && (stat.added || stat.updated)) {
-      const ns = rebuildNotableWeeks(store)
-      l(
-        `notables: ${ns.weeks} weeks, +${ns.added}/~${ns.updated}/-${ns.pruned} (${ns.entries} entries, ${ns.unchanged} unchanged)`,
-      )
+      const ns = syncNotableMonths(store)
+      if (ns.pruned)
+        l(`notables: ${ns.months} month(s), -${ns.pruned} pruned (regenerate stale months with generate-notables.mjs)`)
     }
     l(
       `import-digests: ${stat.rows} rows — +${stat.added}/~${stat.updated} (${stat.unchanged} unchanged, ` +

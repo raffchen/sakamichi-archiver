@@ -27,7 +27,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { openDigestStore } from './db.mjs'
 import { DigestGenerationError, buildRoster, createDigestGenerator, selectPendingDigests } from './digests.mjs'
 import { createCardGenerator, pendingCardsFromStore } from './cards.mjs'
-import { rebuildNotableWeeks } from './notables.mjs'
+import { syncNotableMonths } from './notables.mjs'
 import { mapPool } from './pool.mjs'
 import { probeTranslator } from './translate-llm.mjs'
 import { loadSongRoster } from './songs.mjs'
@@ -185,11 +185,9 @@ export async function runCli(
     const rebuildNotables = () => {
       if (!wantNotables) return 0
       try {
-        const ns = rebuildNotableWeeks(store)
-        if (ns.added || ns.updated || ns.pruned || opts.kind === 'notable')
-          log(
-            `notables: ${ns.weeks} weeks, +${ns.added}/~${ns.updated}/-${ns.pruned} (${ns.entries} entries, ${ns.unchanged} unchanged)`,
-          )
+        const ns = syncNotableMonths(store)
+        if (ns.pruned || opts.kind === 'notable')
+          log(`notables: ${ns.months} month(s), -${ns.pruned} pruned (generate-notables.mjs builds stale months)`)
         return 0
       } catch (e) {
         error(`! notables: ${e.message}`)

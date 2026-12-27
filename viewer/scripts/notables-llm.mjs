@@ -11,14 +11,15 @@
 import { createHash } from 'node:crypto'
 import { DigestValidationError, extractJsonObject, normalizePostId } from './digest-llm.mjs'
 import { checkDigestNames } from './digests.mjs'
+import { NOTABLE_KINDS, NOTABLE_KIND_RANK, notableStorylineId } from './notable-kinds.mjs'
 import { canonicalSongsInText, canonicalizeSongStrings, songTitlesHint } from './songs.mjs'
+
+export { NOTABLE_KINDS, NOTABLE_KIND_RANK, notableStorylineId }
 
 export const NOTABLE_PROMPT_ID = 'notable-pass-v1'
 
 /* The group-level Digest feed taxonomy. Order is also the display/rank order
    inside a month (release, live, roster, solo, milestone). */
-export const NOTABLE_KINDS = ['release', 'live', 'roster', 'solo', 'milestone']
-export const NOTABLE_KIND_RANK = Object.fromEntries(NOTABLE_KINDS.map((k, i) => [k, i]))
 
 export const NOTABLE_KIND_DEFS = {
   release:
@@ -136,12 +137,6 @@ export const NOTABLE_SCHEMA = {
 /** Stable storyline id anchored on (site, lead post): survives regeneration
  *  as long as the same lead post stays the anchor, so later months can attach
  *  late reflections to it. */
-export function notableStorylineId(site, anchorPostId) {
-  const s = String(site ?? '').trim().toLowerCase()
-  const id = String(anchorPostId ?? '').trim()
-  if (!s || !id) throw new Error('notableStorylineId: site and anchorPostId required')
-  return `${s}:${id}`
-}
 
 const normSpace = (v) => String(v ?? '').replace(/\s+/g, ' ').trim()
 const monthKey = (m) => String(m ?? '').trim().replace('-', '/')
