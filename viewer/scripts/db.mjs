@@ -740,13 +740,24 @@ function digestStore(db) {
           notable: parseJson(r.notable, []),
         }))
     },
-    postMetaRows() {
+    postMetaRows({ site = null, month = null } = {}) {
+      const where = []
+      const params = []
+      if (site) {
+        where.push('site = ?')
+        params.push(String(site))
+      }
+      if (month) {
+        where.push('substr(at, 1, 7) = ?')
+        params.push(String(month).replace('-', '/'))
+      }
+      const sql =
+        'SELECT member_key, post_id, at, title, site, member_name FROM posts' +
+        (where.length ? ` WHERE ${where.join(' AND ')}` : '') +
+        ' ORDER BY member_key, at, post_id'
       return db
-        .prepare(
-          `SELECT member_key, post_id, at, title, site, member_name
-             FROM posts ORDER BY member_key, at, post_id`,
-        )
-        .all()
+        .prepare(sql)
+        .all(...params)
         .map((r) => ({
           member_key: r.member_key,
           post_id: String(r.post_id),
@@ -755,6 +766,12 @@ function digestStore(db) {
           site: r.site ?? null,
           member_name: r.member_name ?? null,
         }))
+    },
+    memberSites() {
+      return db
+        .prepare('SELECT member_key, MIN(site) AS site FROM posts GROUP BY member_key')
+        .all()
+        .map((r) => ({ member_key: r.member_key, site: r.site ?? null }))
     },
     /* v16 notable-month storylines (group Digest Editor Pass output) */
     notableMonthRows({ site = null, month = null } = {}) {

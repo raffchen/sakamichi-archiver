@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 /* Monthly digest generator CLI (docs/digests.md Phase 1).
 
+   NOTE (Digest rework Phase 2): the group Digest happening Editor Pass has
+   its own CLI, generate-notables.mjs. `--kind notable` here still rebuilds
+   the legacy ISO-week rollup until the Phase 3 read-side cutover.
+
    Reads the viewer's search DB, selects pending (member, month) buckets using
    the same hash/prompt/tier rules as the build hook, generates them through a
    llama.cpp sidecar (schema-constrained JSON), and commits each digest as it

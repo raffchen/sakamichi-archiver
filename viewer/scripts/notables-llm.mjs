@@ -8,9 +8,10 @@
    live in the generation CLI (Phase 2) and the read model in notables.mjs
    (Phase 3). */
 
+import { createHash } from 'node:crypto'
 import { DigestValidationError, extractJsonObject, normalizePostId } from './digest-llm.mjs'
 import { checkDigestNames } from './digests.mjs'
-import { canonicalizeSongStrings } from './songs.mjs'
+import { canonicalSongsInText, canonicalizeSongStrings, songTitlesHint } from './songs.mjs'
 
 export const NOTABLE_PROMPT_ID = 'notable-pass-v1'
 
@@ -45,7 +46,7 @@ export const NOTABLE_INSTR =
   'You curate the monthly Digest feed for one idol group from its members\' blog summaries. ' +
   'You receive a site/month header, candidate posts from that calendar month, and any still-open ' +
   'storylines from earlier months that late posts may be attached to. ' +
-  'Each candidate begins with a header line "### post_id=<post_id> | <date> | <member_name> | <member_key> | <kind>" ' +
+  'Each candidate begins with a header line "### post_id=<post_id> | <date> | <member_name> | <member_key>" ' +
   'followed by its summary blurb. Each open storyline begins with "### storyline_id=<id> | <kind> | <anchor_date> | <title>" ' +
   'followed by its summary and member post ids. ' +
   'Allowed domain kinds: release = ' + NOTABLE_KIND_DEFS.release + '; ' +
@@ -140,6 +141,81 @@ export function notableStorylineId(site, anchorPostId) {
   const id = String(anchorPostId ?? '').trim()
   if (!s || !id) throw new Error('notableStorylineId: site and anchorPostId required')
   return `${s}:${id}`
+}
+
+const normSpace = (v) => String(v ?? '').replace(/\s+/g, ' ').trim()
+const monthKey = (m) => String(m ?? '').trim().replace('-', '/')
+
+/** Render the Editor Pass prompt for one (site, month) job. */
+export function notablePassMessages({ site = '', month = '', candidates = [], openStorylines = [], songs = [] } = {}) {
+  const openBlock = [...(openStorylines ?? [])]
+    .map((s) => {
+      const lines = [
+        `### storyline_id=${s.id} | ${s.kind ?? ''} | ${s.anchor_date ?? ''} | ${s.title ?? ''}`,
+        String(s.summary ?? '').trim(),
+      ]
+      if (s.post_ids?.length) lines.push(`posts=${s.post_ids.map(String).join(', ')}`)
+      return lines.filter(Boolean).join('\n')
+    })
+    .join('\n\n')
+  const body = [...(candidates ?? [])]
+    .map(
+      (c) =>
+        `### post_id=${c.post_id} | ${c.at ?? ''} | ${c.member_name ?? ''} | ${c.member_key ?? ''}\n` +
+        String(c.blurb ?? '').trim(),
+    )
+    .join('\n\n')
+  const head = [
+    `Site: ${site}`,
+    `Month: ${monthKey(month)}`,
+    `Candidates: ${(candidates ?? []).length}`,
+    `Open storylines: ${(openStorylines ?? []).length}`,
+  ].join('\n')
+  const user = [
+    head,
+    `## Open storylines\n\n${openBlock || '(none)'}`,
+    `## Candidate posts\n\n${body || '(none)'}`,
+  ].join('\n\n')
+  const hint = songTitlesHint(canonicalSongsInText(`${body}\n${openBlock}`, songs ?? []))
+  return [
+    { role: 'system', content: hint ? `${NOTABLE_INSTR} ${hint}` : NOTABLE_INSTR },
+    { role: 'user', content: user },
+  ]
+}
+
+/** Canonical input hash for one (site, month) Editor Pass job: candidate
+ *  summaries plus prior-month open-storyline references. Order-independent. */
+export function notableMonthInputHash(site, month, candidates = [], openStorylines = []) {
+  const cs = [...(candidates ?? [])]
+    .map((c) => ({
+      member_key: String(c.member_key ?? ''),
+      post_id: String(c.post_id ?? ''),
+      at: String(c.at ?? ''),
+      title: normSpace(c.title),
+      member_name: normSpace(c.member_name),
+      kind: String(c.kind ?? ''),
+      blurb: normSpace(c.blurb),
+    }))
+    .sort((a, b) => {
+      for (const k of ['at', 'post_id', 'member_key']) {
+        if (a[k] !== b[k]) return a[k] < b[k] ? -1 : 1
+      }
+      return 0
+    })
+  const os = [...(openStorylines ?? [])]
+    .map((s) => ({
+      id: String(s.id ?? ''),
+      month: monthKey(s.month),
+      kind: String(s.kind ?? ''),
+      anchor_date: String(s.anchor_date ?? ''),
+      title: normSpace(s.title),
+      summary: normSpace(s.summary),
+      post_ids: [...(s.post_ids ?? [])].map(String),
+    }))
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  return createHash('sha256')
+    .update(JSON.stringify({ v: 1, site: String(site ?? ''), month: monthKey(month), candidates: cs, open_storylines: os }))
+    .digest('hex')
 }
 
 export class NotableValidationError extends DigestValidationError {}

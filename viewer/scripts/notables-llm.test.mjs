@@ -14,6 +14,8 @@ import {
   NOTABLE_SCHEMA,
   NotableValidationError,
   guardNotablePass,
+  notableMonthInputHash,
+  notablePassMessages,
   notablePassOutputText,
   notableStorylineId,
   validateNotablePass,
@@ -51,7 +53,7 @@ const validPass = {
 describe('frozen Editor Pass prompt + taxonomy', () => {
   it('pins the prompt id and prompt text hash', () => {
     expect(NOTABLE_PROMPT_ID).toBe('notable-pass-v1')
-    expect(sha(NOTABLE_INSTR)).toBe('6cd84f3aa61b785ddd37ccd5a593eb804c125c36bdd52e2258f9b657730c1180')
+    expect(sha(NOTABLE_INSTR)).toBe('b35563c529fcbc3dd641d6d68f7140a66b52baebdc18ac83d6d2319dcac68235')
   })
 
   it('defines the five domain kinds in display/rank order', () => {
@@ -106,6 +108,72 @@ describe('notableStorylineId', () => {
     expect(notableStorylineId('sakurazaka46', '12')).toBe('sakurazaka46:12')
     expect(() => notableStorylineId('', '1')).toThrow(/site and anchorPostId required/)
     expect(() => notableStorylineId('nogizaka46', '')).toThrow(/site and anchorPostId required/)
+  })
+})
+
+describe('notablePassMessages + input hash', () => {
+  const candidates = [
+    {
+      post_id: '101',
+      at: '2026/11/13 10:00:00',
+      title: 'Title 101',
+      member_key: '井上_和',
+      member_name: 'Nagi Inoue',
+      kind: 'announcement',
+      blurb: 'Nogizaka46 performed Kimi Loss on Kohaku.',
+    },
+  ]
+  const openStorylines = [
+    {
+      id: 'nogizaka46:90',
+      month: '2026-10',
+      kind: 'release',
+      anchor_date: '2026/10/19 10:00:00',
+      title: '43rd Single Formation',
+      summary: 'The formation was revealed.',
+      post_ids: ['90'],
+    },
+  ]
+
+  it('renders site/month, open storylines, candidate headers and song hints', () => {
+    const songs = [{ title: 'Kimi Loss', sites: ['nogizaka46'], jp: ['君ロス'] }]
+    const [sys, user] = notablePassMessages({
+      site: 'nogizaka46',
+      month: '2026/11',
+      candidates,
+      openStorylines,
+      songs,
+    })
+    expect(sys.content).toContain(NOTABLE_INSTR)
+    expect(sys.content).toContain('Kimi Loss')
+    expect(user.content).toContain('Site: nogizaka46')
+    expect(user.content).toContain('Month: 2026/11')
+    expect(user.content).toContain('Candidates: 1')
+    expect(user.content).toContain('Open storylines: 1')
+    expect(user.content).toContain(
+      '### post_id=101 | 2026/11/13 10:00:00 | Nagi Inoue | 井上_和',
+    )
+    expect(user.content).toContain('Nogizaka46 performed Kimi Loss on Kohaku.')
+    expect(user.content).toContain(
+      '### storyline_id=nogizaka46:90 | release | 2026/10/19 10:00:00 | 43rd Single Formation',
+    )
+    expect(user.content).toContain('posts=90')
+    const noSongs = notablePassMessages({ site: 'nogizaka46', month: '2026/11', candidates, openStorylines })
+    expect(noSongs[0].content).toBe(NOTABLE_INSTR)
+    const empty = notablePassMessages({ site: 'nogizaka46', month: '2026/11' })
+    expect(empty[1].content).toContain('(none)')
+  })
+
+  it('hashes candidates/open storylines order-independently and detects changes', () => {
+    const base = notableMonthInputHash('nogizaka46', '2026/11', candidates, openStorylines)
+    expect(base).toMatch(/^[0-9a-f]{64}$/)
+    expect(notableMonthInputHash('nogizaka46', '2026-11', [...candidates].reverse(), [...openStorylines].reverse())).toBe(base)
+    expect(notableMonthInputHash('nogizaka46', '2026/11', [{ ...candidates[0], blurb: 'Changed' }], openStorylines)).not.toBe(base)
+    expect(notableMonthInputHash('nogizaka46', '2026/11', [{ ...candidates[0], kind: 'promo' }], openStorylines)).not.toBe(base)
+    expect(notableMonthInputHash('nogizaka46', '2026/11', [{ ...candidates[0], title: 'Other' }], openStorylines)).not.toBe(base)
+    expect(notableMonthInputHash('nogizaka46', '2026/11', candidates, [{ ...openStorylines[0], title: 'Other' }])).not.toBe(base)
+    expect(notableMonthInputHash('sakurazaka46', '2026/11', candidates, openStorylines)).not.toBe(base)
+    expect(notableMonthInputHash('nogizaka46', '2026/12', candidates, openStorylines)).not.toBe(base)
   })
 })
 
