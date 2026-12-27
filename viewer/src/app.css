@@ -623,15 +623,19 @@ img {
   transform: scale(var(--card));
 }
 .sites a.on {
-  background: var(--accent);
   /* the selected pill wears the official site colour with the official
      white label, like the header — a deliberate brand surface exception
-     (2.44:1 on the pale sites); the INACTIVE labels keep the darker ink */
+     (2.44:1 on the pale sites); the INACTIVE labels keep the darker ink.
+     The accent itself is painted by .site-fill below, not the anchor's
+     background, so the fill can be lifted into a view-transition layer
+     without any background-colour change at the transition boundary. */
   color: #fff;
 }
-/* the site-switch fill layer: inert outside a site transition. During a site
-   switch the active pill's fill is lifted into its own named layer so it can
-   slide between pills while the labels stay fixed in their slots. */
+/* the site-switch fill layer: the active pill's accent background lives here
+   at all times (not on the anchor itself), so during a site switch it can be
+   lifted into its own named layer that slides between pills while the labels
+   stay fixed in their slots — and there is no anchor background change when
+   the transition ends. */
 .site-fill {
   display: none;
   position: absolute;
@@ -640,6 +644,10 @@ img {
   border-radius: inherit;
   background: var(--accent);
   pointer-events: none;
+}
+.sites a.on .site-fill,
+.rail-sites a.on .site-fill {
+  display: block;
 }
 .site-label {
   position: relative;
@@ -4462,20 +4470,15 @@ html[data-vt-route][data-vt-kind='site']::view-transition-group(tabbar) {
 html[data-vt-route][data-vt-kind='site']::view-transition-group(tab-mark) {
   z-index: 6;
 }
-/* site pills swap their fills instantly during a site switch so the named
-   layers are captured in their final colours (no colour-transition ghosting),
-   and the active anchor's own fill is hidden — the .site-fill layer travels */
+/* site pills swap state instantly during a site switch so the named layers
+   are captured in their final colours (no colour-transition ghosting). The
+   active pill's fill lives permanently in .site-fill — the anchor background
+   never changes across the transition boundary, so there is no white flash
+   when the view-transition pseudo tree is removed and the live pill takes
+   over at the destination. */
 html[data-vt-route][data-vt-kind='site'] .rail-sites a,
 html[data-vt-route][data-vt-kind='site'] .sites a {
   transition: none;
-}
-html[data-vt-route][data-vt-kind='site'] .rail-sites a.on,
-html[data-vt-route][data-vt-kind='site'] .sites a.on {
-  background: transparent;
-}
-html[data-vt-route][data-vt-kind='site'] .rail-sites a.on .site-fill,
-html[data-vt-route][data-vt-kind='site'] .sites a.on .site-fill {
-  display: block;
 }
 @media (min-width: 45rem) {
   html[data-vt-route][data-vt-kind='site'] .rail-sites a.on .site-fill {
@@ -5173,7 +5176,6 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     transform: scale(var(--card));
   }
   .rail-sites a.on {
-    background: var(--accent);
     color: #fff;
   }
   .rail-nav-count {
