@@ -140,12 +140,14 @@ Tokens in `src/app.css`: `--head-h` (56px), `--gutter`,
 - **Below 45rem (720px)**: the phone stack — full-width single column, bottom
 tab bar, inline site pills; both rails and their content are `display:none`
 so no hidden duplicate tab stops exist.
-- **45rem and up**: two panes — a sticky left navigation rail (`NavRail`: site
-pills, sections, thread conversations, profile) + the scrolling main column,
-with the site header gradient band full-bleed across both. The bottom tab
-bar and inline site pills are hidden; their controls live in the rail. Info
-and blog-filter sheets become 28rem right-side drawers (login gate and
-confirm dialog keep their centred sheet treatment; lightbox stays
+- **45rem and up**: two panes — a sticky left navigation rail (`NavRail`:
+site-logo bubbles, sections, thread conversations, profile) + the scrolling
+main column, with the site header gradient band full-bleed across both and
+one left-aligned header-title axis (Talk, member blog, and post titles align
+with Blogs / Digest / Thread; the mobile centred headers are unchanged). The
+bottom tab bar and inline site pills are hidden; their controls live in the
+rail. Info and blog-filter sheets become 28rem right-side drawers (login
+gate and confirm dialog keep their centred sheet treatment; lightbox stays
 full-window).
 - **73.75rem (1180px) and up**: a third pane appears when the view has
 context — `.has-rail-right` gives the main column a 20rem right rail
@@ -160,6 +162,12 @@ filter chips use
 `repeat(auto-fill, minmax(min(100%, var(--*-min)), 1fr))` rather than monitor
 breakpoints. The blog pager's numbered window is sized from the measured
 column width, not the viewport.
+- **Desktop site-logo bubbles**: the left rail switcher shows each group's
+logo in a 52px circular bubble (Talk-home avatar language) with a sr-only
+name, corner unread badge, and an active ring that travels between bubbles
+on site switches. The marks live in `src/assets/site-logos/` normalized to a
+shared 240×300 viewBox (equal wordmark height, aligned mark bottom-right
+corner); mobile keeps the inline text site pills.
 - **Context rails by view**: a blog post's right rail holds the member
 profile, Blog list / Talk links (Gallery belongs to Talk, not Blog), reading
 state and a Recent posts card with a compact calendar month picker. A talk
@@ -198,6 +206,7 @@ overrides this file if present.
 
 ```
 src/App.svelte              hash router + which screen is mounted
+src/assets/site-logos/      normalized 240×300 group marks for the desktop rail bubbles
 src/lib/store.svelte.ts     shared $state: view/slug/site, lightbox, "seen" markers,
                             on-demand full-text member cache
 src/lib/auth.svelte.ts      login-gate state (user/name) — asks /api/auth once
@@ -260,7 +269,7 @@ described above.
   timestamp when no container answers). Unread pills follow the account's
   seen markers, which sync across logged-in devices and pick up the other
   device's reading without a reload (the same 30 s poll as the blog side).
-  Inactive site pills carry their own site's unread count (capped at 99+);
+  Inactive site-pill/bubble controls carry their own site's unread count (capped at 99+);
   on phone views without site pills the bottom Talk tab shows a small
   site-colour dot per other site with unread messages, with the exact counts
   in its accessible label

@@ -4477,21 +4477,15 @@ html[data-vt-route][data-vt-kind='site']::view-transition-group(tab-mark) {
    when the view-transition pseudo tree is removed and the live pill takes
    over at the destination. */
 html[data-vt-route][data-vt-kind='site'] .rail-sites a,
+html[data-vt-route][data-vt-kind='site'] .rail-sites .rail-site-bubble,
 html[data-vt-route][data-vt-kind='site'] .sites a {
   transition: none;
 }
 @media (min-width: 45rem) {
+  /* desktop rail site bubbles: only the active ring travels between bubbles
+     (the labels are sr-only now, so no label layers here) */
   html[data-vt-route][data-vt-kind='site'] .rail-sites a.on .site-fill {
     view-transition-name: site-mark;
-  }
-  html[data-vt-route][data-vt-kind='site'] .rail-sites a[data-site='nogizaka46'] .site-label {
-    view-transition-name: site-label-nogizaka46;
-  }
-  html[data-vt-route][data-vt-kind='site'] .rail-sites a[data-site='sakurazaka46'] .site-label {
-    view-transition-name: site-label-sakurazaka46;
-  }
-  html[data-vt-route][data-vt-kind='site'] .rail-sites a[data-site='hinatazaka46'] .site-label {
-    view-transition-name: site-label-hinatazaka46;
   }
   html[data-vt-route][data-vt-kind='site']::view-transition-group(vt-rail) {
     z-index: 3;
@@ -5136,47 +5130,87 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     scrollbar-width: thin;
     scrollbar-color: #d6d6dc transparent;
   }
+  /* desktop site switcher (1.5): circular group-logo bubbles using the same
+     avatar language as Talk home. The text label is sr-only (the logo carries
+     the mark visually) and the active ring lives in .site-fill so a site
+     switch can travel it between bubbles while the logos stay fixed. */
   .rail-sites {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 5px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 6px;
   }
   .rail-sites a {
     position: relative;
     isolation: isolate;
+    flex: 0 0 52px;
+    width: 52px;
+    height: 52px;
     display: flex;
     align-items: center;
     justify-content: center;
-    min-width: 0;
-    padding: 7px 4px;
-    border-radius: 9px;
-    background: var(--pill-bg);
-    color: var(--pill-ink);
-    font-size: 10.5px;
-    font-weight: 700;
+    padding: 0;
+    border-radius: 50%;
     text-decoration: none;
-    white-space: nowrap;
-    /* the unread count sits on the pill corner and must protrude outside the
-       pill box; only the label clips/ellipsizes inside the narrow rail cell */
     overflow: visible;
-    transition: background-color var(--t-state), transform var(--t-move);
   }
-  .rail-sites a > span[lang='ja'] {
-    min-width: 0;
+  .rail-sites .site-fill {
+    inset: -3px;
+    border-radius: 50%;
+    background: transparent;
+    border: 2px solid var(--accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  .rail-sites .rail-site-bubble {
+    position: relative;
+    z-index: 1;
+    width: 52px;
+    height: 52px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    padding: 7px;
+    border-radius: 50%;
+    background: #fff;
+    border: 1px solid color-mix(in srgb, var(--ink) 10%, var(--line));
     overflow: hidden;
-    text-overflow: ellipsis;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    transition: opacity var(--t-state), transform var(--t-move);
   }
-  .rail-sites a:not(.on):hover {
-    background: color-mix(in srgb, var(--ink) 8%, var(--pill-bg));
+  .rail-sites a:not(.on) .rail-site-bubble {
+    opacity: 0.82;
   }
-  .rail-sites a:not(.on):active {
-    background: color-mix(in srgb, var(--ink) 14%, var(--pill-bg));
+  @media (hover: hover) {
+    .rail-sites a:not(.on):hover .rail-site-bubble {
+      opacity: 1;
+      transform: scale(1.03);
+    }
   }
-  .rail-sites a:active {
+  .rail-sites a:active .rail-site-bubble {
     transform: scale(var(--card));
   }
-  .rail-sites a.on {
-    color: #fff;
+  .rail-sites .rail-site-bubble img {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    object-fit: contain;
+    display: block;
+    pointer-events: none;
+    user-select: none;
+  }
+  .rail-sites .rail-site-fallback {
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1;
+  }
+  .rail-sites .site-unread {
+    top: -4px;
+    right: -2px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    font-size: 10px;
   }
   .rail-nav-count {
     margin-left: auto;
@@ -5354,6 +5388,26 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   }
   .head {
     padding-inline: var(--gutter);
+  }
+  /* 1.1: desktop header titles share one left axis — Talk, member blog, and
+     blog post titles stop centering while Blogs / Digest / Thread already
+     start left. Mobile keeps its centered home/member headers. */
+  .head h1 {
+    margin: 0 auto 0 0;
+    font-size: 19px;
+  }
+  .head.home-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .head.home-head .sp { display: none; }
+  .head.home-head h1 { margin: 0 auto 0 0; }
+  .head.home-head .head-tools {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 2px;
   }
   .searchbar {
     padding: 12px var(--gutter);

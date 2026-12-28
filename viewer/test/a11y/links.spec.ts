@@ -319,6 +319,77 @@ test('the active site pill moves between sites', async ({ page }) => {
   await expect(nogi).not.toHaveClass(/\bon\b/)
 })
 
+test('the desktop rail site switcher uses circular logo bubbles', async ({ page }) => {
+  await mockBackend(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/#/talk/nogizaka46')
+  await page.locator('.cell').first().waitFor()
+
+  const rail = page.locator('aside.rail-left')
+  const anchors = rail.locator('.rail-sites a')
+  await expect(anchors).toHaveCount(2)
+  const bubbles = rail.locator('.rail-sites .rail-site-bubble')
+  await expect(bubbles).toHaveCount(2)
+  const boxes = await bubbles.evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect()
+      return { w: r.width, h: r.height }
+    }),
+  )
+  for (const box of boxes) {
+    expect(box.w).toBe(52)
+    expect(box.h).toBe(52)
+  }
+  const imgs = rail.locator('.rail-sites .rail-site-bubble img')
+  await expect(imgs).toHaveCount(2)
+  await expect
+    .poll(() =>
+      imgs.evaluateAll((els) =>
+        els.every((el) => {
+          const img = el as HTMLImageElement
+          return img.complete && img.naturalWidth > 0
+        }),
+      ),
+    )
+    .toBe(true)
+
+  // logos are decorative marks; the name and unread count stay real text for AT
+  await expect(rail.locator('.rail-sites a.on')).toHaveAttribute('aria-current', 'page')
+  await expect(rail.locator('.rail-sites a.on .site-label')).toHaveClass(/sr-only/)
+  await expect(rail.locator('.rail-sites a.on .site-fill')).toBeVisible()
+  await expect(rail.locator('.rail-sites a.on .site-fill')).toHaveCSS('border-top-width', '2px')
+  await expect(rail.locator('.rail-sites a[data-site="sakurazaka46"]')).toHaveAttribute(
+    'title',
+    '櫻坂46',
+  )
+  await expect(rail.locator('.rail-sites a[data-site="sakurazaka46"]')).toHaveAccessibleName(
+    '櫻坂46',
+  )
+})
+
+test('desktop header titles share one left axis', async ({ page }) => {
+  await mockBackend(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+
+  const leftOffset = async () => {
+    const head = await page.locator('.head').boundingBox()
+    const title = await page.locator('.head h1').boundingBox()
+    return title!.x - head!.x
+  }
+
+  await page.goto('/#/talk/nogizaka46')
+  await page.locator('.cell').first().waitFor()
+  expect(await leftOffset()).toBeLessThan(40) // Talk used to center
+
+  await page.goto('/#/blog/nogizaka46/test-member')
+  await page.locator('.blog-post-row').first().waitFor()
+  expect(await leftOffset()).toBeLessThan(90) // member header (after the back icon)
+
+  await page.goto('/#/blog/nogizaka46/test-member?post=1')
+  await page.locator('.bp-title').waitFor()
+  expect(await leftOffset()).toBeLessThan(90) // post header (after the back icon)
+})
+
 test('a site with no blog archive still opens the Blog tab and says so', async ({ page }) => {
   await mockBackend(page)
   // only nogizaka46 has blog members in this archive

@@ -14,6 +14,17 @@
   import { motionDuration } from '../lib/motion.svelte'
   import { sectionTabs } from '../lib/sections'
   import { notableHash } from '../lib/notables'
+  import nogizakaLogo from '../assets/site-logos/nogizaka46.svg'
+  import sakurazakaLogo from '../assets/site-logos/sakurazaka46.svg'
+  import hinatazakaLogo from '../assets/site-logos/hinatazaka46.svg'
+
+  /* normalized 240×300 group marks: equal wordmark height and aligned mark
+     bottom-right corner so the three bubbles read as one set */
+  const SITE_LOGOS: Record<string, string> = {
+    nogizaka46: nogizakaLogo,
+    sakurazaka46: sakurazakaLogo,
+    hinatazaka46: hinatazakaLogo,
+  }
 
   let { archive, siteKeys }: { archive: Archive; siteKeys: string[] } = $props()
 
@@ -140,14 +151,23 @@
   <nav class="rail-sites" aria-label="sites">
     {#each siteKeys as k (k)}
       {@const n = k === ui.site ? 0 : siteUnreadCount(archive, k)}
+      {@const siteName = archive.sites[k]?.name ?? k}
       <a
         class:on={k === ui.site}
         aria-current={k === ui.site ? 'page' : undefined}
         href={siteHref(k)}
         data-site={k}
+        title={siteName}
       >
         <span class="site-fill" aria-hidden="true"></span>
-        <span class="site-label" lang="ja">{archive.sites[k]?.name ?? k}</span>
+        <span class="rail-site-bubble" aria-hidden="true">
+          {#if SITE_LOGOS[k]}
+            <img src={SITE_LOGOS[k]} alt="" draggable="false" />
+          {:else}
+            <span class="rail-site-fallback" lang="ja">{siteName.slice(0, 1)}</span>
+          {/if}
+        </span>
+        <span class="site-label sr-only" lang="ja">{siteName}</span>
         {#if n > 0}
           <span
             class="site-unread"

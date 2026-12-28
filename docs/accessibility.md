@@ -33,7 +33,10 @@ the same IDs commit messages have always used.
   (`Post context` or `Member context`). Hidden rails use `display:none`, so the
   same destination is never a hidden duplicate tab stop. The main screen, the
   left rail's conversation list and the right rail scroll independently while
-  the shell stays pinned.
+  the shell stays pinned. The desktop site switcher renders each group as a
+  circular logo bubble whose artwork is `alt=""` and whose group name and
+  unread count come from hidden text — the logo is a visual mark, never the
+  accessible name.
 - List rows, back targets, and post images are real `<a href>` and
   `<button>` elements — ctrl/middle-click, context menus, Enter and Space all
   behave natively (H6). The same holds for everything that is navigation:
@@ -59,17 +62,17 @@ the same IDs commit messages have always used.
   outcomes ("marked all 25 posts read", copy-link results); screens keep
   their own loading and search-status regions next to the content they
   describe, and failures announce with `role="alert"` (M9).
-- State is never colour-only: the active tab and the current site pill carry
-  `aria-current` plus a shape marker, and the media/filter toggles expose
-  `aria-pressed` (M1).
+- State is never colour-only: the active tab and the current site pill/bubble
+  carry `aria-current` plus a shape marker (accent fill or active ring), and
+  the media/filter toggles expose `aria-pressed` (M1).
 - Every view has exactly one `<h1>`; the bottom nav is a labelled landmark
   (M3).
 - Controls have unique, informative names — gallery tiles name the action,
   position, member and stamp; decorative images are `alt=""`; unread dots and
   chart data are real hidden text rather than labels AT would drop (M4, M5).
-  Inactive site pills append their exact cross-site Talk unread count, and the
-  mobile Talk tab names which other sites have unread messages when its
-  site-colour dots are visible. The blog rail month calendar labels the year
+  Inactive site switcher controls append their exact cross-site Talk unread
+  count, and the mobile Talk tab names which other sites have unread messages
+  when its site-colour dots are visible. The blog rail month calendar labels the year
   select and older/newer year controls, and names each month cell with its full
   month/year and post count (or "no posts" when disabled); the trigger exposes
   its current Latest/month state with `aria-expanded`/`aria-controls`.

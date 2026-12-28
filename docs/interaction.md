@@ -82,7 +82,7 @@ every other button, and the hover growth at 0.1s is not perceptibly harder.
 | Accent CTA | `brightness(1.06)` | `brightness(0.94)` + `scale(--chip)` | `.confirm-ok`, `.sel-btn.primary`, `.bfs-done`, `.reader-menu button[type=submit]` |
 | Icon button | `--press` (chrome) or `--overlay-wash` (header/lightbox) | same wash, `--overlay-wash-press` on the overlay | `scale(--tap)` | `.msg .kebab`, `.sel-x`, `.info .close`, `.head .ic`, `.lb-top .dl` |
 | Tab | accent ink + accent 8 % | accent 14 % + `scale(--chip)` on the face | `.tabs`, `.tabs-row` |
-| Card / tile | lift, artwork zoom, muted ink → ink | `scale(--card)` | `.blog-card`, `.cell`, `.mgrid figure`, `.bp-nav-btn`, `.sites a` |
+| Card / tile | lift, artwork zoom, muted ink → ink | `scale(--card)` | `.blog-card`, `.cell`, `.mgrid figure`, `.bp-nav-btn`, `.sites a`, `.rail-site-bubble` |
 | Text button | ink colour step | ink + `opacity: 0.7` | `.logout`, `.clear`, `.bfs-aux-link`, `.browse` |
 | Message media | — (see below) | `scale(--card)` / `scale(--tap)` | `.shot-btn`, `.play` |
 
@@ -170,11 +170,14 @@ How it looks (CSS, `app.css`):
 - **Site switches are control-only motion.** A site change is a theme/scope
   swap: the root background/header, desktop rail and stage all swap instantly
   with no content movement, scale, clip or opacity transition. Motion lives
-  only in the controls — the active site pill's accent fill is a named shared
-  layer that travels from the old pill box to the new one over `--t-site`
-  (180ms) on `--e-view` while the labels stay fixed in their slots above the
-  fill, crossfading between inactive ink and white as the fill passes
-  underneath.
+  only in the controls. Below `45rem` the active site pill's accent fill is
+  the shared `site-mark` layer that travels from the old pill box to the new
+  one over `--t-site` (180ms) on `--e-view` while the labels stay fixed in
+  their slots above the fill, crossfading between inactive ink and white as
+  the fill passes underneath. At `45rem` and up the rail switcher is circular
+  group-logo bubbles: the logos stay fixed and the active ring (`.site-fill`
+  on the bubble) is the same `site-mark` layer, sliding from the old bubble to
+  the new one over the same timing.
 - **The horizontal push survives only where the bottom bar exists.** Below
   `45rem`, Talk sits left of Blog in the bar, so a tab switch still pushes the
   page (`fwd` / `back`: outgoing 24px, incoming 32px, asymmetric on purpose)
