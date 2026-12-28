@@ -356,8 +356,16 @@ test('the desktop rail site switcher uses circular logo bubbles', async ({ page 
   // logos are decorative marks; the name and unread count stay real text for AT
   await expect(rail.locator('.rail-sites a.on')).toHaveAttribute('aria-current', 'page')
   await expect(rail.locator('.rail-sites a.on .site-label')).toHaveClass(/sr-only/)
-  await expect(rail.locator('.rail-sites a.on .site-fill')).toBeVisible()
-  await expect(rail.locator('.rail-sites a.on .site-fill')).toHaveCSS('border-top-width', '2px')
+  const ring = rail.locator('.rail-sites a.on .site-fill')
+  await expect(ring).toBeVisible()
+  await expect(ring).toHaveCSS('border-top-width', '2px')
+  // the active ring sits flush on the bubble edge (same 52×52 circular box)
+  const ringBox = await ring.boundingBox()
+  const activeBubbleBox = await rail.locator('.rail-sites a.on .rail-site-bubble').boundingBox()
+  expect(ringBox!.width).toBe(activeBubbleBox!.width)
+  expect(ringBox!.height).toBe(activeBubbleBox!.height)
+  expect(Math.abs(ringBox!.x - activeBubbleBox!.x)).toBeLessThanOrEqual(1)
+  expect(Math.abs(ringBox!.y - activeBubbleBox!.y)).toBeLessThanOrEqual(1)
   await expect(rail.locator('.rail-sites a[data-site="sakurazaka46"]')).toHaveAttribute(
     'title',
     '櫻坂46',
@@ -468,6 +476,9 @@ test('inactive site pills badge unread messages on other sites', async ({ page }
   await expect(saku.locator('.site-unread')).toHaveText('2')
   await expect(saku).toHaveAccessibleName(/2 unread/)
   await expect(saku).toHaveCSS('overflow', 'visible')
+  // unread badge paints above the bubble (z:3 > bubble z:1)
+  await expect(saku.locator('.site-unread')).toHaveCSS('z-index', '3')
+  await expect(saku.locator('.rail-site-bubble')).toHaveCSS('z-index', '1')
   await expect(nogi.locator('.site-unread')).toHaveCount(0)
   await expect(rail.getByRole('link', { name: /^Talk/ })).toContainText('3')
 

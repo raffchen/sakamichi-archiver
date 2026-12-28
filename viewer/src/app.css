@@ -660,6 +660,7 @@ img {
   position: absolute;
   top: -5px;
   right: -3px;
+  z-index: 2;
   min-width: 17px;
   height: 17px;
   padding: 0 4px;
@@ -5154,12 +5155,14 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     text-decoration: none;
     overflow: visible;
   }
+  /* the active ring is flush with the bubble's own circular edge (same box,
+     same shape) instead of floating as a detached halo around it */
   .rail-sites .site-fill {
-    inset: -3px;
+    inset: 0;
+    z-index: 2;
     border-radius: 50%;
     background: transparent;
     border: 2px solid var(--accent);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);
   }
   .rail-sites .rail-site-bubble {
     position: relative;
@@ -5207,6 +5210,7 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   .rail-sites .site-unread {
     top: -4px;
     right: -2px;
+    z-index: 3;
     min-width: 18px;
     height: 18px;
     padding: 0 5px;
