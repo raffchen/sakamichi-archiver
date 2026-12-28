@@ -17,6 +17,7 @@ import {
   NOTABLE_KIND_DEFS,
 } from './notable-kinds.mjs'
 import { canonicalSongsInText, canonicalizeSongStrings, songTitlesHint } from './songs.mjs'
+import { buildAliasMap, replaceMemberAliases } from './member-aliases.mjs'
 
 export {
   NOTABLE_INCLUSION_RULES,
@@ -26,7 +27,7 @@ export {
   notableStorylineId,
 }
 
-export const NOTABLE_PROMPT_ID = 'notable-pass-v1'
+export const NOTABLE_PROMPT_ID = 'notable-pass-v2'
 
 /* The group-level Digest feed taxonomy. Order is also the display/rank order
    inside a month (release, live, roster, solo, milestone). */
@@ -50,7 +51,11 @@ export const NOTABLE_INSTR =
   'regardless of how differently members phrased them. Keep distinct beats of a release or tour separate ' +
   '(for example formation announcement vs music-video release vs release day). Never create vague ' +
   'generic headings such as "will appear on TBS" or "Senbatsu member"; name the specific event, release, ' +
-  'role or milestone. For same-event posts, choose 1-3 key posts with a short member angle or role and ' +
+  'role or milestone. Keep each song\'s qualifiers and roles exact: an Under song, a Senbatsu selection and a ' +
+  'title-track role are distinct; never move a center, W-center or formation from one song to another (for example, ' +
+  'an Under song W-center must stay attributed to that Under song, not the title single). State the specific song ' +
+  'title when known, and keep formation/role announcements and music-video/release beats separate when they belong ' +
+  'to different songs. For same-event posts, choose 1-3 key posts with a short member angle or role and ' +
   'put every other related post in post_ids. When a post from this month is a late reflection on an ' +
   'earlier open storyline, put it in attachments instead of creating a duplicate storyline. ' +
   'Every storyline needs a short significance phrase explaining why it was chosen. ' +
@@ -63,8 +68,9 @@ export const NOTABLE_INSTR =
   '"attachments" (array of {"storyline_id": string, "post_id": string, "member_key": string, "angle": short role or angle}). ' +
   'Every claim must come from the provided candidate summaries and open storylines; never invent facts, ' +
   'dates, people, events, post_id values or storyline_id values. Cite the bare post_id value only ' +
-  '(for example "40319"), never a prefixed form like "POST 40319". Use the exact romanized member names ' +
-  'supplied in the input and do not output Japanese characters. Anchor each new storyline on one candidate ' +
+  '(for example "40319"), never a prefixed form like "POST 40319". Use only the canonical romanized member names ' +
+  'supplied in the input; never use nicknames, shortened names or informal romanizations from the blurbs ' +
+  '(replace a nickname with the canonical romanized member name), and do not output Japanese characters. Anchor each new storyline on one candidate ' +
   'post from this month via anchor_post_id and include that id in post_ids; attach only to storyline_id ' +
   'values listed in the open storylines. Return empty arrays when nothing qualifies. Output ONLY the JSON ' +
   'object, no markdown fences and no commentary.'

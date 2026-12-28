@@ -341,6 +341,49 @@ describe('buildNotableFeed', () => {
     ])
   })
 
+  it('rewrites known member nickname variants in storyline prose from member_facts', () => {
+    const feed = buildNotableFeed({
+      rows: [
+        {
+          site: 'nogizaka46',
+          month: '2026/11',
+          generated_at: 't',
+          payload: {
+            storylines: [
+              story({
+                id: 'nogizaka46:1',
+                kind: 'release',
+                title: 'Riryan and Renka announced as centers',
+                summary: 'The formation features Riryan and Renka as centers.',
+                significance: 'Center announcement',
+                anchor_post_id: '1',
+                post_ids: ['1'],
+                key_posts: [{ post_id: '1', member_name: 'Yuna Shibata', angle: 'Shared Riryan news' }],
+              }),
+            ],
+            attachments: [],
+          },
+        },
+      ],
+      posts: [
+        { member_key: '柴田_柚菜', post_id: '1', at: '2026/11/01 10:00:00', title: 'Post', site: 'nogizaka46', member_name: '柴田 柚菜' },
+      ],
+      memberNames: buildMemberNameMap({
+        config: {
+          members: {
+            '伊藤_理々杏': { roman: 'Riria Ito' },
+            '柴田_柚菜': { roman: 'Yuna Shibata' },
+          },
+        },
+      }),
+      facts: [{ member_key: '伊藤_理々杏', facts: { nicknames: ['Ririan'] } }],
+    })
+    const st = feed.months[0].storylines[0]
+    expect(st.title).toBe('Riria Ito and Renka announced as centers')
+    expect(st.summary).toBe('The formation features Riria Ito and Renka as centers.')
+    expect(st.key_posts[0].angle).toBe('Shared Riria Ito news')
+  })
+
   it('filters by site and month, returns empty month shells, and tolerates malformed data', () => {
     const nogi = buildNotableFeed({ rows, posts, memberNames, site: 'nogizaka46' })
     expect(nogi.months.map((m) => m.month)).toEqual(['2026-11'])

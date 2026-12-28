@@ -52,8 +52,8 @@ const validPass = {
 
 describe('frozen Editor Pass prompt + taxonomy', () => {
   it('pins the prompt id and prompt text hash', () => {
-    expect(NOTABLE_PROMPT_ID).toBe('notable-pass-v1')
-    expect(sha(NOTABLE_INSTR)).toBe('b35563c529fcbc3dd641d6d68f7140a66b52baebdc18ac83d6d2319dcac68235')
+    expect(NOTABLE_PROMPT_ID).toBe('notable-pass-v2')
+    expect(sha(NOTABLE_INSTR)).toBe('157c46cba202ebc0c087a8359bf4f995a5c6aef7f65d01d19ceaa4801c64168a')
   })
 
   it('defines the five domain kinds in display/rank order', () => {
@@ -83,6 +83,8 @@ describe('frozen Editor Pass prompt + taxonomy', () => {
     expect(NOTABLE_INSTR).toContain('bare post_id value only')
     expect(NOTABLE_INSTR).toContain('never a prefixed form like "POST 40319"')
     expect(NOTABLE_INSTR).toMatch(/do not output Japanese characters/i)
+    expect(NOTABLE_INSTR).toMatch(/never move a center, W-center or formation from one song to another/i)
+    expect(NOTABLE_INSTR).toMatch(/never use nicknames/i)
   })
 
   it('JSON schema matches the contract and kinds', () => {

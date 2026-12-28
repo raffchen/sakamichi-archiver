@@ -176,6 +176,33 @@ describe('candidate preparation', () => {
     expect(relayOnly[0].member_name).toBe('5th Generation')
   })
 
+  it('rewrites nickname variants in candidate blurbs via member facts', () => {
+    const cands = collectNotableCandidates({
+      notables: [
+        {
+          member_key: '柴田_柚菜',
+          month: '2026/11',
+          notable: [
+            {
+              post_id: '1',
+              kind: 'release',
+              blurb: 'The formation was announced with Riryan and Renka as centers.',
+            },
+          ],
+        },
+      ],
+      posts: [
+        { member_key: '柴田_柚菜', post_id: '1', at: '2026/11/01 10:00:00', title: 'Post', site: 'nogizaka46', member_name: '柴田 柚菜' },
+      ],
+      roster: [
+        { slug: '伊藤_理々杏', roman: 'Riria Ito', site: 'nogizaka46' },
+        { slug: '柴田_柚菜', roman: 'Yuna Shibata', site: 'nogizaka46' },
+      ],
+      facts: [{ member_key: '伊藤_理々杏', facts: { nicknames: ['Ririan'] } }],
+    })
+    expect(cands[0].blurb).toBe('The formation was announced with Riria Ito and Renka as centers.')
+  })
+
   it('prepares a job with allowed ids, source text, open storylines and stable input hash', async () => {
     const { store } = await seeded()
     store.upsertNotableMonth({

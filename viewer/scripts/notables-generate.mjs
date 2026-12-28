@@ -9,6 +9,7 @@
 import { chatCompletion, looksLikeThinking } from './digest-llm.mjs'
 import { digestSrcRank } from './digests.mjs'
 import { normalizeMonth, shiftMonth } from './member-stats.mjs'
+import { buildAliasMap, replaceMemberAliases } from './member-aliases.mjs'
 import {
   NOTABLE_PROMPT_ID,
   NOTABLE_SCHEMA,
@@ -79,8 +80,9 @@ function resolveMemberName({ memberKey, postMemberName, romanMap }) {
 /** Build the compact candidate list for one (site, month): non-`other`
  *  member-digest notables joined with post metadata, chronological, unique by
  *  post_id (prefer the individual member over a relay duplicate). */
-export function collectNotableCandidates({ notables = [], posts = [], roster = [] } = {}) {
+export function collectNotableCandidates({ notables = [], posts = [], roster = [], facts = [] } = {}) {
   const romanMap = buildRomanMap(roster)
+  const aliasMap = buildAliasMap({ members: roster, facts })
   const postMap = new Map(posts.map((p) => [`${p.member_key}\u0000${p.post_id}`, p]))
   const byPostId = new Map()
   for (const row of notables ?? []) {
@@ -88,8 +90,9 @@ export function collectNotableCandidates({ notables = [], posts = [], roster = [
     const items = Array.isArray(row.notable) ? row.notable : []
     for (const item of items) {
       if (!item || item.post_id == null || item.kind === 'other') continue
-      const blurb = String(item.blurb ?? '').trim()
-      if (!blurb) continue
+      const rawBlurb = String(item.blurb ?? '').trim()
+      if (!rawBlurb) continue
+      const blurb = replaceMemberAliases(rawBlurb, aliasMap)
       const postId = String(item.post_id)
       const post = postMap.get(`${row.member_key}\u0000${postId}`)
       if (!post) continue
@@ -191,7 +194,13 @@ export function openStorylinesForMonth(store, site, month, { lookbackMonths = 2 
 export function buildNotableCandidates({ store, site, month, roster = [] }) {
   const notables = store.digestNotables({ site, month })
   const posts = store.postMetaRows({ site, month })
-  return collectNotableCandidates({ notables, posts, roster })
+  let facts = []
+  try {
+    facts = store.factsRows?.() ?? []
+  } catch {
+    facts = []
+  }
+  return collectNotableCandidates({ notables, posts, roster, facts })
 }
 
 function sourceTextForJob(candidates = [], openStorylines = []) {

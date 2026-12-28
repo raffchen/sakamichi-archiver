@@ -343,7 +343,7 @@ tag can only ever name something that was built and tested.
   weighted member cards (`member_cards`, prompt `card-v2`), verbatim fan-wiki
   career facts (`member_facts`, mirrored from the syncer's v2
   `logs/wiki-members-*.json` behind `wiki_sig`), and month-grouped group Digest
-  happenings (`notable_months`, keyed `(site, month)`, prompt `notable-pass-v1`).
+  happenings (`notable_months`, keyed `(site, month)`, prompt `notable-pass-v2`).
   The Editor Pass (`generate-notables.mjs`) turns each site/month's non-`other`
   member-digest notables into **storylines** with five domain kinds
   (`release`/`live`/`roster`/`solo`/`milestone`), a `significance` why-chosen

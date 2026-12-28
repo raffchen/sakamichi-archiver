@@ -11,6 +11,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { normalizeMonth } from './member-stats.mjs'
+import { buildAliasMap, replaceMemberAliases } from './member-aliases.mjs'
 import { notableStorylineId } from './notable-kinds.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -142,6 +143,7 @@ export function buildNotableFeed({
   rows = [],
   posts = [],
   memberNames = null,
+  facts = [],
   site = null,
   month = null,
 } = {}) {
@@ -245,6 +247,8 @@ export function buildNotableFeed({
   }
 
   const nameMap = toNameLookup(memberNames)
+  const aliasMap = buildAliasMap({ memberNames: nameMap, facts })
+  const cleanText = (v) => replaceMemberAliases(v, aliasMap)
   const enriched = []
   for (const story of stories) {
     if (siteFilter && story.site !== siteFilter) continue
@@ -283,7 +287,7 @@ export function buildNotableFeed({
         site: story.site,
         at: meta?.at ?? '',
         title: meta?.title == null ? null : String(meta.title),
-        angle: keyRaw?.angle || angle || '',
+        angle: cleanText(keyRaw?.angle || angle || ''),
         attached: Boolean(attached),
       })
     }
@@ -311,7 +315,7 @@ export function buildNotableFeed({
         post_id: pid,
         member_key: p?.member_key ?? '',
         member_name: raw.member_name || p?.member_name || resolveMemberName('', '', nameMap),
-        angle: raw.angle || p?.angle || '',
+        angle: cleanText(raw.angle || p?.angle || ''),
         site: story.site,
         at: p?.at ?? '',
         title: p?.title ?? null,
@@ -325,9 +329,9 @@ export function buildNotableFeed({
       site: story.site,
       month: story.month,
       kind: story.kind,
-      title: story.title,
-      summary: story.summary,
-      significance: story.significance,
+      title: cleanText(story.title),
+      summary: cleanText(story.summary),
+      significance: cleanText(story.significance),
       anchor_post_id: story.anchor_post_id,
       anchor_at: story.anchor_at || first_at,
       first_at,
@@ -506,7 +510,26 @@ export function createNotableApi({ getDb, maxEntries = 200, memberNames = null }
       } catch {
         /* older/minimal DBs without posts: enrich what the payload carries */
       }
-      const payload = buildNotableFeed({ rows, posts, memberNames, site, month })
+      let facts = []
+      try {
+        facts = db
+          .prepare('SELECT member_key, facts FROM member_facts')
+          .all()
+          .map((r) => {
+            let factsObj = r.facts
+            if (typeof factsObj === 'string') {
+              try {
+                factsObj = JSON.parse(factsObj)
+              } catch {
+                factsObj = null
+              }
+            }
+            return { member_key: r.member_key, facts: factsObj }
+          })
+      } catch {
+        /* optional facts table */
+      }
+      const payload = buildNotableFeed({ rows, posts, memberNames, facts, site, month })
       return remember(key, stamp, payload)
     },
     clearCache() {
