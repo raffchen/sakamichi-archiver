@@ -73,8 +73,16 @@ describe('labels', () => {
     )
     expect(digestMetaLabel({ post_count: 0, src: '' })).toBe('Machine generated from 0 posts')
   })
-  it('title-cases notable kinds', () => {
+  it('title-cases domain and legacy notable kinds gracefully', () => {
+    expect(digestKindLabel('release')).toBe('Release')
+    expect(digestKindLabel('live')).toBe('Live')
+    expect(digestKindLabel('roster')).toBe('Roster')
+    expect(digestKindLabel('solo')).toBe('Solo')
     expect(digestKindLabel('milestone')).toBe('Milestone')
+    // legacy md-v1 rows still render
+    expect(digestKindLabel('announcement')).toBe('Announcement')
+    expect(digestKindLabel('promo')).toBe('Promo')
+    expect(digestKindLabel('other')).toBe('Other')
     expect(digestKindLabel('')).toBe('Update')
   })
 })

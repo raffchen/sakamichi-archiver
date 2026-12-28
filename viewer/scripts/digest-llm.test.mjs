@@ -48,7 +48,7 @@ afterEach(() => {
 
 describe('frozen prompt + schema ids', () => {
   it('schema ids are fixed', () => {
-    expect(DIGEST_PROMPT_ID).toBe('md-v1')
+    expect(DIGEST_PROMPT_ID).toBe('md-v2')
     expect(CARD_PROMPT_ID).toBe('card-v2')
   })
 
@@ -57,10 +57,19 @@ describe('frozen prompt + schema ids', () => {
      prototype sample (prompt edits are not free: existing rows only refill
      when the prompt id changes). */
   it('prompt texts are pinned', () => {
-    expect(sha(INSTR_DIGEST)).toBe('2ddba1a83127f58194fb9c582977c2c55cab64dd766da5d7d9da57a2190855d2')
-    expect(sha(INSTR_NOTES)).toBe('7b7b6cc5c1e286c9bce8e15811a5c7a69df1c4b1c9c31e7e5486d7674bc07f21')
-    expect(sha(INSTR_REDUCE)).toBe('a552f26b4d0e111f575d7b93ed308fe772cfd3aaa364de3206553661e471d24c')
+    expect(sha(INSTR_DIGEST)).toBe('d4c3860f72cd7a65ae23268fe7d1b17584f30881328d3a517fdd30507feab966')
+    expect(sha(INSTR_NOTES)).toBe('ff800681e2745fcc98015febb828292f5369076eb2b9d98ba55a402261a06d96')
+    expect(sha(INSTR_REDUCE)).toBe('0716fa2e97f0fde344997c0877d62b1de57abfc4240edaee210753b7bb964a42')
     expect(sha(INSTR_CARD)).toBe('01488024e8408b5f87c99f636cc8c83a65bc831ec99f29a04dffe686ddaed5c3')
+  })
+
+  it('all digest-stage prompts carry the domain rubric and quiet-month empty guidance', () => {
+    for (const p of [INSTR_DIGEST, INSTR_NOTES, INSTR_REDUCE]) {
+      expect(p).toContain('release|live|roster|solo|milestone')
+      expect(p).toContain('Classify each notable by domain kind')
+      expect(p).toContain('release = single/album/song/music-video')
+      expect(p).toContain('return an empty "notable" array; never force filler entries')
+    }
   })
 
   it('all digest-stage prompts demand bare post ids (no POST prefix)', () => {
@@ -85,7 +94,7 @@ describe('frozen prompt + schema ids', () => {
     expect(NOTES_SCHEMA.properties.points.items.properties.post_ids.minItems).toBe(1)
     expect(Object.keys(CARD_SCHEMA.properties)).toEqual(CARD_SECTIONS)
     expect(CARD_SCHEMA.additionalProperties).toBe(false)
-    expect(DIGEST_KINDS).toEqual(['milestone', 'announcement', 'promo', 'other'])
+    expect(DIGEST_KINDS).toEqual(['release', 'live', 'roster', 'solo', 'milestone'])
   })
 })
 
@@ -120,12 +129,12 @@ describe('post rendering', () => {
       site: 's',
       month: '2021/08',
       notes: [
-        { points: [{ text: 'Did a thing', post_ids: ['1', '2'] }], notable: [{ post_id: '2', kind: 'promo', blurb: 'Why' }] },
+        { points: [{ text: 'Did a thing', post_ids: ['1', '2'] }], notable: [{ post_id: '2', kind: 'live', blurb: 'Why' }] },
       ],
     })
     expect(sys.content).toBe(INSTR_REDUCE)
     expect(user.content).toContain('- Did a thing [1, 2]')
-    expect(user.content).toContain('- NOTABLE promo: Why [2]')
+    expect(user.content).toContain('- NOTABLE live: Why [2]')
   })
 
   it('cardMessages puts digests newest-first even if the caller passes them unsorted', () => {
@@ -214,7 +223,7 @@ describe('validateDigest', () => {
     title: 'A month',
     summary: 'It happened.',
     bullets: [{ text: 'Something happened', post_ids: ['100'] }],
-    notable: [{ post_id: '200', kind: 'promo', blurb: 'A promo' }],
+    notable: [{ post_id: '200', kind: 'solo', blurb: 'A solo feature' }],
   }
 
   it('normalizes prefixed citation ids and keeps valid output', () => {
@@ -229,7 +238,7 @@ describe('validateDigest', () => {
   it('clamps count overflow instead of failing', () => {
     const ids = new Set(['100', '200', '300', '400', '500', '600'])
     const bullets = Array.from({ length: 8 }, (_, i) => ({ text: `b${i}`, post_ids: ['100'] }))
-    const notable = ['200', '300', '400', '500', '600'].map((id, i) => ({ post_id: id, kind: 'other', blurb: `n${i}` }))
+    const notable = ['200', '300', '400', '500', '600'].map((id, i) => ({ post_id: id, kind: 'milestone', blurb: `n${i}` }))
     const out = validateDigest({ ...good, bullets, notable }, { allowedIds: ids })
     expect(out.bullets).toHaveLength(6)
     expect(out.notable).toHaveLength(4)

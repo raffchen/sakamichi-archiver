@@ -1,10 +1,10 @@
 /* Digest generator prompts, parsing and validation (docs/digests.md).
 
    Three shared summary surfaces consume these contracts:
-   - monthly member digest  (schema/prompt id `md-v1`)
-   - member profile card    (schema/prompt id `card-v1`)
-   - notable entries are collected inside the monthly digest (`notable`), the
-     global notable feed is a deterministic rollup of those.
+   - monthly member digest  (schema/prompt id `md-v2`)
+   - member profile card    (schema/prompt id `card-v2`)
+   - notable entries are collected inside the monthly digest (`notable`); the
+     group Digest Editor Pass turns them into month-grouped storylines.
 
    The model receives English post translations (`post_trans.body_en`) where
    present; the archived Japanese source is the fallback. Outputs are strict
@@ -12,12 +12,26 @@
    member names / career facts are guarded like the translation filler. All
    prompts are pinned by digest-llm.test.mjs so they cannot drift silently. */
 
+import { NOTABLE_KINDS, NOTABLE_KIND_DEFS } from './notable-kinds.mjs'
 import { canonicalSongsInText, songTitlesHint } from './songs.mjs'
 
-export const DIGEST_PROMPT_ID = 'md-v1'
+export const DIGEST_PROMPT_ID = 'md-v2'
 export const CARD_PROMPT_ID = 'card-v2'
 
-export const DIGEST_KINDS = ['milestone', 'announcement', 'promo', 'other']
+/* Same five domain kinds as the group Digest Editor Pass (shared via
+   notable-kinds.mjs) so member digests and the group feed use one rubric. */
+export const DIGEST_KINDS = NOTABLE_KINDS
+const MD_NOTABLE_RUBRIC =
+  'Classify each notable by domain kind: release = ' + NOTABLE_KIND_DEFS.release + '; ' +
+  'live = ' + NOTABLE_KIND_DEFS.live + '; ' +
+  'roster = ' + NOTABLE_KIND_DEFS.roster + '; ' +
+  'solo = ' + NOTABLE_KIND_DEFS.solo + '; ' +
+  'milestone = ' + NOTABLE_KIND_DEFS.milestone + '. ' +
+  'Only include group-level happenings that clear this bar: new announcements, events, releases, ' +
+  'roles, milestones and notable achievements. Exclude routine diary chatter, greetings, countdown ' +
+  'hype, ticket/meet-and-greet application rounds, merchandise/cafe plugs and non-cover magazine ' +
+  'mentions. If a month has no qualifying happenings, return an empty "notable" array; never force ' +
+  'filler entries.'
 export const CARD_SECTIONS = [
   'themes',
   'people',
@@ -120,9 +134,10 @@ export const INSTR_DIGEST =
   'whole), "bullets" (2–4 short factual bullet points, or 1 for a ' +
   'single-post month; each is {"text": string, "post_ids": [post_id, ...]} ' +
   'grounded in the posts), and "notable" (0–3 genuinely newsworthy posts; ' +
-  'each is {"post_id": string, "kind": one of milestone|announcement|promo|' +
-  'other, "blurb": one sentence explaining why it stands out}). Omit routine ' +
-  'greetings, daily chatter and ordinary chit-chat from notable. Every claim ' +
+  'each is {"post_id": string, "kind": one of release|live|roster|solo|' +
+  'milestone, "blurb": one sentence explaining why it stands out}). ' +
+  MD_NOTABLE_RUBRIC + ' ' +
+  'Every claim ' +
   'must come from the provided posts; never invent facts, dates, people or ' +
   'events. Cite the bare post_id value only (for example "40319"), never a ' +
   'prefixed form like "POST 40319" or the header text; every bullet needs at ' +
@@ -141,9 +156,10 @@ export const INSTR_NOTES =
   'exactly these keys: "points" (up to 8 short factual notes covering what ' +
   'happened in this part; each is {"text": string, "post_ids": [post_id, ' +
   '...]} grounded in the posts) and "notable" (up to 4 genuinely newsworthy ' +
-  'posts; each is {"post_id": string, "kind": one of milestone|announcement|' +
-  'promo|other, "blurb": one sentence explaining why it stands out}). Omit ' +
-  'routine greetings and daily chatter from notable. Every claim must come ' +
+  'posts; each is {"post_id": string, "kind": one of release|live|roster|' +
+  'solo|milestone, "blurb": one sentence explaining why it stands out}). ' +
+  MD_NOTABLE_RUBRIC + ' ' +
+  'Every claim must come ' +
   'from the provided posts; never invent facts, dates, people or events. Cite ' +
   'the bare post_id value only (for example "40319"), never a prefixed form ' +
   'like "POST 40319" or the header text; every point needs at least one valid ' +
@@ -161,8 +177,9 @@ export const INSTR_REDUCE =
   'month as a whole), "bullets" (2–5 short factual bullet points; each is ' +
   '{"text": string, "post_ids": [post_id, ...]}), and "notable" (0–4 ' +
   'genuinely newsworthy posts; each is {"post_id": string, "kind": one of ' +
-  'milestone|announcement|promo|other, "blurb": one sentence explaining why ' +
-  'it stands out}). Omit routine greetings and daily chatter from notable. ' +
+  'release|live|roster|solo|milestone, "blurb": one sentence explaining why ' +
+  'it stands out}). ' +
+  MD_NOTABLE_RUBRIC + ' ' +
   'Every claim must be supported by the provided notes; never invent facts, ' +
   'dates, people or events. Every bullet needs at least one valid post_id ' +
   'that appears in the notes; every notable entry uses a post_id that ' +
@@ -412,7 +429,7 @@ function normalizeNotable(list, allowed, where, max = 4) {
   return out
 }
 
-/** Validate + normalize a monthly digest (`md-v1`). */
+/** Validate + normalize a monthly digest (`md-v2`). */
 export function validateDigest(raw, { allowedIds }) {
   const obj = typeof raw === 'string' ? extractJsonObject(raw) : raw
   const allowed = allowedIds instanceof Set ? allowedIds : new Set((allowedIds ?? []).map(String))

@@ -12,34 +12,24 @@ import { createHash } from 'node:crypto'
 import { DigestValidationError, extractJsonObject, normalizePostId } from './digest-llm.mjs'
 import { checkDigestNames } from './digests.mjs'
 import { NOTABLE_KINDS, NOTABLE_KIND_RANK, notableStorylineId } from './notable-kinds.mjs'
+import {
+  NOTABLE_INCLUSION_RULES,
+  NOTABLE_KIND_DEFS,
+} from './notable-kinds.mjs'
 import { canonicalSongsInText, canonicalizeSongStrings, songTitlesHint } from './songs.mjs'
 
-export { NOTABLE_KINDS, NOTABLE_KIND_RANK, notableStorylineId }
+export {
+  NOTABLE_INCLUSION_RULES,
+  NOTABLE_KINDS,
+  NOTABLE_KIND_DEFS,
+  NOTABLE_KIND_RANK,
+  notableStorylineId,
+}
 
 export const NOTABLE_PROMPT_ID = 'notable-pass-v1'
 
 /* The group-level Digest feed taxonomy. Order is also the display/rank order
    inside a month (release, live, roster, solo, milestone). */
-
-export const NOTABLE_KIND_DEFS = {
-  release:
-    'single/album/song/music-video announcements and releases; Senbatsu, formation, center and track/video reveals',
-  live:
-    'concert/tour announcements, kickoffs and finales, festivals, Kohaku appearances, stage/arena events',
-  roster:
-    'graduations, graduation ceremonies, captain/role appointments, hiatuses and returns, new accounts/generations',
-  solo:
-    'photobooks, new acting/MC/regular media/ambassador roles, magazine covers and career debuts (exclude routine guest episodes and non-cover plugs)',
-  milestone:
-    'group/generation anniversaries, birthdays, career firsts, and numerical records (charts, views, blog-post counts)',
-}
-
-export const NOTABLE_INCLUSION_RULES =
-  'Only include group-level happenings that clear this bar: new announcements, events, releases, roles, ' +
-  'milestones and notable achievements. Exclude routine diary chatter, greetings, countdown hype, ' +
-  'ticket/meet-and-greet application rounds, merchandise/cafe plugs and non-cover magazine mentions. ' +
-  'If a month has no qualifying happenings, return empty storylines (and only attachments that belong ' +
-  'to an open storyline).'
 
 /* Frozen prompt text: changing it is a deliberate prompt-id bump so stored
    rows regenerate instead of silently mixing rubric versions. */
