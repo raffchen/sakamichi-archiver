@@ -5710,11 +5710,6 @@ html[data-theme='dark'] {
   justify-content: space-between;
   gap: 8px;
 }
-.notable-shared {
-  color: var(--accent-ink);
-  font-weight: 600;
-  white-space: nowrap;
-}
 .notable-col {
   padding: 12px 14px 28px;
   display: flex;

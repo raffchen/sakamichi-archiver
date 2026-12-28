@@ -98,7 +98,6 @@
 {#if payload}
   <div class="blog-count notable-count">
     <span>{totalStorylines} {totalStorylines === 1 ? 'happening' : 'happenings'} · {filteredMonths.length} {filteredMonths.length === 1 ? 'month' : 'months'}</span>
-    <span class="notable-shared" title="Group digest built from monthly member summaries">Shared digest</span>
   </div>
 {/if}
 

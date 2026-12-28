@@ -17,7 +17,6 @@ test('the Digest tab is site-scoped and lists month-grouped happenings', async (
   await expect(tab).toHaveAttribute('aria-current', 'page')
 
   await page.locator('.notable-storyline').first().waitFor()
-  await expect(page.locator('.notable-shared')).toHaveText('Shared digest')
   await expect(page.locator('.notable-count')).toContainText('1 happening · 1 month')
   await expect(page.locator('.notable-month')).toHaveCount(1)
 
@@ -106,7 +105,6 @@ test('an empty Digest feed for the site shows the empty state', async ({ page })
   await page.goto('/#/digest/nogizaka46')
   await expect(page.locator('.muted-note')).toHaveText('No happenings for Nogizaka46 yet.')
   await expect(page.locator('.notable-month')).toHaveCount(0)
-  await expect(page.locator('.notable-shared')).toHaveText('Shared digest')
 })
 
 test('domain badges, blank-title trimming and older-month paging work', async ({ page }) => {
