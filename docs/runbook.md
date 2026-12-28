@@ -337,13 +337,13 @@ tag can only ever name something that was built and tested.
   blocked event loop, so unbounded concurrency was a self-inflicted outage.
 - **Shared AI digests / member cards / group Digest happenings** (schema v16,
   `viewer/scripts/{digest-llm,digests,cards,notables-llm,notables-generate,notables,digest-api}.mjs`):
-  monthly per-member digests (`member_digests`, prompt `md-v4`; notables use
+  monthly per-member digests (`member_digests`, prompt `md-v5`; notables use
   the same five domain kinds and quiet-month empty-array rubric as the Editor
   Pass; legacy `md-v1` rows still render their old kind labels), recency-
   weighted member cards (`member_cards`, prompt `card-v2`), verbatim fan-wiki
   career facts (`member_facts`, mirrored from the syncer's v2
   `logs/wiki-members-*.json` behind `wiki_sig`), and month-grouped group Digest
-  happenings (`notable_months`, keyed `(site, month)`, prompt `notable-pass-v4`).
+  happenings (`notable_months`, keyed `(site, month)`, prompt `notable-pass-v5`).
   The Editor Pass (`generate-notables.mjs`) turns each site/month's non-`other`
   member-digest notables into **storylines** with five domain kinds
   (`release`/`live`/`roster`/`solo`/`milestone`), a `significance` why-chosen

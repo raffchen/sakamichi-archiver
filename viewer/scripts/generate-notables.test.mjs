@@ -241,7 +241,7 @@ describe('runCli', () => {
         angle: 'Reflected on Kohaku',
       },
     ])
-    expect(dec.prompt).toBe('notable-pass-v4')
+    expect(dec.prompt).toBe('notable-pass-v5')
     expect(dec.src).toBe('e4b')
     const nov = store.notableMonthRows({ site: 'nogizaka46', month: '2026/11' })[0]
     expect(nov.payload.storylines[0]).toMatchObject({

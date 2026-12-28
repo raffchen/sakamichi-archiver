@@ -231,7 +231,7 @@ describe('off-box notable pipeline', () => {
       'sakurazaka46/2026/11',
       'nogizaka46/2026/12',
     ])
-    expect(jobs.every((j) => j.prompt === 'notable-pass-v4' && j.input_hash && Array.isArray(j.candidates))).toBe(true)
+    expect(jobs.every((j) => j.prompt === 'notable-pass-v5' && j.input_hash && Array.isArray(j.candidates))).toBe(true)
     expect(exportRun(['--db', db, '--config', cfg, '--public-dir', pub, '--dry-run']).logs.join('\n')).toMatch(
       /4 pending month\(s\)/,
     )
@@ -258,7 +258,7 @@ describe('off-box notable pipeline', () => {
 
     const rows = fs.readFileSync(out, 'utf8').trim().split('\n').map((l) => JSON.parse(l))
     expect(rows).toHaveLength(4)
-    expect(rows.every((r) => r.src === 'gemma4' && r.prompt === 'notable-pass-v4')).toBe(true)
+    expect(rows.every((r) => r.src === 'gemma4' && r.prompt === 'notable-pass-v5')).toBe(true)
     const dec = rows.find((r) => r.site === 'nogizaka46' && r.month === '2026/12')
     expect(dec.payload.storylines).toEqual([])
     expect(dec.payload.attachments).toEqual([

@@ -389,7 +389,7 @@ describe('digest store helpers', () => {
     }
     expect(store.upsertNotableMonth(row)).toBe('added')
     expect(store.upsertNotableMonth({ ...row, month: '2026-01', generated_at: 'later' })).toBe('unchanged')
-    expect(store.upsertNotableMonth({ ...row, prompt: 'notable-pass-v4' })).toBe('updated')
+    expect(store.upsertNotableMonth({ ...row, prompt: 'notable-pass-v5' })).toBe('updated')
     expect(store.upsertNotableMonth({ ...row, input_hash: 'nh2' })).toBe('updated')
     expect(store.upsertNotableMonth({ ...row, site: 'sakurazaka46', month: '2025/12', payload: { storylines: [], attachments: [] } })).toBe('added')
 

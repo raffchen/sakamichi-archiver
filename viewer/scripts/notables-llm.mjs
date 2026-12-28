@@ -18,6 +18,7 @@ import {
 } from './notable-kinds.mjs'
 import { canonicalSongsInText, canonicalizeSongStrings, songTitlesHint } from './songs.mjs'
 import { buildAliasMap, replaceMemberAliases } from './member-aliases.mjs'
+import { yearOrdinalError } from './anniversaries.mjs'
 import {
   canonicalShowsInText,
   canonicalizeShowStrings,
@@ -34,7 +35,7 @@ export {
   notableStorylineId,
 }
 
-export const NOTABLE_PROMPT_ID = 'notable-pass-v4'
+export const NOTABLE_PROMPT_ID = 'notable-pass-v5'
 
 /* The group-level Digest feed taxonomy. Order is also the display/rank order
    inside a month (release, live, roster, solo, milestone). */
@@ -71,6 +72,10 @@ export const NOTABLE_INSTR =
   '"Nogizaka Otameshichuu"), never translate, omit or shorten them, and attribute MC/host/regular roles to the ' +
   'specific show rather than its network/channel: never write "<channel> MC" when the source says the member is ' +
   'MC of a show on that channel; name the show and role in the title and summary. ' +
+  'Distinguish "Nth year" / N年目 from an Nth anniversary: if a candidate says someone is in her or his ' +
+  'fifth year (Nth year since joining), say "in her fifth year" or "enters her fifth year", never ' +
+  '"celebrates 5th anniversary" or "five years as a member"; use anniversary/N full years only when the ' +
+  'source explicitly says anniversary/周年 or N completed years. ' +
   'For same-event posts, choose 1-3 key posts with a short member angle or role and ' +
   'put every other related post in post_ids. When a post from this month is a late reflection on an ' +
   'earlier open storyline, put it in attachments instead of creating a duplicate storyline. ' +
@@ -304,6 +309,20 @@ function checkVideoFormatFidelity(result, candidates = []) {
   }
 }
 
+function checkAnniversaryFidelity(result, candidates = []) {
+  const blurbs = new Map((candidates ?? []).map((c) => [String(c?.post_id ?? ''), String(c?.blurb ?? '')]))
+  if (!blurbs.size) return
+  for (const s of result?.storylines ?? []) {
+    const source = (s.post_ids ?? [])
+      .map((id) => blurbs.get(String(id)) ?? '')
+      .filter(Boolean)
+      .join(' ')
+    if (!source) continue
+    const err = yearOrdinalError(storyOutputText(s), source)
+    if (err) throw new NotableValidationError(`storyline "${s.title}": ${err}`)
+  }
+}
+
 function checkShowRoleFidelity(result, candidates = []) {
   const blurbs = new Map(
     (candidates ?? []).map((c) => [String(c?.post_id ?? ''), canonicalizeShowTitles(String(c?.blurb ?? ''))]),
@@ -341,6 +360,7 @@ export function guardNotablePass(
   if (songs?.length) out = canonicalizeSongStrings(out, songs)
   out = canonicalizeShowStrings(out)
   checkVideoFormatFidelity(out, candidates)
+  checkAnniversaryFidelity(out, candidates)
   checkShowRoleFidelity(out, candidates)
   if (sourceText != null && members?.length) {
     const bad = checkDigestNames(notablePassOutputText(out), { sourceText, members, site })

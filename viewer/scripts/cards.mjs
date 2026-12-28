@@ -17,6 +17,7 @@ import { checkDigestNames, digestSrcRank } from './digests.mjs'
 import { computeMemberStats, normalizeMonth, shiftMonth } from './member-stats.mjs'
 import { canonicalizeSongStrings } from './songs.mjs'
 import { canonicalizeShowStrings } from './shows.mjs'
+import { yearOrdinalError } from './anniversaries.mjs'
 
 export class CardGenerationError extends Error {}
 
@@ -280,6 +281,8 @@ export function createCardGenerator({
           })
           if (bad.length) throw new Error(bad.map((b) => b.message).join('; '))
         }
+        const yearErr = yearOrdinalError(sectionText(validated), prep.sourceText)
+        if (yearErr) throw new Error(yearErr)
         sections = validated
         break
       } catch (e) {

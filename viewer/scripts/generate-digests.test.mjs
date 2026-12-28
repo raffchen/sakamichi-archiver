@@ -152,7 +152,7 @@ describe('runCli', () => {
     const store = openDigestStore(db)
     const rows = store.listDigests()
     expect(rows.map((r) => `${r.member_key}/${r.month}`)).toEqual(['member_a/2026/01', 'member_b/2025/12'])
-    expect(rows.every((r) => r.prompt === 'md-v4' && r.src === 'e4b')).toBe(true)
+    expect(rows.every((r) => r.prompt === 'md-v5' && r.src === 'e4b')).toBe(true)
     expect(rows.find((r) => r.member_key === 'member_a').title).toBe('Summary 101')
     store.close()
 

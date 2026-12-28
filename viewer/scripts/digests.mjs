@@ -32,6 +32,7 @@ import {
 import { digestInputHash } from './db.mjs'
 import { canonicalizeSongStrings } from './songs.mjs'
 import { canonicalizeShowStrings } from './shows.mjs'
+import { yearOrdinalError } from './anniversaries.mjs'
 
 /* Matches the translation filler's tier ladder (search-db.md §7.1): a
    stronger label may replace a weaker one; a weaker generator never
@@ -276,6 +277,10 @@ export function createDigestGenerator({
         if (sourceText != null && members?.length) {
           const bad = checkDigestNames(getText(out), { sourceText, members, site })
           if (bad.length) throw new Error(bad.map((b) => b.message).join('; '))
+        }
+        if (sourceText != null) {
+          const yearErr = yearOrdinalError(getText(out), sourceText)
+          if (yearErr) throw new Error(yearErr)
         }
         return out
       } catch (e) {

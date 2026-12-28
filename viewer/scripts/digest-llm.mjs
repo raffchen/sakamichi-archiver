@@ -1,7 +1,7 @@
 /* Digest generator prompts, parsing and validation (docs/digests.md).
 
    Three shared summary surfaces consume these contracts:
-   - monthly member digest  (schema/prompt id `md-v4`)
+   - monthly member digest  (schema/prompt id `md-v5`)
    - member profile card    (schema/prompt id `card-v2`)
    - notable entries are collected inside the monthly digest (`notable`); the
      group Digest Editor Pass turns them into month-grouped storylines.
@@ -16,7 +16,7 @@ import { NOTABLE_KINDS, NOTABLE_KIND_DEFS } from './notable-kinds.mjs'
 import { canonicalSongsInText, songTitlesHint } from './songs.mjs'
 import { canonicalShowsInText, showTitlesHint } from './shows.mjs'
 
-export const DIGEST_PROMPT_ID = 'md-v4'
+export const DIGEST_PROMPT_ID = 'md-v5'
 export const CARD_PROMPT_ID = 'card-v2'
 
 /* Same five domain kinds as the group Digest Editor Pass (shared via
@@ -36,7 +36,10 @@ const MD_NOTABLE_RUBRIC =
   'teaser, live clip, lyric video, behind-the-scenes or music video only as the post states; never ' +
   'upgrade a dance practice, teaser or other clip to a music video or drop format qualifiers. Preserve ' +
   'exact show/program titles: use canonical romanizations verbatim, never translate, omit or shorten ' +
-  'them, and attribute MC/host roles to the show rather than its network or channel.'
+  'them, and attribute MC/host roles to the show rather than its network or channel. Distinguish ' +
+  '"Nth year" (N年目, currently in that year) from an Nth anniversary / N completed years: describe it ' +
+  'as being in the Nth year and never turn it into an Nth anniversary or "N years as a member" unless ' +
+  'the post explicitly says anniversary/周年 or N full years.'
 export const CARD_SECTIONS = [
   'themes',
   'people',
@@ -436,7 +439,7 @@ function normalizeNotable(list, allowed, where, max = 4) {
   return out
 }
 
-/** Validate + normalize a monthly digest (`md-v4`). */
+/** Validate + normalize a monthly digest (`md-v5`). */
 export function validateDigest(raw, { allowedIds }) {
   const obj = typeof raw === 'string' ? extractJsonObject(raw) : raw
   const allowed = allowedIds instanceof Set ? allowedIds : new Set((allowedIds ?? []).map(String))

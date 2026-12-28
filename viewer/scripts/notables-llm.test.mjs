@@ -52,8 +52,8 @@ const validPass = {
 
 describe('frozen Editor Pass prompt + taxonomy', () => {
   it('pins the prompt id and prompt text hash', () => {
-    expect(NOTABLE_PROMPT_ID).toBe('notable-pass-v4')
-    expect(sha(NOTABLE_INSTR)).toBe('af4e87b21d868947e0e5f732ee2e6eb1b2dcdeba060ac1b6f8ab099e9bf71450')
+    expect(NOTABLE_PROMPT_ID).toBe('notable-pass-v5')
+    expect(sha(NOTABLE_INSTR)).toBe('d1c01fb6a8a2f6d23a27b6085a7fafc197f956884aba8bb88dc21a1816ee2b7b')
   })
 
   it('defines the five domain kinds in display/rank order', () => {
@@ -89,6 +89,8 @@ describe('frozen Editor Pass prompt + taxonomy', () => {
     expect(NOTABLE_INSTR).toMatch(/never upgrade "video" or "dance practice" to "music video"/i)
     expect(NOTABLE_INSTR).toMatch(/Use exact show\/program titles/i)
     expect(NOTABLE_INSTR).toMatch(/attribute MC\/host\/regular roles to the specific show rather than its network\/channel/i)
+    expect(NOTABLE_INSTR).toMatch(/Distinguish "Nth year" \/ N年目 from an Nth anniversary/i)
+    expect(NOTABLE_INSTR).toMatch(/never .*"celebrates 5th anniversary" or "five years as a member"/i)
   })
 
   it('JSON schema matches the contract and kinds', () => {
@@ -485,6 +487,41 @@ describe('guardNotablePass', () => {
     }
     expect(guardNotablePass(right, base).storylines[0].title).toBe(
       'Rio Nagashima appointed MC of Nogizaka Otameshichuu',
+    )
+  })
+
+  it('rejects upgrading a fifth-year reflection into a 5th-anniversary claim', () => {
+    const candidates = [
+      {
+        post_id: '1',
+        blurb:
+          'Nanami Konishi shared that she is now in her fifth year since joining Hinatazaka46, reflecting on her journey.',
+      },
+    ]
+    const base = { sourceText: 'Nanami Konishi wrote', members, site: 'nogizaka46', candidates }
+    const wrong = {
+      ...out,
+      storylines: [
+        {
+          ...out.storylines[0],
+          title: 'Nanami Konishi celebrates 5th anniversary with Hinatazaka46',
+          summary: 'Nanami Konishi reflects on her five years as a member of the group.',
+        },
+      ],
+    }
+    expect(() => guardNotablePass(wrong, base)).toThrow(/not an anniversary|not completed years/)
+    const right = {
+      ...out,
+      storylines: [
+        {
+          ...out.storylines[0],
+          title: 'Nanami Konishi reflects on being in her fifth year with Hinatazaka46',
+          summary: 'Nanami Konishi shared that she is now in her fifth year since joining Hinatazaka46.',
+        },
+      ],
+    }
+    expect(guardNotablePass(right, base).storylines[0].title).toBe(
+      'Nanami Konishi reflects on being in her fifth year with Hinatazaka46',
     )
   })
 
