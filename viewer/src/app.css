@@ -3048,7 +3048,7 @@ img {
   cursor: default;
 }
 .blog-directory {
-  padding: 6px 14px 28px;
+  padding: 0 14px 28px;
 }
 .blog-gen {
   text-align: center;
@@ -3203,13 +3203,31 @@ a.vthumb,
   font-size: 12px;
   color: var(--muted);
 }
+/* 2.2: search + month chip + count strips as one scroll-plane block.
+   Below 45rem it scrolls away with the list; desktop pins it sticky. */
+.blog-chrome {
+  background: var(--page);
+  margin-inline: -14px;
+}
+.blog-chrome .strip-compact {
+  display: none;
+}
 
 /* member post list */
 .blog-member {
-  padding: 12px 14px 28px;
+  /* .blog-chrome is the first child and cancels its side padding via its own
+     negative margin; keeping top padding 0 leaves the gap below it matching
+     the old pinned-chrome spacing. */
+  padding: 0 14px 28px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+/* the sticky scrollbar wrapper is height 0 and must stay the column's first
+   child so its rail starts at the plane top (the 2.2 .blog-chrome block comes
+   after it); the negative margin cancels the flex gap before the first row */
+.blog-member > .sb {
+  margin-bottom: -12px;
 }
 /* month filter card/strip above a filtered member list */
 .blog-month-strip {
@@ -3863,6 +3881,44 @@ a.vthumb,
 }
 .blog-progress-strip {
   text-align: center;
+}
+/* 2.2 mobile compact summary: single-page lists show 'N posts · R read';
+   multi-page lists keep the page range ('1–24 of 105 · 0 read'); the desktop
+   Showing range + rd-progress stay in the DOM but hidden on phones. */
+@media (max-width: 44.999rem) {
+  .blog-chrome .strip-wide {
+    display: none;
+  }
+  .blog-chrome .strip-compact {
+    display: inline;
+    color: var(--muted);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .blog-count-strip {
+    gap: 8px;
+  }
+  .blog-count-strip .rd-progress {
+    display: none;
+  }
+  .blog-count-strip .mark-actions {
+    flex: none;
+    gap: 6px;
+  }
+  .blog-count-strip .mark-all {
+    padding: 3px 9px;
+    font-size: 11px;
+  }
+  .blog-progress-strip {
+    text-align: left;
+    font-weight: 600;
+  }
+  .blog-count {
+    padding-inline: 14px;
+  }
+  .blog-member > .blog-chrome {
+    margin-bottom: 12px;
+  }
 }
 
 /* blog selection mode (long-press / hover checkbox) */
@@ -5457,6 +5513,14 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   .blog-count {
     padding-inline: var(--gutter);
   }
+  /* 2.2: the phone scrolls the blog chrome away with the list; desktop keeps
+     the whole search + count block pinned at the top of the scroll plane */
+  .blog-chrome {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--page);
+  }
   .jump-bottom {
     right: calc(max(0px, (100% - var(--shell-max)) / 2) + 14px);
     bottom: 18px;
@@ -5506,6 +5570,9 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     gap: 12px;
     align-items: start;
     align-content: start;
+  }
+  .blog-member > .blog-chrome {
+    grid-column: 1 / -1;
   }
   .blog-member > .sb,
   .blog-member > .blog-pager,

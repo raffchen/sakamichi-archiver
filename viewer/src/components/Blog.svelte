@@ -242,6 +242,17 @@
      progress, and "Mark all read" there iterates this same set:
      filtered-out members keep their read state untouched. */
   const dirStats = $derived(blogReadStats(siteMembers))
+  /* 2.2: compact phone summaries — the directory lists every member (not
+     paginated) so it shows the site total; the feed keeps the page range so a
+     multi-page list never looks like the whole archive fits on the page. */
+  const dirCompact = $derived(
+    `${dirStats.total} ${dirStats.total === 1 ? 'post' : 'posts'} · ${dirStats.read} read`,
+  )
+  const feedCompact = $derived(
+    feedPages === 1
+      ? `${latestTotal} ${latestTotal === 1 ? 'post' : 'posts'} · ${dirStats.read} read`
+      : `${feedStart}–${feedEnd} of ${latestTotal} · ${dirStats.read} read`,
+  )
 
   /* feed selection + read actions (shared engine, lib/rowSelection) --
      The feed rows select exactly like the member list's: long-press
@@ -542,57 +553,6 @@
     {/each}
   </nav>
 
-  <div class="searchbar">
-    <input
-      type="search"
-      placeholder={`Search ${siteRoman} blog posts`}
-      aria-label="search blog posts"
-      value={ui.query}
-      oninput={(e) => {
-        ui.query = e.currentTarget.value
-        if (inputOpensSearch(e)) openSearch()
-      }}
-      onkeydown={(e) => enterOpensSearch(e, e.currentTarget.value) && openSearch()}
-    />
-  </div>
-
-  <!-- directory read progress: shown for the gen/name sorts (the feed sorts
-     have their own Showing strip in the same slot instead) -->
-  {#if !(ui.blogSort === 'latest' || ui.blogSort === 'oldest') && dirStats.total > 0}
-    <div class="blog-count blog-progress-strip">
-      {dirStats.read}/{dirStats.total} read
-    </div>
-  {/if}
-
-  <!-- feed count strip: same DOM position as the member list's (below the
-     searchbar, outside the scrolling .screen) so it behaves as chrome in
-     both views instead of scrolling away with the feed. Gated on `latest`
-     like BlogMember gates on `entries` — stale totals don't outlive the
-     loading state of the page they describe. The read side is the site's
-     filtered aggregate (dirStats = siteMembers = exactly the members the
-     feed can show), and the actions match: "Mark all read" marks every
-     visible member's posts via their wildcards; filtered-out members are
-     never touched. -->
-  {#if (ui.blogSort === 'latest' || ui.blogSort === 'oldest') && latest && latestTotal > 0}
-    <div class="blog-count blog-count-strip">
-      <span>Showing {feedStart}-{feedEnd} of {latestTotal} blogs</span>
-      <span class="rd-progress" title="{dirStats.read} of {dirStats.total} read">
-        {dirStats.read}/{dirStats.total} read
-      </span>
-      {#if dirStats.total - dirStats.read > 0}
-        <!-- the two actions sit together as ONE flex child: the strip is
-             space-between, so two loose buttons would be pinned to opposite
-             ends with the whole gap between them -->
-        <span class="mark-actions">
-          <button class="mark-all" disabled={jumpBusy} aria-busy={jumpBusy} onclick={jumpToOldestUnread}>
-            {jumpBusy ? 'Looking…' : 'First unread'}
-          </button>
-          <button class="mark-all" onclick={markAllFeedRead}>Mark all read</button>
-        </span>
-      {/if}
-    </div>
-  {/if}
-
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <div id="main" class="screen" role="main" tabindex="0" use:screenFocus use:fitGap bind:this={dirScreen}>
     {#if feedSel.traceEnabled}
@@ -607,6 +567,60 @@
       {feedLoading ? 'Loading posts' : ''}
     </p>
     <Scrollbar />
+    <!-- 2.2: search + progress/count strips live inside the scroll plane so
+         they scroll away on phones; at ≥45rem CSS pins this block sticky at
+         the top of the plane, preserving the desktop chrome. -->
+    <div class="blog-chrome">
+      <div class="searchbar">
+        <input
+          type="search"
+          placeholder={`Search ${siteRoman} blog posts`}
+          aria-label="search blog posts"
+          value={ui.query}
+          oninput={(e) => {
+            ui.query = e.currentTarget.value
+            if (inputOpensSearch(e)) openSearch()
+          }}
+          onkeydown={(e) => enterOpensSearch(e, e.currentTarget.value) && openSearch()}
+        />
+      </div>
+
+      <!-- directory read progress: shown for the gen/name sorts (the feed
+           sorts have their own Showing strip in the same slot instead) -->
+      {#if !(ui.blogSort === 'latest' || ui.blogSort === 'oldest') && dirStats.total > 0}
+        <div class="blog-count blog-progress-strip">
+          <span class="strip-wide">{dirStats.read}/{dirStats.total} read</span>
+          <span class="strip-compact">{dirCompact}</span>
+        </div>
+      {/if}
+
+      <!-- feed count strip: gated on `latest` like BlogMember gates on
+           `entries` — stale totals don't outlive the loading state of the
+           page they describe. The read side is the site's filtered aggregate
+           (dirStats = siteMembers = exactly the members the feed can show),
+           and the actions match: "Mark all read" marks every visible member's
+           posts via their wildcards; filtered-out members are never touched. -->
+      {#if (ui.blogSort === 'latest' || ui.blogSort === 'oldest') && latest && latestTotal > 0}
+        <div class="blog-count blog-count-strip">
+          <span class="strip-wide">Showing {feedStart}-{feedEnd} of {latestTotal} blogs</span>
+          <span class="strip-compact">{feedCompact}</span>
+          <span class="rd-progress" title="{dirStats.read} of {dirStats.total} read">
+            {dirStats.read}/{dirStats.total} read
+          </span>
+          {#if dirStats.total - dirStats.read > 0}
+            <!-- the two actions sit together as ONE flex child: the strip is
+                 space-between, so two loose buttons would be pinned to opposite
+                 ends with the whole gap between them -->
+            <span class="mark-actions">
+              <button class="mark-all" disabled={jumpBusy} aria-busy={jumpBusy} onclick={jumpToOldestUnread}>
+                {jumpBusy ? 'Looking…' : 'First unread'}
+              </button>
+              <button class="mark-all" onclick={markAllFeedRead}>Mark all read</button>
+            </span>
+          {/if}
+        </div>
+      {/if}
+    </div>
     {#snippet card(b: BlogMemberInfo)}
       <!-- an <a href> for archived members so middle-/ctrl-click and the
            context menu's open-in-new-tab work natively; unarchived ones stay

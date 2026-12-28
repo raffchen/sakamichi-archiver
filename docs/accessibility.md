@@ -25,7 +25,13 @@ the same IDs commit messages have always used.
 - The first tab stop is a bilingual skip link that jumps straight to the
   active screen, so arrow/Page keys scroll immediately (H1, M3).
 - Every screen is a labelled `role="main"` scroll plane; after in-app
-  navigation focus lands on it instead of falling back to `<body>`.
+  navigation focus lands on it instead of falling back to `<body>`. On Blog
+  directory / feed / member-list phones, the search field, month chip and
+  count/action strip are inside that scroll plane (`.blog-chrome`) so they stay
+  in normal reading order and scroll away with the list rather than eating
+  pinned vertical space; at 45rem+ the same block is sticky. The compact phone
+  count keeps the page range for multi-page lists (`1–25 of 105 · 0 read`) and
+  the First unread / Mark all read actions remain reachable buttons.
 - The responsive shell keeps one navigation path at each width: below 45rem
   the bottom tab bar (three core destinations: Talk, Blog, Digest), inline
   site pills and one top-right Menu button (profile avatar) opening the modal
@@ -205,7 +211,9 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   fallback. The phone Menu sheet suite covers its trigger on every mobile
   screen, three-tab bar, modal focus trap / Esc / backdrop / focus restore,
   theme controls, external-link cues, Archive info handoff, account form and
-  resize-to-desktop close. Desktop-width specs also cover the left/right rail
+  resize-to-desktop close. Blog chrome specs cover the mobile scroll-away
+  search/count block, compact page-aware summaries (single- and multi-page,
+  live read updates), and desktop sticky chrome. Desktop-width specs also cover the left/right rail
   states, site unread badges, the 48rem reading columns, Digest's desktop rail
   and sheet/drawer kind filters + month jump (including focus restore and
   inert background), and the blog month calendar and history. The suite is

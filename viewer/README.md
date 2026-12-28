@@ -145,11 +145,16 @@ tab stops exist. Every phone header carries one top-right profile avatar
 bottom sheet: profile summary, Light/Dark theme, current-site News ↗ /
 Official site ↗ links, Archive info and signed-in reader account controls
 (preferred name + Log out). The per-screen header theme/gear buttons are
-hidden below 45rem because the sheet owns those controls. `--phone-w` is
-`100%` below 45rem, so narrow desktop windows (480–719px) use the same
-edge-to-edge responsive column rather than a centered 430px phone strip over
-gray desk gutters, and the phone-frame shadow below the shell breakpoint is
-removed.
+hidden below 45rem because the sheet owns those controls. On Blog directory,
+Blog feed and BlogMember, the search field, month chip and count/action strip
+live in a `.blog-chrome` block inside the scroll plane, so they scroll away
+with the list on phones and only the header (plus site pills on the directory)
+stays pinned; the mobile count summary is compact and page-aware (`24 posts ·
+0 read`, or `1–25 of 105 · 0 read` on a multi-page list) with small action
+pills. `--phone-w` is `100%` below 45rem, so narrow desktop windows (480–719px)
+use the same edge-to-edge responsive column rather than a centered 430px phone
+strip over gray desk gutters, and the phone-frame shadow below the shell
+breakpoint is removed.
 - **45rem and up**: two panes — a sticky left navigation rail (`NavRail`:
 site-logo bubbles, sections, thread conversations, profile) + the scrolling
 main column, with the site header gradient band full-bleed across both and
@@ -157,7 +162,10 @@ one left-aligned header-title axis (Talk, member blog, and post titles align
 with Blogs / Digest / Thread; the mobile centred headers are unchanged). The
 bottom tab bar, inline site pills and phone Menu trigger are hidden; their
 controls live in the rail (full section list including News / Official / Info,
-plus the rail profile account menu) and the header theme toggle. Info,
+plus the rail profile account menu) and the header theme toggle. The Blog
+`.blog-chrome` block is pinned with `position: sticky; top: 0` inside the
+scroll plane, so desktop keeps the search field, month chip and full “Showing
+1-25 of N blogs” + progress strip in view while the list scrolls. Info,
 blog-filter and Digest-filter sheets become 28rem right-side drawers (login
 gate and confirm dialog keep their centred sheet treatment; lightbox stays
 full-window). At this breakpoint Digest's feed + count strip,
@@ -402,7 +410,10 @@ described above.
   other device's progress in without a reload — the revision check makes
   an idle tick a ~24-byte answer, and queued ops flush before each pull so
   a merge can't flicker over work that hasn't landed yet.
-  Member view is a thumbnail post list with a member-scoped search bar. Post
+  Member view is a thumbnail post list with a member-scoped search bar; on
+  phones that search bar, the optional month chip and the compact page-aware
+  count/read strip scroll with the list inside `.blog-chrome` (desktop pins the
+  same block sticky at the top of the plane). Post
   view renders the archived HTML (sanitized); post URLs embed the listing
   they were opened from, so prev/next walk that feed **across members** in
   reading order and back returns to the exact feed page even after a hard

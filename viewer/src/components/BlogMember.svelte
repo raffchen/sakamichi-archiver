@@ -244,6 +244,20 @@
   /* "Showing 1-25 of N blogs" strip under the search bar */
   const countStart = $derived((ui.blogPage - 1) * PER_PAGE + 1)
   const countEnd = $derived(Math.min(ui.blogPage * PER_PAGE, total))
+  /* 2.2: compact phone count summary — single page shows the total, a
+     multi-page list keeps its current range; read progress stays member-wide
+     and names the denominator when a month filter narrows `total`. */
+  const compactCount = $derived(
+    (() => {
+      const read =
+        progressTotal === total
+          ? `${readCount} read`
+          : `${readCount}/${progressTotal} read`
+      return pages === 1
+        ? `${total} ${total === 1 ? 'post' : 'posts'} · ${read}`
+        : `${countStart}–${countEnd} of ${total} · ${read}`
+    })(),
+  )
 
   let screen = $state<HTMLElement | null>(null)
   $effect(() => {
@@ -339,49 +353,6 @@
   <MobileMenuButton />
 </header>
 
-<div class="searchbar">
-  <input
-    type="search"
-    placeholder={`Search ${memberName}'s blog posts`}
-    aria-label={`Search ${memberName}'s blog posts`}
-    value={ui.query}
-    oninput={(e) => {
-      ui.query = e.currentTarget.value
-      if (inputOpensSearch(e)) openSearch()
-    }}
-    onkeydown={(e) => enterOpensSearch(e, e.currentTarget.value) && openSearch()}
-  />
-</div>
-
-{#if ui.blogMonth}
-  <div class="blog-count blog-month-strip">
-    <span class="month-filter-chip">
-      <span>Month: <strong>{fmtMonthKey(ui.blogMonth)}</strong></span>
-      <button type="button" aria-label="Clear month filter" onclick={clearMonth}>{@html icon('xmark')}</button>
-    </span>
-  </div>
-{/if}
-
-{#if entries && total > 0}
-  <div class="blog-count blog-count-strip">
-    <span>Showing {countStart}-{countEnd} of {total} blogs</span>
-    <span class="rd-progress" title="{readCount} of {progressTotal} read">
-      {readCount}/{progressTotal} read
-    </span>
-    {#if unreadCount > 0}
-      <!-- the two actions sit together as ONE flex child: the strip is
-           space-between, so two loose buttons would be pinned to opposite
-           ends with the whole gap between them -->
-      <span class="mark-actions">
-        <button class="mark-all" disabled={jumpBusy} aria-busy={jumpBusy} onclick={jumpToOldestUnread}>
-          {jumpBusy ? 'Looking…' : 'First unread'}
-        </button>
-        <button class="mark-all" onclick={markAll}>Mark all read</button>
-      </span>
-    {/if}
-  </div>
-{/if}
-
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div id="main" class="screen" role="main" tabindex="0" use:screenFocus use:fitGap bind:this={screen}>
   {#if selState.traceEnabled}
@@ -394,6 +365,53 @@
   <div class="col blog-member" class:selmode={selState.selMode} bind:clientWidth={colW}>
     <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{loadStatus}</p>
     <Scrollbar />
+    <!-- 2.2: search + month chip + count strip live inside the scroll plane
+         so they scroll away on phones; CSS pins this block sticky at ≥45rem. -->
+    <div class="blog-chrome">
+      <div class="searchbar">
+        <input
+          type="search"
+          placeholder={`Search ${memberName}'s blog posts`}
+          aria-label={`Search ${memberName}'s blog posts`}
+          value={ui.query}
+          oninput={(e) => {
+            ui.query = e.currentTarget.value
+            if (inputOpensSearch(e)) openSearch()
+          }}
+          onkeydown={(e) => enterOpensSearch(e, e.currentTarget.value) && openSearch()}
+        />
+      </div>
+
+      {#if ui.blogMonth}
+        <div class="blog-count blog-month-strip">
+          <span class="month-filter-chip">
+            <span>Month: <strong>{fmtMonthKey(ui.blogMonth)}</strong></span>
+            <button type="button" aria-label="Clear month filter" onclick={clearMonth}>{@html icon('xmark')}</button>
+          </span>
+        </div>
+      {/if}
+
+      {#if entries && total > 0}
+        <div class="blog-count blog-count-strip">
+          <span class="strip-wide">Showing {countStart}-{countEnd} of {total} blogs</span>
+          <span class="strip-compact">{compactCount}</span>
+          <span class="rd-progress" title="{readCount} of {progressTotal} read">
+            {readCount}/{progressTotal} read
+          </span>
+          {#if unreadCount > 0}
+            <!-- the two actions sit together as ONE flex child: the strip is
+                 space-between, so two loose buttons would be pinned to opposite
+                 ends with the whole gap between them -->
+            <span class="mark-actions">
+              <button class="mark-all" disabled={jumpBusy} aria-busy={jumpBusy} onclick={jumpToOldestUnread}>
+                {jumpBusy ? 'Looking…' : 'First unread'}
+              </button>
+              <button class="mark-all" onclick={markAll}>Mark all read</button>
+            </span>
+          {/if}
+        </div>
+      {/if}
+    </div>
   {#if digests}<MemberDigests digest={digests} />{/if}
   {#if error}
     <div class="muted-note" role="alert">Could not load — {error}</div>
