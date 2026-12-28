@@ -2,8 +2,9 @@
 # Deploy to the OMV server.
 #
 #   ./deploy.sh                    # push origin (CI builds the images) → wait
-#                                  # for the :<sha> images → converge the box;
-#                                  # docs/CI-only commits skip the image wait
+#                                  # for the :<sha> images (watching the CI run
+#                                  # so a red/cancelled run fails fast) → converge
+#                                  # the box; docs/CI-only commits skip the wait
 #   ./deploy.sh --no-push          # converge the box to origin/main now (waits
 #                                  # for that commit's images)
 #   ./deploy.sh --local-build      # EMERGENCY: build on the server from the
@@ -85,8 +86,38 @@ else
             docker manifest inspect "$IMAGE_BASE-viewer:$SHA" >/dev/null 2>&1 &&
             docker manifest inspect "$IMAGE_BASE-syncer:$SHA"  >/dev/null 2>&1
         }
+        # Watch the commit's CI run with gh so a failed/cancelled run aborts now
+        # instead of burning the full 10-minute image poll. Returns 0 only when
+        # the run is completed with a non-success conclusion; no run yet or an
+        # in-progress run returns 1 (keep waiting). Missing gh falls back to the
+        # image poll with a warning.
+        gh_watch=0
+        if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+            gh_watch=1
+        else
+            echo "WARN: gh CLI unavailable or unauthenticated — cannot watch CI status; falling back to the image poll" >&2
+        fi
+        ci_failed() {
+            local line status conclusion url id
+            line=$(gh run list --workflow CI --commit "$SHA" --limit 1 \
+                --json status,conclusion,url,databaseId \
+                --jq 'if length == 0 then "" else "\(.[0].status)\t\(.[0].conclusion // "")\t\(.[0].url)\t\(.[0].databaseId)" end' \
+                2>/dev/null) || return 1
+            [[ -z "$line" ]] && return 1
+            IFS=$'\t' read -r status conclusion url id <<< "$line"
+            if [[ "$status" == "completed" && "$conclusion" != "success" ]]; then
+                echo "ERROR: CI run for ${SHA:0:8} finished '${conclusion:-unknown}' — no images will be published:" >&2
+                echo "       $url" >&2
+                echo "       Inspect failures: gh run view $id --log-failed" >&2
+                return 0
+            fi
+            return 1
+        }
         for _ in $(seq 1 60); do
             published && break
+            if (( gh_watch )) && ci_failed; then
+                exit 1
+            fi
             sleep 10
         done
         if ! published; then

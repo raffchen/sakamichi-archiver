@@ -163,8 +163,12 @@ is already public. If they stay private, `docker login ghcr.io` has to happen
 
 `./deploy.sh` finishes by fetching the **public** `HEALTH_URL`, not just the
 container on the docker bridge — a Caddy/TLS/DNS breakage counts as a failed
-deploy. With no argument the script is just a fast path for the poll: the timer
-does the same thing on its own within 10 min.
+deploy. While waiting for the `:<sha>` images it watches the commit's CI run
+with `gh` and fails immediately when the run completes red/cancelled (printing
+the run URL and the `gh run view <id> --log-failed` hint) instead of waiting
+out the 10-minute image poll; if `gh` is missing or unauthenticated it warns
+and falls back to the image poll. With no argument the script is just a fast
+path for the poll: the timer does the same thing on its own within 10 min.
 
 Rollback: `IMAGE_TAG=<previous sha> docker compose up -d --no-build` in
 `APP_DIR` (the last `KEEP_IMAGES` shas are still on disk). A broken *compose*

@@ -133,9 +133,11 @@ is only reachable through the proxy.
 **Deploy to a server** — `./deploy.sh` pushes `origin`; CI runs the tests and,
 only if they pass, builds and publishes the images; the server's `deployer`
 container pulls the `:<sha>` tag, recreates the containers and health-checks the
-viewer (through the public URL as well). Nothing is built on the server, and a
-commit whose tests failed can never reach it. One-time server setup and
-verification recipes: **`docs/runbook.md`**.
+viewer (through the public URL as well). The script watches the CI run with
+`gh` while waiting for the images, so a failed/cancelled run errors out
+immediately instead of waiting for tags that will never appear. Nothing is
+built on the server, and a commit whose tests failed can never reach it.
+One-time server setup and verification recipes: **`docs/runbook.md`**.
 
 ## Documentation map
 
