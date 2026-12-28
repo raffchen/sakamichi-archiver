@@ -4,7 +4,10 @@
    which is factually a year early. */
 
 const ORDINAL = '(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\\d+(?:st|nd|rd|th))'
-const SOURCE_YEAR_EN_RE = new RegExp(`\\b${ORDINAL}\\s+year\\b`, 'i')
+const SOURCE_YEAR_EN_RE = new RegExp(
+  `(?:\\bin\\s+(?:(?:her|his|their|my|the)\\s+)?${ORDINAL}\\s+year\\b|\\b${ORDINAL}\\s+year\\s+(?:since|with|as|of|at|in)\\b|\\b(?:enters?|enter|entering|marks?|marking)\\s+(?:(?:her|his|their|my)\\s+)?${ORDINAL}\\s+year\\b)`,
+  'i',
+)
 const SOURCE_YEAR_JP_RE = /(\d+)\s*年目/
 const ANNIVERSARY_RE = /\banniversary\b|周年/i
 const ORDINAL_YEAR_RE = new RegExp(`\\b${ORDINAL}\\s+year\\b`, 'i')

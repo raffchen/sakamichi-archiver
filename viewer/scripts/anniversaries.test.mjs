@@ -27,5 +27,12 @@ describe('yearOrdinalError', () => {
     expect(yearOrdinalError('Celebrates 5th anniversary', '日向坂に加入させていただいて5年目の今')).toMatch(
       /not an anniversary/,
     )
+    // Event titles like "8th YEAR BIRTHDAY LIVE" are not year-in-service phrases.
+    expect(
+      yearOrdinalError(
+        'Hinatazaka46 announces 8th anniversary concert',
+        'Nogizaka46 announced the 8th YEAR BIRTHDAY LIVE.',
+      ),
+    ).toBeNull()
   })
 })
