@@ -428,6 +428,7 @@ export function createNotableGenerator({
           members: roster,
           site: job.site,
           songs,
+          candidates,
         })
         if (JAPANESE_RE.test(notablePassOutputText(out))) throw new Error('output contains Japanese characters')
         validated = out

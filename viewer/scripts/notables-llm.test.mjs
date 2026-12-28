@@ -52,8 +52,8 @@ const validPass = {
 
 describe('frozen Editor Pass prompt + taxonomy', () => {
   it('pins the prompt id and prompt text hash', () => {
-    expect(NOTABLE_PROMPT_ID).toBe('notable-pass-v2')
-    expect(sha(NOTABLE_INSTR)).toBe('157c46cba202ebc0c087a8359bf4f995a5c6aef7f65d01d19ceaa4801c64168a')
+    expect(NOTABLE_PROMPT_ID).toBe('notable-pass-v3')
+    expect(sha(NOTABLE_INSTR)).toBe('6bc64c6f1e05d7bd61fd08b678d274c3e2478173981ca0ad64b581595176ebb9')
   })
 
   it('defines the five domain kinds in display/rank order', () => {
@@ -85,6 +85,8 @@ describe('frozen Editor Pass prompt + taxonomy', () => {
     expect(NOTABLE_INSTR).toMatch(/do not output Japanese characters/i)
     expect(NOTABLE_INSTR).toMatch(/never move a center, W-center or formation from one song to another/i)
     expect(NOTABLE_INSTR).toMatch(/never use nicknames/i)
+    expect(NOTABLE_INSTR).toMatch(/dance practice, practice video, teaser/i)
+    expect(NOTABLE_INSTR).toMatch(/never upgrade "video" or "dance practice" to "music video"/i)
   })
 
   it('JSON schema matches the contract and kinds', () => {
@@ -382,6 +384,46 @@ describe('guardNotablePass', () => {
     }
     const guarded = guardNotablePass(withJp, { sourceText: 'Member A wrote', members, site: 'nogizaka46', songs })
     expect(guarded.storylines[0].title).toBe('Kimi Loss release confirmed')
+  })
+
+  it('rejects upgrading a dance practice video into a music video claim', () => {
+    const candidates = [
+      { post_id: '1', blurb: "Member A shared that 'Addiction -Dance Practice-' was released on YouTube." },
+    ]
+    const base = { sourceText: 'Member A wrote', members, site: 'nogizaka46', candidates }
+    const wrong = {
+      ...out,
+      storylines: [
+        {
+          ...out.storylines[0],
+          title: 'Addiction music video release',
+          summary: 'The music video for the song Addiction has been released.',
+        },
+      ],
+    }
+    expect(() => guardNotablePass(wrong, base)).toThrow(/describes a dance practice|claims a music video/i)
+    const generic = {
+      ...out,
+      storylines: [
+        {
+          ...out.storylines[0],
+          title: 'Addiction video release',
+          summary: 'The video for the song Addiction has been released.',
+        },
+      ],
+    }
+    expect(() => guardNotablePass(generic, base)).toThrow(/dance practice/i)
+    const right = {
+      ...out,
+      storylines: [
+        {
+          ...out.storylines[0],
+          title: 'Addiction dance practice video release',
+          summary: 'The dance practice video for the song Addiction was released on YouTube.',
+        },
+      ],
+    }
+    expect(guardNotablePass(right, base).storylines[0].title).toBe('Addiction dance practice video release')
   })
 
   it('flags ungrounded roster names and accepts source-grounded cross-site names', () => {

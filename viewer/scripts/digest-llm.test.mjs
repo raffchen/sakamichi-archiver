@@ -48,7 +48,7 @@ afterEach(() => {
 
 describe('frozen prompt + schema ids', () => {
   it('schema ids are fixed', () => {
-    expect(DIGEST_PROMPT_ID).toBe('md-v2')
+    expect(DIGEST_PROMPT_ID).toBe('md-v3')
     expect(CARD_PROMPT_ID).toBe('card-v2')
   })
 
@@ -57,9 +57,9 @@ describe('frozen prompt + schema ids', () => {
      prototype sample (prompt edits are not free: existing rows only refill
      when the prompt id changes). */
   it('prompt texts are pinned', () => {
-    expect(sha(INSTR_DIGEST)).toBe('d4c3860f72cd7a65ae23268fe7d1b17584f30881328d3a517fdd30507feab966')
-    expect(sha(INSTR_NOTES)).toBe('ff800681e2745fcc98015febb828292f5369076eb2b9d98ba55a402261a06d96')
-    expect(sha(INSTR_REDUCE)).toBe('0716fa2e97f0fde344997c0877d62b1de57abfc4240edaee210753b7bb964a42')
+    expect(sha(INSTR_DIGEST)).toBe('3e92f8c26a3f30617e500b28affb42383ac9acc66c694e0dbc431a6cdd1e6b07')
+    expect(sha(INSTR_NOTES)).toBe('0982416345ce2b4520241f54661bef338b51b2d2067b7a46fd50f6d6a4a3a3bf')
+    expect(sha(INSTR_REDUCE)).toBe('2243aeea4290185d0856d746f1c2700bf954e9f19811c4c4551beddfad2459a0')
     expect(sha(INSTR_CARD)).toBe('01488024e8408b5f87c99f636cc8c83a65bc831ec99f29a04dffe686ddaed5c3')
   })
 
@@ -69,6 +69,7 @@ describe('frozen prompt + schema ids', () => {
       expect(p).toContain('Classify each notable by domain kind')
       expect(p).toContain('release = single/album/song/music-video')
       expect(p).toContain('return an empty "notable" array; never force filler entries')
+      expect(p).toMatch(/never upgrade a dance practice, teaser or other clip to a music video/i)
     }
   })
 

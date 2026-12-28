@@ -27,7 +27,7 @@ export {
   notableStorylineId,
 }
 
-export const NOTABLE_PROMPT_ID = 'notable-pass-v2'
+export const NOTABLE_PROMPT_ID = 'notable-pass-v3'
 
 /* The group-level Digest feed taxonomy. Order is also the display/rank order
    inside a month (release, live, roster, solo, milestone). */
@@ -55,7 +55,12 @@ export const NOTABLE_INSTR =
   'title-track role are distinct; never move a center, W-center or formation from one song to another (for example, ' +
   'an Under song W-center must stay attributed to that Under song, not the title single). State the specific song ' +
   'title when known, and keep formation/role announcements and music-video/release beats separate when they belong ' +
-  'to different songs. For same-event posts, choose 1-3 key posts with a short member angle or role and ' +
+  'to different songs. Preserve the exact content/release format and qualifiers from the candidate summaries: ' +
+  'a dance practice, practice video, teaser, live clip, lyric video, promo or behind-the-scenes clip is not a ' +
+  'music video. Only call a release a "music video" when a candidate summary explicitly says a music video/MV ' +
+  'was released; never upgrade "video" or "dance practice" to "music video", never infer a video format from ' +
+  'mentions of MV choreography or scenes, and name the exact format (for example "dance practice video") in the ' +
+  'title and summary. For same-event posts, choose 1-3 key posts with a short member angle or role and ' +
   'put every other related post in post_ids. When a post from this month is a late reflection on an ' +
   'earlier open storyline, put it in attachments instead of creating a duplicate storyline. ' +
   'Every storyline needs a short significance phrase explaining why it was chosen. ' +
@@ -217,9 +222,79 @@ const trimStr = (v) => (typeof v === 'string' ? v.trim() : '')
  *  member-name roster/source guard (shared with the monthly digest
  *  generator). Throws NotableValidationError so the generator can feed the
  *  rejection back for one corrective retry. */
-export function guardNotablePass(result, { sourceText = '', members = [], site = null, songs = [] } = {}) {
+const DANCE_PRACTICE_RE = /\bdance[\s-]*practice\b|\bpractice video\b/i
+const MV_CLAIM_RE = /\bmusic video\b|\bMV\b/i
+const VIDEO_WORD_RE = /\b(?:video|clip|released)\b/i
+const NON_MV_FORMATS = [
+  { name: 'dance practice', sourceRe: DANCE_PRACTICE_RE, labelRe: DANCE_PRACTICE_RE },
+  { name: 'teaser', sourceRe: /\bteaser\b/i, labelRe: /\bteaser\b/i },
+  { name: 'lyric video', sourceRe: /\blyric video\b/i, labelRe: /\blyric video\b/i },
+  {
+    name: 'live/performance clip',
+    sourceRe: /\b(?:live|performance) (?:video|clip)\b/i,
+    labelRe: /\b(?:live|performance) (?:video|clip)\b/i,
+  },
+]
+
+const storyOutputText = (s) =>
+  [s.title, s.summary, s.significance, ...(s.key_posts ?? []).map((k) => k.angle ?? '')].join(' ')
+
+/** Reject upgrading a non-MV source clip (for example a dance practice
+ *  video) to a "music video" claim. Candidate blurbs are the source of truth
+ *  for each storyline; the guard only fires when a cited candidate clearly
+ *  names a different video format. */
+function checkVideoFormatFidelity(result, candidates = []) {
+  const blurbs = new Map((candidates ?? []).map((c) => [String(c?.post_id ?? ''), String(c?.blurb ?? '')]))
+  if (!blurbs.size) return
+  for (const s of result?.storylines ?? []) {
+    const source = (s.post_ids ?? [])
+      .map((id) => blurbs.get(String(id)) ?? '')
+      .filter(Boolean)
+      .join(' ')
+    if (!source) continue
+    const out = storyOutputText(s)
+    for (const fmt of NON_MV_FORMATS) {
+      if (!fmt.sourceRe.test(source)) continue
+      const mentionsFormat = fmt.labelRe.test(out)
+      if (MV_CLAIM_RE.test(out) && !mentionsFormat) {
+        throw new NotableValidationError(
+          `storyline "${s.title}" claims a music video but its source describes a ${fmt.name}`,
+        )
+      }
+      if (fmt.name === 'dance practice' && !mentionsFormat && VIDEO_WORD_RE.test(out)) {
+        throw new NotableValidationError(
+          `storyline "${s.title}" drops the dance practice format from its source; name it as a dance practice video`,
+        )
+      }
+    }
+  }
+  for (const a of result?.attachments ?? []) {
+    const source = blurbs.get(String(a?.post_id ?? '')) ?? ''
+    if (!source) continue
+    const out = String(a?.angle ?? '')
+    for (const fmt of NON_MV_FORMATS) {
+      if (!fmt.sourceRe.test(source)) continue
+      const mentionsFormat = fmt.labelRe.test(out)
+      if (MV_CLAIM_RE.test(out) && !mentionsFormat) {
+        throw new NotableValidationError(
+          `attachment ${a.post_id} claims a music video but its source describes a ${fmt.name}`,
+        )
+      }
+    }
+  }
+}
+
+/** Deterministic post-validation guards: canonical song titles, video-format
+ *  fidelity and the member-name roster/source guard (shared with the monthly
+ *  digest generator). Throws NotableValidationError so the generator can feed
+ *  the rejection back for one corrective retry. */
+export function guardNotablePass(
+  result,
+  { sourceText = '', members = [], site = null, songs = [], candidates = [] } = {},
+) {
   let out = result
   if (songs?.length) out = canonicalizeSongStrings(out, songs)
+  checkVideoFormatFidelity(out, candidates)
   if (sourceText != null && members?.length) {
     const bad = checkDigestNames(notablePassOutputText(out), { sourceText, members, site })
     if (bad.length) throw new NotableValidationError(bad.map((b) => b.message).join('; '))

@@ -1,7 +1,7 @@
 /* Digest generator prompts, parsing and validation (docs/digests.md).
 
    Three shared summary surfaces consume these contracts:
-   - monthly member digest  (schema/prompt id `md-v2`)
+   - monthly member digest  (schema/prompt id `md-v3`)
    - member profile card    (schema/prompt id `card-v2`)
    - notable entries are collected inside the monthly digest (`notable`); the
      group Digest Editor Pass turns them into month-grouped storylines.
@@ -15,7 +15,7 @@
 import { NOTABLE_KINDS, NOTABLE_KIND_DEFS } from './notable-kinds.mjs'
 import { canonicalSongsInText, songTitlesHint } from './songs.mjs'
 
-export const DIGEST_PROMPT_ID = 'md-v2'
+export const DIGEST_PROMPT_ID = 'md-v3'
 export const CARD_PROMPT_ID = 'card-v2'
 
 /* Same five domain kinds as the group Digest Editor Pass (shared via
@@ -31,7 +31,9 @@ const MD_NOTABLE_RUBRIC =
   'roles, milestones and notable achievements. Exclude routine diary chatter, greetings, countdown ' +
   'hype, ticket/meet-and-greet application rounds, merchandise/cafe plugs and non-cover magazine ' +
   'mentions. If a month has no qualifying happenings, return an empty "notable" array; never force ' +
-  'filler entries.'
+  'filler entries. Preserve exact release/content format and qualifiers: say dance practice video, ' +
+  'teaser, live clip, lyric video, behind-the-scenes or music video only as the post states; never ' +
+  'upgrade a dance practice, teaser or other clip to a music video or drop format qualifiers.'
 export const CARD_SECTIONS = [
   'themes',
   'people',
@@ -429,7 +431,7 @@ function normalizeNotable(list, allowed, where, max = 4) {
   return out
 }
 
-/** Validate + normalize a monthly digest (`md-v2`). */
+/** Validate + normalize a monthly digest (`md-v3`). */
 export function validateDigest(raw, { allowedIds }) {
   const obj = typeof raw === 'string' ? extractJsonObject(raw) : raw
   const allowed = allowedIds instanceof Set ? allowedIds : new Set((allowedIds ?? []).map(String))

@@ -187,6 +187,7 @@ export function runCli(
           members: roster,
           site,
           songs,
+          candidates: job.candidates,
         })
       } catch {
         stat.invalid++
