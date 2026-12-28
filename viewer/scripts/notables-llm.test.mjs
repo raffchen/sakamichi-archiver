@@ -426,6 +426,32 @@ describe('guardNotablePass', () => {
     expect(guardNotablePass(right, base).storylines[0].title).toBe('Addiction dance practice video release')
   })
 
+  it('does not reject a valid MV storyline when another cited post mentions a teaser', () => {
+    const candidates = [
+      { post_id: '1', blurb: 'The music video for Song premiered on YouTube.' },
+      { post_id: '2', blurb: 'Teaser videos for the individual PVs began releasing.' },
+    ]
+    const pass = {
+      storylines: [
+        {
+          ...out.storylines[0],
+          title: 'Song music video release',
+          summary: 'The music video for Song has been released.',
+          post_ids: ['1', '2'],
+        },
+      ],
+      attachments: [],
+    }
+    expect(
+      guardNotablePass(pass, {
+        sourceText: 'Member A wrote',
+        members,
+        site: 'nogizaka46',
+        candidates,
+      }).storylines[0].title,
+    ).toBe('Song music video release')
+  })
+
   it('flags ungrounded roster names and accepts source-grounded cross-site names', () => {
     expect(() =>
       guardNotablePass(

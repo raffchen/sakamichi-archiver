@@ -224,6 +224,8 @@ const trimStr = (v) => (typeof v === 'string' ? v.trim() : '')
  *  rejection back for one corrective retry. */
 const DANCE_PRACTICE_RE = /\bdance[\s-]*practice\b|\bpractice video\b/i
 const MV_CLAIM_RE = /\bmusic video\b|\bMV\b/i
+const SOURCE_MV_RELEASE_RE =
+  /\b(?:music video|MV)\b[^.\n]{0,120}\b(?:released|premiered|available|out|uploaded)\b|\b(?:released|premiered|available|out|uploaded)\b[^.\n]{0,120}\b(?:music video|MV)\b/i
 const VIDEO_WORD_RE = /\b(?:video|clip|released)\b/i
 const NON_MV_FORMATS = [
   { name: 'dance practice', sourceRe: DANCE_PRACTICE_RE, labelRe: DANCE_PRACTICE_RE },
@@ -253,8 +255,9 @@ function checkVideoFormatFidelity(result, candidates = []) {
       .join(' ')
     if (!source) continue
     const out = storyOutputText(s)
+    const sourceHasMvRelease = SOURCE_MV_RELEASE_RE.test(source)
     for (const fmt of NON_MV_FORMATS) {
-      if (!fmt.sourceRe.test(source)) continue
+      if (!fmt.sourceRe.test(source) || sourceHasMvRelease) continue
       const mentionsFormat = fmt.labelRe.test(out)
       if (MV_CLAIM_RE.test(out) && !mentionsFormat) {
         throw new NotableValidationError(
@@ -272,6 +275,7 @@ function checkVideoFormatFidelity(result, candidates = []) {
     const source = blurbs.get(String(a?.post_id ?? '')) ?? ''
     if (!source) continue
     const out = String(a?.angle ?? '')
+    if (SOURCE_MV_RELEASE_RE.test(source)) continue
     for (const fmt of NON_MV_FORMATS) {
       if (!fmt.sourceRe.test(source)) continue
       const mentionsFormat = fmt.labelRe.test(out)
