@@ -11,7 +11,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { normalizeMonth } from './member-stats.mjs'
-import { NOTABLE_KIND_RANK, notableStorylineId } from './notable-kinds.mjs'
+import { notableStorylineId } from './notable-kinds.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 
@@ -136,7 +136,7 @@ const parsePayload = (value) => {
  * Merge stored notable_months rows into the public month/storyline feed.
  * Cross-month attachments are folded into their target storyline even when
  * the target month is outside the requested filter. Storylines within a month
- * are ordered by domain-kind rank then anchor date (newest first).
+ * are ordered by notable date (first/anchor date, newest first).
  */
 export function buildNotableFeed({
   rows = [],
@@ -349,10 +349,12 @@ export function buildNotableFeed({
   for (const m of [...byMonth.keys()].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0))) {
     const list = byMonth.get(m)
     list.sort((a, b) => {
-      const ar = NOTABLE_KIND_RANK[a.kind] ?? 99
-      const br = NOTABLE_KIND_RANK[b.kind] ?? 99
-      if (ar !== br) return ar - br
-      if (a.anchor_at !== b.anchor_at) return a.anchor_at > b.anchor_at ? -1 : 1
+      const ad = a.first_at || a.anchor_at || a.last_at || ''
+      const bd = b.first_at || b.anchor_at || b.last_at || ''
+      if (ad !== bd) return ad > bd ? -1 : 1
+      const al = a.last_at || ''
+      const bl = b.last_at || ''
+      if (al !== bl) return al > bl ? -1 : 1
       return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
     })
     const b = monthBounds(m)

@@ -199,18 +199,19 @@ describe('buildNotableFeed', () => {
     { site: 'hinatazaka46', month: '2026/11', generated_at: '2026-12-01T00:00:00Z', payload: '{broken' },
   ]
 
-  it('folds cross-month attachments, dedupes posts, enriches metadata and orders by kind then anchor', () => {
+  it('folds cross-month attachments, dedupes posts, enriches metadata and orders by notable date', () => {
     const feed = buildNotableFeed({ rows, posts, memberNames })
     expect(feed.months.map((m) => m.month)).toEqual(['2026-11'])
     const nov = feed.months[0]
     expect(nov).toMatchObject({ start: '2026-11-01', end: '2026-11-30', generated_at: '2026-12-05T00:00:00Z' })
     expect(nov.storylines.map((s) => s.id)).toEqual([
-      'nogizaka46:101',
-      'nogizaka46:102',
       'sakurazaka46:301',
+      'nogizaka46:102',
+      'nogizaka46:101',
     ])
 
-    const release = nov.storylines[0]
+    const byId = (id) => nov.storylines.find((s) => s.id === id)
+    const release = byId('nogizaka46:101')
     expect(release).toMatchObject({
       site: 'nogizaka46',
       month: '2026-11',
@@ -248,7 +249,7 @@ describe('buildNotableFeed', () => {
       attached: false,
     })
 
-    const live = nov.storylines[1]
+    const live = byId('nogizaka46:102')
     expect(live.post_ids).toEqual(['102', '201', '103'])
     expect(live.post_count).toBe(3)
     expect(live.first_at).toBe('2026/11/13 10:00:00')
@@ -288,7 +289,7 @@ describe('buildNotableFeed', () => {
     })
   })
 
-  it('orders same-kind storylines by anchor date newest first', () => {
+  it('orders storylines by notable date newest first regardless of kind', () => {
     const dup = buildNotableFeed({
       rows: [
         {
@@ -297,21 +298,53 @@ describe('buildNotableFeed', () => {
           generated_at: 't',
           payload: {
             storylines: [
-              story({ id: 'nogizaka46:1', kind: 'live', anchor_post_id: '1', anchor_at: '2026/11/01 10:00:00' }),
-              story({ id: 'nogizaka46:2', kind: 'live', anchor_post_id: '2', anchor_at: '2026/11/20 10:00:00' }),
+              story({
+                id: 'nogizaka46:1',
+                kind: 'release',
+                anchor_post_id: '1',
+                post_ids: ['1'],
+                key_posts: [{ post_id: '1', member_name: 'M', angle: '' }],
+                anchor_at: '2026/11/01 10:00:00',
+                first_at: '2026/11/01 10:00:00',
+                last_at: '2026/11/01 10:00:00',
+              }),
+              story({
+                id: 'nogizaka46:2',
+                kind: 'milestone',
+                anchor_post_id: '2',
+                post_ids: ['2'],
+                key_posts: [{ post_id: '2', member_name: 'M', angle: '' }],
+                anchor_at: '2026/11/20 10:00:00',
+                first_at: '2026/11/20 10:00:00',
+                last_at: '2026/11/20 10:00:00',
+              }),
+              story({
+                id: 'nogizaka46:3',
+                kind: 'roster',
+                anchor_post_id: '3',
+                post_ids: ['3'],
+                key_posts: [{ post_id: '3', member_name: 'M', angle: '' }],
+                anchor_at: '2026/11/10 10:00:00',
+                first_at: '2026/11/10 10:00:00',
+                last_at: '2026/11/10 10:00:00',
+              }),
             ],
             attachments: [],
           },
         },
       ],
     })
-    expect(dup.months[0].storylines.map((s) => s.id)).toEqual(['nogizaka46:2', 'nogizaka46:1'])
+    expect(dup.months[0].storylines.map((s) => s.id)).toEqual([
+      'nogizaka46:2',
+      'nogizaka46:3',
+      'nogizaka46:1',
+    ])
   })
 
   it('filters by site and month, returns empty month shells, and tolerates malformed data', () => {
     const nogi = buildNotableFeed({ rows, posts, memberNames, site: 'nogizaka46' })
     expect(nogi.months.map((m) => m.month)).toEqual(['2026-11'])
-    expect(nogi.months[0].storylines.map((s) => s.id)).toEqual(['nogizaka46:101', 'nogizaka46:102'])
+    expect(nogi.months[0].storylines.map((s) => s.id)).toEqual(['nogizaka46:102', 'nogizaka46:101'])
     expect(nogi.months[0].generated_at).toBe('2026-12-05T00:00:00Z')
 
     const saka = buildNotableFeed({ rows, posts, memberNames, site: 'sakurazaka46' })
@@ -536,7 +569,7 @@ describe('createNotableApi', () => {
 
     const nov = api.getNotable({ month: '2026-11' })
     expect(nov.months.map((m) => m.month)).toEqual(['2026-11'])
-    expect(nov.months[0].storylines.map((s) => s.id)).toEqual(['nogizaka46:101', 'sakurazaka46:301'])
+    expect(nov.months[0].storylines.map((s) => s.id)).toEqual(['sakurazaka46:301', 'nogizaka46:101'])
     expect(api.getNotable({ month: '2026/11' })).toBe(nov) // normalized cache key
     expect(api.getNotable({ month: '2026-11', site: 'nogizaka46' }).months[0].storylines.map((s) => s.id)).toEqual([
       'nogizaka46:101',
@@ -572,7 +605,7 @@ describe('createNotableApi', () => {
     })
     const after = api.getNotable({ month: '2026-11' })
     expect(after).not.toBe(nov)
-    expect(after.months[0].storylines[0].title).toBe('Edited Formation')
+    expect(after.months[0].storylines.find((s) => s.id === 'nogizaka46:101')?.title).toBe('Edited Formation')
 
     const evictApi = createNotableApi({ getDb: () => reader, maxEntries: 1, memberNames })
     const a1 = evictApi.getNotable()
