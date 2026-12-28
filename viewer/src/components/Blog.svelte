@@ -573,7 +573,6 @@
         <button
           class="search-trigger"
           type="button"
-          aria-label={`Search ${siteRoman} blog posts`}
           onclick={openSearch}
         >
           <span class="st-ic" aria-hidden="true">{@html icon('search')}</span>

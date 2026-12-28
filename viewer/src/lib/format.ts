@@ -44,6 +44,12 @@ export function fmtMonthKey(month: string | null | undefined): string {
   return m ? `${m[1]}.${m[2]}` : ''
 }
 
+/** "2026-12" -> "Dec 2026" (compact picker trigger label) */
+export function fmtMonthKeyShort(month: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(month ?? '')
+  return m ? `${MON[Number(m[2]) - 1]} ${m[1]}` : ''
+}
+
 /** "2026-12" -> "December 2026" (sentence/link label) */
 export function fmtMonthKeyLong(month: string | null | undefined): string {
   const m = /^(\d{4})-(\d{2})$/.exec(month ?? '')

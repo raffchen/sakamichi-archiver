@@ -10,7 +10,7 @@
      URL as #/blog/<key>?p=<n> (bare = page 1) so links to a specific page
      are shareable. */
   import type { Archive, BlogEntry } from '../lib/types'
-  import { BLOG_PER_PAGE, markBlogHashReplace, openSearchPalette, toggleTheme, ui, type MemberSort } from '../lib/store.svelte'
+  import { BLOG_PER_PAGE, markBlogHashReplace, monthSheet, openMonthSheet, openSearchPalette, toggleTheme, ui, type MemberSort } from '../lib/store.svelte'
   import { blogDirectoryHref } from '../lib/back-href'
   import { blogHash, memberHash } from '../lib/blog-hash'
   import {
@@ -30,15 +30,16 @@
   import BlogPager from './BlogPager.svelte'
   import SelectionBar from './SelectionBar.svelte'
   import MemberDigests from './MemberDigests.svelte'
+  import MonthCalendar from './MonthCalendar.svelte'
   import MobileMenuButton from './MobileMenuButton.svelte'
-  import { fmtBlogStamp, fmtMonthKey } from '../lib/format'
+  import { fmtBlogStamp, fmtMonthKey, fmtMonthKeyLong, fmtMonthKeyShort } from '../lib/format'
   import { loadMemberDigests } from '../lib/digests'
   import type { MemberDigests as MemberDigestsData } from '../lib/types'
   import { icon } from '../lib/icons'
   import { announce } from '../lib/announce.svelte'
   import { askConfirm } from '../lib/confirm.svelte'
   import { showUndo } from '../lib/undo.svelte'
-  import { fitGap, screenFocus } from '../lib/actions'
+  import { clickOutside, fitGap, screenFocus } from '../lib/actions'
   import { onDestroy } from 'svelte'
 
   let { archive }: { archive: Archive } = $props()
@@ -79,6 +80,54 @@
   let total = $state(0)
   let error = $state('')
   let colW = $state(0) // .col width — picks the numbered-window size
+  let months = $state<{ month: string; count: number }[]>([])
+  let monthsKey = ''
+  const postCount = (n: number) => `${n} ${n === 1 ? 'post' : 'posts'}`
+  const selectedCount = $derived(
+    ui.blogMonth ? (months.find((m) => m.month === ui.blogMonth)?.count ?? total) : 0,
+  )
+  const monthYears = $derived(
+    [...new Set(months.map((m) => m.month.slice(0, 4)))].sort((a, b) => b.localeCompare(a)),
+  )
+  function monthFilterLabel(month: string | null) {
+    if (!month) return 'Filter posts by month: All months'
+    const count = months.find((m) => m.month === month)?.count ?? selectedCount
+    return `Filter posts by month: ${fmtMonthKeyLong(month)}, ${postCount(count)}`
+  }
+
+  /* 3.3: desktop anchored calendar popover + phone bottom sheet (App mounts
+     the sheet outside .phone for the modal/inert contract). */
+  let calOpen = $state(false)
+  let calYear = $state('')
+  let calBtn = $state<HTMLButtonElement>()
+  function toggleCalendar() {
+    if (calOpen) {
+      calOpen = false
+      return
+    }
+    menuOpen = false
+    calYear = ui.blogMonth?.slice(0, 4) ?? monthYears[0] ?? ''
+    calOpen = true
+  }
+  function closeCalendar(refocus = false) {
+    if (!calOpen) return
+    calOpen = false
+    if (refocus) calBtn?.focus({ preventScroll: true })
+  }
+  function changeCalendarYear(y: string) {
+    if (monthYears.includes(y)) calYear = y
+  }
+  function pickMonth(month: string | null) {
+    calOpen = false
+    if (ui.blogMonth !== month) {
+      ui.blogMonth = month
+      ui.blogPage = 1
+    }
+    calBtn?.focus({ preventScroll: true })
+  }
+  function openMobileMonthPicker(e: MouseEvent) {
+    openMonthSheet(ui.blogMonth, months, e.currentTarget as Element)
+  }
 
   /* shared monthly digests + card (Phase 2): loaded once per member; the
      timeline chips and month-filter panel react to ui.blogMonth locally.
@@ -258,6 +307,11 @@
   let screen = $state<HTMLElement | null>(null)
   $effect(() => {
     const k = key
+    if (monthsKey !== k) {
+      monthsKey = k
+      months = []
+      calOpen = false
+    }
     const pg = ui.blogPage
     const order = ui.blogMemberSort
     const month = ui.blogMonth
@@ -274,6 +328,7 @@
         if (k !== ui.blogMember || order !== ui.blogMemberSort || month !== ui.blogMonth) return // raced
         entries = d.entries
         total = d.total
+        if (d.months) months = d.months
         selState.resetAnchor() // a new page is a new range anchor; the old page's hovered row is gone
       })
       .catch((e) => {
@@ -288,6 +343,10 @@
 <svelte:window
   onkeydown={(e) => {
     if (e.key !== 'Escape') return
+    if (calOpen) {
+      closeCalendar(true)
+      return
+    }
     if (menuOpen) sortBtn?.focus({ preventScroll: true })
     menuOpen = false
     selState.closeCtx()
@@ -307,13 +366,33 @@
   <h1>
     <a class="head-name" lang="ja" href={memberHash(ui.site, key)}>{memberName}</a>
   </h1>
+  {#if months.length > 0}
+    <button
+      class="ic head-cal"
+      class:has-filter={!!ui.blogMonth}
+      type="button"
+      aria-label={monthFilterLabel(ui.blogMonth)}
+      aria-haspopup="dialog"
+      aria-expanded={monthSheet.open}
+      aria-controls="blog-month-sheet"
+      onclick={openMobileMonthPicker}
+    >
+      {@html icon('calendar')}
+      {#if ui.blogMonth}
+        <span class="cal-badge" aria-hidden="true">{selectedCount}</span>
+      {/if}
+    </button>
+  {/if}
   <button
     class="ic"
     aria-label="sort"
     aria-expanded={menuOpen}
     aria-controls="blog-member-sort-menu"
     bind:this={sortBtn}
-    onclick={() => (menuOpen = !menuOpen)}
+    onclick={() => {
+      if (calOpen) closeCalendar()
+      menuOpen = !menuOpen
+    }}
   >
     {@html icon('sort')}
   </button>
@@ -364,17 +443,60 @@
     <!-- 2.2: search + month chip + count strip live inside the scroll plane
          so they scroll away on phones; CSS pins this block sticky at ≥45rem. -->
     <div class="blog-chrome">
-      <div class="searchbar">
-        <button
-          class="search-trigger"
-          type="button"
-          aria-label={`Search ${memberName}'s blog posts`}
-          onclick={openSearch}
-        >
-          <span class="st-ic" aria-hidden="true">{@html icon('search')}</span>
-          <span class="st-label">Search {memberName}'s blog posts</span>
-          <span class="kbd-hints" aria-hidden="true"><kbd>⌘K</kbd><kbd>/</kbd></span>
-        </button>
+      <div class="member-toolbar">
+        <div class="searchbar">
+          <button
+            class="search-trigger"
+            type="button"
+            onclick={openSearch}
+          >
+            <span class="st-ic" aria-hidden="true">{@html icon('search')}</span>
+            <span class="st-label">Search {memberName}'s blog posts</span>
+            <span class="kbd-hints" aria-hidden="true"><kbd>⌘K</kbd><kbd>/</kbd></span>
+          </button>
+        </div>
+        {#if months.length > 0}
+          <div class="month-picker" use:clickOutside={() => closeCalendar()}>
+            <button
+              type="button"
+              class="month-trigger"
+              class:open={calOpen}
+              class:active={!!ui.blogMonth}
+              aria-haspopup="dialog"
+              aria-expanded={calOpen}
+              aria-controls="member-month-picker"
+              aria-label={monthFilterLabel(ui.blogMonth)}
+              bind:this={calBtn}
+              onclick={toggleCalendar}
+            >
+              {@html icon('calendar')}
+              <span class="mt-label">
+                {ui.blogMonth ? fmtMonthKeyShort(ui.blogMonth) : 'All months'}
+              </span>
+              {#if ui.blogMonth}
+                <span class="mt-count" aria-hidden="true">{selectedCount}</span>
+              {/if}
+              <span class="mt-chev" aria-hidden="true">{@html icon('chevron')}</span>
+            </button>
+            {#if calOpen}
+              <div
+                class="month-panel"
+                id="member-month-picker"
+                role="dialog"
+                aria-label="Filter posts by month"
+              >
+                <MonthCalendar
+                  {months}
+                  year={calYear}
+                  selected={ui.blogMonth}
+                  onpick={pickMonth}
+                  onyear={changeCalendarYear}
+                  allLabel="All months"
+                />
+              </div>
+            {/if}
+          </div>
+        {/if}
       </div>
 
       {#if ui.blogMonth}

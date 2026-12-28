@@ -161,6 +161,31 @@ thing the control shows.
   route transition, no push per keystroke; closing strips the params back to
   the route's base address.
 
+### Blog member month picker (3.3)
+
+- Below `45rem` the trigger is the header calendar icon (`--overlay-wash` on
+  hover/expanded/active filter, `--tap` press, 44px hit area, white count
+  badge with the selected month's post count); it opens the shared `.sheet`
+  bottom-sheet language: fade backdrop + slide card, bottom padding with
+  safe-area inset. Inside the sheet the calendar controls are touch-sized:
+  44×44 year step buttons on `--bubble`, a 44px year select, 3-column 50px
+  month cells and a 46px `All months` row. Empty months are transparent/dimmed
+  (disabled); the active month and `All months` take the accent-tinted fill
+  (`aria-pressed`, state beats hover) plus the inset accent ring on cells.
+- Above `45rem` the trigger is a labelled pill beside the search field
+  (`.month-trigger`: bubble background, accent-ink label/count pill, rotating
+  chevron, accent hairline when a month is active, `--chip` press, muted
+  hover wash) inside the sticky `.blog-chrome` toolbar. It opens an anchored
+  `.month-panel` (17rem, raise surface, hairline, soft shadow) using the
+  shared 4-column compact calendar; clicking outside or Esc closes and Esc
+  restores focus to the trigger. Selecting a month closes the picker and
+  focuses the trigger; the existing `Month: YYYY.MM` chip × clears the filter
+  and keeps the normal history behaviour.
+- Both surfaces render `MonthCalendar.svelte` (`.rail-cal-*`), so the post
+  rail's preview calendar and the member picker stay visually and semantically
+  identical (`Calendar year` select, `Older/Newer year`, `Months in <year>`
+  group, month labels with counts, `Latest posts`/`All months`).
+
 ### Touch lightbox: chrome toggle, zoom toggle, swipe-down dismiss
 
 - The lightbox stays dark/acrylic on every device. On coarse pointers the

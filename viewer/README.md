@@ -439,7 +439,17 @@ described above.
   Member view is a thumbnail post list with a member-scoped search bar; on
   phones that search bar, the optional month chip and the compact page-aware
   count/read strip scroll with the list inside `.blog-chrome` (desktop pins the
-  same block sticky at the top of the plane). Post
+  same block sticky at the top of the plane). The member list also carries the
+  month/year archive picker at every width (3.3): below 45rem a pinned header
+  calendar icon (44px hit area, active count badge) opens a bottom sheet with
+  44px year controls, a 3-column month grid and an All months row; at 45rem+
+  a labelled toolbar pill beside the search field (`All months` / `Nov 2025`
+  + count) opens an anchored popover reusing the post rail's compact calendar
+  (4-column grid, year arrows/select, active month ring). Picking a month
+  drives the same `?month=YYYY-MM` filter/chip as the rail and digest links;
+  the post rail keeps its own preview calendar at 73.75rem+. Both surfaces
+  share `MonthCalendar.svelte` (`rail-cal-*` CSS); the phone sheet is mounted
+  outside `.phone` (`BlogMonthSheet.svelte`) for the modal/inert contract. Post
   view renders the archived HTML (sanitized); post URLs embed the listing
   they were opened from, so prev/next walk that feed **across members** in
   reading order and back returns to the exact feed page even after a hard
@@ -450,7 +460,9 @@ described above.
   Recent posts card whose compact calendar month picker (older/newer year
   buttons + year select + 12-month grid) previews a month in the rail and
   links to the member's filtered post list (`?month=YYYY-MM`); empty months
-  stay in the grid disabled and selecting Latest clears the scope. The
+  stay in the grid disabled and selecting Latest clears the scope. The same
+  calendar grid component now also powers the all-width BlogMember picker
+  described above; the rail keeps its preview role. The
   filtered member list shows a removable `Month: YYYY.MM` chip and scopes the
   count/empty state/pagination to that month; this month filter applies only
   to the member's post list, never the directory or cross-member feed, and

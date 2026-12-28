@@ -296,6 +296,38 @@ export const searchPalette = $state({
   query: '',
   scope: 'messages' as PaletteScope,
 })
+
+/* 3.3 phone month/year picker bottom sheet: mounted from App outside .phone
+   so the inert background + dialog trap cover the shell; the desktop popover
+   stays local to BlogMember. Opening snapshots the member's month list. */
+export const monthSheet = $state({
+  open: false,
+  selected: null as string | null,
+  months: [] as { month: string; count: number }[],
+})
+let monthSheetOpener: HTMLElement | null = null
+export function openMonthSheet(
+  selected: string | null,
+  months: { month: string; count: number }[],
+  opener?: Element | null,
+) {
+  monthSheet.selected = selected
+  monthSheet.months = months
+  monthSheet.open = true
+  monthSheetOpener =
+    opener instanceof HTMLElement
+      ? opener
+      : document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null
+}
+export function closeMonthSheet() {
+  if (!monthSheet.open) return
+  monthSheet.open = false
+}
+export function monthSheetReturnFocus(): HTMLElement | null {
+  return monthSheetOpener
+}
 let paletteOpener: HTMLElement | null = null
 
 export function openSearchPalette(scope?: PaletteScope, opener?: Element | null) {

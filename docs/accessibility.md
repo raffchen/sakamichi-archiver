@@ -57,9 +57,10 @@ the same IDs commit messages have always used.
   new tab") carry the address they open, while actions that change state on
   the current screen (toggles, mark-read, media controls, dialogs) stay
   buttons.
-- Dialogs (lightbox, search palette, info sheet, phone Menu sheet, login
-  gate, filter sheets, confirm sheet) take focus, trap Tab, close on Esc, and
-  restore focus to their opener; the app behind them is `inert` (H2, M8, L4).
+- Dialogs (lightbox, search palette, info sheet, phone Menu sheet, month
+  picker sheet, login gate, filter sheets, confirm sheet) take focus, trap
+  Tab, close on Esc, and restore focus to their opener; the app behind them
+  is `inert` (H2, M8, L4).
   The search palette is a centred modal above 45rem and a full-width top sheet
   below it; focus starts in its single persistent input, scope pills are
   `aria-pressed` buttons (the third labelled `Current Member · Posts` or
@@ -176,6 +177,15 @@ the same IDs commit messages have always used.
   order and reveal on `:focus-within`), and swiping down a fitted photo moves
   it with a fading backdrop, dismissing past ~100px or a downward flick and
   snapping back otherwise. Reduced motion makes the dismiss instant (H3, L9).
+- The BlogMember month/year archive picker is reachable at every width (3.3):
+  below 45rem a pinned header calendar button (34px visual + 5px invisible
+  hit area = 44px, active count badge/aria-expanded) opens a modal bottom
+  sheet with 44px close/year-step/year-select controls, 50px 3-column month
+  cells (disabled empty months stay in the grid), `All months`, Esc/backdrop
+  close and focus restored to the header button. At 45rem+ a labelled toolbar
+  pill inside sticky `.blog-chrome` opens a non-modal anchored popover with
+  the same calendar semantics (4-column grid, year arrows/select, active
+  month `aria-pressed`, full accessible month labels with counts).
 - The pointer-only `confirm()` dialogs are gone; bulk read actions go through
   a real alertdialog with a 12-second undo that restores the exact prior read
   state and syncs the undo to other devices (L4).
@@ -238,7 +248,11 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   `?q=&scope=` reloads and bad-scope normalization, scope switches with the
   Current Member suffix, `⌘K`/`/`/Esc focus handling, arrow-key + Enter hit
   navigation, and the phone top sheet + Cancel; its axe scan includes the
-  open palette with results. Desktop-width specs also cover the left/right rail
+  open palette with results. Member month-picker specs cover the phone
+  bottom sheet (3-column grid, ≥44px controls, focus return, chip/badge
+  filtering, Esc/backdrop) and the desktop anchored popover (4-column grid,
+  year switching, active-month state, All months, outside/Esc close), plus
+  axe scans of both open surfaces. Desktop-width specs also cover the left/right rail
   states, site unread badges, the 48rem reading columns, Digest's desktop rail
   and sheet/drawer kind filters + month jump (including focus restore and
   inert background), and the blog month calendar and history. The suite is

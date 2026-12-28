@@ -4,6 +4,7 @@
     blogFilter,
     closeBlogFilterSheet,
     closeLightbox,
+    closeMonthSheet,
     closeSearchPalette,
     consumeBlogHashReplace,
     genSettingKey,
@@ -12,6 +13,7 @@
     info,
     lightbox,
     mobileMenu,
+    monthSheet,
     memberSettingKey,
     markBlogHashReplace,
     restoreLightboxFocus,
@@ -43,6 +45,7 @@
   import Home from './components/Home.svelte'
   import InfoSheet from './components/InfoSheet.svelte'
   import MobileMenuSheet from './components/MobileMenuSheet.svelte'
+  import BlogMonthSheet from './components/BlogMonthSheet.svelte'
   import Lightbox from './components/Lightbox.svelte'
   import SearchScreen from './components/SearchScreen.svelte'
   import SearchPalette from './components/SearchPalette.svelte'
@@ -93,9 +96,15 @@
   $effect(() => {
     if (typeof matchMedia !== 'function') return
     const mq = matchMedia('(min-width: 45rem)')
-    if (mq.matches) mobileMenu.open = false
+    if (mq.matches) {
+      mobileMenu.open = false
+      closeMonthSheet()
+    }
     const onChange = (e: MediaQueryListEvent) => {
-      if (e.matches) mobileMenu.open = false
+      if (e.matches) {
+        mobileMenu.open = false
+        closeMonthSheet()
+      }
     }
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
@@ -108,6 +117,7 @@
     if (key === lastMenuRoute) return
     lastMenuRoute = key
     mobileMenu.open = false
+    closeMonthSheet()
   })
 
   let routed = $state(false)
@@ -278,6 +288,7 @@
       lightbox.open ||
       info.open ||
       mobileMenu.open ||
+      monthSheet.open ||
       searchPalette.open ||
       loginOpen ||
       confirmOpen ||
@@ -1033,6 +1044,9 @@
 {#if searchPalette.open}
   <SearchPalette {archive} />
 {/if}
+{#if monthSheet.open}
+  <BlogMonthSheet />
+{/if}
 {#if info.open}
   <!-- the sheet mirrors the side it was opened from: blog views get the
      blog-archive stats, every talk view the message one -->
@@ -1051,7 +1065,7 @@
        fetch opens it explicitly too). -->
   <Login />
 {/if}
-{#if !confirmOpen && !loginOpen && !info.open && !mobileMenu.open && !searchPalette.open && !lightbox.open && !blogFilter.open && !digestSheetOpen}
+{#if !confirmOpen && !loginOpen && !info.open && !mobileMenu.open && !monthSheet.open && !searchPalette.open && !lightbox.open && !blogFilter.open && !digestSheetOpen}
   <UndoToast />
   <NoticeToast />
 {/if}
