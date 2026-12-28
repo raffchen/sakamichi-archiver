@@ -1,8 +1,9 @@
 /* themes: nogizaka = purple, sakurazaka = pale pink (per screenshots) */
 :root {
-  /* phone-mode column width: 430px minimum, 42% of the display, capped so
-     ultrawides don't get silly. Desktop modes replace this with the shell
-     grid; card/tile grids size intrinsically from their tokens below. */
+  /* phone-mode column cap for centred overlays; below 45rem the phone layout
+     itself is full-width (see the 1.6 media rule below). Desktop modes replace
+     this with the shell grid; card/tile grids size intrinsically from their
+     tokens below. */
   --phone-w: clamp(430px, 42vw, 1100px);
   /* desktop shell tokens — sizes are content-derived minimums, not named
      monitor breakpoints. The shell breakpoints below are the point where
@@ -93,17 +94,22 @@
   --focus-ring-overlay-shadow: 0 0 0 4px #1c1c1e;
   color-scheme: light;
 }
-/* tablets: the centered phone column reads as waste at that scale (430px on
-   a ~1440px tablet = half the screen empty), so on hover-less touch devices
-   the column fills the screen like it does on a phone — a big-phone layout,
-   still capped like the desktop column. (hover: none) is the primary test:
-   Firefox on Android reports the primary pointer as FINE even on pure-touch
-   devices (probed in the emulator), so (pointer: coarse) alone never fired;
-   desktops and touchscreen laptops keep a hover-capable primary pointer and
-   stay on the centered phone-column aesthetic. Phones are unaffected: below
-   the min-width the clamp floor ≥ the viewport, so .col is already full-width. */
-@media (min-width: 600px) and (hover: none),
-(min-width: 600px) and (pointer: coarse) {
+/* 1.6: below the 45rem desktop shell, narrow windows use the same full-width
+   responsive phone layout as phones — no fixed 430px phone strip or gray desk
+   gutters between 480px and 719px. */
+@media (max-width: 44.999rem) {
+  :root {
+    --phone-w: 100%;
+  }
+}
+/* touch tablets in the desktop shell keep a wider cap for centred overlays
+   (e.g. the login card); the shell itself takes over at 45rem on every
+   pointer type. (hover: none) is the primary test: Firefox on Android reports
+   the primary pointer as FINE even on pure-touch devices (probed in the
+   emulator), so (pointer: coarse) alone never fired; touchscreen laptops keep
+   a hover-capable primary pointer and stay on the desktop cap. */
+@media (min-width: 45rem) and (hover: none),
+(min-width: 45rem) and (pointer: coarse) {
   :root {
     --phone-w: min(92vw, 1100px);
   }
@@ -342,12 +348,6 @@ img {
 .rail-right {
   display: none;
 }
-@media (min-width: 480px) {
-  .phone {
-    box-shadow: 0 0 30px rgba(0, 0, 0, 0.18);
-  }
-}
-
 /* headers */
 .head {
   flex: none;

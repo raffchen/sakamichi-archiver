@@ -139,7 +139,10 @@ Tokens in `src/app.css`: `--head-h` (56px), `--gutter`,
 
 - **Below 45rem (720px)**: the phone stack — full-width single column, bottom
 tab bar, inline site pills; both rails and their content are `display:none`
-so no hidden duplicate tab stops exist.
+so no hidden duplicate tab stops exist. `--phone-w` is `100%` below 45rem, so
+narrow desktop windows (480–719px) use the same edge-to-edge responsive
+column rather than a centered 430px phone strip over gray desk gutters, and
+the phone-frame shadow below the shell breakpoint is removed.
 - **45rem and up**: two panes — a sticky left navigation rail (`NavRail`:
 site-logo bubbles, sections, thread conversations, profile) + the scrolling
 main column, with the site header gradient band full-bleed across both and
