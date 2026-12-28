@@ -22,7 +22,10 @@
   let {
     nested = false,
     scroller = null,
-  }: { nested?: boolean; scroller?: HTMLElement | null } = $props()
+    /* pin the rail to the .screen right edge instead of the .col's own edge
+       (Digest's reading column is 48rem, centred in a wider main plane) */
+    screenEdge = false,
+  }: { nested?: boolean; scroller?: HTMLElement | null; screenEdge?: boolean } = $props()
 
   let host = $state<HTMLElement | null>(null) // sticky wrapper (inside .col)
   let screen = $state<HTMLElement | null>(null) // the scroll plane
@@ -34,6 +37,8 @@
   let thumbTop = $state(0)
   let railH = $state(0) // visible screen height, in layout px
   let padR = $state(0) // column's own padding-right, in layout px
+  let edgePad = $state(0) // extra gap from the col edge to the screen edge
+  let colEl: HTMLElement | null = null
   /* column's padding-top: the sticky wrapper's flow position, i.e. how far
      below the scrollport's top edge the rail would land. Cancelled out below
      so the rail spans exactly the visible screen — a rail hanging even 16px
@@ -63,6 +68,16 @@
   const coarse =
     typeof matchMedia === 'function' && matchMedia('(hover: none), (pointer: coarse)').matches
   const IDLE = coarse ? 3200 : 1100
+
+  function updateEdgePad() {
+    if (!screenEdge || !screen || !colEl) {
+      edgePad = 0
+      return
+    }
+    const sr = screen.getBoundingClientRect()
+    const cr = colEl.getBoundingClientRect()
+    edgePad = Math.max(0, sr.right - cr.right)
+  }
 
   function measure() {
     if (!screen) return
@@ -224,10 +239,12 @@
        padding-top px below it */
     const col = nested ? null : host?.closest('.col')
     if (col) {
+      colEl = col as HTMLElement
       const cs = getComputedStyle(col)
       padR = parseFloat(cs.paddingRight) || 0
       padT = parseFloat(cs.paddingTop) || 0
     }
+    updateEdgePad()
     screen.addEventListener('scroll', onScroll, { passive: true })
     /* the content's height changes as images load and content streams in —
        follow every child except this wrapper (the .col in a screen, the
@@ -237,6 +254,7 @@
       for (const entry of entries) {
         if (entry.target === screen) planeH = entry.contentRect.height
       }
+      updateEdgePad()
       measure()
     })
     ro.observe(screen)
@@ -281,7 +299,7 @@
     onpointerenter={hoverIn}
     onpointerleave={hoverOut}
   >
-    <div class="sb-rail" style="height: {railH}px; right: -{padR}px; top: -{padT}px" onpointerdown={trackDown}>
+    <div class="sb-rail" style="height: {railH}px; right: -{padR + edgePad}px; top: -{padT}px" onpointerdown={trackDown}>
       <div
         class="sb-thumb"
         style="height: {thumbH}px; transform: translateY({thumbTop}px)"

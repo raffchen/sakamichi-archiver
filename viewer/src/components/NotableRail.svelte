@@ -1,8 +1,9 @@
 <script lang="ts">
-  /* Desktop right rail for Digest (≥ 73.75rem): month jump + kind filters.
-     The feed itself lives in Notable.svelte; both read the shared state in
-     lib/notableView.svelte.ts. Below the three-pane threshold the same
-     controls move into the header-triggered filter sheet. */
+  /* Desktop right rail for Digest (≥ 73.75rem): kind filters on top of the
+     month jump, both collapsible cards. The feed itself lives in
+     Notable.svelte; both read the shared state in lib/notableView.svelte.ts.
+     Below the three-pane threshold the same controls move into the
+     header-triggered filter sheet. */
   import { ui } from '../lib/store.svelte'
   import { notableKindLabel, notableMonthLabel } from '../lib/notables'
   import {
@@ -19,6 +20,9 @@
   } from '../lib/notableView.svelte'
   import { icon } from '../lib/icons'
 
+  let kindsOpen = $state(true)
+  let monthsOpen = $state(true)
+
   const siteMonths = $derived(siteNotableMonths(ui.site))
   const visibleMonths = $derived(visibleNotableMonths(siteMonths))
   const kinds = $derived(notableKindsFor(siteMonths))
@@ -28,64 +32,90 @@
   const activeFilters = $derived(activeNotableKindFilters())
 </script>
 
-<div class="rail-card">
-  <h3>Months</h3>
-  {#if !notableView.payload}
-    <p class="notable-filter-note">{notableView.error ? 'Could not load.' : 'Loading…'}</p>
-  {:else if visibleMonths.length}
-    <nav class="notable-month-jumps" aria-label="Jump to month">
-      {#each visibleMonths as m (m.month)}
-        <button
-          class="notable-month-jump"
-          class:on={notableView.activeMonth === m.month}
-          type="button"
-          data-month={m.month}
-          aria-current={notableView.activeMonth === m.month ? 'true' : undefined}
-          aria-controls={`notable-month-${m.month}`}
-          onclick={() => requestNotableMonthJump(m.month)}
-        >
-          <span class="notable-month-jump-label">{notableMonthLabel(m.month)}</span>
-          <span class="notable-month-jump-count">{m.storylines.length}</span>
-        </button>
-      {/each}
-    </nav>
-  {:else}
-    <p class="notable-filter-note">No months shown.</p>
-  {/if}
-</div>
-
-<div class="rail-card">
-  <h3>Kinds</h3>
-  {#if !notableView.payload}
-    <p class="notable-filter-note">{notableView.error ? 'Could not load.' : 'Loading…'}</p>
-  {:else if kinds.length}
-    <div class="notable-kind-filters">
-      {#each kinds as kind (kind)}
-        <button
-          class="notable-kind-filter"
-          type="button"
-          aria-pressed={!notableKindHidden(kind)}
-          onclick={() => toggleNotableKind(kind)}
-        >
-          <span class="notable-kind-filter-dot" data-kind={kind} aria-hidden="true"></span>
-          <span class="notable-kind-filter-label">{notableKindLabel(kind)}</span>
-          <span class="notable-kind-filter-count">{counts[kind] ?? 0}</span>
-          <span class="notable-kind-check" aria-hidden="true">{@html icon('check')}</span>
-        </button>
-      {/each}
-    </div>
-    <p class="notable-kind-summary" aria-live="polite" aria-atomic="true">
-      {totalVisible === totalAll
-        ? `Showing all ${totalAll} happenings`
-        : `Showing ${totalVisible} of ${totalAll} happenings`}
-    </p>
+<section class="rail-card notable-rail-card">
+  <h3>
     <button
-      class="notable-kind-reset"
+      class="panel-toggle notable-rail-toggle"
       type="button"
-      disabled={activeFilters === 0}
-      onclick={resetNotableKinds}
-    >Reset filters</button>
-  {:else}
-    <p class="notable-filter-note">No happenings yet.</p>
-  {/if}
-</div>
+      aria-expanded={kindsOpen}
+      aria-controls="digest-rail-kinds"
+      onclick={() => (kindsOpen = !kindsOpen)}
+    >
+      <span>Kinds</span>
+      <span class="panel-chev" aria-hidden="true">{@html icon('chevron')}</span>
+    </button>
+  </h3>
+  <div id="digest-rail-kinds" class="notable-rail-body" hidden={!kindsOpen}>
+    {#if !notableView.payload}
+      <p class="notable-filter-note">{notableView.error ? 'Could not load.' : 'Loading…'}</p>
+    {:else if kinds.length}
+      <div class="notable-kind-filters">
+        {#each kinds as kind (kind)}
+          <button
+            class="notable-kind-filter"
+            type="button"
+            aria-pressed={!notableKindHidden(kind)}
+            onclick={() => toggleNotableKind(kind)}
+          >
+            <span class="notable-kind-filter-dot" data-kind={kind} aria-hidden="true"></span>
+            <span class="notable-kind-filter-label">{notableKindLabel(kind)}</span>
+            <span class="notable-kind-filter-count">{counts[kind] ?? 0}</span>
+            <span class="notable-kind-check" aria-hidden="true">{@html icon('check')}</span>
+          </button>
+        {/each}
+      </div>
+      <p class="notable-kind-summary" aria-live="polite" aria-atomic="true">
+        {totalVisible === totalAll
+          ? `Showing all ${totalAll} happenings`
+          : `Showing ${totalVisible} of ${totalAll} happenings`}
+      </p>
+      <button
+        class="notable-kind-reset"
+        type="button"
+        disabled={activeFilters === 0}
+        onclick={resetNotableKinds}
+      >Reset filters</button>
+    {:else}
+      <p class="notable-filter-note">No happenings yet.</p>
+    {/if}
+  </div>
+</section>
+
+<section class="rail-card notable-rail-card">
+  <h3>
+    <button
+      class="panel-toggle notable-rail-toggle"
+      type="button"
+      aria-expanded={monthsOpen}
+      aria-controls="digest-rail-months"
+      onclick={() => (monthsOpen = !monthsOpen)}
+    >
+      <span>Months</span>
+      <span class="panel-chev" aria-hidden="true">{@html icon('chevron')}</span>
+    </button>
+  </h3>
+  <div id="digest-rail-months" class="notable-rail-body" hidden={!monthsOpen}>
+    {#if !notableView.payload}
+      <p class="notable-filter-note">{notableView.error ? 'Could not load.' : 'Loading…'}</p>
+    {:else if visibleMonths.length}
+      <nav class="notable-month-jumps" aria-label="Jump to month">
+        {#each visibleMonths as m (m.month)}
+          <button
+            class="notable-month-jump"
+            class:on={notableView.activeMonth === m.month}
+            type="button"
+            data-month={m.month}
+            aria-current={notableView.activeMonth === m.month ? 'true' : undefined}
+            aria-controls={`notable-month-${m.month}`}
+            onclick={() => requestNotableMonthJump(m.month)}
+          >
+            <span class="notable-month-jump-label">{notableMonthLabel(m.month)}</span>
+            <span class="notable-month-jump-count">{m.storylines.length}</span>
+          </button>
+        {/each}
+      </nav>
+    {:else}
+      <p class="notable-filter-note">No months shown.</p>
+    {/if}
+  </div>
+</section>

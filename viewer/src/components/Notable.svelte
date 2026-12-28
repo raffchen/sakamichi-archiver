@@ -191,7 +191,7 @@
     <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">
       {!notableView.payload && !notableView.error ? 'Loading happenings' : ''}
     </p>
-    <Scrollbar />
+    <Scrollbar screenEdge />
     {#if notableView.error}
       <div class="muted-note" role="alert">Could not load — {notableView.error}</div>
     {:else if !notableView.payload}

@@ -129,6 +129,11 @@ thing the control shows.
   the feed (instant scroll under `prefers-reduced-motion`); Done/backdrop/Esc
   close it and focus returns to the header trigger. The rail and sheet read
   the same `notableView` state, so resizing between widths keeps filters.
+- The desktop rail cards are collapsible: each header is a `.panel-toggle`
+  button (`aria-expanded`/`aria-controls`) with the shared `.panel-chev`
+  rotation, Kinds ordered above Months. Digest's overlay scrollbar uses
+  `Scrollbar`'s `screenEdge` prop so it hugs the scroll-plane edge instead of
+  the centred 48rem column.
 
 ## Adding feedback to a new control
 

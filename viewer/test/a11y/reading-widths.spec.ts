@@ -75,6 +75,10 @@ test('desktop reading columns cap at 48rem', async ({ page }) => {
   expect(Math.abs(col!.x - count!.x)).toBeLessThanOrEqual(1)
   await expect(page.locator('aside.rail-right')).toBeVisible()
   await expect(page.locator('.notable-filter-trigger')).toBeHidden()
+  // the overlay scrollbar hugs the scroll-plane's right edge, not the 48rem col
+  const plane = await page.locator('#main').boundingBox()
+  const bar = await page.locator('#main .sb-rail').boundingBox()
+  expect(Math.abs(plane!.x + plane!.width - (bar!.x + bar!.width))).toBeLessThanOrEqual(1)
 
   // Search field + results share the same 48rem column
   await page.goto('/#/search/nogizaka46')
@@ -115,6 +119,26 @@ test('desktop Digest right rail filters kinds, resets and jumps to older months'
   await expect(rail).toBeVisible()
   await expect(rail.locator('.notable-month-jump')).toHaveCount(5)
   await expect(rail.locator('.notable-kind-filter')).toHaveCount(4) // Roster has no stories here
+
+  // Kinds sits above Months, and both cards collapse independently
+  const kindsToggle = rail.getByRole('button', { name: 'Kinds' })
+  const monthsToggle = rail.getByRole('button', { name: 'Months' })
+  const kindsBox = await kindsToggle.boundingBox()
+  const monthsBox = await monthsToggle.boundingBox()
+  expect(kindsBox!.y).toBeLessThan(monthsBox!.y)
+  await expect(kindsToggle).toHaveAttribute('aria-expanded', 'true')
+  await kindsToggle.click()
+  await expect(kindsToggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(rail.locator('#digest-rail-kinds')).toBeHidden()
+  await expect(rail.locator('.notable-kind-filter').first()).toBeHidden()
+  await kindsToggle.click()
+  await expect(rail.locator('#digest-rail-kinds')).toBeVisible()
+  await monthsToggle.click()
+  await expect(monthsToggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(rail.locator('#digest-rail-months')).toBeHidden()
+  await expect(rail.locator('.notable-month-jump').first()).toBeHidden()
+  await monthsToggle.click()
+  await expect(rail.locator('#digest-rail-months')).toBeVisible()
 
   const live = rail.locator('.notable-kind-filter').filter({ hasText: 'Live' })
   await expect(live).toHaveAttribute('aria-pressed', 'true')

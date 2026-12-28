@@ -176,11 +176,15 @@ profile, Blog list / Talk links (Gallery belongs to Talk, not Blog), reading
 state and a Recent posts card with a compact calendar month picker. A talk
 thread's right rail holds the member profile and Media card; its
 **View gallery →** link is the single desktop gallery entry and the header
-Media icon is hidden only when the rail is present. Digest's right rail holds
-a Months jump list and kind filters (Release / Live / Roster / Solo /
-Milestone with counts, pressed checkboxes and Reset); below 73.75rem the header
-funnel opens the same controls in a bottom sheet on phones or a right-side
-drawer at 45rem+, with an active-filter badge on the trigger. Blog
+Media icon is hidden only when the rail is present. Digest's right rail holds two
+collapsible cards — kind filters on top (Release / Live / Roster / Solo /
+Milestone with counts, pressed checkboxes and Reset) and the Months jump list
+below; each header is a panel-toggle button with `aria-expanded`/`aria-controls`
+and a rotating chevron. Below 73.75rem the header funnel opens the same controls
+in a bottom sheet on phones or a right-side drawer at 45rem+, with an
+active-filter badge on the trigger. Digest's overlay scrollbar hugs the
+scroll-plane edge (next to the context rail at ≥73.75rem) rather than the
+48rem reading column. Blog
 directory/member feeds and the gallery use density instead of a right rail
 (the gallery keeps its All/Photos/Videos/Voice tabs, month headings and
 header item count).
@@ -332,15 +336,17 @@ described above.
   instant client-side scan (messages only) only when the served index still
   carries full texts — i.e. no local container is answering
 - **Digest** — site-scoped month-grouped happenings (`#/digest/<site>`) whose
-  feed + count strip cap at 48rem. Month headers group storylines with domain
+  feed + count strip cap at 48rem, with the overlay scrollbar pinned to the
+  scroll-plane edge. Month headers group storylines with domain
   kind badges (Release / Live / Roster / Solo / Milestone), significance tags,
   key perspectives, collapsed related posts and post links that return to
-  Digest. At ≥73.75rem a sticky right rail lists Months (jumps reveal older
-  months past the 4-month page and scroll the feed while tracking the active
-  month) and Kinds (pressed checkboxes with counts and Reset). Below that
-  breakpoint the header funnel (with active-filter count badge) opens the same
-  controls in a phone bottom sheet or a 45rem+ right-side drawer; choosing a
-  month closes the sheet and jumps the feed
+  Digest. At ≥73.75rem a sticky right rail has two collapsible cards: Kinds on
+  top (pressed checkboxes with counts, live summary and Reset) and Months below
+  (jumps reveal older months past the 4-month page and scroll the feed while
+  tracking the active month). Below that breakpoint the header funnel (with
+  active-filter count badge) opens the same controls in a phone bottom sheet or
+  a 45rem+ right-side drawer; choosing a month closes the sheet and jumps the
+  feed
 - **Info sheet** — per-member counts and date ranges
 - **Blog** — mirrors the official-site diaries (`tools/grab-blog.py`, see
   the root README). Directory groups every known member by 期生 (members

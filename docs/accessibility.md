@@ -71,7 +71,10 @@ the same IDs commit messages have always used.
   carries `aria-current` plus an accent left bar; its kind toggles expose
   `aria-pressed` and a drawn check box; the header filter funnel carries
   `aria-expanded`, `aria-controls` and an active-filter count badge, and the
-  "Showing X of Y happenings" summary is a polite live region.
+  "Showing X of Y happenings" summary is a polite live region. On the desktop
+  right rail the Kinds and Months cards are collapsible buttons with
+  `aria-expanded`/`aria-controls` and a rotating chevron; hidden card bodies
+  drop out of the tab order.
 - Every view has exactly one `<h1>`; the bottom nav is a labelled landmark
   (M3).
 - Controls have unique, informative names — gallery tiles name the action,
@@ -107,7 +110,10 @@ the same IDs commit messages have always used.
   45em reading measure and the shell has no horizontal overflow. On desktop
   (45rem+), Digest's feed + count strip, Search's field + results and Talk
   threads cap at 48rem and centre in the main plane, so long lines never run
-  edge-to-edge; Thread's 48rem cap applies in the 2-pane range too.
+  edge-to-edge; Thread's 48rem cap applies in the 2-pane range too. Digest's
+  custom overlay scrollbar is decorative (the native scroll plane stays the
+  accessible scroller) and sits at the scroll-plane edge, not inside the 48rem
+  column.
 - `prefers-reduced-motion: reduce` collapses CSS transitions and keyframes,
   and JS-driven motion (Svelte fades/slides, lightbox zoom, the inertial
   fling) routes through a shared helper that reads the same preference (M11).

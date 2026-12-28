@@ -6247,6 +6247,17 @@ html[data-theme='dark'] {
   font-size: 12px;
   line-height: 1.5;
 }
+.notable-rail-card h3 {
+  margin: 0;
+}
+.notable-rail-toggle {
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+}
+.notable-rail-body {
+  margin-top: 10px;
+}
 .notable-filter-empty p {
   margin: 0;
 }
