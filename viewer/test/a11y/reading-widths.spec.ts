@@ -218,6 +218,41 @@ test('phone Digest filter opens a bottom sheet, filters and jumps to months', as
   await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains('notable-filter-trigger'))).toBe(true)
 })
 
+test('Digest navigates with the full-stage tab animation including its rail', async ({
+  page,
+}) => {
+  await mockBackend(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/#/talk/nogizaka46')
+  await page.locator('.cell').first().waitFor()
+  // slow the transition so its pseudo-elements can be inspected mid-flight
+  await page.addStyleTag({
+    content:
+      'html[data-vt-route]::view-transition-old(vt-stage), html[data-vt-route]::view-transition-new(vt-stage) { animation-duration: 2s !important; }',
+  })
+  await page.locator('aside.rail-left').getByRole('link', { name: 'Digest', exact: true }).click()
+  await page.waitForTimeout(150)
+  const info = await page.evaluate(() => {
+    const css = (sel: string) => getComputedStyle(document.documentElement, sel).animationName
+    const stage = document.querySelector('.app-stage')
+    const main = document.querySelector('.app-main')
+    const rail = document.querySelector('aside.rail-right')
+    return {
+      oldStage: css('::view-transition-old(vt-stage)'),
+      newStage: css('::view-transition-new(vt-stage)'),
+      stageName: stage ? getComputedStyle(stage).viewTransitionName : '',
+      mainName: main ? getComputedStyle(main).viewTransitionName : '',
+      railInStage: !!(stage && rail && stage.contains(rail)),
+    }
+  })
+  expect(info.oldStage).toBe('vt-press-out')
+  expect(info.newStage).toBe('vt-lift-in')
+  expect(info.stageName).toBe('vt-stage')
+  expect(info.mainName).toBe('none')
+  expect(info.railInStage).toBe(true)
+})
+
 test('2-pane Digest filter opens as a right-side drawer', async ({ page }) => {
   await mockBackend(page)
   await routeFilterFeed(page)

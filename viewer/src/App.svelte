@@ -830,45 +830,50 @@
 >
   <div class="app-shell" class:has-rail-right={showRail}>
     <NavRail {archive} {siteKeys} />
-    <div class="app-main">
-      {#if ui.view === 'home'}
-        <Home {archive} {members} {siteKeys} />
-      {:else if ui.view === 'search'}
-        <SearchScreen {archive} />
-      {:else if ui.view === 'thread' && current}
-        {#key current.slug}
-          <Thread {archive} member={current} />
-        {/key}
-      {:else if ui.view === 'gallery' && current}
-        {#key current.slug}
-          <Gallery member={current} />
-        {/key}
-      {:else if ui.view === 'blog'}
-        <Blog {archive} />
-      {:else if ui.view === 'notable'}
-        <Notable {archive} />
-      {:else}
-        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-        <div id="main" class="screen" role="main" tabindex="0" use:screenFocus>
-          <div class="col">
-            <div class="muted-note">Member not found</div>
+    <!-- the main plane + context rail move as one stage: view-transition-name
+         vt-stage lives here so adding/removing the right rail never changes the
+         stage box width or leaves the rail behind as a static root layer -->
+    <div class="app-stage">
+      <div class="app-main">
+        {#if ui.view === 'home'}
+          <Home {archive} {members} {siteKeys} />
+        {:else if ui.view === 'search'}
+          <SearchScreen {archive} />
+        {:else if ui.view === 'thread' && current}
+          {#key current.slug}
+            <Thread {archive} member={current} />
+          {/key}
+        {:else if ui.view === 'gallery' && current}
+          {#key current.slug}
+            <Gallery member={current} />
+          {/key}
+        {:else if ui.view === 'blog'}
+          <Blog {archive} />
+        {:else if ui.view === 'notable'}
+          <Notable {archive} />
+        {:else}
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+          <div id="main" class="screen" role="main" tabindex="0" use:screenFocus>
+            <div class="col">
+              <div class="muted-note">Member not found</div>
+            </div>
           </div>
-        </div>
+        {/if}
+      </div>
+      {#if ui.view === 'blog' && ui.blogPost != null && ui.blogMember}
+        <aside class="rail-right" aria-label="Post context">
+          <BlogPostRail {archive} />
+        </aside>
+      {:else if ui.view === 'thread' && current}
+        <aside class="rail-right" aria-label="Member context">
+          <ThreadRail {archive} member={current} />
+        </aside>
+      {:else if ui.view === 'notable'}
+        <aside class="rail-right" aria-label="Digest filters">
+          <NotableRail />
+        </aside>
       {/if}
     </div>
-    {#if ui.view === 'blog' && ui.blogPost != null && ui.blogMember}
-      <aside class="rail-right" aria-label="Post context">
-        <BlogPostRail {archive} />
-      </aside>
-    {:else if ui.view === 'thread' && current}
-      <aside class="rail-right" aria-label="Member context">
-        <ThreadRail {archive} member={current} />
-      </aside>
-    {:else if ui.view === 'notable'}
-      <aside class="rail-right" aria-label="Digest filters">
-        <NotableRail />
-      </aside>
-    {/if}
   </div>
 
   <TabBar {archive} />

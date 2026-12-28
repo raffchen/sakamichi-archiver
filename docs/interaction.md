@@ -187,8 +187,9 @@ How it looks (CSS, `app.css`):
   (`--t-view-out`, 110ms, scale `0.985` to opacity 0) while the incoming one
   starts low and slightly small (`translateY(10px) scale(0.992)`, opacity 0)
   and settles to rest over `--t-view` on `--e-view`. On desktop the background
-  and right rail use a true crossfade (old fades out over a static new layer,
-  avoiding the alpha dip of two fading layers over the canvas).
+  and left rail use a true crossfade (old fades out over a static new layer,
+  avoiding the alpha dip of two fading layers over the canvas); the context
+  rail is inside the stage layer, so it lifts/fades with the page.
 - **Site switches are control-only motion.** A site change is a theme/scope
   swap: the root background/header, desktop rail and stage all swap instantly
   with no content movement, scale, clip or opacity transition. Motion lives
@@ -207,16 +208,22 @@ How it looks (CSS, `app.css`):
   press-and-lift with the tab bar pinned. A site switch uses the control-only
   marker choreography at every width instead.
 - **Desktop pins the shell.** At `45rem` and up, `<html data-vt-route>` names
-  the main column `vt-stage`, the rail `vt-rail`, the header `vt-head` and the
-  active rail marker `rail-mark`. The rail and header are shown in their new
-  state at once (opaque, no animation); the stage runs the press-and-lift.
+  the main plane + context rail (`.app-stage`) `vt-stage`, the left rail
+  `vt-rail`, the header `vt-head` and the active rail marker `rail-mark`. The
+  stage grid always spans the full area right of the left rail, so adding or
+  removing the context rail (a Digest page, a thread, a blog post) keeps one
+  stage box: the whole plane press-lifts together instead of squeezing the
+  main column while the rail pops in from the root layer. The left rail and
+  header are shown in their new state at once (opaque, no animation); the
+  stage runs the press-and-lift.
   The active rail marker is one full-pill element inside the current rail
   item, so its nested named layer travels vertically from the old item's box
   to the new one while the active ink snaps — the same rule as the bottom bar.
   On Talk → Blog (`fwd`) the incoming stage lifts from below; Blog → Talk
-  (`back`) it comes from above, matching the rail's vertical order. A site
-  switch keeps the stage/head names but swaps both statically; only the site
-  marker animates.
+  (`back`) it comes from above, matching the rail's vertical order. Digest
+  tab switches use the same directional stage animation as Talk ↔ Blog (full
+  stage width with the Digest right rail included). A site switch keeps the
+  stage/head names but swaps both statically; only the site marker animates.
 - **The bottom tab bar is a named layer** (`view-transition-name: tabbar`,
   animation disabled). Chrome stays solid while the screen under it changes, and
   it is why the push does not drag the bar along. The active tab's *ink* is a

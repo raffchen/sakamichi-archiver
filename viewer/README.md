@@ -155,7 +155,9 @@ for the right rail.
 - **73.75rem (1180px) and up**: a third pane appears when the view has
 context — `.has-rail-right` gives the main column a 20rem right rail
 (`BlogPostRail` on a blog post, `ThreadRail` on a talk thread, `NotableRail`
-on Digest). Member post
+on Digest). The main column and right rail live inside one `.app-stage` grid,
+so the stage keeps the full width right of the left rail and route transitions
+move it as one box instead of squeezing the main column when a rail appears. Member post
 lists and the cross-member feed switch to two intrinsic columns
 (`minmax(min(100%, 30rem), 1fr)`).
 - **Ultra-wide**: the shell caps at `104rem` and centres inside the full-bleed

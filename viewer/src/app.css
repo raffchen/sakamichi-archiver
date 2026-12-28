@@ -322,6 +322,16 @@ img {
      and the rail all paint over the line instead of it cutting across menus */
   z-index: 4;
 }
+/* main column + optional context rail share one grid: the stage box stays the
+   same width whether or not the rail is present, so route transitions never
+   squeeze the main column or leave the rail behind as a static layer. */
+.app-stage {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
 .app-main {
   min-width: 0;
   min-height: 0;
@@ -4327,7 +4337,7 @@ html[data-vt-route]::view-transition-new(root) {
   html[data-vt-route][data-vt-dir='back']::view-transition-new(vt-stage) {
     animation-name: vt-lift-in-back;
   }
-  html[data-vt-route] .app-main {
+  html[data-vt-route] .app-stage {
     view-transition-name: vt-stage;
   }
   html[data-vt-route] .rail-left {
@@ -4374,7 +4384,7 @@ html[data-vt-route]::view-transition-new(root) {
    horizontally between the pills while the labels stay fixed. */
 /* the stage/head names exist at every width for a site switch (desktop also
    names them for every route); the root background/shell swaps statically */
-html[data-vt-route][data-vt-kind='site'] .app-main {
+html[data-vt-route][data-vt-kind='site'] .app-stage {
   view-transition-name: vt-stage;
 }
 html[data-vt-route][data-vt-kind='site'] .head {
@@ -5428,8 +5438,8 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   }
 }
 @media (min-width: 73.75rem) {
-  .app-shell.has-rail-right {
-    grid-template-columns: var(--rail-left) minmax(0, 1fr) var(--rail-right);
+  .app-shell.has-rail-right .app-stage {
+    grid-template-columns: minmax(0, 1fr) var(--rail-right);
   }
   .app-shell.has-rail-right .rail-right {
     display: flex;
