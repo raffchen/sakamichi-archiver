@@ -5154,6 +5154,12 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     border-radius: 50%;
     text-decoration: none;
     overflow: visible;
+    transition: transform var(--t-move);
+  }
+  /* press scales the whole anchor (bubble + active ring + badge), matching
+     Talk-home cells: hover grows the inner bubble, press shrinks the target */
+  .rail-sites a:active {
+    transform: scale(var(--card));
   }
   /* the active ring is flush with the bubble's own circular edge (same box,
      same shape) instead of floating as a detached halo around it */
@@ -5188,9 +5194,6 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
       opacity: 1;
       transform: scale(1.03);
     }
-  }
-  .rail-sites a:active .rail-site-bubble {
-    transform: scale(var(--card));
   }
   .rail-sites .rail-site-bubble img {
     width: 100%;
