@@ -3,14 +3,13 @@
      from every member, filtered by site, with domain badges, why-chosen
      significance tags, key perspectives, collapsed related posts, and links
      into each post (from=notable so the post's back chevron returns here). */
-  import { onDestroy } from 'svelte'
-  import type { Archive, NotablePayload, NotableStoryline } from '../lib/types'
+  import { onDestroy, tick, untrack } from 'svelte'
+  import type { Archive, NotableStoryline } from '../lib/types'
   import { siteUnreadCount, toggleTheme, ui } from '../lib/store.svelte'
   import { icon } from '../lib/icons'
   import { fitGap, screenFocus } from '../lib/actions'
+  import { prefersReducedMotion } from '../lib/motion.svelte'
   import {
-    filterNotableMonths,
-    loadNotableFeed,
     notableDateLabel,
     notableDateSpanLabel,
     notableEntryHref,
@@ -20,38 +19,100 @@
     notableTitleText,
     relatedNotablePosts,
   } from '../lib/notables'
+  import {
+    activeNotableKindFilters,
+    ensureNotableFeed,
+    notableView,
+    openNotableFilterSheet,
+    resetNotableKinds,
+    resetNotableView,
+    siteNotableMonths,
+    visibleNotableMonths,
+  } from '../lib/notableView.svelte'
   import Scrollbar from './Scrollbar.svelte'
 
   let { archive }: { archive: Archive } = $props()
 
-  let payload = $state<NotablePayload | null>(null)
-  let error = $state('')
-  let monthLimit = $state(4)
-  let alive = true
+  ensureNotableFeed()
   let screen = $state<HTMLElement | null>(null)
-
-  loadNotableFeed()
-    .then((d) => {
-      if (alive) payload = d
-    })
-    .catch((e) => {
-      if (alive) error = String(e?.message ?? e)
-    })
-  onDestroy(() => {
-    alive = false
-  })
+  let spyRaf = 0
 
   const siteKeys = $derived(Object.keys(archive.sites))
-  const filteredMonths = $derived(payload ? filterNotableMonths(payload.months, ui.site) : [])
-  const shownMonths = $derived(filteredMonths.slice(0, monthLimit))
+  const siteMonths = $derived(siteNotableMonths(ui.site))
+  const visibleMonths = $derived(visibleNotableMonths(siteMonths))
+  const shownMonths = $derived(visibleMonths.slice(0, notableView.monthLimit))
   const totalStorylines = $derived(
-    filteredMonths.reduce((n, m) => n + m.storylines.length, 0),
+    visibleMonths.reduce((n, m) => n + m.storylines.length, 0),
   )
+  const activeFilterCount = $derived(activeNotableKindFilters())
+
+  onDestroy(() => {
+    if (spyRaf) cancelAnimationFrame(spyRaf)
+    resetNotableView()
+  })
 
   $effect(() => {
     void ui.site
-    monthLimit = 4 // a site change starts at the newest months again
+    resetNotableView() // a site change starts at the newest months again
   })
+
+  /* month-jump requests arrive from the desktop rail or the filter sheet
+     (both live outside this component). Reveal the target if it is past the
+     current paging limit, then scroll the fed column to it. */
+  let handledJump = 0
+  $effect(() => {
+    const nonce = notableView.jumpNonce
+    if (!nonce || nonce === handledJump) return
+    handledJump = nonce
+    const month = untrack(() => notableView.jumpMonth)
+    untrack(() => {
+      const idx = visibleMonths.findIndex((m) => m.month === month)
+      if (idx < 0) return
+      if (idx >= notableView.monthLimit) notableView.monthLimit = idx + 1
+      void tick().then(() => {
+        document.getElementById(`notable-month-${month}`)?.scrollIntoView({
+          behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+          block: 'start',
+        })
+        if (notableView.activeMonth !== month) notableView.activeMonth = month
+      })
+    })
+  })
+
+  /* keep the active-month marker on a month that is still visible after a
+     kind filter change, falling back to the first visible month */
+  $effect(() => {
+    const months = visibleMonths.map((m) => m.month)
+    const cur = notableView.activeMonth
+    if (!months.length) {
+      if (cur !== null) notableView.activeMonth = null
+    } else if (!cur || !months.includes(cur)) {
+      notableView.activeMonth = months[0]
+    }
+  })
+
+  function onDigestScroll() {
+    if (spyRaf) return
+    spyRaf = requestAnimationFrame(() => {
+      spyRaf = 0
+      if (!screen) return
+      const top = screen.getBoundingClientRect().top
+      const els = Array.from(screen.querySelectorAll<HTMLElement>('.notable-month'))
+      let current: string | null = null
+      for (const el of els) {
+        if (el.getBoundingClientRect().top - top <= 90) current = el.dataset.month ?? null
+        else break
+      }
+      if (!current && els.length) current = els[0].dataset.month ?? null
+      /* at the very bottom the last months can't reach the top of the plane;
+         let the last one win once the plane is actually scrollable */
+      const atBottom =
+        screen.scrollHeight > screen.clientHeight + 2 &&
+        screen.scrollTop + screen.clientHeight >= screen.scrollHeight - 2
+      if (atBottom && els.length) current = els[els.length - 1].dataset.month ?? current
+      if (current && current !== notableView.activeMonth) notableView.activeMonth = current
+    })
+  }
 
   const siteLabel = (key: string) => archive.sites[key]?.roman ?? archive.sites[key]?.name ?? key
   const entryHref = (p: { member_key: string; post_id: string; site: string | null }) =>
@@ -62,6 +123,20 @@
 <header class="head">
   <h1 class="title-left blog-title">Digest</h1>
   <span class="sp"></span>
+  <button
+    class="ic notable-filter-trigger"
+    type="button"
+    aria-label={activeFilterCount ? `Filter Digest (${activeFilterCount} active)` : 'Filter Digest'}
+    aria-haspopup="dialog"
+    aria-expanded={notableView.sheetOpen}
+    aria-controls="digest-filter-sheet"
+    onclick={openNotableFilterSheet}
+  >
+    {@html icon('filter')}
+    {#if activeFilterCount > 0}
+      <span class="count-badge">{activeFilterCount}</span>
+    {/if}
+  </button>
   <button
     class="ic"
     aria-label={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
@@ -95,29 +170,48 @@
   {/each}
 </nav>
 
-{#if payload}
+{#if notableView.payload}
   <div class="blog-count notable-count">
-    <span>{totalStorylines} {totalStorylines === 1 ? 'happening' : 'happenings'} · {filteredMonths.length} {filteredMonths.length === 1 ? 'month' : 'months'}</span>
+    <span>{totalStorylines} {totalStorylines === 1 ? 'happening' : 'happenings'} · {visibleMonths.length} {visibleMonths.length === 1 ? 'month' : 'months'}</span>
   </div>
 {/if}
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div id="main" class="screen" role="main" tabindex="0" use:screenFocus use:fitGap bind:this={screen}>
+<div
+  id="main"
+  class="screen"
+  role="main"
+  tabindex="0"
+  use:screenFocus
+  use:fitGap
+  bind:this={screen}
+  onscroll={onDigestScroll}
+>
   <div class="col notable-col">
     <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">
-      {!payload && !error ? 'Loading happenings' : ''}
+      {!notableView.payload && !notableView.error ? 'Loading happenings' : ''}
     </p>
     <Scrollbar />
-    {#if error}
-      <div class="muted-note" role="alert">Could not load — {error}</div>
-    {:else if !payload}
+    {#if notableView.error}
+      <div class="muted-note" role="alert">Could not load — {notableView.error}</div>
+    {:else if !notableView.payload}
       <div class="muted-note">Loading…</div>
-    {:else if !filteredMonths.length}
+    {:else if !siteMonths.length}
       <div class="muted-note">No happenings for {siteLabel(ui.site)} yet.</div>
+    {:else if !visibleMonths.length}
+      <div class="muted-note notable-filter-empty">
+        <p>No happenings match these filters.</p>
+        <button class="notable-more" type="button" onclick={resetNotableKinds}>Reset filters</button>
+      </div>
     {:else}
       {#each shownMonths as month (month.month)}
-        <section class="notable-month" aria-labelledby={`notable-month-${month.month}`}>
-          <h2 class="notable-month-head" id={`notable-month-${month.month}`}>
+        <section
+          class="notable-month"
+          id={`notable-month-${month.month}`}
+          data-month={month.month}
+          aria-labelledby={`notable-month-head-${month.month}`}
+        >
+          <h2 class="notable-month-head" id={`notable-month-head-${month.month}`}>
             <span>{notableMonthLabel(month.month)}</span>
             <span class="notable-month-count">
               {month.storylines.length} {month.storylines.length === 1 ? 'happening' : 'happenings'}
@@ -181,8 +275,12 @@
           </ul>
         </section>
       {/each}
-      {#if filteredMonths.length > shownMonths.length}
-        <button class="notable-more" onclick={() => (monthLimit += 4)}>Show older months</button>
+      {#if visibleMonths.length > shownMonths.length}
+        <button
+          class="notable-more"
+          type="button"
+          onclick={() => (notableView.monthLimit += 4)}
+        >Show older months</button>
       {/if}
     {/if}
   </div>

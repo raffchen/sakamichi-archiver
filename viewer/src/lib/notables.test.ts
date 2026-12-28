@@ -4,6 +4,7 @@ import { parseBlogHash } from './blog-hash'
 import { postBackHref } from './back-href'
 import {
   filterNotableMonths,
+  filterNotableMonthsByKinds,
   loadNotableFeed,
   normalizeMonthKey,
   notableDateLabel,
@@ -253,6 +254,21 @@ describe('sanitize + filter + load', () => {
     expect(filterNotableMonths(feed.months, 'hinatazaka46')[0].storylines.map((s) => s.id)).toEqual([
       'hinatazaka46:72105',
     ])
+  })
+
+  it('drops hidden kinds and any month left empty', () => {
+    const feed = sanitizeNotablePayload(payload)
+    const noRelease = filterNotableMonthsByKinds(feed.months, { release: true })
+    expect(noRelease.map((m) => m.month)).toEqual(['2026-12', '2025-12'])
+    expect(noRelease[0].storylines.map((s) => s.id)).toEqual(['sakurazaka46:99'])
+    expect(noRelease[1].storylines.map((s) => s.id)).toEqual(['nogizaka46:10'])
+    const none = filterNotableMonthsByKinds(feed.months, {
+      release: true,
+      live: true,
+      milestone: true,
+    })
+    expect(none).toEqual([])
+    expect(filterNotableMonthsByKinds(feed.months, {})).toHaveLength(2)
   })
 
   it('derives related posts as posts outside the key perspectives', () => {

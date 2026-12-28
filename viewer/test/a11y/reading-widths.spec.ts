@@ -1,0 +1,216 @@
+import { expect, test } from '@playwright/test'
+import { mockBackend } from './harness'
+
+/* 1.4: Digest / Search / Thread reading measures cap at 48rem on desktop,
+   and Digest gains kind + month filters: a sticky right rail at ≥ 73.75rem,
+   a bottom sheet on phones and a right-side drawer on 2-pane desktop. */
+
+const post = (month: string, id: string) => ({
+  post_id: id,
+  member_key: 'test-member',
+  member_name: 'Hana Test',
+  site: 'nogizaka46',
+  at: `${month}/15 10:00:00`,
+  title: `Post ${id}`,
+  angle: '',
+  attached: false,
+})
+
+function story(month: string, kind: string, id: string) {
+  const p = post(month, id)
+  return {
+    id: `nogizaka46:${id}`,
+    site: 'nogizaka46',
+    month,
+    kind,
+    title: `${month} ${kind}`,
+    summary: 'Summary text. '.repeat(8),
+    significance: 'Why chosen',
+    anchor_post_id: id,
+    anchor_at: p.at,
+    first_at: p.at,
+    last_at: p.at,
+    date_range: { start: p.at, end: p.at },
+    post_count: 1,
+    post_ids: [id],
+    key_posts: [p],
+    posts: [p],
+  }
+}
+
+const months = [
+  { month: '2027-01', kinds: ['release', 'live'] },
+  { month: '2026-12', kinds: ['solo'] },
+  { month: '2026-11', kinds: ['milestone'] },
+  { month: '2026-10', kinds: ['release'] },
+  { month: '2026-09', kinds: ['live'] },
+].map(({ month, kinds }, mi) => ({
+  month,
+  start: `${month}-01`,
+  end: `${month}-28`,
+  generated_at: `${month}-28T00:00:00Z`,
+  storylines: kinds.map((kind, ki) => story(month, kind, String(mi * 10 + ki + 1))),
+}))
+
+const filterFeed = {
+  months,
+  generated: { months: 5, storylines: 6, entries: 6, latest_at: '2027-01-28T00:00:00Z' },
+}
+
+async function routeFilterFeed(page: import('@playwright/test').Page) {
+  await page.route('**/api/digests/notable', (route) => route.fulfill({ json: filterFeed }))
+}
+
+test('desktop reading columns cap at 48rem', async ({ page }) => {
+  await mockBackend(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+
+  // Digest feed + count strip + right rail
+  await page.goto('/#/digest/nogizaka46')
+  await page.locator('.notable-storyline').first().waitFor()
+  const col = await page.locator('.col.notable-col').boundingBox()
+  const count = await page.locator('.blog-count.notable-count').boundingBox()
+  expect(Math.round(col!.width)).toBe(768)
+  expect(Math.round(count!.width)).toBe(768)
+  expect(Math.abs(col!.x - count!.x)).toBeLessThanOrEqual(1)
+  await expect(page.locator('aside.rail-right')).toBeVisible()
+  await expect(page.locator('.notable-filter-trigger')).toBeHidden()
+
+  // Search field + results share the same 48rem column
+  await page.goto('/#/search/nogizaka46')
+  await page.locator('.searchbar.search-page input').fill('テスト')
+  await page.locator('.hit').first().waitFor()
+  const field = await page.locator('.searchbar.search-page').boundingBox()
+  const hits = await page.locator('.col.search-col').boundingBox()
+  expect(Math.round(field!.width)).toBe(768)
+  expect(Math.round(hits!.width)).toBe(768)
+  expect(Math.abs(field!.x - hits!.x)).toBeLessThanOrEqual(1)
+
+  // Thread: 48rem at 2-pane and 3-pane (previously uncapped below 73.75rem
+  // and 52rem with the right rail)
+  await page.setViewportSize({ width: 1100, height: 800 })
+  await page.goto('/#/talk/nogizaka46/test-member')
+  await page.locator('.msg').first().waitFor()
+  let thread = await page.locator('.thread').boundingBox()
+  expect(Math.round(thread!.width)).toBe(768)
+  await expect(page.locator('aside.rail-right')).toBeHidden()
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(page.locator('aside.rail-right')).toBeVisible()
+  thread = await page.locator('.thread').boundingBox()
+  expect(Math.round(thread!.width)).toBe(768)
+})
+
+test('desktop Digest right rail filters kinds, resets and jumps to older months', async ({
+  page,
+}) => {
+  await mockBackend(page)
+  await routeFilterFeed(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/#/digest/nogizaka46')
+
+  await expect(page.locator('.notable-storyline')).toHaveCount(5)
+  await expect(page.locator('.notable-count')).toContainText('6 happenings · 5 months')
+  const rail = page.locator('aside.rail-right')
+  await expect(rail).toBeVisible()
+  await expect(rail.locator('.notable-month-jump')).toHaveCount(5)
+  await expect(rail.locator('.notable-kind-filter')).toHaveCount(4) // Roster has no stories here
+
+  const live = rail.locator('.notable-kind-filter').filter({ hasText: 'Live' })
+  await expect(live).toHaveAttribute('aria-pressed', 'true')
+  await live.click()
+  await expect(live).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('.notable-storyline')).toHaveCount(4)
+  await expect(page.locator('.notable-count')).toContainText('4 happenings · 4 months')
+  await expect(rail.locator('.notable-kind-summary')).toHaveText('Showing 4 of 6 happenings')
+  const reset = rail.getByRole('button', { name: 'Reset filters' })
+  await expect(reset).toBeEnabled()
+  await reset.click()
+  await expect(live).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.notable-storyline')).toHaveCount(5)
+  await expect(reset).toBeDisabled()
+
+  // jumping to the fifth month reveals it (past the initial 4-month page)
+  await rail.locator('.notable-month-jump[data-month="2026-09"]').click()
+  await expect(page.locator('#notable-month-2026-09')).toBeVisible()
+  await expect(page.locator('.notable-month')).toHaveCount(5)
+  await expect(page.getByRole('button', { name: 'Show older months' })).toHaveCount(0)
+  await expect(rail.locator('.notable-month-jump[data-month="2026-09"]')).toHaveClass(/\bon\b/)
+  await expect(rail.locator('.notable-month-jump[data-month="2026-09"]')).toHaveAttribute(
+    'aria-current',
+    'true',
+  )
+  await expect
+    .poll(() => page.locator('#main').evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0)
+})
+
+test('phone Digest filter opens a bottom sheet, filters and jumps to months', async ({ page }) => {
+  await mockBackend(page)
+  await routeFilterFeed(page)
+  await page.goto('/#/digest/nogizaka46')
+  await page.locator('.notable-storyline').first().waitFor()
+
+  const trigger = page.locator('.notable-filter-trigger')
+  await expect(trigger).toBeVisible()
+  await expect(page.locator('aside.rail-right')).toBeHidden()
+  await trigger.click()
+  const dialog = page.getByRole('dialog', { name: 'Filter Digest' })
+  await expect(dialog).toBeVisible()
+  await expect(page.locator('.phone')).toHaveAttribute('inert', '')
+  await expect(dialog.locator('.notable-month-jump')).toHaveCount(5)
+
+  // month jump closes the sheet, reveals the fifth month and returns focus
+  await dialog.locator('.notable-month-jump[data-month="2026-09"]').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator('#notable-month-2026-09')).toBeVisible()
+  await expect(page.locator('.notable-month')).toHaveCount(5)
+  await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains('notable-filter-trigger'))).toBe(true)
+
+  // kind filters stay in sync with the badge and count
+  await trigger.click()
+  const dialog2 = page.getByRole('dialog', { name: 'Filter Digest' })
+  const live = dialog2.locator('.notable-kind-filter').filter({ hasText: 'Live' })
+  await live.click()
+  await expect(live).toHaveAttribute('aria-pressed', 'false')
+  await expect(dialog2.locator('.notable-kind-summary')).toHaveText('Showing 4 of 6 happenings')
+  await dialog2.getByRole('button', { name: 'Done' }).click()
+  await expect(dialog2).toHaveCount(0)
+  await expect(page.locator('.notable-count')).toContainText('4 happenings · 4 months')
+  await expect(page.locator('.notable-filter-trigger .count-badge')).toHaveText('1')
+  await expect(trigger).toHaveAttribute('aria-label', 'Filter Digest (1 active)')
+
+  // Reset and Escape both work
+  await trigger.click()
+  const dialog3 = page.getByRole('dialog', { name: 'Filter Digest' })
+  await dialog3.getByRole('button', { name: 'Reset filters' }).click()
+  await dialog3.getByRole('button', { name: 'Done' }).click()
+  await expect(page.locator('.notable-filter-trigger .count-badge')).toHaveCount(0)
+  await expect(page.locator('.notable-count')).toContainText('6 happenings · 5 months')
+  await trigger.click()
+  await expect(page.getByRole('dialog', { name: 'Filter Digest' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: 'Filter Digest' })).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains('notable-filter-trigger'))).toBe(true)
+})
+
+test('2-pane Digest filter opens as a right-side drawer', async ({ page }) => {
+  await mockBackend(page)
+  await routeFilterFeed(page)
+  await page.setViewportSize({ width: 1024, height: 800 })
+  await page.goto('/#/digest/nogizaka46')
+  await page.locator('.notable-storyline').first().waitFor()
+
+  await expect(page.locator('aside.rail-right')).toBeHidden()
+  const trigger = page.locator('.notable-filter-trigger')
+  await expect(trigger).toBeVisible()
+  await trigger.click()
+  const dialog = page.getByRole('dialog', { name: 'Filter Digest' })
+  await expect(dialog).toBeVisible()
+  const box = await dialog.boundingBox()
+  expect(box!.x).toBeGreaterThan(500)
+  expect(box!.width).toBeGreaterThan(300)
+  expect(box!.height).toBeGreaterThanOrEqual(800)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+})

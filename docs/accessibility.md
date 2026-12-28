@@ -30,7 +30,8 @@ the same IDs commit messages have always used.
   the bottom tab bar and inline site pills; at 45rem and up a labelled left
   `Sidebar` rail + main scroll plane, with the bottom bar/inline pills hidden;
   at 73.75rem and up an optional labelled context rail after the main plane
-  (`Post context` or `Member context`). Hidden rails use `display:none`, so the
+  (`Post context`, `Member context` or `Digest filters`). Hidden rails use
+  `display:none`, so the
   same destination is never a hidden duplicate tab stop. The main screen, the
   left rail's conversation list and the right rail scroll independently while
   the shell stays pinned. The desktop site switcher renders each group as a
@@ -44,12 +45,14 @@ the same IDs commit messages have always used.
   and the two external tabs are links carrying the address they open, while
   actions that change state on the current screen (toggles, mark-read,
   media controls, dialogs) stay buttons.
-- Dialogs (lightbox, info sheet, login gate, filter sheet, confirm sheet)
+- Dialogs (lightbox, info sheet, login gate, filter sheets, confirm sheet)
   take focus, trap Tab, close on Esc, and restore focus to their opener; the
-  app behind them is `inert` (H2, M8, L4). At 45rem and up the info and blog
-  filter sheets become right-side drawers (28rem) with the same modal
-  semantics; the login gate and confirm dialog stay centred and the lightbox
-  stays full-window.
+  app behind them is `inert` (H2, M8, L4). At 45rem and up the info, blog
+  filter and Digest filter sheets become right-side drawers (28rem) with the
+  same modal semantics; the login gate and confirm dialog stay centred and the
+  lightbox stays full-window. The Digest filter sheet is mounted outside
+  `.phone` so the inert background covers the whole shell, and its trigger
+  exposes `aria-expanded`/`aria-controls`.
 - No tab is ever disabled (M2). The tab bar only offers destinations that
   exist: Talk and Blog are links to their sections, News and Official link
   out to the group's own pages, and a site with no blog archive opens the
@@ -64,7 +67,11 @@ the same IDs commit messages have always used.
   describe, and failures announce with `role="alert"` (M9).
 - State is never colour-only: the active tab and the current site pill/bubble
   carry `aria-current` plus a shape marker (accent fill or active ring), and
-  the media/filter toggles expose `aria-pressed` (M1).
+  the media/filter toggles expose `aria-pressed` (M1). Digest's active month
+  carries `aria-current` plus an accent left bar; its kind toggles expose
+  `aria-pressed` and a drawn check box; the header filter funnel carries
+  `aria-expanded`, `aria-controls` and an active-filter count badge, and the
+  "Showing X of Y happenings" summary is a polite live region.
 - Every view has exactly one `<h1>`; the bottom nav is a labelled landmark
   (M3).
 - Controls have unique, informative names — gallery tiles name the action,
@@ -97,7 +104,10 @@ the same IDs commit messages have always used.
   so browser zoom and OS display scaling work normally; the blog **Aa** menu is
   the only text multiplier (`--post-scale`) and scales post typography without
   images. At 4K at 110% browser zoom with 125% post text the article keeps its
-  45em reading measure and the shell has no horizontal overflow.
+  45em reading measure and the shell has no horizontal overflow. On desktop
+  (45rem+), Digest's feed + count strip, Search's field + results and Talk
+  threads cap at 48rem and centre in the main plane, so long lines never run
+  edge-to-edge; Thread's 48rem cap applies in the 2-pane range too.
 - `prefers-reduced-motion: reduce` collapses CSS transitions and keyframes,
   and JS-driven motion (Svelte fades/slides, lightbox zoom, the inertial
   fling) routes through a shared helper that reads the same preference (M11).
@@ -174,7 +184,9 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   typing-opens-search, dialog traps and focus restore, row-checkbox
   focusability, focus-ring visibility, scrollable captions, and the no-JS
   fallback. Desktop-width specs also cover the left/right rail states, site
-  unread badges, and the blog month calendar and history. The suite is
+  unread badges, the 48rem reading columns, Digest's desktop rail and
+  sheet/drawer kind filters + month jump (including focus restore and inert
+  background), and the blog month calendar and history. The suite is
   fixture-backed (mocked `/api/*`, tracked fixture data), so it needs no
   media archive. Contrast scans exclude only the documented C1 brand
   exceptions above.

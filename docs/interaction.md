@@ -77,10 +77,10 @@ every other button, and the hover growth at 0.1s is not perceptibly harder.
 | Family | Hover | Press | Examples |
 | --- | --- | --- | --- |
 | Content row | ink 4–5 % into its base | ink 8–10 % into its base | `.hit`, `.vrow`, `.blog-post-row` |
-| Menu row | `--bubble` | ink 8 % + `scale(--card)` | `.msg .menu button`, `.row-ctx button`, `.blog-sort-menu button`, `.bfs-row` |
+| Menu row | `--bubble` | ink 8 % + `scale(--card)` | `.msg .menu button`, `.row-ctx button`, `.blog-sort-menu button`, `.bfs-row`, `.notable-month-jump`, `.notable-kind-filter` |
 | Chip / button | state colour or accent wash | wash deepened + `scale(--chip)` | `.sel-btn`, `.confirm-cancel`, `.mark-all`, `.bfs-apply` |
-| Accent CTA | `brightness(1.06)` | `brightness(0.94)` + `scale(--chip)` | `.confirm-ok`, `.sel-btn.primary`, `.bfs-done`, `.reader-menu button[type=submit]` |
-| Icon button | `--press` (chrome) or `--overlay-wash` (header/lightbox) | same wash, `--overlay-wash-press` on the overlay | `scale(--tap)` | `.msg .kebab`, `.sel-x`, `.info .close`, `.head .ic`, `.lb-top .dl` |
+| Accent CTA | `brightness(1.06)` | `brightness(0.94)` + `scale(--chip)` | `.confirm-ok`, `.sel-btn.primary`, `.bfs-done`, `.dfs-done`, `.reader-menu button[type=submit]` |
+| Icon button | `--press` (chrome) or `--overlay-wash` (header/lightbox) | same wash, `--overlay-wash-press` on the overlay | `scale(--tap)` | `.msg .kebab`, `.sel-x`, `.info .close`, `.dfs-close`, `.head .ic`, `.lb-top .dl` |
 | Tab | accent ink + accent 8 % | accent 14 % + `scale(--chip)` on the face | `.tabs`, `.tabs-row` |
 | Card / tile | lift, artwork zoom, muted ink → ink | `scale(--card)` | `.blog-card`, `.cell`, `.mgrid figure`, `.bp-nav-btn`, `.sites a`, `.rail-site-bubble` |
 | Text button | ink colour step | ink + `opacity: 0.7` | `.logout`, `.clear`, `.bfs-aux-link`, `.browse` |
@@ -112,6 +112,23 @@ crosses the conversation made the list feel unstable. So `.shot-btn` and
 the `zoom-in` cursor, and leave hover alone. Adding a hover treatment back
 needs a reason that survives that: the media is not a control slab, it is the
 thing the control shows.
+
+### Digest filter controls
+
+- Below `73.75rem`, the Digest header funnel (`.notable-filter-trigger`) is a
+  normal header icon: `--overlay-wash` on hover, `aria-expanded` wash while
+  open, `--tap` on press, and a `.count-badge` when kinds are hidden. It hides
+  at `73.75rem` when the sticky right rail takes over.
+- Month rows (`.notable-month-jump`) and kind rows (`.notable-kind-filter`)
+  use the menu-row feedback (`--press` hover, `--card` press). The active month
+  carries `aria-current` plus the accent left bar/tint; kind rows are
+  `aria-pressed` with a drawn check box, so their state is never colour-only.
+  Reset is a quiet text button and disables at the default (all kinds visible).
+- `NotableFilterSheet` reuses the modal `.sheet`: bottom sheet below `45rem`,
+  right-side drawer at `45rem+`. Choosing a month closes the sheet and jumps
+  the feed (instant scroll under `prefers-reduced-motion`); Done/backdrop/Esc
+  close it and focus returns to the header trigger. The rail and sheet read
+  the same `notableView` state, so resizing between widths keeps filters.
 
 ## Adding feedback to a new control
 

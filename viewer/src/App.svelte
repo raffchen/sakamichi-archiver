@@ -22,10 +22,13 @@
   import { parseTalkHash, talkHash } from './lib/talk-hash'
   import { parseSearchHash, searchHash } from './lib/search-hash'
   import { notableHash, parseNotableHash } from './lib/notables'
+  import { closeNotableFilterSheet, notableView } from './lib/notableView.svelte'
   import { SITE_CHROME } from './lib/site-colors'
   import Gallery from './components/Gallery.svelte'
   import Blog from './components/Blog.svelte'
   import Notable from './components/Notable.svelte'
+  import NotableRail from './components/NotableRail.svelte'
+  import NotableFilterSheet from './components/NotableFilterSheet.svelte'
   import BlogFilterSheet from './components/BlogFilterSheet.svelte'
   import Home from './components/Home.svelte'
   import InfoSheet from './components/InfoSheet.svelte'
@@ -63,8 +66,15 @@
      context-heavy views; CSS hides the rail below the three-pane breakpoint. */
   const showRail = $derived(
     (ui.view === 'blog' && ui.blogPost != null && ui.blogMember) ||
-      (ui.view === 'thread' && !!current),
+      (ui.view === 'thread' && !!current) ||
+      ui.view === 'notable',
   )
+  const digestSheetOpen = $derived(ui.view === 'notable' && notableView.sheetOpen)
+
+  /* a Digest filter sheet only belongs to the Digest screen */
+  $effect(() => {
+    if (ui.view !== 'notable' && notableView.sheetOpen) notableView.sheetOpen = false
+  })
 
   let routed = $state(false)
   /* the CURRENT history entry is a retired-path-form blog URL
@@ -230,7 +240,7 @@
        too, or a screen reader could jump into the background while a dialog
        is up */
     const skip = document.querySelector<HTMLElement>('.skip-link')
-    if (lightbox.open || info.open || loginOpen || confirmOpen || blogFilter.open) {
+    if (lightbox.open || info.open || loginOpen || confirmOpen || blogFilter.open || digestSheetOpen) {
       behind.setAttribute('inert', '')
       skip?.setAttribute('inert', '')
     } else {
@@ -854,6 +864,10 @@
       <aside class="rail-right" aria-label="Member context">
         <ThreadRail {archive} member={current} />
       </aside>
+    {:else if ui.view === 'notable'}
+      <aside class="rail-right" aria-label="Digest filters">
+        <NotableRail />
+      </aside>
     {/if}
   </div>
 
@@ -868,6 +882,12 @@
        and focus return to the filter trigger live in the store / Blog.svelte -->
   <BlogFilterSheet {archive} onclose={closeBlogFilterSheet} />
 {/if}
+{#if digestSheetOpen}
+  <!-- Digest filters below the three-pane breakpoint: bottom sheet on
+       phones, right-side drawer on 2-pane desktop; the desktop rail renders
+       the same controls at ≥ 73.75rem -->
+  <NotableFilterSheet onclose={closeNotableFilterSheet} />
+{/if}
 {#if info.open}
   <!-- the sheet mirrors the side it was opened from: blog views get the
      blog-archive stats, every talk view the message one -->
@@ -879,7 +899,7 @@
        fetch opens it explicitly too). -->
   <Login />
 {/if}
-{#if !confirmOpen && !loginOpen && !info.open && !lightbox.open && !blogFilter.open}
+{#if !confirmOpen && !loginOpen && !info.open && !lightbox.open && !blogFilter.open && !digestSheetOpen}
   <UndoToast />
   <NoticeToast />
 {/if}

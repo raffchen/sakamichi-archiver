@@ -146,15 +146,18 @@ main column, with the site header gradient band full-bleed across both and
 one left-aligned header-title axis (Talk, member blog, and post titles align
 with Blogs / Digest / Thread; the mobile centred headers are unchanged). The
 bottom tab bar and inline site pills are hidden; their controls live in the
-rail. Info and blog-filter sheets become 28rem right-side drawers (login
-gate and confirm dialog keep their centred sheet treatment; lightbox stays
-full-window).
+rail. Info, blog-filter and Digest-filter sheets become 28rem right-side
+drawers (login gate and confirm dialog keep their centred sheet treatment;
+lightbox stays full-window). At this breakpoint Digest's feed + count strip,
+Search's field + results, and Talk threads all cap at a 48rem reading measure
+and centre in the main plane; Thread's cap now starts here instead of waiting
+for the right rail.
 - **73.75rem (1180px) and up**: a third pane appears when the view has
 context — `.has-rail-right` gives the main column a 20rem right rail
-(`BlogPostRail` on a blog post, `ThreadRail` on a talk thread). Member post
+(`BlogPostRail` on a blog post, `ThreadRail` on a talk thread, `NotableRail`
+on Digest). Member post
 lists and the cross-member feed switch to two intrinsic columns
-(`minmax(min(100%, 30rem), 1fr)`); thread prose caps at 52rem instead of
-stretching.
+(`minmax(min(100%, 30rem), 1fr)`).
 - **Ultra-wide**: the shell caps at `104rem` and centres inside the full-bleed
 header/page surface; grids and rows do not stretch prose or bubbles.
 - **Intrinsic grids**: directory/blog cards, gallery tiles, member faces and
@@ -173,9 +176,14 @@ profile, Blog list / Talk links (Gallery belongs to Talk, not Blog), reading
 state and a Recent posts card with a compact calendar month picker. A talk
 thread's right rail holds the member profile and Media card; its
 **View gallery →** link is the single desktop gallery entry and the header
-Media icon is hidden only when the rail is present. Blog directory/member
-feeds and the gallery use density instead of a right rail (the gallery keeps
-its All/Photos/Videos/Voice tabs, month headings and header item count).
+Media icon is hidden only when the rail is present. Digest's right rail holds
+a Months jump list and kind filters (Release / Live / Roster / Solo /
+Milestone with counts, pressed checkboxes and Reset); below 73.75rem the header
+funnel opens the same controls in a bottom sheet on phones or a right-side
+drawer at 45rem+, with an active-filter badge on the trigger. Blog
+directory/member feeds and the gallery use density instead of a right rail
+(the gallery keeps its All/Photos/Videos/Voice tabs, month headings and
+header item count).
 
 ## Configuration — `archive.config.json`
 
@@ -209,6 +217,8 @@ src/App.svelte              hash router + which screen is mounted
 src/assets/site-logos/      normalized 240×300 group marks for the desktop rail bubbles
 src/lib/store.svelte.ts     shared $state: view/slug/site, lightbox, "seen" markers,
                             on-demand full-text member cache
+src/lib/notableView.svelte.ts  shared Digest feed/filter state: loaded payload,
+                            hidden kinds, active month, month jump, sheet open
 src/lib/auth.svelte.ts      login-gate state (user/name) — asks /api/auth once
 src/lib/readerScope.ts      per-reader localStorage namespace + guest adoption
 src/lib/readerName.ts       runtime %%% expansion with the preferred name
@@ -321,6 +331,16 @@ described above.
   result and returning keeps it. The Talk-side search falls back to an
   instant client-side scan (messages only) only when the served index still
   carries full texts — i.e. no local container is answering
+- **Digest** — site-scoped month-grouped happenings (`#/digest/<site>`) whose
+  feed + count strip cap at 48rem. Month headers group storylines with domain
+  kind badges (Release / Live / Roster / Solo / Milestone), significance tags,
+  key perspectives, collapsed related posts and post links that return to
+  Digest. At ≥73.75rem a sticky right rail lists Months (jumps reveal older
+  months past the 4-month page and scroll the feed while tracking the active
+  month) and Kinds (pressed checkboxes with counts and Reset). Below that
+  breakpoint the header funnel (with active-filter count badge) opens the same
+  controls in a phone bottom sheet or a 45rem+ right-side drawer; choosing a
+  month closes the sheet and jumps the feed
 - **Info sheet** — per-member counts and date ranges
 - **Blog** — mirrors the official-site diaries (`tools/grab-blog.py`, see
   the root README). Directory groups every known member by 期生 (members

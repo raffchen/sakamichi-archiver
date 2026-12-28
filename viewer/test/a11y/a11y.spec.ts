@@ -119,6 +119,22 @@ test('notable digest has no axe violations', async ({ page }) => {
   await scan(page, 'notable digest')
 })
 
+test('notable digest filter sheet has no axe violations', async ({ page }) => {
+  await open(page, '/#/digest/nogizaka46')
+  await page.locator('.notable-storyline').first().waitFor()
+  await page.getByRole('button', { name: 'Filter Digest', exact: true }).click()
+  await page.locator('.sheet.dfs .card').waitFor()
+  await scan(page, 'notable digest filter sheet')
+})
+
+test('notable digest desktop rail has no axe violations', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, '/#/digest/nogizaka46')
+  await page.locator('.notable-storyline').first().waitFor()
+  await page.locator('aside.rail-right .notable-kind-filter').first().waitFor()
+  await scan(page, 'notable digest desktop rail')
+})
+
 test('blog filter sheet has no axe violations', async ({ page }) => {
   await open(page, '/#/blog/nogizaka46')
   await page.locator('.blog-card').first().waitFor()

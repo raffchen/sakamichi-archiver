@@ -195,7 +195,7 @@
   <span class="sp"></span>
 </header>
 
-<div class="searchbar">
+<div class="searchbar search-page">
   <input
     type="search"
     bind:this={input}
@@ -214,7 +214,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div id="main" class="screen" role="main" tabindex="0" use:screenFocus>
   <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{searchStatus}</p>
-  <div class="col" aria-busy={searching}>
+  <div class="col search-col" aria-busy={searching}>
     <Scrollbar />
   {#if !q}
     <p class="muted-note">

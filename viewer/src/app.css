@@ -5456,7 +5456,7 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     display: none;
   }
   .app-shell.has-rail-right .thread {
-    max-width: 52rem;
+    max-width: 48rem;
     margin-inline: auto;
   }
   /* keep the jump-to-newest chip inside the main column when the right rail
@@ -5484,6 +5484,43 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   }
   .blog-member > .blog-pager {
     justify-self: center;
+  }
+}
+
+/* 1.4 desktop reading measures: Digest's feed + count strip, Search's
+   field + results and Talk threads all cap at 48rem. Thread's cap starts at
+   45rem (not only once the right rail is present), closing the uncapped
+   2-pane range. */
+@media (min-width: 45rem) {
+  .thread {
+    max-width: 48rem;
+    margin-inline: auto;
+  }
+  .col.notable-col {
+    max-width: 48rem;
+    margin-inline: auto;
+  }
+  .blog-count.notable-count {
+    max-width: 48rem;
+    margin-inline: auto;
+    padding-inline: 14px;
+  }
+  .searchbar.search-page {
+    width: 100%;
+    max-width: 48rem;
+    margin-inline: auto;
+    padding-inline: 12px;
+  }
+  .col.search-col {
+    max-width: 48rem;
+    margin-inline: auto;
+  }
+}
+/* Below the three-pane threshold the header filter funnel opens the Digest
+   filter sheet/drawer; at 73.75rem+ the sticky right rail replaces it. */
+@media (min-width: 73.75rem) {
+  .head .notable-filter-trigger {
+    display: none;
   }
 }
 
@@ -6061,4 +6098,263 @@ html[data-theme='dark'] {
     grid-column: auto;
     min-width: 0;
   }
+}
+
+/* Digest filter controls — shared by the desktop right rail (NotableRail)
+   and the mobile/2-pane sheet (NotableFilterSheet). Month rows jump the feed;
+   kind rows are pressed-state checkboxes (not colour-only) with counts. */
+.notable-month-jumps,
+.notable-kind-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.notable-month-jump,
+.notable-kind-filter {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: var(--pill-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  transition:
+    background-color var(--t-state),
+    color var(--t-state),
+    transform var(--t-move);
+}
+@media (hover: hover) {
+  .notable-month-jump:hover,
+  .notable-kind-filter:hover {
+    background: var(--press);
+    color: var(--ink);
+  }
+}
+.notable-month-jump:active,
+.notable-kind-filter:active {
+  transform: scale(var(--card));
+}
+.notable-month-jump.on {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent-ink);
+}
+.notable-month-jump.on::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--accent);
+}
+.notable-month-jump-label,
+.notable-kind-filter-label {
+  flex: 1;
+  min-width: 0;
+}
+.notable-month-jump-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.notable-month-jump-count,
+.notable-kind-filter-count {
+  flex: none;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.notable-kind-filter[aria-pressed='true'] {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.notable-kind-filter-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--muted);
+}
+.notable-kind-filter-dot[data-kind='release'] {
+  background: var(--notable-release);
+}
+.notable-kind-filter-dot[data-kind='live'] {
+  background: var(--notable-live);
+}
+.notable-kind-filter-dot[data-kind='roster'] {
+  background: var(--notable-roster);
+}
+.notable-kind-filter-dot[data-kind='solo'] {
+  background: var(--notable-solo);
+}
+.notable-kind-filter-dot[data-kind='milestone'] {
+  background: var(--notable-milestone);
+}
+.notable-kind-check {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 22%, var(--line));
+  background: var(--page);
+  color: transparent;
+}
+.notable-kind-check svg {
+  width: 10px;
+  height: 10px;
+  stroke-width: 3;
+}
+.notable-kind-filter[aria-pressed='true'] .notable-kind-check {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.notable-kind-summary {
+  margin: 10px 0 0;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.notable-kind-reset {
+  margin-top: 7px;
+  padding: 2px 0;
+  color: var(--accent-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: opacity var(--t-state), transform var(--t-move);
+}
+.notable-kind-reset:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.notable-kind-reset:not(:disabled):active {
+  transform: scale(var(--chip));
+}
+.notable-filter-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.notable-filter-empty p {
+  margin: 0;
+}
+.notable-filter-empty .notable-more {
+  display: inline-block;
+  margin-top: 10px;
+}
+
+/* Digest filter sheet: bottom sheet on phones, right-side drawer at ≥ 45rem
+   (the shared .sheet rules own the geometry and transition). */
+.sheet.dfs .card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.dfs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  flex: none;
+}
+.dfs-head h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.dfs-close {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--muted);
+  transition: background-color var(--t-state), color var(--t-state), transform var(--t-move);
+}
+.dfs-close svg {
+  width: 18px;
+  height: 18px;
+}
+@media (hover: hover) {
+  .dfs-close:hover {
+    background: var(--press);
+    color: var(--ink);
+  }
+}
+.dfs-close:active {
+  transform: scale(var(--tap));
+}
+.dfs-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 2px 0 6px;
+  scrollbar-width: thin;
+}
+.dfs-section + .dfs-section {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.dfs-section h3 {
+  margin: 0 0 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.dfs .notable-month-jump,
+.dfs .notable-kind-filter {
+  min-height: 44px;
+}
+.dfs-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.dfs-reset {
+  flex: 1;
+  text-align: left;
+  margin-top: 0;
+  padding: 8px 4px;
+}
+.dfs-done {
+  flex: 1;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 13.5px;
+  font-weight: 700;
+  transition: filter var(--t-state), transform var(--t-move);
+}
+@media (hover: hover) {
+  .dfs-done:hover {
+    filter: brightness(1.06);
+  }
+}
+.dfs-done:active {
+  filter: brightness(0.94);
+  transform: scale(var(--chip));
 }

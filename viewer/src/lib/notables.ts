@@ -332,6 +332,17 @@ export function filterNotableMonths(months: NotableMonth[], site: string | null)
     .filter((m) => m.storylines.length > 0)
 }
 
+/** Drop storylines whose kind is hidden and any month left with no visible
+ *  storylines. Hidden kinds come from the Digest filter controls. */
+export function filterNotableMonthsByKinds(
+  months: NotableMonth[],
+  hiddenKinds: Record<string, boolean | undefined>,
+): NotableMonth[] {
+  return months
+    .map((m) => ({ ...m, storylines: m.storylines.filter((s) => !hiddenKinds[s.kind]) }))
+    .filter((m) => m.storylines.length > 0)
+}
+
 /** Posts in a storyline that are not among its 1–3 key perspectives. */
 export function relatedNotablePosts(storyline: NotableStoryline): NotablePost[] {
   const keyIds = new Set(storyline.key_posts.map((k) => k.post_id))
