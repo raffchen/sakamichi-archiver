@@ -647,6 +647,8 @@
     min-height: 0;
     overflow-y: auto;
     padding-bottom: 12px;
+    display: flex;
+    flex-direction: column;
   }
   .sp-results :global(.muted-note) {
     margin: 14px 16px;
@@ -715,10 +717,12 @@
     display: block;
   }
   .sp-empty {
+    flex: 1;
     padding: 26px 20px 24px;
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     gap: 6px;
     text-align: center;
   }
@@ -771,13 +775,17 @@
       display: flex;
       align-items: flex-start;
       justify-content: center;
-      padding: 12vh 16px 16px;
+      padding: clamp(4rem, 10vh, 7rem) 24px 24px;
     }
     .sp-panel {
       position: relative;
       inset: auto;
-      width: min(40rem, 100%);
-      max-height: min(70dvh, 560px);
+      /* grows with the window instead of sitting at a fixed 40rem/560px box:
+         68vw is ~640px at 720, ~696px at 1024, ~979px at 1440 (capped 64rem);
+         72dvh grows from ~576px at 800 tall to ~720px at 1000 tall (cap 52rem) */
+      width: clamp(40rem, 68vw, 64rem);
+      height: clamp(28rem, 72dvh, 52rem);
+      max-height: calc(100dvh - 5rem);
       border-radius: 16px;
       border: 1px solid var(--line);
       background: var(--raise);

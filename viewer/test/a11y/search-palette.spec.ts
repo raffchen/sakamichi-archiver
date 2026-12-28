@@ -234,6 +234,34 @@ test('opening a hit leaves the palette route and browser Back restores the searc
   await expect(page).toHaveURL(/#\/talk\/nogizaka46\?.*q=/)
 })
 
+
+test('desktop palette grows with the viewport and fills the screen better', async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 800 })
+  await openHome(page)
+  const trigger = page.locator('.search-trigger')
+  await trigger.click()
+  const dialog = page.getByRole('dialog', { name: 'Search Nogizaka46' })
+  const small = (await dialog.boundingBox())!
+  expect(small.width).toBeGreaterThanOrEqual(620)
+  expect(small.height).toBeGreaterThanOrEqual(540)
+  await page.keyboard.press('Escape')
+
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.waitForFunction(() => window.innerWidth === 1440)
+  await trigger.click()
+  await expect(dialog).toBeVisible()
+  const large = (await dialog.boundingBox())!
+  expect(large.width).toBeGreaterThan(small.width + 200)
+  expect(large.height).toBeGreaterThan(small.height + 100)
+  expect(large.width).toBeGreaterThanOrEqual(900)
+  expect(large.height).toBeGreaterThanOrEqual(680)
+  expect(large.x).toBeGreaterThan(0)
+  expect(large.x + large.width).toBeLessThan(1440)
+  expect(large.y + large.height).toBeLessThan(1000)
+  // the taller results pane centres the empty prompt instead of leaving a small top strip
+  await expect(dialog.locator('.sp-results')).toHaveCSS('display', 'flex')
+})
+
 test('phone shows a full-width top sheet with Cancel and 44px pill targets', async ({
   page,
 }) => {

@@ -146,9 +146,13 @@ thing the control shows.
   opens the same palette.
 - `SearchPalette` reuses the sheet contract: below `45rem` it is a top sheet
   (`inset: 12px 0 0 0`, rounded top corners, Cancel button) over a dimmed
-  scrim; at `45rem+` it becomes a centred 40rem modal ~12vh from the top with
-  an `esc` keycap. The panel is a modal dialog (inert app, focus trap, focus
-  returned to the trigger).
+  scrim; at `45rem+` it becomes a centred fluid modal (width
+  `clamp(40rem, 68vw, 64rem)`, height `clamp(28rem, 72dvh, 52rem)` — roughly
+  640×576 at 720×800, ~696×576 at 1024×800 and ~979×720 at 1440×1000 — so it
+  grows with the window instead of sitting in one fixed small box) with an
+  `esc` keycap. The panel is a modal dialog (inert app, focus trap, focus
+  returned to the trigger); the results pane is a flex column so empty/loading
+  prompts centre in the taller area.
 - Scope pills are pressed chips: unpressed take the pill surface with an
   accent wash on hover, pressed uses the accent fill (`aria-pressed`, state
   beats hover), disabled dims to 45%; the visual 34px pill carries a 44px-high
