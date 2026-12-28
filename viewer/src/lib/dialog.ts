@@ -13,6 +13,9 @@ export type DialogOptions = {
   /* self = the dialog container (it needs tabindex="-1"/"0")
      first = the first control; none = leave focus to the component */
   focus?: 'self' | 'first' | 'none'
+  /* explicit opener when the dialog was opened from a transient sheet that
+     unmounts first (e.g. MobileMenuSheet -> InfoSheet) */
+  returnFocus?: HTMLElement | null
 }
 
 export function dialog(
@@ -79,7 +82,8 @@ export function dialog(
          inert attribute after this unmount, and focusing while it is still
          inert is a no-op (the opener is usually the Info tab inside .phone) */
       setTimeout(() => {
-        if (previous?.isConnected) previous.focus({ preventScroll: true })
+        const target = options.returnFocus ?? previous
+        if (target?.isConnected) target.focus({ preventScroll: true })
       }, 0)
     },
   }

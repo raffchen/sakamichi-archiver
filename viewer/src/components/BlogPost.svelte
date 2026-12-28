@@ -30,6 +30,7 @@
   import { icon } from '../lib/icons'
   import { fitGap, screenFocus } from '../lib/actions'
   import Scrollbar from './Scrollbar.svelte'
+  import MobileMenuButton from './MobileMenuButton.svelte'
 
   let { archive }: { archive: Archive } = $props()
 
@@ -385,12 +386,13 @@
     <span aria-hidden="true">Aa</span>
   </button>
   <button
-    class="ic"
+    class="ic theme-toggle"
     aria-label={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
     onclick={toggleTheme}
   >
     {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
   </button>
+  <MobileMenuButton />
   {#if sizeOpen}
     <button
       class="menu-backdrop"

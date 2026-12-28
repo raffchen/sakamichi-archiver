@@ -10,6 +10,7 @@
     getMember,
     info,
     lightbox,
+    mobileMenu,
     memberSettingKey,
     markBlogHashReplace,
     restoreLightboxFocus,
@@ -32,6 +33,7 @@
   import BlogFilterSheet from './components/BlogFilterSheet.svelte'
   import Home from './components/Home.svelte'
   import InfoSheet from './components/InfoSheet.svelte'
+  import MobileMenuSheet from './components/MobileMenuSheet.svelte'
   import Lightbox from './components/Lightbox.svelte'
   import SearchScreen from './components/SearchScreen.svelte'
   import TabBar from './components/TabBar.svelte'
@@ -74,6 +76,28 @@
   /* a Digest filter sheet only belongs to the Digest screen */
   $effect(() => {
     if (ui.view !== 'notable' && notableView.sheetOpen) notableView.sheetOpen = false
+  })
+
+  /* the phone Menu / Profile sheet is a below-45rem surface: crossing into
+     the desktop shell closes it (the desktop rail has the same destinations) */
+  $effect(() => {
+    if (typeof matchMedia !== 'function') return
+    const mq = matchMedia('(min-width: 45rem)')
+    if (mq.matches) mobileMenu.open = false
+    const onChange = (e: MediaQueryListEvent) => {
+      if (e.matches) mobileMenu.open = false
+    }
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  })
+
+  /* a route change underneath the open menu closes it */
+  let lastMenuRoute = ''
+  $effect(() => {
+    const key = screenKey()
+    if (key === lastMenuRoute) return
+    lastMenuRoute = key
+    mobileMenu.open = false
   })
 
   let routed = $state(false)
@@ -227,12 +251,12 @@
     if (label) announce(label)
   })
 
-  /* every overlay dialog (media viewer, info sheet, login gate, blog filter
-     sheet) makes the app behind it inert — nothing can be clicked, tabbed to
-     or read behind it. The dialogs themselves live OUTSIDE .phone — D2 moved
-     the blog filter sheet out there too, so the tab bar and site switcher
-     can't be reached by a screen reader's virtual cursor while role="dialog"
-     aria-modal="true" is up. */
+  /* every overlay dialog (media viewer, info sheet, mobile menu sheet, login
+     gate, blog filter sheet) makes the app behind it inert — nothing can be
+     clicked, tabbed to or read behind it. The dialogs themselves live OUTSIDE
+     .phone — D2 moved the blog filter sheet out there too, so the tab bar and
+     site switcher can't be reached by a screen reader's virtual cursor while
+     role="dialog" aria-modal="true" is up. */
   $effect(() => {
     const behind = document.querySelector<HTMLElement>('.phone')
     if (!behind) return
@@ -240,7 +264,15 @@
        too, or a screen reader could jump into the background while a dialog
        is up */
     const skip = document.querySelector<HTMLElement>('.skip-link')
-    if (lightbox.open || info.open || loginOpen || confirmOpen || blogFilter.open || digestSheetOpen) {
+    if (
+      lightbox.open ||
+      info.open ||
+      mobileMenu.open ||
+      loginOpen ||
+      confirmOpen ||
+      blogFilter.open ||
+      digestSheetOpen
+    ) {
       behind.setAttribute('inert', '')
       skip?.setAttribute('inert', '')
     } else {
@@ -335,6 +367,17 @@
      the same rule as the route announcement. A lightbox opening or closing is
      its own slide/fade on its own history entry, so that parse is skipped:
      the thread behind it must not crossfade while the viewer fades in. */
+  /* opening InfoSheet from the phone Menu sheet: the row that opened it
+     unmounts with the sheet, so remember the header Menu trigger as the
+     dialog's return target (dialog.ts focuses it after InfoSheet closes) */
+  let infoReturnFocus = $state<HTMLElement | null>(null)
+  function openInfoFromMobileMenu() {
+    infoReturnFocus =
+      document.querySelector<HTMLElement>('.phone .mobile-menu-btn') ?? null
+    mobileMenu.open = false
+    info.open = true
+  }
+
   function parseHash() {
     if (location.hash === parsedHash) return
     parsedHash = location.hash
@@ -893,10 +936,24 @@
        the same controls at ≥ 73.75rem -->
   <NotableFilterSheet onclose={closeNotableFilterSheet} />
 {/if}
+{#if mobileMenu.open}
+  <MobileMenuSheet
+    {archive}
+    onclose={() => (mobileMenu.open = false)}
+    oninfo={openInfoFromMobileMenu}
+  />
+{/if}
 {#if info.open}
   <!-- the sheet mirrors the side it was opened from: blog views get the
      blog-archive stats, every talk view the message one -->
-  <InfoSheet {archive} blog={!talkView} talkView onclose={() => (info.open = false)} />
+  <InfoSheet
+    {archive}
+    blog={!talkView}
+    talkView
+    returnFocus={infoReturnFocus}
+    onclose={() => (info.open = false)}
+    onclosed={() => (infoReturnFocus = null)}
+  />
 {/if}
 {#if loginOpen}
   <!-- login gate: modal; the public blog is reachable from the card's visible
@@ -904,7 +961,7 @@
        fetch opens it explicitly too). -->
   <Login />
 {/if}
-{#if !confirmOpen && !loginOpen && !info.open && !lightbox.open && !blogFilter.open && !digestSheetOpen}
+{#if !confirmOpen && !loginOpen && !info.open && !mobileMenu.open && !lightbox.open && !blogFilter.open && !digestSheetOpen}
   <UndoToast />
   <NoticeToast />
 {/if}

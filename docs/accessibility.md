@@ -27,12 +27,16 @@ the same IDs commit messages have always used.
 - Every screen is a labelled `role="main"` scroll plane; after in-app
   navigation focus lands on it instead of falling back to `<body>`.
 - The responsive shell keeps one navigation path at each width: below 45rem
-  the bottom tab bar and inline site pills; at 45rem and up a labelled left
-  `Sidebar` rail + main scroll plane, with the bottom bar/inline pills hidden;
-  at 73.75rem and up an optional labelled context rail after the main plane
-  (`Post context`, `Member context` or `Digest filters`). Hidden rails use
-  `display:none`, so the
-  same destination is never a hidden duplicate tab stop. The main screen, the
+  the bottom tab bar (three core destinations: Talk, Blog, Digest), inline
+  site pills and one top-right Menu button (profile avatar) opening the modal
+  Menu / Profile sheet for News ↗ / Official site ↗, Archive info, Light/Dark
+  theme and reader account controls; at 45rem and up a labelled left `Sidebar`
+  rail + main scroll plane (full section list including News / Official /
+  Info, plus the rail profile account menu), with the bottom bar, inline pills
+  and phone Menu trigger hidden; at 73.75rem and up an optional labelled
+  context rail after the main plane (`Post context`, `Member context` or
+  `Digest filters`). Hidden rails use `display:none`, so the same destination
+  is never a hidden duplicate tab stop. The main screen, the
   left rail's conversation list and the right rail scroll independently while
   the shell stays pinned. The desktop site switcher renders each group as a
   circular logo bubble whose artwork is `alt=""` and whose group name and
@@ -41,23 +45,30 @@ the same IDs commit messages have always used.
 - List rows, back targets, and post images are real `<a href>` and
   `<button>` elements — ctrl/middle-click, context menus, Enter and Space all
   behave natively (H6). The same holds for everything that is navigation:
-  the back chevrons, the member cells, the blog pagers, the gallery tiles
-  and the two external tabs are links carrying the address they open, while
-  actions that change state on the current screen (toggles, mark-read,
-  media controls, dialogs) stay buttons.
-- Dialogs (lightbox, info sheet, login gate, filter sheets, confirm sheet)
-  take focus, trap Tab, close on Esc, and restore focus to their opener; the
-  app behind them is `inert` (H2, M8, L4). At 45rem and up the info, blog
-  filter and Digest filter sheets become right-side drawers (28rem) with the
-  same modal semantics; the login gate and confirm dialog stay centred and the
-  lightbox stays full-window. The Digest filter sheet is mounted outside
-  `.phone` so the inert background covers the whole shell, and its trigger
-  exposes `aria-expanded`/`aria-controls`.
-- No tab is ever disabled (M2). The tab bar only offers destinations that
-  exist: Talk and Blog are links to their sections, News and Official link
-  out to the group's own pages, and a site with no blog archive opens the
-  Blog tab and says so in place, exactly as the Talk directory does. A site
-  with no news or official page simply doesn't offer those tabs.
+  the back chevrons, the member cells, the blog pagers, the gallery tiles and
+  the two external links in the phone Menu sheet (real
+  `target="_blank" rel="noopener"` anchors with a visible ↗ cue and an announced "opens in a
+  new tab") carry the address they open, while actions that change state on
+  the current screen (toggles, mark-read, media controls, dialogs) stay
+  buttons.
+- Dialogs (lightbox, info sheet, phone Menu sheet, login gate, filter sheets,
+  confirm sheet) take focus, trap Tab, close on Esc, and restore focus to
+  their opener; the app behind them is `inert` (H2, M8, L4). The phone Menu
+  sheet is mounted outside `.phone` (`aria-modal="true"`, labelled "Menu",
+  trigger exposes `aria-expanded`/`aria-controls`, hidden at ≥45rem and
+  closed automatically if the window resizes into the desktop shell). Its
+  Archive info row closes the menu, opens the existing InfoSheet and returns
+  focus to the header Menu trigger when the InfoSheet closes. At 45rem and up
+  the info, blog filter and Digest filter sheets become right-side drawers
+  (28rem) with the same modal semantics; the login gate and confirm dialog
+  stay centred and the lightbox stays full-window. The Digest filter sheet is
+  mounted outside `.phone` so the inert background covers the whole shell, and
+  its trigger exposes `aria-expanded`/`aria-controls`.
+- No tab is ever disabled (M2). The phone tab bar only offers the three core
+  in-app links (Talk, Blog, Digest); a site with no blog archive still opens
+  the Blog tab and says so in place, exactly as the Talk directory does. News
+  and Official are real external links in the Menu sheet (and desktop rail),
+  omitted when a site configures no URL, leaving only Archive info there.
 
 ### Screen readers
 
@@ -74,7 +85,9 @@ the same IDs commit messages have always used.
   "Showing X of Y happenings" summary is a polite live region. On the desktop
   right rail the Kinds and Months cards are collapsible buttons with
   `aria-expanded`/`aria-controls` and a rotating chevron; hidden card bodies
-  drop out of the tab order.
+  drop out of the tab order. The phone Menu sheet's theme choices are pressed
+  buttons (`aria-pressed`) inside a labelled group, and its account form uses
+  explicit labels and `role="alert"` / `role="status"` feedback.
 - Every view has exactly one `<h1>`; the bottom nav is a labelled landmark
   (M3).
 - Controls have unique, informative names — gallery tiles name the action,
@@ -189,10 +202,13 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   dialog with axe, then replays the keyboard/focus regressions: skip link,
   typing-opens-search, dialog traps and focus restore, row-checkbox
   focusability, focus-ring visibility, scrollable captions, and the no-JS
-  fallback. Desktop-width specs also cover the left/right rail states, site
-  unread badges, the 48rem reading columns, Digest's desktop rail and
-  sheet/drawer kind filters + month jump (including focus restore and inert
-  background), and the blog month calendar and history. The suite is
+  fallback. The phone Menu sheet suite covers its trigger on every mobile
+  screen, three-tab bar, modal focus trap / Esc / backdrop / focus restore,
+  theme controls, external-link cues, Archive info handoff, account form and
+  resize-to-desktop close. Desktop-width specs also cover the left/right rail
+  states, site unread badges, the 48rem reading columns, Digest's desktop rail
+  and sheet/drawer kind filters + month jump (including focus restore and
+  inert background), and the blog month calendar and history. The suite is
   fixture-backed (mocked `/api/*`, tracked fixture data), so it needs no
   media archive. Contrast scans exclude only the documented C1 brand
   exceptions above.

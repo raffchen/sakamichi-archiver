@@ -283,6 +283,10 @@ export const lightbox = $state({
 
 export const info = $state({ open: false })
 
+/* phone-only top-right Menu / Profile sheet (2.1); desktop keeps its left
+   rail + header controls and never opens this sheet */
+export const mobileMenu = $state({ open: false })
+
 /* D2: the blog filter sheet renders OUTSIDE .phone next to the other
    dialogs (InfoSheet, Lightbox, Login, Confirm), so App.svelte's inert
    effect covers the whole app — header, content, sites row and the tab

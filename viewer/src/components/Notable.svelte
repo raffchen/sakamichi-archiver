@@ -30,6 +30,7 @@
     visibleNotableMonths,
   } from '../lib/notableView.svelte'
   import Scrollbar from './Scrollbar.svelte'
+  import MobileMenuButton from './MobileMenuButton.svelte'
 
   let { archive }: { archive: Archive } = $props()
 
@@ -122,7 +123,6 @@
 
 <header class="head">
   <h1 class="title-left blog-title">Digest</h1>
-  <span class="sp"></span>
   <button
     class="ic notable-filter-trigger"
     type="button"
@@ -138,12 +138,13 @@
     {/if}
   </button>
   <button
-    class="ic"
+    class="ic theme-toggle"
     aria-label={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
     onclick={toggleTheme}
   >
     {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
   </button>
+  <MobileMenuButton />
 </header>
 
 <nav class="sites" aria-label="sites">

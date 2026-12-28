@@ -143,19 +143,29 @@ test('blog filter sheet has no axe violations', async ({ page }) => {
   await scan(page, 'blog filter sheet')
 })
 
+test('mobile menu sheet has no axe violations', async ({ page }) => {
+  await open(page, '/#/talk/nogizaka46')
+  await page.locator('.cell').first().waitFor()
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Menu' }).waitFor()
+  await scan(page, 'mobile menu sheet')
+})
+
 test('info sheet has no axe violations', async ({ page }) => {
   await open(page, '/#/talk/nogizaka46')
   await page.locator('.cell').first().waitFor()
-  await page.getByRole('button', { name: 'Info', exact: true }).click()
-  await page.locator('.sheet .card').waitFor()
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await page.getByRole('button', { name: /Archive info/ }).click()
+  await page.getByRole('dialog', { name: 'archive info' }).waitFor()
   await scan(page, 'info sheet')
 })
 
 test('blog info timescale selector is accessible and re-scopes the stats', async ({ page }) => {
   await open(page, '/#/blog/nogizaka46')
   await page.locator('.blog-card').first().waitFor()
-  await page.getByRole('button', { name: 'Info', exact: true }).click()
-  await page.locator('.sheet .card').waitFor()
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await page.getByRole('button', { name: /Archive info/ }).click()
+  await page.getByRole('dialog', { name: 'blog archive info' }).waitFor()
 
   const group = page.getByRole('group', { name: 'timescale' })
   await expect(group).toBeVisible()

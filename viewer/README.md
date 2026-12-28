@@ -138,20 +138,29 @@ Tokens in `src/app.css`: `--head-h` (56px), `--gutter`,
 `--face-min`, `--chip-min`.
 
 - **Below 45rem (720px)**: the phone stack — full-width single column, bottom
-tab bar, inline site pills; both rails and their content are `display:none`
-so no hidden duplicate tab stops exist. `--phone-w` is `100%` below 45rem, so
-narrow desktop windows (480–719px) use the same edge-to-edge responsive
-column rather than a centered 430px phone strip over gray desk gutters, and
-the phone-frame shadow below the shell breakpoint is removed.
+tab bar with the three core destinations (Talk, Blog, Digest) and inline site
+pills; both rails and their content are `display:none` so no hidden duplicate
+tab stops exist. Every phone header carries one top-right profile avatar
+(`MobileMenuButton`, hidden at ≥45rem) that opens the modal `MobileMenuSheet`
+bottom sheet: profile summary, Light/Dark theme, current-site News ↗ /
+Official site ↗ links, Archive info and signed-in reader account controls
+(preferred name + Log out). The per-screen header theme/gear buttons are
+hidden below 45rem because the sheet owns those controls. `--phone-w` is
+`100%` below 45rem, so narrow desktop windows (480–719px) use the same
+edge-to-edge responsive column rather than a centered 430px phone strip over
+gray desk gutters, and the phone-frame shadow below the shell breakpoint is
+removed.
 - **45rem and up**: two panes — a sticky left navigation rail (`NavRail`:
 site-logo bubbles, sections, thread conversations, profile) + the scrolling
 main column, with the site header gradient band full-bleed across both and
 one left-aligned header-title axis (Talk, member blog, and post titles align
 with Blogs / Digest / Thread; the mobile centred headers are unchanged). The
-bottom tab bar and inline site pills are hidden; their controls live in the
-rail. Info, blog-filter and Digest-filter sheets become 28rem right-side
-drawers (login gate and confirm dialog keep their centred sheet treatment;
-lightbox stays full-window). At this breakpoint Digest's feed + count strip,
+bottom tab bar, inline site pills and phone Menu trigger are hidden; their
+controls live in the rail (full section list including News / Official / Info,
+plus the rail profile account menu) and the header theme toggle. Info,
+blog-filter and Digest-filter sheets become 28rem right-side drawers (login
+gate and confirm dialog keep their centred sheet treatment; lightbox stays
+full-window). At this breakpoint Digest's feed + count strip,
 Search's field + results, and Talk threads all cap at a 48rem reading measure
 and centre in the main plane; Thread's cap now starts here instead of waiting
 for the right rail.
@@ -352,7 +361,10 @@ described above.
   active-filter count badge) opens the same controls in a phone bottom sheet or
   a 45rem+ right-side drawer; choosing a month closes the sheet and jumps the
   feed
-- **Info sheet** — per-member counts and date ranges
+- **Info sheet** — per-member counts and date ranges; opened from the desktop
+  rail's Info entry or the phone Menu sheet's Archive info row (the sheet
+  mirrors the side it was opened from: message stats on Talk views, blog stats
+  on Blog / Digest views)
 - **Blog** — mirrors the official-site diaries (`tools/grab-blog.py`, see
   the root README). Directory groups every known member by 期生 (members
   whose backfill hasn't landed yet are greyed out); site switcher pills; the
@@ -416,8 +428,10 @@ described above.
   sizes (`em`, `%`, the size keywords) are left alone — they inherit the
   scaled base, and headings scale through the UA's `em` sizes.
 - **News / Official** — external links to the group's own pages
-  (`archive.config.json`); the news list is month-scoped, JST. A site
-  configured with neither doesn't offer those tabs
+  (`archive.config.json`); the news list is month-scoped, JST. On desktop
+  they sit in the left rail; on phones they live in the Menu sheet as real
+  new-tab links with a visible ↗ cue and "opens in a new tab" announcement. A
+  site configured with neither simply omits those rows/entries
 
 ## Blog data
 
@@ -475,6 +489,8 @@ The **Talk/message side requires a login while the Blog tab stays publicly
 browsable** — no basic-auth popup, the SPA renders its own login screen
 (`src/components/Login.svelte`, state in `src/lib/auth.svelte.ts`).
 
+On phones the signed-in account controls (preferred name + Log out) live in
+the top-right Menu sheet; on desktop they live in the rail profile menu.
 Preferred setup: `VIEWER_USERS_FILE` points at a mounted JSON file of reader
 accounts with **argon2id password hashes** (never plaintext):
 

@@ -48,6 +48,7 @@
   import BlogPager from './BlogPager.svelte'
   import BlogPost from './BlogPost.svelte'
   import SelectionBar from './SelectionBar.svelte'
+  import MobileMenuButton from './MobileMenuButton.svelte'
 
   let { archive }: { archive: Archive } = $props()
 
@@ -480,14 +481,15 @@
         <span class="count-badge">{hiddenCount}</span>
       {/if}
     </button>
-    <!-- dark-mode toggle, rightmost like on the Talk header -->
+    <!-- dark-mode toggle (desktop); on phones the Menu sheet owns theme -->
     <button
-      class="ic"
+      class="ic theme-toggle"
       aria-label={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
       onclick={toggleTheme}
     >
       {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
     </button>
+    <MobileMenuButton />
     {#if menuOpen}
       <button
         class="menu-backdrop"

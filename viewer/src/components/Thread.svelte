@@ -11,6 +11,7 @@
   import { icon } from '../lib/icons'
   import Message from './Message.svelte'
   import Scrollbar from './Scrollbar.svelte'
+  import MobileMenuButton from './MobileMenuButton.svelte'
 
   let { archive, member }: { archive: Archive; member: Member } = $props()
 
@@ -146,15 +147,16 @@
   >
     <i class="fa-solid fa-images"></i>
   </a>
-  <!-- dark-mode toggle, rightmost like on the blog screens -->
+  <!-- dark-mode toggle (desktop); on phones the Menu sheet owns theme -->
   <button
-    class="ic"
+    class="ic theme-toggle"
     title={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
     aria-label={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
     onclick={toggleTheme}
   >
     {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
   </button>
+  <MobileMenuButton />
 </header>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->

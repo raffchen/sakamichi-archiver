@@ -1,17 +1,15 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte'
-  import { scale } from 'svelte/transition'
+  import { onMount } from 'svelte'
   import type { Archive, Member } from '../lib/types'
   import { toggleTheme, ui, siteUnreadCount, unreadCount } from '../lib/store.svelte'
   import { siteDirectoryHref, threadHref } from '../lib/back-href'
-  import { auth, logout } from '../lib/auth.svelte'
   import { icon } from '../lib/icons'
   import { daysAgo, fmtFull } from '../lib/format'
   import { disp } from '../lib/display'
-  import { clickOutside, screenFocus } from '../lib/actions'
-  import { motionDuration } from '../lib/motion.svelte'
+  import { screenFocus } from '../lib/actions'
   import { enterOpensSearch, inputOpensSearch } from '../lib/searchField'
   import Scrollbar from './Scrollbar.svelte'
+  import MobileMenuButton from './MobileMenuButton.svelte'
 
   let {
     archive,
@@ -73,79 +71,6 @@
     }
   }
 
-  let logoutBusy = $state(false)
-  let logoutErr = $state('')
-
-  /* self-service preferred name (separate from the immutable username) */
-  let preferred = $state(auth.name ?? '')
-  let nameBusy = $state(false)
-  let nameErr = $state('')
-  let nameOk = $state('')
-  let settingsOpen = $state(false)
-  let settingsBtn = $state<HTMLButtonElement>()
-  let nameInput = $state<HTMLInputElement>()
-  $effect(() => {
-    if (auth.name) preferred = auth.name
-  })
-  $effect(() => {
-    if (settingsOpen) void tick().then(() => nameInput?.focus())
-  })
-  function toggleSettings() {
-    settingsOpen = !settingsOpen
-    if (settingsOpen) {
-      preferred = auth.name ?? ''
-      nameErr = ''
-      nameOk = ''
-    }
-  }
-  function closeSettings() {
-    settingsOpen = false
-    settingsBtn?.focus({ preventScroll: true })
-  }
-  const nameDirty = $derived(preferred.trim() !== (auth.name ?? '').trim())
-  async function savePreferredName() {
-    const name = preferred.trim()
-    if (!name || nameBusy) return
-    nameBusy = true
-    nameErr = ''
-    nameOk = ''
-    try {
-      const r = await fetch('/api/profile', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ display_name: name }),
-      })
-      const v = await r.json().catch(() => ({}))
-      if (r.ok) {
-        const saved = typeof v.display_name === 'string' ? v.display_name : name
-        auth.name = saved
-        preferred = saved
-        nameOk = 'Saved'
-      } else {
-        nameErr =
-          r.status === 401
-            ? 'Session expired — log in again'
-            : r.status === 400
-              ? 'Name must be 1–40 characters'
-              : 'Could not save name'
-      }
-    } catch {
-      nameErr = 'Network error'
-    } finally {
-      nameBusy = false
-    }
-  }
-
-  async function doLogout() {
-    if (logoutBusy) return
-    logoutBusy = true
-    logoutErr = ''
-    if (!(await logout())) {
-      logoutErr = 'Could not log out'
-      logoutBusy = false
-    }
-  }
-
   /* typing is the gesture that opens the search screen (focus-nav pulled the
      field out from under Tab); the IME guards live in lib/searchField.ts */
   function openSearch() {
@@ -158,80 +83,16 @@
   <span class="sp"></span>
   <h1>Talk</h1>
   <div class="head-tools">
-    {#if auth.required && auth.authed}
-      <div class="head-menu mobile-head-only" use:clickOutside={() => (settingsOpen = false)}>
-        <button
-          class="ic"
-          bind:this={settingsBtn}
-          aria-label="reader settings"
-          aria-expanded={settingsOpen}
-          aria-controls="reader-menu-home"
-          onkeydown={(e) => {
-            if (e.key === 'Escape' && settingsOpen) closeSettings()
-          }}
-          onclick={toggleSettings}
-        >
-          {@html icon('gear')}
-        </button>
-        {#if settingsOpen}
-          <div
-            class="reader-menu"
-            id="reader-menu-home"
-            role="group"
-            aria-label="reader settings"
-            transition:scale={{ start: 0.96, opacity: 0, duration: motionDuration(110) }}
-          >
-            {#if auth.user}
-              <form onsubmit={(e) => { e.preventDefault(); void savePreferredName() }}>
-                <label for="reader-name-home">Preferred name</label>
-                <div class="reader-name-row">
-                  <input
-                    id="reader-name-home"
-                    bind:this={nameInput}
-                    bind:value={preferred}
-                    type="text"
-                    maxlength={40}
-                    autocomplete="nickname"
-                    disabled={nameBusy}
-                    aria-describedby={nameErr ? 'reader-name-err-home' : undefined}
-                    onkeydown={(e) => {
-                      if (e.key === 'Escape') closeSettings()
-                    }}
-                  />
-                  <button
-                    type="submit"
-                    disabled={nameBusy || !preferred.trim() || !nameDirty}
-                    onkeydown={(e) => {
-                      if (e.key === 'Escape') closeSettings()
-                    }}
-                  >
-                    {nameBusy ? '…' : 'Save'}
-                  </button>
-                </div>
-                {#if nameErr}<span class="reader-name-err" id="reader-name-err-home" role="alert">{nameErr}</span>{/if}
-                {#if nameOk}<span class="reader-name-ok" role="status">{nameOk}</span>{/if}
-              </form>
-            {/if}
-            <button
-              class="logout menu-logout"
-              disabled={logoutBusy}
-              aria-busy={logoutBusy}
-              onclick={doLogout}
-            >Log out</button>
-            {#if logoutErr}<span class="logout-err" role="alert">{logoutErr}</span>{/if}
-          </div>
-        {/if}
-      </div>
-    {/if}
-    <!-- dark-mode toggle: shows the icon you'd switch to (moon in light, sun
-         in dark); the 34px slot keeps the centered title balanced -->
+    <!-- desktop keeps the header theme toggle; below 45rem it is replaced by
+         the Menu / Profile avatar, whose sheet carries Light/Dark too -->
     <button
-      class="ic"
+      class="ic theme-toggle"
       aria-label={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
       onclick={toggleTheme}
     >
       {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
     </button>
+    <MobileMenuButton />
   </div>
 </header>
 

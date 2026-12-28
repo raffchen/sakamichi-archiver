@@ -30,6 +30,7 @@
   import BlogPager from './BlogPager.svelte'
   import SelectionBar from './SelectionBar.svelte'
   import MemberDigests from './MemberDigests.svelte'
+  import MobileMenuButton from './MobileMenuButton.svelte'
   import { fmtBlogStamp, fmtMonthKey } from '../lib/format'
   import { loadMemberDigests } from '../lib/digests'
   import type { MemberDigests as MemberDigestsData } from '../lib/types'
@@ -327,15 +328,15 @@
       {/each}
     </div>
   {/if}
-  <!-- dark-mode toggle in the trailing slot — keeps the title centered, and
-       the theme is reachable on every blog screen -->
+  <!-- dark-mode toggle (desktop); on phones the Menu sheet owns theme -->
   <button
-    class="ic"
+    class="ic theme-toggle"
     aria-label={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
     onclick={toggleTheme}
   >
     {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
   </button>
+  <MobileMenuButton />
 </header>
 
 <div class="searchbar">

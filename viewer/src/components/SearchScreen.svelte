@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import type { Archive, Member, Msg } from '../lib/types'
-  import { ui } from '../lib/store.svelte'
+  import { toggleTheme, ui } from '../lib/store.svelte'
+  import { icon } from '../lib/icons'
   import { searchBackHref } from '../lib/back-href'
   import { requireLogin } from '../lib/auth.svelte'
   import { blogHash } from '../lib/blog-hash'
@@ -12,6 +13,7 @@
   import { expandReaderName } from '../lib/readerName'
   import { screenFocus } from '../lib/actions'
   import Scrollbar from './Scrollbar.svelte'
+  import MobileMenuButton from './MobileMenuButton.svelte'
 
   let { archive }: { archive: Archive } = $props()
 
@@ -192,7 +194,14 @@
     <i class="fa-solid fa-chevron-left"></i>
   </a>
   <h1 class="title-left">{blogCorpus ? 'Blog search' : 'Search'}</h1>
-  <span class="sp"></span>
+  <button
+    class="ic theme-toggle"
+    aria-label={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
+    onclick={toggleTheme}
+  >
+    {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
+  </button>
+  <MobileMenuButton />
 </header>
 
 <div class="searchbar search-page">

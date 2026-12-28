@@ -8,6 +8,7 @@
   import { fitGap, screenFocus } from '../lib/actions'
   import VoicePlayer from './VoicePlayer.svelte'
   import Scrollbar from './Scrollbar.svelte'
+  import MobileMenuButton from './MobileMenuButton.svelte'
 
   let { member }: { member: Member } = $props()
 
@@ -113,15 +114,16 @@
   <a class="ic" aria-label="open thread" title="thread" href={threadHref(ui, member.slug)}>
     <i class="fa-solid fa-comment-dots"></i>
   </a>
-  <!-- dark-mode toggle, rightmost like the other screens' headers -->
+  <!-- dark-mode toggle (desktop); on phones the Menu sheet owns theme -->
   <button
-    class="ic"
+    class="ic theme-toggle"
     title={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
     aria-label={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
     onclick={toggleTheme}
   >
     {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
   </button>
+  <MobileMenuButton />
 </header>
 
 <div class="tabs-row">

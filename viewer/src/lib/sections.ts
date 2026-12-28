@@ -4,9 +4,11 @@ import { blogTabHref, talkHomeHref } from './back-href'
 import { notableHash } from './notables'
 import { fillNewsMonth } from './news'
 
-/* The five app sections shared by the phone bottom tab bar and the desktop
+/* The app sections shared by the phone bottom tab bar and the desktop
    left rail. Keeping the route/active logic here stops the two navigation
-   surfaces from drifting apart. */
+   surfaces from drifting apart. The phone bar now shows only the core
+   in-app destinations (mobileSectionTabs); external links and Archive info
+   live in the top-right MobileMenuSheet. */
 export type SectionTab = {
   id: string
   label: string
@@ -47,4 +49,12 @@ export function sectionTabs(archive: Archive): SectionTab[] {
     })
   out.push({ id: 'info', label: 'Info', ic: 'info' })
   return out
+}
+
+/* 2.1: the phone bottom bar keeps three core in-app destinations; desktop
+   NavRail still renders the full sectionTabs() list (external + Info). */
+export function mobileSectionTabs(archive: Archive): SectionTab[] {
+  return sectionTabs(archive).filter(
+    (t) => t.id === 'talk' || t.id === 'blog' || t.id === 'notable',
+  )
 }

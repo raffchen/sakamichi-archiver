@@ -16,6 +16,7 @@
   import { talkPanel, rosterGroups, memberPulse, TYPE_EMOJI } from '../lib/talkStats'
   import { ui } from '../lib/store.svelte'
   import { motionDuration } from '../lib/motion.svelte'
+  import { onDestroy } from 'svelte'
   import { fade, slide } from 'svelte/transition'
   import { cubicOut } from 'svelte/easing'
 
@@ -24,7 +25,17 @@
     blog,
     talkView,
     onclose,
-  }: { archive: Archive; blog: boolean; talkView: boolean; onclose: () => void } = $props()
+    returnFocus = null,
+    onclosed,
+  }: {
+    archive: Archive
+    blog: boolean
+    talkView: boolean
+    onclose: () => void
+    returnFocus?: HTMLElement | null
+    onclosed?: () => void
+  } = $props()
+  onDestroy(() => onclosed?.())
 
   /* the panel mirrors whichever archive you opened it from: the blog tab gets
      the blog corpus, every talk view the message one (falling back to the
@@ -183,7 +194,7 @@
     tabindex="0"
     transition:slide={{ duration: motionDuration(200) }}
     onclick={(e) => e.stopPropagation()}
-    use:dialog={{ onClose: onclose }}
+    use:dialog={{ onClose: onclose, returnFocus }}
   >
     {#if blog && panel}
       {@const v = recent ?? panel}

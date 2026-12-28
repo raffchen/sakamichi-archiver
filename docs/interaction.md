@@ -77,11 +77,11 @@ every other button, and the hover growth at 0.1s is not perceptibly harder.
 | Family | Hover | Press | Examples |
 | --- | --- | --- | --- |
 | Content row | ink 4–5 % into its base | ink 8–10 % into its base | `.hit`, `.vrow`, `.blog-post-row` |
-| Menu row | `--bubble` | ink 8 % + `scale(--card)` | `.msg .menu button`, `.row-ctx button`, `.blog-sort-menu button`, `.bfs-row`, `.notable-month-jump`, `.notable-kind-filter` |
+| Menu row | `--bubble` (or `--press` on a sheet card) | ink 8 % + `scale(--card)` | `.msg .menu button`, `.row-ctx button`, `.blog-sort-menu button`, `.bfs-row`, `.notable-month-jump`, `.notable-kind-filter`, `.ms-row` |
 | Chip / button | state colour or accent wash | wash deepened + `scale(--chip)` | `.sel-btn`, `.confirm-cancel`, `.mark-all`, `.bfs-apply` |
-| Accent CTA | `brightness(1.06)` | `brightness(0.94)` + `scale(--chip)` | `.confirm-ok`, `.sel-btn.primary`, `.bfs-done`, `.dfs-done`, `.reader-menu button[type=submit]` |
-| Icon button | `--press` (chrome) or `--overlay-wash` (header/lightbox) | same wash, `--overlay-wash-press` on the overlay | `scale(--tap)` | `.msg .kebab`, `.sel-x`, `.info .close`, `.dfs-close`, `.head .ic`, `.lb-top .dl` |
-| Tab | accent ink + accent 8 % | accent 14 % + `scale(--chip)` on the face | `.tabs`, `.tabs-row` |
+| Accent CTA | `brightness(1.06)` | `brightness(0.94)` + `scale(--chip)` | `.confirm-ok`, `.sel-btn.primary`, `.bfs-done`, `.dfs-done`, `.reader-menu button[type=submit]`, `.ms-save` |
+| Icon button | `--press` (chrome) or `--overlay-wash` (header/lightbox) | same wash, `--overlay-wash-press` on the overlay | `scale(--tap)` | `.msg .kebab`, `.sel-x`, `.info .close`, `.dfs-close`, `.ms-close`, `.head .ic`, `.lb-top .dl` |
+| Tab | accent ink + accent 8 % | accent 14 % + `scale(--chip)` on the face | `.tabs` (3 core phone tabs), `.tabs-row` |
 | Card / tile | lift, artwork zoom, muted ink → ink | `scale(--card)` | `.blog-card`, `.cell`, `.mgrid figure`, `.bp-nav-btn`, `.sites a`, `.rail-site-bubble` |
 | Text button | ink colour step | ink + `opacity: 0.7` | `.logout`, `.clear`, `.bfs-aux-link`, `.browse` |
 | Message media | — (see below) | `scale(--card)` / `scale(--tap)` | `.shot-btn`, `.play` |
@@ -112,6 +112,27 @@ crosses the conversation made the list feel unstable. So `.shot-btn` and
 the `zoom-in` cursor, and leave hover alone. Adding a hover treatment back
 needs a reason that survives that: the media is not a control slab, it is the
 thing the control shows.
+
+### Phone Menu / Profile sheet
+
+- Below `45rem`, each header's top-right `.mobile-menu-btn` is an icon button
+  (`--overlay-wash` hover, `aria-expanded` wash, `--tap` press) showing the
+  reader's initial; its sheet `MobileMenuSheet` reuses the modal `.sheet` card
+  (fade backdrop + slide card, same as InfoSheet) and is mounted outside
+  `.phone` for the inert background and dialog focus trap.
+- Theme choices are pressed segmented buttons: unpressed picks take an accent
+  wash on hover and `--chip` press, pressed state uses the accent fill and is
+  excluded from the hover wash (state beats hover).
+- News / Official site rows and Archive info are `.ms-row` menu rows
+  (`--press` hover, ink 8 % + `--card` press). External links keep the visible
+  ↗ glyph and a hidden "opens in a new tab" cue; Archive info closes the sheet
+  and opens InfoSheet, whose dialog returns focus to the Menu trigger via
+  `dialog.ts`'s `returnFocus` option.
+- The account Save is an accent CTA (`.ms-save`) and Log out is the outlined
+  button; errors/status use `role="alert"` / `role="status"`.
+- Resizing into the desktop shell (`≥45rem`) closes the sheet automatically;
+  the desktop rail and header theme toggle (`.theme-toggle`, hidden only below
+  `45rem`) keep their existing controls.
 
 ### Digest filter controls
 
@@ -323,12 +344,13 @@ extra rules needed, but do not add a route-level animation *and* a
 
 Svelte transitions stay for overlays (sheets, the lightbox, menus, the toast),
 where the outgoing DOM is small and the animation is a real state change rather
-than a page swap. The header popovers — the talk tab's reader settings and the
-blog tab's sort menu — open and close with `scale` from their anchor corner
-(`transform-origin: top right`, 0.96 → 1 and opacity 0 → 1 over 110ms, the
-same ease-out family as `--e-view`). A popover that hangs from a button grows
-out of it instead of blinking in; `motionDuration` keeps reduced motion
-instant, as everywhere else.
+than a page swap. The header popovers — the desktop rail profile's reader
+settings and the blog tab's sort menu — open and close with `scale` from their
+anchor corner (`transform-origin: top right`, 0.96 → 1 and opacity 0 → 1 over
+110ms, the same ease-out family as `--e-view`). A popover that hangs from a
+button grows out of it instead of blinking in; `motionDuration` keeps reduced
+motion instant, as everywhere else. The phone Menu / Profile sheet uses the
+same fade backdrop + slide card as InfoSheet.
 
 ## Verifying
 

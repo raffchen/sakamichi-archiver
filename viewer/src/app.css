@@ -407,6 +407,30 @@ img {
   background: var(--overlay-wash-press);
   transform: scale(var(--tap));
 }
+/* 2.1 phone header: one top-right Menu / Profile avatar replaces the per-screen
+   theme/gear icons below 45rem; desktop keeps the existing theme toggle and
+   the rail handles account/links. */
+.head .ic.mobile-menu-btn {
+  border-radius: 50%;
+}
+.mobile-menu-ava {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.48);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+@media (max-width: 44.999rem) {
+  .head .ic.theme-toggle {
+    display: none;
+  }
+}
 /* Font Awesome header buttons */
 .head .ic .fa-solid {
   font-size: 19px;
@@ -2142,7 +2166,7 @@ img {
   display: flex;
   background: var(--bar);
   border-top: 1px solid var(--line);
-  padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  padding: 7px 6px calc(7px + env(safe-area-inset-bottom));
   /* the active marker is positioned against the bar (see .tab-mark) */
   position: relative;
   /* a route change crossfades the page (lib/view-transition.svelte.ts); the
@@ -2156,13 +2180,14 @@ img {
 /* the active marker: one element on the current tab's slot (--i of --n),
    rather than a pseudo-element of the active tab. A pseudo-element cannot be
    a view transition layer, and the marker is the one thing in the bar that
-   should travel between tabs. The row is inset by the bar's 4px side padding
-   and the marker keeps its 14px inset inside the tab. */
+   should travel between tabs. With only the three core tabs (2.1), the
+   marker sits inside a wider inset and the icon row starts lower, leaving
+   room for the unread pill / other-site dots below the top line. */
 .tab-mark {
   position: absolute;
   top: 0;
-  left: calc(4px + var(--i) * (100% - 8px) / var(--n) + 14px);
-  width: calc((100% - 8px) / var(--n) - 28px);
+  left: calc(6px + var(--i) * (100% - 12px) / var(--n) + 18px);
+  width: calc((100% - 12px) / var(--n) - 36px);
   height: 3px;
   border-radius: 0 0 3px 3px;
   background: var(--accent-ink);
@@ -2180,6 +2205,7 @@ img {
   flex-direction: column;
   align-items: center;
   gap: 3px;
+  padding-top: 3px;
   color: var(--tab-ink);
   font-size: 11.5px;
   position: relative;
@@ -2200,7 +2226,7 @@ img {
 }
 /* the Talk tab's unread pill sits on the icon, like the member cells' pills */
 .tabs .face .pill {
-  top: -4px;
+  top: -5px;
   right: -10px;
 }
 /* other sites' Talk unread: one dot per unread site, in that site's own badge
@@ -2209,8 +2235,8 @@ img {
    site pills (thread/gallery/search) */
 .tabs .face .tab-other-unread {
   position: absolute;
-  top: 1px;
-  right: calc(100% + 3px);
+  top: 0;
+  right: calc(100% + 5px);
   display: flex;
   gap: 4px;
 }
@@ -5118,9 +5144,8 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     background: var(--page);
     box-shadow: none;
   }
-  /* account controls live in the rail profile on desktop, not the Talk
-     header; phone/tablet keep the header's gear + Log out button */
-  .head.home-head .mobile-head-only {
+  /* the phone Menu / Profile trigger disappears once the rail takes over */
+  .head .ic.mobile-menu-btn {
     display: none;
   }
   .app-shell {

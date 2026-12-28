@@ -212,23 +212,32 @@ test('the gallery tiles link to their media and keep the filtered viewer', async
   await expect(page).toHaveURL(/#\/talk\/nogizaka46\/test-member\/gallery$/)
 })
 
-test('the external tabs are plain links in a new tab', async ({ page }) => {
+test('external links live in the phone Menu sheet with a new-tab cue', async ({ page }) => {
   await mockBackend(page)
   await page.goto('/#/talk/nogizaka46')
 
   const nav = page.locator('nav.tabs')
-  const out = nav.locator('a[target="_blank"]')
-  await expect(out).toHaveCount(2)
-  await expect(out.first()).toHaveAttribute('href', /^https:\/\/www\.nogizaka46\.com\//)
-  await expect(out.first()).toHaveAttribute('rel', 'noopener')
+  await expect(nav.locator('a[target="_blank"]')).toHaveCount(0)
   // the in-app tabs are links to their own sections, not window.open buttons
   await expect(nav.getByRole('link', { name: /^Talk(\s|,|$)/ })).toHaveCount(1)
   await expect(nav.getByRole('link', { name: 'Blog', exact: true })).toHaveCount(1)
+  await expect(nav.getByRole('link', { name: 'Digest', exact: true })).toHaveCount(1)
+
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  const sheet = page.getByRole('dialog', { name: 'Menu' })
+  const out = sheet.locator('a[target="_blank"]')
+  await expect(out).toHaveCount(2)
+  await expect(out.first()).toHaveAttribute('href', /^https:\/\/www\.nogizaka46\.com\//)
+  await expect(out.first()).toHaveAttribute('rel', 'noopener')
+  await expect(out.first()).toContainText('News')
+  await expect(out.first()).toContainText('↗')
+  await expect(out.first()).toContainText('(opens in a new tab)')
+  await expect(out.nth(1)).toContainText('Official site')
+  await expect(out.nth(1)).toContainText('↗')
 })
 
-/* the tab bar offers only real destinations: the in-app tabs are links, the
-   external ones are links out, Info is the one button — and nothing is ever
-   disabled */
+/* the 2.1 tab bar offers only the three core real destinations — all links,
+   no action button, and nothing is ever disabled */
 test('the tab bar links talk and blog, and never disables a tab', async ({ page }) => {
   await mockBackend(page)
   await page.goto('/#/talk/nogizaka46')
@@ -268,9 +277,9 @@ test('the tab bar links talk and blog, and never disables a tab', async ({ page 
     'text-decoration-line',
     'none',
   )
-  // Info is the only button, and no tab is inert
-  await expect(nav.getByRole('button')).toHaveCount(1)
-  await expect(nav.getByRole('button')).toHaveText('Info')
+  // 2.1: the phone bar is three real destinations only — no action button
+  await expect(nav.getByRole('button')).toHaveCount(0)
+  await expect(nav.locator('a')).toHaveCount(3)
   await expect(nav.locator('[aria-disabled="true"]')).toHaveCount(0)
 
   await blog.click()

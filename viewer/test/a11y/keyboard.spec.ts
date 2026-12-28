@@ -53,10 +53,11 @@ test('login gate traps focus and Esc exits to the public blog', async ({ page })
 test('info sheet traps focus and restores the opener', async ({ page }) => {
   await open(page, '/#/talk/nogizaka46')
   await page.locator('.cell').first().waitFor()
-  const info = page.getByRole('button', { name: 'Info', exact: true })
-  await info.click()
+  const menu = page.getByRole('button', { name: 'Menu', exact: true })
+  await menu.click()
+  await page.getByRole('button', { name: /Archive info/ }).click()
 
-  const card = page.locator('.sheet .card')
+  const card = page.getByRole('dialog', { name: 'archive info' })
   await expect(card).toBeFocused()
   await expect(page.locator('.phone')).toHaveAttribute('inert', '')
   await page.keyboard.press('Tab')
@@ -65,8 +66,8 @@ test('info sheet traps focus and restores the opener', async ({ page }) => {
   ).toBe(true)
 
   await page.keyboard.press('Escape')
-  await expect(page.locator('.sheet')).toHaveCount(0)
-  await expect(info).toBeFocused()
+  await expect(page.getByRole('dialog', { name: 'archive info' })).toHaveCount(0)
+  await expect(menu).toBeFocused()
 })
 
 test('lightbox traps focus, restores the opener and makes the app inert', async ({ page }) => {
