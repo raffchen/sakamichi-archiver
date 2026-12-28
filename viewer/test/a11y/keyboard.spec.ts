@@ -21,16 +21,23 @@ test('skip link is the first tab stop and focuses the scroll plane', async ({ pa
   await expect(page.locator('#main')).toBeFocused()
 })
 
-test('search opens from typing, not from focusing the field', async ({ page }) => {
+test('search bar opens the palette and typing stays on the screen', async ({ page }) => {
   await open(page, '/#/talk/nogizaka46')
   await page.locator('.cell').first().waitFor()
-  const input = page.locator('.searchbar input')
-  await input.click()
-  await expect(page).toHaveURL(/#\/talk\/nogizaka46/)
+  const trigger = page.locator('.searchbar .search-trigger')
+  await trigger.click()
+
+  const dialog = page.getByRole('dialog', { name: 'Search Nogizaka46' })
+  await expect(dialog).toBeVisible()
+  const input = dialog.getByRole('searchbox', { name: 'Search query' })
+  await expect(input).toBeFocused()
+  await expect(page).toHaveURL(/#\/talk\/nogizaka46\?q=&scope=messages$/)
 
   await input.fill('テスト')
-  await expect(page).toHaveURL(/#\/search/)
-  await expect(page.locator('.searchbar input')).toBeFocused()
+  await expect(dialog.locator('.hit').first()).toBeVisible()
+  await expect(input).toBeFocused()
+  await expect(page).toHaveURL(/#\/talk\/nogizaka46\?q=/)
+  await expect(page.locator('.head h1')).toHaveText('Talk')
 })
 
 test('login gate traps focus and Esc exits to the public blog', async ({ page }) => {

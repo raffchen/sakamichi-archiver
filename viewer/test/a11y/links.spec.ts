@@ -61,16 +61,27 @@ test('the talk directory cells link to the member thread', async ({ page }) => {
   await expect(page).toHaveURL(/#\/talk\/nogizaka46$/)
 })
 
-test('the thread chevrons link to the gallery and the member search', async ({ page }) => {
+test('the thread chevrons link to the gallery and open the member search palette', async ({
+  page,
+}) => {
   await mockBackend(page)
   await page.goto('/#/talk/nogizaka46/test-member')
 
   const back = page.locator('a.ic.back')
   await expect(back).toHaveAttribute('href', '#/talk/nogizaka46')
-  await expect(page.locator('a.ic[aria-label="search this member’s messages"]')).toHaveAttribute(
-    'href',
-    '#/member-search/nogizaka46/test-member',
+
+  const search = page.locator('button.ic[aria-label="search this member’s messages"]')
+  await search.click()
+  const dialog = page.getByRole('dialog', { name: 'Search Nogizaka46' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Current Member · Messages' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
   )
+  await expect(page).toHaveURL(/#\/talk\/nogizaka46\/test-member\?q=&scope=member$/)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(search).toBeFocused()
 
   const gallery = page.locator('a.ic[aria-label="media gallery"]')
   await expect(gallery).toHaveAttribute('href', '#/talk/nogizaka46/test-member/gallery')
@@ -116,21 +127,23 @@ test('the search back chevron links back into the scope it searched', async ({ p
   )
 })
 
-test('the back chevron after typing in a search bar returns to the previous screen', async ({
-  page,
-}) => {
+test('closing the search palette leaves the previous screen in place', async ({ page }) => {
   await mockBackend(page)
   await page.goto('/#/talk/nogizaka46')
   await expect(page.locator('.head h1')).toHaveText('Talk')
 
-  await page.locator('.searchbar input').fill('テスト')
-  await expect(page).toHaveURL(/#\/search\/nogizaka46$/)
-  await expect(page.locator('.head h1')).toHaveText('Search')
+  const trigger = page.locator('.searchbar .search-trigger')
+  await trigger.click()
+  await page.getByRole('dialog', { name: 'Search Nogizaka46' }).getByRole('searchbox').fill('テスト')
+  await expect(page.getByRole('dialog', { name: 'Search Nogizaka46' }).locator('.hit').first()).toBeVisible()
+  await expect(page).toHaveURL(/#\/talk\/nogizaka46\?q=/)
 
-  await page.locator('a.ic.back').click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: 'Search Nogizaka46' })).toHaveCount(0)
   await expect(page).toHaveURL(/#\/talk\/nogizaka46$/)
   await expect(page.locator('.head h1')).toHaveText('Talk')
   await expect(page.locator('.cell').first()).toBeVisible()
+  await expect(trigger).toBeFocused()
 })
 
 test('the login gate exit is a link to the public blog', async ({ page }) => {

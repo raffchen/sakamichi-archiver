@@ -79,6 +79,15 @@ test('search has no axe violations', async ({ page }) => {
   await scan(page, 'search')
 })
 
+test('search palette has no axe violations', async ({ page }) => {
+  await open(page, '/#/talk/nogizaka46')
+  await page.locator('.cell').first().waitFor()
+  await page.locator('.search-trigger').click()
+  await page.getByRole('dialog', { name: 'Search Nogizaka46' }).getByRole('searchbox').fill('テスト')
+  await page.locator('.sp-results .hit').first().waitFor()
+  await scan(page, 'search palette')
+})
+
 test('blog directory has no axe violations', async ({ page }) => {
   await open(page, '/#/blog/nogizaka46')
   await page.locator('.blog-card').first().waitFor()

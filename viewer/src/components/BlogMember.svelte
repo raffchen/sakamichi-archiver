@@ -10,7 +10,7 @@
      URL as #/blog/<key>?p=<n> (bare = page 1) so links to a specific page
      are shareable. */
   import type { Archive, BlogEntry } from '../lib/types'
-  import { BLOG_PER_PAGE, markBlogHashReplace, toggleTheme, ui, type MemberSort } from '../lib/store.svelte'
+  import { BLOG_PER_PAGE, markBlogHashReplace, openSearchPalette, toggleTheme, ui, type MemberSort } from '../lib/store.svelte'
   import { blogDirectoryHref } from '../lib/back-href'
   import { blogHash, memberHash } from '../lib/blog-hash'
   import {
@@ -39,7 +39,6 @@
   import { askConfirm } from '../lib/confirm.svelte'
   import { showUndo } from '../lib/undo.svelte'
   import { fitGap, screenFocus } from '../lib/actions'
-  import { enterOpensSearch, inputOpensSearch } from '../lib/searchField'
   import { onDestroy } from 'svelte'
 
   let { archive }: { archive: Archive } = $props()
@@ -71,12 +70,9 @@
   const postHref = (id: string | number) =>
     blogHash({ ...ui, blogPost: Number(id), blogPostFrom: null })
 
-  /* typing is the gesture that opens this member's blog search (focus-nav
-     pulled the field out from under Tab); the IME guards are shared */
-  function openSearch() {
-    ui.blogMember = key
-    ui.searchScope = 'blog-member'
-    ui.view = 'search'
+  /* 3.2: search bar opens the palette on this member's posts */
+  function openSearch(e: MouseEvent) {
+    openSearchPalette('member', e.currentTarget as Element)
   }
 
   let entries = $state<BlogEntry[] | null>(null)
@@ -369,17 +365,16 @@
          so they scroll away on phones; CSS pins this block sticky at ≥45rem. -->
     <div class="blog-chrome">
       <div class="searchbar">
-        <input
-          type="search"
-          placeholder={`Search ${memberName}'s blog posts`}
+        <button
+          class="search-trigger"
+          type="button"
           aria-label={`Search ${memberName}'s blog posts`}
-          value={ui.query}
-          oninput={(e) => {
-            ui.query = e.currentTarget.value
-            if (inputOpensSearch(e)) openSearch()
-          }}
-          onkeydown={(e) => enterOpensSearch(e, e.currentTarget.value) && openSearch()}
-        />
+          onclick={openSearch}
+        >
+          <span class="st-ic" aria-hidden="true">{@html icon('search')}</span>
+          <span class="st-label">Search {memberName}'s blog posts</span>
+          <span class="kbd-hints" aria-hidden="true"><kbd>⌘K</kbd><kbd>/</kbd></span>
+        </button>
       </div>
 
       {#if ui.blogMonth}

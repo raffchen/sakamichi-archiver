@@ -2,8 +2,8 @@
   import { onMount, tick } from 'svelte'
   import { fade } from 'svelte/transition'
   import type { Archive, Member, Msg } from '../lib/types'
-  import { markSeen, seenAt, showLightbox, toggleTheme, ui, ensureFullTexts, ensureTranslations, getTranslations } from '../lib/store.svelte'
-  import { galleryHref, memberMessageSearchHref, talkHomeHref } from '../lib/back-href'
+  import { markSeen, openSearchPalette, seenAt, showLightbox, toggleTheme, ui, ensureFullTexts, ensureTranslations, getTranslations } from '../lib/store.svelte'
+  import { galleryHref, talkHomeHref } from '../lib/back-href'
   import { dayKey, fmtDayLabel } from '../lib/format'
   import { disp } from '../lib/display'
   import { sentinel, screenFocus } from '../lib/actions'
@@ -131,14 +131,15 @@
     <i class="fa-solid fa-chevron-left"></i>
   </a>
   <h1 class="title-left" lang={jp ? 'ja' : undefined}>{who}</h1>
-  <a
+  <button
     class="ic"
+    type="button"
     title="search this member’s messages"
     aria-label="search this member’s messages"
-    href={memberMessageSearchHref(ui, member.slug)}
+    onclick={(e) => openSearchPalette('member', e.currentTarget)}
   >
     {@html icon('search')}
-  </a>
+  </button>
   <a
     class="ic thread-media-link"
     title="this member’s media"

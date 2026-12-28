@@ -1,13 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import type { Archive, Member } from '../lib/types'
-  import { toggleTheme, ui, siteUnreadCount, unreadCount } from '../lib/store.svelte'
+  import { openSearchPalette, toggleTheme, ui, siteUnreadCount, unreadCount } from '../lib/store.svelte'
   import { siteDirectoryHref, threadHref } from '../lib/back-href'
   import { icon } from '../lib/icons'
   import { daysAgo, fmtFull } from '../lib/format'
   import { disp } from '../lib/display'
   import { screenFocus } from '../lib/actions'
-  import { enterOpensSearch, inputOpensSearch } from '../lib/searchField'
   import Scrollbar from './Scrollbar.svelte'
   import MobileMenuButton from './MobileMenuButton.svelte'
 
@@ -71,11 +70,10 @@
     }
   }
 
-  /* typing is the gesture that opens the search screen (focus-nav pulled the
-     field out from under Tab); the IME guards live in lib/searchField.ts */
-  function openSearch() {
-    ui.searchScope = 'message'
-    ui.view = 'search'
+  /* 3.2: the bar is a trigger for the search palette (overlay), never a route
+     change — the screen stays mounted and the query/scope ride the URL */
+  function openSearch(e: MouseEvent) {
+    openSearchPalette('messages', e.currentTarget as Element)
   }
 </script>
 
@@ -126,17 +124,16 @@
 </nav>
 
 <div class="searchbar">
-  <input
-    type="search"
-    placeholder={`Search ${siteRoman} messages`}
-    aria-label="search"
-    value={ui.query}
-    oninput={(e) => {
-      ui.query = e.currentTarget.value
-      if (inputOpensSearch(e)) openSearch()
-    }}
-    onkeydown={(e) => enterOpensSearch(e, e.currentTarget.value) && openSearch()}
-  />
+  <button
+    class="search-trigger"
+    type="button"
+    aria-label={`Search ${siteRoman} messages`}
+    onclick={openSearch}
+  >
+    <span class="st-ic" aria-hidden="true">{@html icon('search')}</span>
+    <span class="st-label">Search {siteRoman} messages</span>
+    <span class="kbd-hints" aria-hidden="true"><kbd>⌘K</kbd><kbd>/</kbd></span>
+  </button>
 </div>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->

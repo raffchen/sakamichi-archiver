@@ -136,6 +136,31 @@ thing the control shows.
   wash on hover and `--chip` press, pressed state uses the accent fill and is
   excluded from the hover wash (state beats hover).
 
+### Search palette & trigger bars
+
+- Screen search bars are `.search-trigger` buttons styled like the old input:
+  hover (gated) steps the hairline to an accent mix and the label to ink, and
+  press scales the whole bar `0.995` (`--t-move`). Desktop shows `⌘K` / `/`
+  keycap hints on the right; phones hide them. The thread header magnifier is
+  the same `--overlay-wash`/`--tap` icon button as the other header icons and
+  opens the same palette.
+- `SearchPalette` reuses the sheet contract: below `45rem` it is a top sheet
+  (`inset: 12px 0 0 0`, rounded top corners, Cancel button) over a dimmed
+  scrim; at `45rem+` it becomes a centred 40rem modal ~12vh from the top with
+  an `esc` keycap. The panel is a modal dialog (inert app, focus trap, focus
+  returned to the trigger).
+- Scope pills are pressed chips: unpressed take the pill surface with an
+  accent wash on hover, pressed uses the accent fill (`aria-pressed`, state
+  beats hover), disabled dims to 45%; the visual 34px pill carries a 44px-high
+  `::after` hit extension. Clear is the same round muted icon button as other
+  header chips (`--press` hover, `--tap` press) with a 44px hit ring; Cancel is
+  a quiet accent text action. Active result rows (arrow-key navigation) take
+  an accent 9% wash plus a 3px inset accent bar, matching the selected-hit
+  language.
+- `?q=&scope=` URL updates replace the current history entry in place — no
+  route transition, no push per keystroke; closing strips the params back to
+  the route's base address.
+
 ### Touch lightbox: chrome toggle, zoom toggle, swipe-down dismiss
 
 - The lightbox stays dark/acrylic on every device. On coarse pointers the

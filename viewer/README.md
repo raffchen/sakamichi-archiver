@@ -95,11 +95,17 @@ address in place, so an old link doesn't leave itself in history.
                                    photo/video/voice is deep-linkable
 #/talk/<site-key>/<member-slug>/gallery
                                    that member's media
-#/search/<site-key>                message search for a site (the server
-                                   filters /api/search with ?site=)
-#/member-search/<site-key>/<member-slug>  one member's messages only (back returns to their thread)
-#/blog-search/<site-key>           that site's blog posts (opened from the Blogs header)
-#/blog-member-search/<site-key>/<member-key>  one member's blog posts only (back returns to their list)
+#/search/<site-key>                legacy full-screen message search route (old
+                                   links still open it; the server filters
+                                   /api/search with ?site=)
+#/member-search/<site-key>/<member-slug>  legacy member-message search route
+#/blog-search/<site-key>           legacy site-blog search route
+#/blog-member-search/<site-key>/<member-key>  legacy member-blog search route
+#/<any-route>?q=<query>&scope=messages|blogs|member
+                                   shareable search-palette URL — the palette
+                                   opens over the named screen and scope; a
+                                   missing member context falls back to the
+                                   screen's default scope
 #/blog                             → rewritten to #/blog/<current-site>
 #/blog/<site-key>                  Blog directory for a site; ?sort=<id>&p=<n>
                                    for the feed sorts, ?hide=<gens>&hide_m=<keys>
@@ -334,13 +340,25 @@ described above.
   Voice tab is a flat list with unread dots and a bottom player bar (leaving
   the tab stops playback). No right rail: the tabs and month headings are the
   navigation
-- **Search** — four site-scoped surfaces: the Talk page's bar searches
-  **messages**, the Blog tab's bar (under the site pills) searches **blog
-  posts**, the bar above a member's post list searches just **that member's
-  posts**, and the magnifier in a thread header searches just **that
-  member's messages**. All hit the same server search
+- **Search palette** — the Talk page bar, Blog directory bar, BlogMember bar
+  and Thread header magnifier are click-to-open triggers (desktop also has
+  `⌘K` / `Ctrl+K` and `/` outside editable fields) for an overlay on the
+  current screen: a centred modal above `45rem`, a full-width top sheet with
+  Cancel below it. The route stays mounted; the palette owns one persistent
+  input so IME composition is never interrupted, and it puts scope pills
+  inside the overlay: **Messages**, **Blogs**, and **Current Member · Posts**
+  (on a blog member/post screen) or **Current Member · Messages** (on a
+  thread/gallery) — the member pill is disabled with the screen-appropriate
+  suffix where no member is in context. Switching scopes re-queries in place;
+  arrow keys move the active result and Enter opens it; Esc, the scrim,
+  Cancel or a hit navigation closes it (focus returns to the trigger where it
+  still exists). The palette's `q` and `scope` ride the current hash as
+  `?q=<query>&scope=messages|blogs|member` (updated in place, stripped on
+  close), so copying the address bar or reloading reopens the same search over
+  the same screen; old `#/search/…` routes remain for existing links and the
+  full-screen `SearchScreen` fallback. Every scope hits the same server search
   (`/api/search?type=message|blog&site=…`, plus `&member=<key>` for a member
-  scope) and get two sections: **完全一致 / exact** via FTS5 (trigram
+  scope) and gets two sections: **完全一致 / exact** via FTS5 (trigram
   tokenizer — real substring matching for Japanese; reading-aware, so ひかり
   finds 光 and さくら finds 桜) with `<mark>`-highlighted snippets and
   bm25 ranking. A signed-in reader's preferred name is rewritten to the app's
@@ -358,7 +376,10 @@ described above.
   with a cross-encoder rerank on the related section — see
   `docs/search-db.md`. The unscoped API search shows both corpora as two
   labelled subgroups (ブログ / メッセージ) since their scores don't share a
-  scale. Moving to a different search surface clears the query; opening a
+  scale. Opening the palette starts fresh; a shared `?q=` URL restores the
+  query, and browser Back from an opened hit returns to the previous history
+  entry (which keeps the palette query in its URL). The legacy full-screen
+  search clears its shared query when the search surface changes; opening a
   result and returning keeps it. The Talk-side search falls back to an
   instant client-side scan (messages only) only when the served index still
   carries full texts — i.e. no local container is answering

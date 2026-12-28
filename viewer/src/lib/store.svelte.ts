@@ -4,6 +4,7 @@ import { loadFilterPrefs, saveFilterPrefs } from './blogFiltersPersist'
 import { recordOp, registerMerge } from './readSync.svelte'
 import { GUEST_SCOPE, IS_GUEST, guestSeenKeys, legacyKey, scopedKey } from './readerScope'
 import { MEDIA_NAME, canAnimate, runMediaTransition, runViewTransition } from './view-transition.svelte'
+import { defaultPaletteScope, resolvePaletteScope, type PaletteScope } from './searchPalette'
 
 /* Shared app state (Svelte 5 runes in a .svelte.ts module). */
 
@@ -286,6 +287,39 @@ export const info = $state({ open: false })
 /* phone-only top-right Menu / Profile sheet (2.1); desktop keeps its left
    rail + header controls and never opens this sheet */
 export const mobileMenu = $state({ open: false })
+
+/* desktop command-palette / phone top-sheet search overlay (3.2). Query and
+   scope are URL-addressable on the current route (`?q=&scope=`) — App's hash
+   writer mirrors this state; opening it never changes the route. */
+export const searchPalette = $state({
+  open: false,
+  query: '',
+  scope: 'messages' as PaletteScope,
+})
+let paletteOpener: HTMLElement | null = null
+
+export function openSearchPalette(scope?: PaletteScope, opener?: Element | null) {
+  searchPalette.open = true
+  searchPalette.query = ''
+  searchPalette.scope = resolvePaletteScope(scope ?? null, ui)
+  paletteOpener =
+    opener instanceof HTMLElement
+      ? opener
+      : document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null
+}
+export function closeSearchPalette() {
+  if (!searchPalette.open) return
+  searchPalette.open = false
+  searchPalette.query = ''
+}
+export function setSearchPaletteScope(scope: PaletteScope) {
+  searchPalette.scope = resolvePaletteScope(scope, ui)
+}
+export function paletteReturnFocus(): HTMLElement | null {
+  return paletteOpener
+}
 
 /* D2: the blog filter sheet renders OUTSIDE .phone next to the other
    dialogs (InfoSheet, Lightbox, Login, Confirm), so App.svelte's inert

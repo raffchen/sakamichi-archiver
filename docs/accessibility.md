@@ -57,9 +57,15 @@ the same IDs commit messages have always used.
   new tab") carry the address they open, while actions that change state on
   the current screen (toggles, mark-read, media controls, dialogs) stay
   buttons.
-- Dialogs (lightbox, info sheet, phone Menu sheet, login gate, filter sheets,
-  confirm sheet) take focus, trap Tab, close on Esc, and restore focus to
-  their opener; the app behind them is `inert` (H2, M8, L4). The phone Menu
+- Dialogs (lightbox, search palette, info sheet, phone Menu sheet, login
+  gate, filter sheets, confirm sheet) take focus, trap Tab, close on Esc, and
+  restore focus to their opener; the app behind them is `inert` (H2, M8, L4).
+  The search palette is a centred modal above 45rem and a full-width top sheet
+  below it; focus starts in its single persistent input, scope pills are
+  `aria-pressed` buttons (the third labelled `Current Member · Posts` or
+  `Current Member · Messages`, disabled with the screen-appropriate suffix
+  when no member is in context), and the result list exposes a polite status
+  region with arrow-key navigation + Enter over real hit anchors. The phone Menu
   sheet is mounted outside `.phone` (`aria-modal="true"`, labelled "Menu",
   trigger exposes `aria-expanded`/`aria-controls`, hidden at ≥45rem and
   closed automatically if the window resizes into the desktop shell). Its
@@ -147,9 +153,13 @@ the same IDs commit messages have always used.
 
 - Text inputs are 16px, the floor below which iOS Safari zooms the page on
   focus (H8).
-- Search bars open on *typing*, not on focus — tabbing through a field never
-  teleports you to another screen, and IME composition is protected while it
-  does open (H7).
+- Search bars are click-to-open palette triggers, not route-changing fields —
+  tabbing to one moves focus to its button without navigating, and typing
+  happens in one persistent palette input so IME composition is never
+  interrupted by a remount (H7). Desktop `⌘K` / `Ctrl+K` opens from anywhere
+  outside another dialog; `/` opens only when focus is not in an editable
+  field. Both ignore IME composition, and the shareable `?q=&scope=` address
+  is updated in place without a route transition.
 - On touch, the voice popover hides but the speaker button stays as a mute
   escape, and the device's own media buttons own volume; media autoplay on
   open is a deliberate exception, since opening an item is already an
@@ -210,12 +220,13 @@ Three gates run locally via `task verify` and in CI on every push to `main`
 - **`svelte-check`** must stay at 0 errors / 0 warnings — it catches a class
   of template accessibility issues before they're written.
 - **Vitest** covers the read-state, dialog-helper, motion-preference, news-
-  date, and feed machinery that accessibility behaviour leans on.
+  date, search-palette URL/scope helpers, and feed machinery that
+  accessibility behaviour leans on.
 - **Playwright + axe** (`viewer/test/a11y`) scans every major screen and
   dialog with axe, then replays the keyboard/focus regressions: skip link,
-  typing-opens-search, dialog traps and focus restore, row-checkbox
-  focusability, focus-ring visibility, scrollable captions, and the no-JS
-  fallback. The phone Menu sheet suite covers its trigger on every mobile
+  search palette opening/typing in place, shortcut guards, dialog traps and
+  focus restore, row-checkbox focusability, focus-ring visibility, scrollable
+  captions, and the no-JS fallback. The phone Menu sheet suite covers its trigger on every mobile
   screen, three-tab bar, modal focus trap / Esc / backdrop / focus restore,
   theme controls, external-link cues, Archive info handoff, account form and
   resize-to-desktop close. Blog chrome specs cover the mobile scroll-away
@@ -223,7 +234,11 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   live read updates), and desktop sticky chrome. Touch specs cover the 44px
   hit areas (header, message controls, month chip, compact pager) plus the
   touch lightbox arrows, zoom toggle, tap-to-toggle chrome and swipe-down
-  dismiss / snap-back. Desktop-width specs also cover the left/right rail
+  dismiss / snap-back. Search-palette specs cover in-place typing, shareable
+  `?q=&scope=` reloads and bad-scope normalization, scope switches with the
+  Current Member suffix, `⌘K`/`/`/Esc focus handling, arrow-key + Enter hit
+  navigation, and the phone top sheet + Cancel; its axe scan includes the
+  open palette with results. Desktop-width specs also cover the left/right rail
   states, site unread badges, the 48rem reading columns, Digest's desktop rail
   and sheet/drawer kind filters + month jump (including focus restore and
   inert background), and the blog month calendar and history. The suite is

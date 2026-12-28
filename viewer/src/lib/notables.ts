@@ -66,7 +66,14 @@ export function parseNotableHash(hash: string): NotableRoute | null {
       site = null
     }
   }
-  return { site, stale: parts.length > 2 || qi >= 0 || section !== 'digest' }
+  /* the search palette (3.2) rides its q/scope query params on the current
+     route; they are not stale digest tails, but any other query still is */
+  const qs = new URLSearchParams(qi >= 0 ? hash.slice(qi + 1) : '')
+  const paletteQuery = [...qs.keys()].every((k) => k === 'q' || k === 'scope')
+  return {
+    site,
+    stale: parts.length > 2 || (qi >= 0 && !paletteQuery) || section !== 'digest',
+  }
 }
 
 /** Accepts YYYY-MM or YYYY/MM; returns YYYY-MM or null. */

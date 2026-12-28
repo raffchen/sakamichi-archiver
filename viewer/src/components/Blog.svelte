@@ -12,6 +12,7 @@
     genSettingKey,
     markBlogHashReplace,
     memberSettingKey,
+    openSearchPalette,
     siteUnreadCount,
     toggleTheme,
     ui,
@@ -41,7 +42,6 @@
   import { showUndo } from '../lib/undo.svelte'
   import { blogFilter, closeBlogFilterSheet, openBlogFilterSheet, restoreBlogFilterOpener } from '../lib/store.svelte'
   import { fitGap, screenFocus } from '../lib/actions'
-  import { enterOpensSearch, inputOpensSearch } from '../lib/searchField'
   import { onDestroy, tick } from 'svelte'
   import Scrollbar from './Scrollbar.svelte'
   import BlogMember from './BlogMember.svelte'
@@ -436,11 +436,9 @@
     menuOpen = false
     sortBtn?.focus({ preventScroll: true })
   }
-  /* typing is the gesture that opens the blog search (focus-nav pulled the
-     field out from under Tab); the IME guards live in lib/searchField.ts */
-  function openSearch() {
-    ui.searchScope = 'blog'
-    ui.view = 'search'
+  /* 3.2: the search bar opens the palette overlay on the Blogs scope */
+  function openSearch(e: MouseEvent) {
+    openSearchPalette('blogs', e.currentTarget as Element)
   }
   /* how many filters the active site has on — the filter button's badge, the
      sheet Reset's disabled state and its own count. Saved defaults
@@ -572,17 +570,16 @@
          the top of the plane, preserving the desktop chrome. -->
     <div class="blog-chrome">
       <div class="searchbar">
-        <input
-          type="search"
-          placeholder={`Search ${siteRoman} blog posts`}
-          aria-label="search blog posts"
-          value={ui.query}
-          oninput={(e) => {
-            ui.query = e.currentTarget.value
-            if (inputOpensSearch(e)) openSearch()
-          }}
-          onkeydown={(e) => enterOpensSearch(e, e.currentTarget.value) && openSearch()}
-        />
+        <button
+          class="search-trigger"
+          type="button"
+          aria-label={`Search ${siteRoman} blog posts`}
+          onclick={openSearch}
+        >
+          <span class="st-ic" aria-hidden="true">{@html icon('search')}</span>
+          <span class="st-label">Search {siteRoman} blog posts</span>
+          <span class="kbd-hints" aria-hidden="true"><kbd>⌘K</kbd><kbd>/</kbd></span>
+        </button>
       </div>
 
       <!-- directory read progress: shown for the gen/name sorts (the feed

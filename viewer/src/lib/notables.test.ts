@@ -85,6 +85,10 @@ describe('notable route', () => {
     expect(parseNotableHash('#/digest/nogizaka46')).toEqual({ site: 'nogizaka46', stale: false })
     expect(parseNotableHash('#/digest')).toEqual({ site: null, stale: false })
     expect(parseNotableHash('#/digest/nogizaka46?x=1')).toEqual({ site: 'nogizaka46', stale: true })
+    expect(parseNotableHash('#/digest/nogizaka46?q=ライブ&scope=blogs')).toEqual({
+      site: 'nogizaka46',
+      stale: false,
+    })
     expect(parseNotableHash('#/digest/nogizaka46/extra')).toEqual({ site: 'nogizaka46', stale: true })
     expect(parseNotableHash('#/notable/nogizaka46')).toEqual({ site: 'nogizaka46', stale: true })
     expect(parseNotableHash('#/notable')).toEqual({ site: null, stale: true })

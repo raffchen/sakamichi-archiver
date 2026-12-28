@@ -4,6 +4,7 @@
     blogFilter,
     closeBlogFilterSheet,
     closeLightbox,
+    closeSearchPalette,
     consumeBlogHashReplace,
     genSettingKey,
     getArchive,
@@ -15,6 +16,8 @@
     markBlogHashReplace,
     restoreLightboxFocus,
     searchBarContext,
+    searchPalette,
+    openSearchPalette,
     showLightbox,
     ui,
     adoptGuestSeen,
@@ -22,6 +25,12 @@
   import { blogHash, parseBlogHash } from './lib/blog-hash'
   import { parseTalkHash, talkHash } from './lib/talk-hash'
   import { parseSearchHash, searchHash } from './lib/search-hash'
+  import {
+    readPaletteParams,
+    resolvePaletteScope,
+    stripPaletteParams,
+    withPaletteParams,
+  } from './lib/searchPalette'
   import { notableHash, parseNotableHash } from './lib/notables'
   import { closeNotableFilterSheet, notableView } from './lib/notableView.svelte'
   import { SITE_CHROME } from './lib/site-colors'
@@ -36,6 +45,7 @@
   import MobileMenuSheet from './components/MobileMenuSheet.svelte'
   import Lightbox from './components/Lightbox.svelte'
   import SearchScreen from './components/SearchScreen.svelte'
+  import SearchPalette from './components/SearchPalette.svelte'
   import TabBar from './components/TabBar.svelte'
   import NavRail from './components/NavRail.svelte'
   import BlogPostRail from './components/BlogPostRail.svelte'
@@ -268,6 +278,7 @@
       lightbox.open ||
       info.open ||
       mobileMenu.open ||
+      searchPalette.open ||
       loginOpen ||
       confirmOpen ||
       blogFilter.open ||
@@ -421,6 +432,7 @@
     hashStale = false
     const screenBefore = screenKey()
     let noticed = false
+    const paletteUrl = readPaletteParams(location.hash)
     const parts = location.hash.split('?')[0].replace(/^#\/?/, '').split('/')
     const section = parts[0] || 'talk'
     /* the talk-side shapes (site directory, thread, gallery, media overlay)
@@ -721,7 +733,65 @@
        parse must not drop a note it just showed — one hash edit can parse
        twice (popstate + hashchange), which is also why parseHash itself
        doesn't clear it unconditionally. */
+    /* palette overlay: its q/scope query params ride the current route, so a
+       shared/reloaded link reopens the palette over the same screen; leaving
+       through a hit navigation clears them and closes the overlay. */
+    if (ui.view === 'search' || lightbox.open) {
+      if (searchPalette.open) closeSearchPalette()
+    } else if (paletteUrl.open) {
+      searchPalette.open = true
+      searchPalette.query = paletteUrl.query
+      searchPalette.scope = resolvePaletteScope(paletteUrl.scope, ui)
+    } else if (searchPalette.open) {
+      closeSearchPalette()
+    }
+
     if (!noticed && screenKey() !== screenBefore) dismissNotice()
+  }
+
+  function editableTarget(target: EventTarget | null): boolean {
+    const el = target as HTMLElement | null
+    return !!el?.closest?.(
+      'input, textarea, select, [contenteditable=""], [contenteditable="true"]',
+    )
+  }
+
+  /* ⌘K / Ctrl+K opens the command palette anywhere outside another dialog;
+     `/` opens it from a non-editable target (and never interrupts IME). While
+     the palette is already open both focus its single input instead of
+     resetting the query. */
+  function onGlobalKey(e: KeyboardEvent) {
+    if (e.isComposing) return
+    const mod = e.metaKey || e.ctrlKey
+    const key = e.key.toLowerCase()
+    const otherDialog =
+      lightbox.open ||
+      info.open ||
+      mobileMenu.open ||
+      loginOpen ||
+      confirmOpen ||
+      blogFilter.open ||
+      digestSheetOpen
+    if (mod && !e.altKey && !e.shiftKey && key === 'k') {
+      if (otherDialog || ui.view === 'search') return
+      e.preventDefault()
+      if (searchPalette.open) document.querySelector<HTMLInputElement>('.sp-input')?.focus()
+      else openSearchPalette(undefined, document.activeElement)
+      return
+    }
+    if (e.key === '/' && !mod && !e.altKey && !e.shiftKey) {
+      if (otherDialog || ui.view === 'search') return
+      if (searchPalette.open) {
+        if (!editableTarget(e.target)) {
+          e.preventDefault()
+          document.querySelector<HTMLInputElement>('.sp-input')?.focus()
+        }
+        return
+      }
+      if (editableTarget(e.target)) return
+      e.preventDefault()
+      openSearchPalette(undefined, document.activeElement)
+    }
   }
 
   onMount(() => {
@@ -747,9 +817,11 @@
     // popstate = browser Back/Forward; hashchange = an edited/pasted #url
     window.addEventListener('popstate', parseHash)
     window.addEventListener('hashchange', parseHash)
+    window.addEventListener('keydown', onGlobalKey)
     return () => {
       window.removeEventListener('popstate', parseHash)
       window.removeEventListener('hashchange', parseHash)
+      window.removeEventListener('keydown', onGlobalKey)
     }
   })
 
@@ -764,7 +836,7 @@
 
   $effect(() => {
     if (!routed) return
-    const want =
+    const baseWant =
       ui.view === 'blog'
         ? blogHash(ui)
         : ui.view === 'search'
@@ -772,6 +844,15 @@
           : ui.view === 'notable'
             ? notableHash(ui.site)
             : talkUrl()
+    /* 3.2: the palette's q/scope ride the current route as query params. They
+       are not route state — the base address stays identical — so palette
+       open/type/scope/close updates replace the current history entry in
+       place instead of pushing entries per keystroke. */
+    const want = withPaletteParams(baseWant, {
+      open: searchPalette.open && ui.view !== 'search',
+      query: searchPalette.query,
+      scope: searchPalette.scope,
+    })
     /* consume the one-shot replace marks up front — whatever branch runs,
        they must not leak into a later push. The stale mark matters here
        because the media branch below can return before the rewrite branch
@@ -780,6 +861,12 @@
     const stale = hashStale
     hashStale = false
     if (location.hash === want) return
+    /* the palette-only state change: same route base, just updated q/scope */
+    if (stripPaletteParams(location.hash) === baseWant) {
+      history.replaceState(null, '', want)
+      parsedHash = want
+      return
+    }
     /* push vs replace: navigation (open post, change page, switch
        member/site — the pager's bind:page included) PUSHES, so browser Back
        retraces the user's actual steps. A view adjustment (sort flip,
@@ -833,8 +920,8 @@
     history.pushState(null, '', want)
     /* the address now matches the state we just wrote: keep parsedHash in
        sync so a later navigation back to an earlier hash isn't mistaken for
-       a no-op (typing in a search bar pushes #/search/…; the back chevron
-       then returns to the #/talk/… hash parseHash last saw) */
+       a no-op (opening a hit pushes its screen; a later Back returns to the
+       #/talk/… or #/blog/… palette URL parseHash last saw) */
     parsedHash = want
     if (/^#\/media\//.test(want)) mediaWasPushed = true // opening the viewer — remember so close can pop
   })
@@ -943,6 +1030,9 @@
     oninfo={openInfoFromMobileMenu}
   />
 {/if}
+{#if searchPalette.open}
+  <SearchPalette {archive} />
+{/if}
 {#if info.open}
   <!-- the sheet mirrors the side it was opened from: blog views get the
      blog-archive stats, every talk view the message one -->
@@ -961,7 +1051,7 @@
        fetch opens it explicitly too). -->
   <Login />
 {/if}
-{#if !confirmOpen && !loginOpen && !info.open && !mobileMenu.open && !lightbox.open && !blogFilter.open && !digestSheetOpen}
+{#if !confirmOpen && !loginOpen && !info.open && !mobileMenu.open && !searchPalette.open && !lightbox.open && !blogFilter.open && !digestSheetOpen}
   <UndoToast />
   <NoticeToast />
 {/if}
