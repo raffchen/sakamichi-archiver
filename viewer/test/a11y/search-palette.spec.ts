@@ -243,7 +243,7 @@ test('desktop palette grows with the viewport and fills the screen better', asyn
   const dialog = page.getByRole('dialog', { name: 'Search Nogizaka46' })
   const small = (await dialog.boundingBox())!
   expect(small.width).toBeGreaterThanOrEqual(620)
-  expect(small.height).toBeGreaterThanOrEqual(540)
+  expect(small.height).toBeGreaterThanOrEqual(620)
   await page.keyboard.press('Escape')
 
   await page.setViewportSize({ width: 1440, height: 1000 })
@@ -254,7 +254,7 @@ test('desktop palette grows with the viewport and fills the screen better', asyn
   expect(large.width).toBeGreaterThan(small.width + 200)
   expect(large.height).toBeGreaterThan(small.height + 100)
   expect(large.width).toBeGreaterThanOrEqual(900)
-  expect(large.height).toBeGreaterThanOrEqual(680)
+  expect(large.height).toBeGreaterThanOrEqual(760)
   expect(large.x).toBeGreaterThan(0)
   expect(large.x + large.width).toBeLessThan(1440)
   expect(large.y + large.height).toBeLessThan(1000)

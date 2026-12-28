@@ -782,10 +782,10 @@
       inset: auto;
       /* grows with the window instead of sitting at a fixed 40rem/560px box:
          68vw is ~640px at 720, ~696px at 1024, ~979px at 1440 (capped 64rem);
-         72dvh grows from ~576px at 800 tall to ~720px at 1000 tall (cap 52rem) */
+         80dvh grows from ~640px at 800 tall to ~800px at 1000 tall (cap 56rem) */
       width: clamp(40rem, 68vw, 64rem);
-      height: clamp(28rem, 72dvh, 52rem);
-      max-height: calc(100dvh - 5rem);
+      height: clamp(28rem, 80dvh, 56rem);
+      max-height: calc(100dvh - 4.5rem);
       border-radius: 16px;
       border: 1px solid var(--line);
       background: var(--raise);
