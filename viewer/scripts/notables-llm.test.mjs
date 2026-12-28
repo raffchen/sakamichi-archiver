@@ -272,30 +272,28 @@ describe('validateNotablePass', () => {
         baseOpts,
       ),
     ).toThrow(/unknown anchor_post_id/)
-    expect(() =>
-      validateNotablePass(
-        { storylines: [{ ...validPass.storylines[0], post_ids: ['1', '404'] }], attachments: [] },
-        baseOpts,
-      ),
-    ).toThrow(/unknown post_id/)
+    // unknown/hallucinated citations are dropped, not fatal
+    const cleaned = validateNotablePass(
+      { storylines: [{ ...validPass.storylines[0], post_ids: ['1', '404'] }], attachments: [] },
+      baseOpts,
+    )
+    expect(cleaned.storylines[0].post_ids).toEqual(['1'])
     expect(() =>
       validateNotablePass(
         { storylines: [{ ...validPass.storylines[0], post_ids: [] }], attachments: [] },
         baseOpts,
       ),
     ).toThrow(/post_ids must be a non-empty array/)
-    expect(() =>
-      validateNotablePass(
-        { storylines: [validPass.storylines[0]], attachments: [{ ...validPass.attachments[0], storyline_id: 'nope' }] },
-        baseOpts,
-      ),
-    ).toThrow(/unknown storyline_id/)
-    expect(() =>
-      validateNotablePass(
-        { storylines: [validPass.storylines[0]], attachments: [{ ...validPass.attachments[0], post_id: '404' }] },
-        baseOpts,
-      ),
-    ).toThrow(/unknown post_id/)
+    const staleAtt = validateNotablePass(
+      { storylines: [validPass.storylines[0]], attachments: [{ ...validPass.attachments[0], storyline_id: 'nope' }] },
+      baseOpts,
+    )
+    expect(staleAtt.attachments).toEqual([])
+    const unknownAtt = validateNotablePass(
+      { storylines: [validPass.storylines[0]], attachments: [{ ...validPass.attachments[0], post_id: '404' }] },
+      baseOpts,
+    )
+    expect(unknownAtt.attachments).toEqual([])
     expect(() =>
       validateNotablePass(
         { storylines: [validPass.storylines[0]], attachments: [{ ...validPass.attachments[0], member_key: '' }] },
@@ -325,21 +323,40 @@ describe('validateNotablePass', () => {
         baseOpts,
       ),
     ).toThrow(/missing member_name/)
+    // a key post that is a valid candidate but missing from post_ids is folded in
+    const folded = validateNotablePass(
+      {
+        storylines: [
+          {
+            ...validPass.storylines[0],
+            post_ids: ['1'],
+            key_posts: [{ post_id: '2', member_name: 'Someone', angle: '' }],
+          },
+        ],
+        attachments: [],
+      },
+      baseOpts,
+    )
+    expect(folded.storylines[0].post_ids).toEqual(['1', '2'])
+    expect(folded.storylines[0].key_posts[0].post_id).toBe('2')
+    // but a key post already owned by an earlier storyline is still rejected
     expect(() =>
       validateNotablePass(
         {
           storylines: [
+            validPass.storylines[0],
             {
               ...validPass.storylines[0],
-              post_ids: ['1'],
-              key_posts: [{ post_id: '2', member_name: 'Someone', angle: '' }],
+              anchor_post_id: '3',
+              post_ids: ['3'],
+              key_posts: [{ post_id: '1', member_name: 'Someone', angle: '' }],
             },
           ],
           attachments: [],
         },
         baseOpts,
       ),
-    ).toThrow(/not in this storyline's post_ids/)
+    ).toThrow(/already belongs to an earlier storyline/)
   })
 
   it('rejects non-object output and missing storylines array', () => {

@@ -298,7 +298,9 @@ export function validateNotablePass(
     for (const id of s.post_ids) {
       const pid = normalizePostId(id)
       if (!pid) continue
-      if (!allowed.has(pid)) throw new NotableValidationError(`${where}: unknown post_id "${pid}"`)
+      /* drop hallucinated citations instead of failing the whole pass; the
+         surviving storyline is still fully grounded in allowed post ids */
+      if (!allowed.has(pid)) continue
       if (!rawIds.includes(pid)) rawIds.push(pid)
     }
     /* a post belongs to one storyline at most; keep first claim */
@@ -311,10 +313,17 @@ export function validateNotablePass(
     for (const [j, kp] of s.key_posts.slice(0, 3).entries()) {
       if (!kp || typeof kp !== 'object') throw new NotableValidationError(`${where}.key_posts[${j}]: not an object`)
       const pid = normalizePostId(kp.post_id)
-      if (!pid) throw new NotableValidationError(`${where}.key_posts[${j}]: missing post_id`)
-      if (!allowed.has(pid)) throw new NotableValidationError(`${where}.key_posts[${j}]: unknown post_id "${pid}"`)
-      if (!postIds.includes(pid))
-        throw new NotableValidationError(`${where}.key_posts[${j}]: post_id "${pid}" is not in this storyline's post_ids`)
+      if (!pid) continue
+      if (!allowed.has(pid)) continue
+      if (!postIds.includes(pid)) {
+        /* a key perspective that is a valid candidate but omitted from post_ids
+           is folded back into the storyline instead of failing the whole pass */
+        if (usedPosts.has(pid))
+          throw new NotableValidationError(
+            `${where}.key_posts[${j}]: post_id "${pid}" already belongs to an earlier storyline`,
+          )
+        postIds.push(pid)
+      }
       if (seenKey.has(pid)) continue
       const memberName = trimStr(kp.member_name)
       if (!memberName) throw new NotableValidationError(`${where}.key_posts[${j}]: missing member_name`)
@@ -337,11 +346,10 @@ export function validateNotablePass(
     if (!a || typeof a !== 'object') throw new NotableValidationError(`${where}: not an object`)
     const storylineId = trimStr(a.storyline_id)
     if (!storylineId) throw new NotableValidationError(`${where}: missing storyline_id`)
-    if (!openIds.has(storylineId))
-      throw new NotableValidationError(`${where}: unknown storyline_id "${storylineId}"`)
     const pid = normalizePostId(a.post_id)
     if (!pid) throw new NotableValidationError(`${where}: missing post_id`)
-    if (!allowed.has(pid)) throw new NotableValidationError(`${where}: unknown post_id "${pid}"`)
+    if (!allowed.has(pid)) continue
+    if (!openIds.has(storylineId)) continue // stale/unknown open storyline target
     if (usedPosts.has(pid)) continue // already claimed by a storyline/earlier attachment
     const memberKey = trimStr(a.member_key)
     if (!memberKey) throw new NotableValidationError(`${where}: missing member_key`)

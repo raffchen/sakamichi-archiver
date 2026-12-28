@@ -354,7 +354,7 @@ export function createNotableGenerator({
   roster = [],
   songs = [],
   timeoutMs = 900000,
-  maxTokens = 2400,
+  maxTokens = 4096,
   maxAttempts = 2,
   concurrency = 4,
   log = () => {},
