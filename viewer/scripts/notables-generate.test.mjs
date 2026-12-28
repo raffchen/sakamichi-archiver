@@ -203,6 +203,28 @@ describe('candidate preparation', () => {
     expect(cands[0].blurb).toBe('The formation was announced with Riria Ito and Renka as centers.')
   })
 
+  it('canonicalizes show titles in candidate blurbs', () => {
+    const cands = collectNotableCandidates({
+      notables: [
+        {
+          member_key: 'member_a',
+          notable: [
+            {
+              post_id: '105033',
+              kind: 'solo',
+              blurb: "Rio Nagashima will become the third MC for TBS Channel 1's Nogizaka Oshimeshi-chu.",
+            },
+          ],
+        },
+      ],
+      posts: [{ member_key: 'member_a', post_id: '105033', at: '2026/11/29 11:10:28', title: 'T', member_name: '長嶋 凛桜' }],
+      roster,
+    })
+    expect(cands[0].blurb).toBe(
+      "Rio Nagashima will become the third MC for TBS Channel 1's Nogizaka Otameshichuu.",
+    )
+  })
+
   it('prepares a job with allowed ids, source text, open storylines and stable input hash', async () => {
     const { store } = await seeded()
     store.upsertNotableMonth({

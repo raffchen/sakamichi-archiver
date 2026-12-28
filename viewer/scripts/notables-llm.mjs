@@ -18,6 +18,13 @@ import {
 } from './notable-kinds.mjs'
 import { canonicalSongsInText, canonicalizeSongStrings, songTitlesHint } from './songs.mjs'
 import { buildAliasMap, replaceMemberAliases } from './member-aliases.mjs'
+import {
+  canonicalShowsInText,
+  canonicalizeShowStrings,
+  canonicalizeShowTitles,
+  misattributesShowRoleToChannel,
+  showTitlesHint,
+} from './shows.mjs'
 
 export {
   NOTABLE_INCLUSION_RULES,
@@ -27,7 +34,7 @@ export {
   notableStorylineId,
 }
 
-export const NOTABLE_PROMPT_ID = 'notable-pass-v3'
+export const NOTABLE_PROMPT_ID = 'notable-pass-v4'
 
 /* The group-level Digest feed taxonomy. Order is also the display/rank order
    inside a month (release, live, roster, solo, milestone). */
@@ -60,7 +67,11 @@ export const NOTABLE_INSTR =
   'music video. Only call a release a "music video" when a candidate summary explicitly says a music video/MV ' +
   'was released; never upgrade "video" or "dance practice" to "music video", never infer a video format from ' +
   'mentions of MV choreography or scenes, and name the exact format (for example "dance practice video") in the ' +
-  'title and summary. For same-event posts, choose 1-3 key posts with a short member angle or role and ' +
+  'title and summary. Use exact show/program titles from the candidate summaries (for example ' +
+  '"Nogizaka Otameshichuu"), never translate, omit or shorten them, and attribute MC/host/regular roles to the ' +
+  'specific show rather than its network/channel: never write "<channel> MC" when the source says the member is ' +
+  'MC of a show on that channel; name the show and role in the title and summary. ' +
+  'For same-event posts, choose 1-3 key posts with a short member angle or role and ' +
   'put every other related post in post_ids. When a post from this month is a late reflection on an ' +
   'earlier open storyline, put it in attachments instead of creating a duplicate storyline. ' +
   'Every storyline needs a short significance phrase explaining why it was chosen. ' +
@@ -172,7 +183,12 @@ export function notablePassMessages({ site = '', month = '', candidates = [], op
     `## Open storylines\n\n${openBlock || '(none)'}`,
     `## Candidate posts\n\n${body || '(none)'}`,
   ].join('\n\n')
-  const hint = songTitlesHint(canonicalSongsInText(`${body}\n${openBlock}`, songs ?? []))
+  const hint = [
+    songTitlesHint(canonicalSongsInText(`${body}\n${openBlock}`, songs ?? [])),
+    showTitlesHint(canonicalShowsInText(`${body}\n${openBlock}`)),
+  ]
+    .filter(Boolean)
+    .join(' ')
   return [
     { role: 'system', content: hint ? `${NOTABLE_INSTR} ${hint}` : NOTABLE_INSTR },
     { role: 'user', content: user },
@@ -288,17 +304,44 @@ function checkVideoFormatFidelity(result, candidates = []) {
   }
 }
 
-/** Deterministic post-validation guards: canonical song titles, video-format
- *  fidelity and the member-name roster/source guard (shared with the monthly
- *  digest generator). Throws NotableValidationError so the generator can feed
- *  the rejection back for one corrective retry. */
+function checkShowRoleFidelity(result, candidates = []) {
+  const blurbs = new Map(
+    (candidates ?? []).map((c) => [String(c?.post_id ?? ''), canonicalizeShowTitles(String(c?.blurb ?? ''))]),
+  )
+  if (!blurbs.size) return
+  for (const s of result?.storylines ?? []) {
+    const source = (s.post_ids ?? [])
+      .map((id) => blurbs.get(String(id)) ?? '')
+      .filter(Boolean)
+      .join(' ')
+    if (!source) continue
+    for (const show of canonicalShowsInText(source)) {
+      if (!/\b(?:MC|host|anchor|presenter|regular)\b/i.test(source)) continue
+      for (const field of ['title', 'summary']) {
+        const bad = misattributesShowRoleToChannel(s[field] ?? '')
+        if (bad && bad.title === show.title) {
+          throw new NotableValidationError(
+            `storyline ${field} attributes the role to ${show.channel} instead of the show ${show.title}`,
+          )
+        }
+      }
+    }
+  }
+}
+
+/** Deterministic post-validation guards: canonical song/show titles, video-format
+ *  fidelity, show-role attribution and the member-name roster/source guard
+ *  (shared with the monthly digest generator). Throws NotableValidationError
+ *  so the generator can feed the rejection back for one corrective retry. */
 export function guardNotablePass(
   result,
   { sourceText = '', members = [], site = null, songs = [], candidates = [] } = {},
 ) {
   let out = result
   if (songs?.length) out = canonicalizeSongStrings(out, songs)
+  out = canonicalizeShowStrings(out)
   checkVideoFormatFidelity(out, candidates)
+  checkShowRoleFidelity(out, candidates)
   if (sourceText != null && members?.length) {
     const bad = checkDigestNames(notablePassOutputText(out), { sourceText, members, site })
     if (bad.length) throw new NotableValidationError(bad.map((b) => b.message).join('; '))

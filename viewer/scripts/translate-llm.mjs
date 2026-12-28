@@ -30,6 +30,14 @@
    translate-llm.test.mjs, so the two cannot drift silently. */
 import { buildNameForms, missingNames, romanizeNames } from './names.mjs'
 import { findSongSpans, missingSongTitles, romanizeDetectedSongs, songGlossary } from './songs.mjs'
+import {
+  SHOW_TITLES,
+  canonicalizeShowTitles,
+  findShowSpans,
+  missingShowTitles,
+  romanizeDetectedShows,
+  showGlossary,
+} from './shows.mjs'
 
 export const INSTR_POST =
   'Translate the following Japanese idol blog post into natural English. ' +
@@ -181,18 +189,34 @@ export function nameGlossary(members, slug) {
   return lines.join(' ')
 }
 
-function preRomanize(text, forms, songs, site) {
-  let s = romanizeDetectedSongs(String(text ?? ''), songs, { site })
+function preRomanize(text, forms, songs, site, shows = SHOW_TITLES) {
+  let s = romanizeDetectedShows(String(text ?? ''), shows)
+  s = romanizeDetectedSongs(s, songs, { site })
   if (forms?.length) s = romanizeNames(s, forms)
   return s
 }
 
-export function postMessages({ title = '', text = '', slug = '', members = [], romanize = false, songs = [], site = null }) {
+export function postMessages({
+  title = '',
+  text = '',
+  slug = '',
+  members = [],
+  romanize = false,
+  songs = [],
+  shows = SHOW_TITLES,
+  site = null,
+}) {
   const forms = buildNameForms(members)(slug)
-  const t = romanize ? preRomanize(title, forms, songs, site) : String(title)
-  const body = romanize ? preRomanize(text, forms, songs, site) : String(text)
+  const t = romanize ? preRomanize(title, forms, songs, site, shows) : String(title)
+  const body = romanize ? preRomanize(text, forms, songs, site, shows) : String(text)
   const hits = [...findSongSpans(String(title ?? ''), songs, { site }), ...findSongSpans(String(text ?? ''), songs, { site })]
-  const glossary = [nameGlossary(members, slug), songGlossary(hits)].filter(Boolean).join(' ')
+  const showHits = [
+    ...findShowSpans(String(title ?? ''), shows),
+    ...findShowSpans(String(text ?? ''), shows),
+  ]
+  const glossary = [nameGlossary(members, slug), songGlossary(hits), showGlossary(showHits)]
+    .filter(Boolean)
+    .join(' ')
   const head = glossary ? `${INSTR_POST} ${glossary}` : INSTR_POST
   const titleLine = t.trim()
   const content = titleLine
@@ -214,19 +238,23 @@ export function messageMessages({
   after = [],
   romanize = false,
   songs = [],
+  shows = SHOW_TITLES,
   site = null,
 }) {
   const forms = buildNameForms(members)(slug)
-  const target = romanize ? preRomanize(text, forms, songs, site) : String(text)
+  const target = romanize ? preRomanize(text, forms, songs, site, shows) : String(text)
   const hits = findSongSpans(String(text ?? ''), songs, { site })
-  const glossary = [nameGlossary(members, slug), songGlossary(hits)].filter(Boolean).join(' ')
+  const showHits = findShowSpans(String(text ?? ''), shows)
+  const glossary = [nameGlossary(members, slug), songGlossary(hits), showGlossary(showHits)]
+    .filter(Boolean)
+    .join(' ')
   const system = glossary ? `${INSTR_MSG} ${glossary}` : INSTR_MSG
   if (!before.length && !after.length)
     return [
       { role: 'system', content: system },
       { role: 'user', content: target.trim() },
     ]
-  const line = (m) => (romanize ? preRomanize(ctxLine(m), forms, songs, site) : ctxLine(m))
+  const line = (m) => (romanize ? preRomanize(ctxLine(m), forms, songs, site, shows) : ctxLine(m))
   const block = [
     ...before.map((m) => `[earlier] ${line(m)}`),
     ...after.map((m) => `[later] ${line(m)}`),
@@ -356,6 +384,7 @@ export function buildLlmFiller({
   src = 'gemma',
   members = [],
   songs = [],
+  shows = SHOW_TITLES,
   contextChars = 2500,
   maxChars = 5000,
   maxTokens = 3000,
@@ -407,21 +436,29 @@ export function buildLlmFiller({
           if (fixed === null) throw new Error('completion dropped the %%% placeholder')
           en = fixed
         }
+        en = canonicalizeShowTitles(en, shows)
         if (!romanize) {
           const missing = missingNames(srcText, en, forms)
           const badSongs = missingSongTitles(srcText, en, songs, { site })
-          if (missing.length || badSongs.length) {
+          const badShows = missingShowTitles(srcText, en, shows)
+          if (missing.length || badSongs.length || badShows.length) {
             romanize = true
             const parts = []
             if (missing.length) parts.push('names: ' + missing.map(([k, v]) => `${k}→${v}`).join(', '))
             if (badSongs.length) parts.push('songs: ' + badSongs.map((b) => `${b.alias}→${b.title}`).join(', '))
+            if (badShows.length) parts.push('shows: ' + badShows.map((b) => `${b.alias}→${b.title}`).join(', '))
             log(`  ~ ${label}: ${parts.join('; ')} — retrying with pre-romanized source`)
             continue
           }
         } else {
           const badSongs = missingSongTitles(srcText, en, songs, { site })
-          if (badSongs.length)
-            throw new Error('song title missing after pre-romanization: ' + badSongs.map((b) => b.title).join(', '))
+          const badShows = missingShowTitles(srcText, en, shows)
+          if (badSongs.length || badShows.length) {
+            const parts = []
+            if (badSongs.length) parts.push('songs: ' + badSongs.map((b) => b.title).join(', '))
+            if (badShows.length) parts.push('shows: ' + badShows.map((b) => b.title).join(', '))
+            throw new Error('canonical title missing after pre-romanization: ' + parts.join('; '))
+          }
         }
         return en
       } catch (e) {
@@ -457,7 +494,7 @@ export function buildLlmFiller({
               label: `${slug}/${p.post_id}${parts.length > 1 ? `#${i + 1}` : ''}`,
               useCtxInitially: false,
               build: ({ useCtx, romanize }) =>
-                postMessages({ title: head, text: parts[i], slug, members, romanize, songs, site }),
+                postMessages({ title: head, text: parts[i], slug, members, romanize, songs, shows, site }),
             }),
           )
         }
@@ -491,6 +528,7 @@ export function buildLlmFiller({
               after: useCtx ? trimmed.after : [],
               romanize,
               songs,
+              shows,
               site,
             }),
         })

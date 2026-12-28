@@ -16,6 +16,7 @@ import { cardInputHash } from './db.mjs'
 import { checkDigestNames, digestSrcRank } from './digests.mjs'
 import { computeMemberStats, normalizeMonth, shiftMonth } from './member-stats.mjs'
 import { canonicalizeSongStrings } from './songs.mjs'
+import { canonicalizeShowStrings } from './shows.mjs'
 
 export class CardGenerationError extends Error {}
 
@@ -270,6 +271,7 @@ export function createCardGenerator({
         if (looksLikeThinking(raw)) throw new Error('completion looks like a thinking trace')
         let validated = validateCard(raw, { allowedIds: prep.allowedIds })
         if (songs?.length) validated = canonicalizeSongStrings(validated, songs)
+        validated = canonicalizeShowStrings(validated)
         if (roster?.length) {
           const bad = checkDigestNames(sectionText(validated), {
             sourceText: prep.sourceText,

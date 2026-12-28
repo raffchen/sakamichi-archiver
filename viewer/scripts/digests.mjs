@@ -31,6 +31,7 @@ import {
 } from './digest-llm.mjs'
 import { digestInputHash } from './db.mjs'
 import { canonicalizeSongStrings } from './songs.mjs'
+import { canonicalizeShowStrings } from './shows.mjs'
 
 /* Matches the translation filler's tier ladder (search-db.md §7.1): a
    stronger label may replace a weaker one; a weaker generator never
@@ -271,6 +272,7 @@ export function createDigestGenerator({
         if (looksLikeThinking(raw)) throw new Error('completion looks like a thinking trace')
         let out = validate(raw)
         if (songs?.length) out = canonicalizeSongStrings(out, songs)
+        out = canonicalizeShowStrings(out)
         if (sourceText != null && members?.length) {
           const bad = checkDigestNames(getText(out), { sourceText, members, site })
           if (bad.length) throw new Error(bad.map((b) => b.message).join('; '))

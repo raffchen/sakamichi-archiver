@@ -39,7 +39,7 @@ export function digestMetaLabel(d: Pick<DigestMonth, 'post_count' | 'src'>): str
   return `Machine generated from ${n} ${n === 1 ? 'post' : 'posts'}${model ? ` · ${model}` : ''}`
 }
 
-/** Title-case md-v3 domain kinds (release/live/roster/solo/milestone) and
+/** Title-case md-v4 domain kinds (release/live/roster/solo/milestone) and
  *  legacy md-v1 kinds (announcement/promo/other) gracefully. */
 export function digestKindLabel(kind: string): string {
   const s = String(kind ?? '').trim()

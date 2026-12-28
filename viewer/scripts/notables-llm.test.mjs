@@ -52,8 +52,8 @@ const validPass = {
 
 describe('frozen Editor Pass prompt + taxonomy', () => {
   it('pins the prompt id and prompt text hash', () => {
-    expect(NOTABLE_PROMPT_ID).toBe('notable-pass-v3')
-    expect(sha(NOTABLE_INSTR)).toBe('6bc64c6f1e05d7bd61fd08b678d274c3e2478173981ca0ad64b581595176ebb9')
+    expect(NOTABLE_PROMPT_ID).toBe('notable-pass-v4')
+    expect(sha(NOTABLE_INSTR)).toBe('af4e87b21d868947e0e5f732ee2e6eb1b2dcdeba060ac1b6f8ab099e9bf71450')
   })
 
   it('defines the five domain kinds in display/rank order', () => {
@@ -87,6 +87,8 @@ describe('frozen Editor Pass prompt + taxonomy', () => {
     expect(NOTABLE_INSTR).toMatch(/never use nicknames/i)
     expect(NOTABLE_INSTR).toMatch(/dance practice, practice video, teaser/i)
     expect(NOTABLE_INSTR).toMatch(/never upgrade "video" or "dance practice" to "music video"/i)
+    expect(NOTABLE_INSTR).toMatch(/Use exact show\/program titles/i)
+    expect(NOTABLE_INSTR).toMatch(/attribute MC\/host\/regular roles to the specific show rather than its network\/channel/i)
   })
 
   it('JSON schema matches the contract and kinds', () => {
@@ -450,6 +452,40 @@ describe('guardNotablePass', () => {
         candidates,
       }).storylines[0].title,
     ).toBe('Song music video release')
+  })
+
+  it('canonicalizes show titles and rejects attributing a show MC role to the channel', () => {
+    const candidates = [
+      {
+        post_id: '1',
+        blurb: 'Rio Nagashima will become the third MC for TBS Channel 1\'s Nogizaka Oshimeshi-chu starting in January 2027.',
+      },
+    ]
+    const base = { sourceText: 'Rio Nagashima wrote', members, site: 'nogizaka46', candidates }
+    const wrong = {
+      ...out,
+      storylines: [
+        {
+          ...out.storylines[0],
+          title: 'Rio Nagashima appointed as TBS Channel 1 MC',
+          summary: 'Rio Nagashima will become the third MC for Nogizaka Otameshichuu.',
+        },
+      ],
+    }
+    expect(() => guardNotablePass(wrong, base)).toThrow(/TBS Channel 1 instead of the show Nogizaka Otameshichuu/)
+    const right = {
+      ...out,
+      storylines: [
+        {
+          ...out.storylines[0],
+          title: 'Rio Nagashima appointed MC of Nogizaka Oshimeshi-chu',
+          summary: 'Rio Nagashima will become the third MC of Nogizaka Otameshichuu.',
+        },
+      ],
+    }
+    expect(guardNotablePass(right, base).storylines[0].title).toBe(
+      'Rio Nagashima appointed MC of Nogizaka Otameshichuu',
+    )
   })
 
   it('flags ungrounded roster names and accepts source-grounded cross-site names', () => {

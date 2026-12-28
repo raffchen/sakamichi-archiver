@@ -10,6 +10,7 @@ import { chatCompletion, looksLikeThinking } from './digest-llm.mjs'
 import { digestSrcRank } from './digests.mjs'
 import { normalizeMonth, shiftMonth } from './member-stats.mjs'
 import { buildAliasMap, replaceMemberAliases } from './member-aliases.mjs'
+import { canonicalizeShowTitles } from './shows.mjs'
 import {
   NOTABLE_PROMPT_ID,
   NOTABLE_SCHEMA,
@@ -92,7 +93,7 @@ export function collectNotableCandidates({ notables = [], posts = [], roster = [
       if (!item || item.post_id == null || item.kind === 'other') continue
       const rawBlurb = String(item.blurb ?? '').trim()
       if (!rawBlurb) continue
-      const blurb = replaceMemberAliases(rawBlurb, aliasMap)
+      const blurb = canonicalizeShowTitles(replaceMemberAliases(rawBlurb, aliasMap))
       const postId = String(item.post_id)
       const post = postMap.get(`${row.member_key}\u0000${postId}`)
       if (!post) continue

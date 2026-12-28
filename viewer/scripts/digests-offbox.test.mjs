@@ -173,7 +173,7 @@ describe('Phase 5 export → off-box generator → import', () => {
     expect(calls.filter((c) => c.url.endsWith('/chat/completions'))).toHaveLength(2)
     const rows = fs.readFileSync(rowsFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l))
     expect(rows).toHaveLength(2)
-    expect(rows.every((r) => r.src === 'gemma4' && r.prompt === 'md-v3')).toBe(true)
+    expect(rows.every((r) => r.src === 'gemma4' && r.prompt === 'md-v4')).toBe(true)
 
     calls.length = 0
     const second = await offboxRun(genArgs)

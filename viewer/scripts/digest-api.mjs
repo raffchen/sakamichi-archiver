@@ -7,6 +7,8 @@
    (the route serves an empty payload) so the UI degrades quietly before the
    first build lands. */
 
+import { canonicalizeShowStrings, canonicalizeShowTitles } from './shows.mjs'
+
 export function emptyDigestPayload() {
   return {
     card: null,
@@ -64,7 +66,7 @@ const cleanBullets = (value) =>
   parseArray(value)
     .filter((b) => b && typeof b.text === 'string' && Array.isArray(b.post_ids))
     .map((b) => ({
-      text: b.text,
+      text: canonicalizeShowTitles(b.text),
       post_ids: b.post_ids.map((id) => String(id)).filter(Boolean),
     }))
 
@@ -77,7 +79,7 @@ const cleanNotable = (value) =>
         typeof n.kind === 'string' &&
         typeof n.blurb === 'string',
     )
-    .map((n) => ({ post_id: String(n.post_id), kind: n.kind, blurb: n.blurb }))
+    .map((n) => ({ post_id: String(n.post_id), kind: n.kind, blurb: canonicalizeShowTitles(n.blurb) }))
 
 /**
  * @param {{ getDb: () => import('node:sqlite').DatabaseSync | null, maxEntries?: number }} o
@@ -128,8 +130,8 @@ export function createDigestApi({ getDb, maxEntries = 200 } = {}) {
         months.push({
           month,
           post_count: Number(r.post_count ?? 0),
-          title: String(r.title ?? ''),
-          summary: String(r.summary ?? ''),
+          title: canonicalizeShowTitles(r.title),
+          summary: canonicalizeShowTitles(r.summary),
           bullets: cleanBullets(r.bullets),
           notable: cleanNotable(r.notable),
           src: String(r.src ?? ''),
@@ -147,7 +149,7 @@ export function createDigestApi({ getDb, maxEntries = 200 } = {}) {
         const parsed = parseObject(cardRow.card)
         if (parsed)
           card = {
-            ...parsed,
+            ...canonicalizeShowStrings(parsed),
             src: cardRow.src ?? null,
             prompt: cardRow.prompt ?? null,
             generated_at: cardRow.generated_at ?? null,

@@ -48,7 +48,7 @@ afterEach(() => {
 
 describe('frozen prompt + schema ids', () => {
   it('schema ids are fixed', () => {
-    expect(DIGEST_PROMPT_ID).toBe('md-v3')
+    expect(DIGEST_PROMPT_ID).toBe('md-v4')
     expect(CARD_PROMPT_ID).toBe('card-v2')
   })
 
@@ -57,9 +57,9 @@ describe('frozen prompt + schema ids', () => {
      prototype sample (prompt edits are not free: existing rows only refill
      when the prompt id changes). */
   it('prompt texts are pinned', () => {
-    expect(sha(INSTR_DIGEST)).toBe('3e92f8c26a3f30617e500b28affb42383ac9acc66c694e0dbc431a6cdd1e6b07')
-    expect(sha(INSTR_NOTES)).toBe('0982416345ce2b4520241f54661bef338b51b2d2067b7a46fd50f6d6a4a3a3bf')
-    expect(sha(INSTR_REDUCE)).toBe('2243aeea4290185d0856d746f1c2700bf954e9f19811c4c4551beddfad2459a0')
+    expect(sha(INSTR_DIGEST)).toBe('a1763646c7386ab59d077e7d0a8ffb1161a66acc03246a8194aab751997ad780')
+    expect(sha(INSTR_NOTES)).toBe('e62cb0e8bb37c2c28a6fae01f3c476ee316589e08cf03cf60057a3b764155c42')
+    expect(sha(INSTR_REDUCE)).toBe('11286c645ce5a1196543c227a5fb0cc495b5f9e2f7de38e54b857d9738896026')
     expect(sha(INSTR_CARD)).toBe('01488024e8408b5f87c99f636cc8c83a65bc831ec99f29a04dffe686ddaed5c3')
   })
 
@@ -70,6 +70,8 @@ describe('frozen prompt + schema ids', () => {
       expect(p).toContain('release = single/album/song/music-video')
       expect(p).toContain('return an empty "notable" array; never force filler entries')
       expect(p).toMatch(/never upgrade a dance practice, teaser or other clip to a music video/i)
+      expect(p).toMatch(/Preserve exact show\/program titles/i)
+      expect(p).toMatch(/attribute MC\/host roles to the show rather than its network or channel/i)
     }
   })
 
@@ -187,6 +189,10 @@ describe('post rendering', () => {
       songs,
     })
     expect(csys.content).toContain('Kimi Loss')
+    const showPost = { id: '2', at: '2026/12/02', en: 'She is the new MC of Nogizaka Oshimeshi-chu.' }
+    const [showSys] = digestMessages({ member_name: 'M', site: 'nogizaka46', month: '2026/12', posts: [showPost] })
+    expect(showSys.content).toContain('Nogizaka Otameshichuu')
+    expect(showSys.content).toMatch(/attribute MC\/host roles to the show/i)
   })
 })
 

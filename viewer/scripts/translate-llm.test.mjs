@@ -146,6 +146,19 @@ describe('postMessages / messageMessages', () => {
     const [msg] = messageMessages({ text: '編集のMV観た?', slug: '谷口_愛季', members, songs })
     expect(msg.content).toContain('編集 = Henshuu')
   })
+
+  it('adds a canonical show-title glossary when Japanese show names appear', () => {
+    const [m] = postMessages({
+      title: 'お知らせ',
+      text: 'TBSチャンネル1「乃木坂お試し中」の3代目MCになりました。',
+      slug: '谷口_愛季',
+      members,
+    })
+    expect(m.content).toContain('乃木坂お試し中 = Nogizaka Otameshichuu')
+    expect(m.content).toContain('never translate, abbreviate or rephrase them')
+    const [plain] = postMessages({ title: '', text: '今日は楽しかったです', slug: '谷口_愛季', members })
+    expect(plain.content).not.toContain('Show titles')
+  })
 })
 
 /** --- guards ------------------------------------------------------------- */

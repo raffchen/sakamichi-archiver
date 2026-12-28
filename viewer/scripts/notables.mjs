@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { normalizeMonth } from './member-stats.mjs'
 import { buildAliasMap, replaceMemberAliases } from './member-aliases.mjs'
 import { notableStorylineId } from './notable-kinds.mjs'
+import { canonicalizeShowTitles } from './shows.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 
@@ -248,7 +249,7 @@ export function buildNotableFeed({
 
   const nameMap = toNameLookup(memberNames)
   const aliasMap = buildAliasMap({ memberNames: nameMap, facts })
-  const cleanText = (v) => replaceMemberAliases(v, aliasMap)
+  const cleanText = (v) => canonicalizeShowTitles(replaceMemberAliases(v, aliasMap))
   const enriched = []
   for (const story of stories) {
     if (siteFilter && story.site !== siteFilter) continue

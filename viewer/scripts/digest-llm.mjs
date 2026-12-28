@@ -1,7 +1,7 @@
 /* Digest generator prompts, parsing and validation (docs/digests.md).
 
    Three shared summary surfaces consume these contracts:
-   - monthly member digest  (schema/prompt id `md-v3`)
+   - monthly member digest  (schema/prompt id `md-v4`)
    - member profile card    (schema/prompt id `card-v2`)
    - notable entries are collected inside the monthly digest (`notable`); the
      group Digest Editor Pass turns them into month-grouped storylines.
@@ -14,8 +14,9 @@
 
 import { NOTABLE_KINDS, NOTABLE_KIND_DEFS } from './notable-kinds.mjs'
 import { canonicalSongsInText, songTitlesHint } from './songs.mjs'
+import { canonicalShowsInText, showTitlesHint } from './shows.mjs'
 
-export const DIGEST_PROMPT_ID = 'md-v3'
+export const DIGEST_PROMPT_ID = 'md-v4'
 export const CARD_PROMPT_ID = 'card-v2'
 
 /* Same five domain kinds as the group Digest Editor Pass (shared via
@@ -33,7 +34,9 @@ const MD_NOTABLE_RUBRIC =
   'mentions. If a month has no qualifying happenings, return an empty "notable" array; never force ' +
   'filler entries. Preserve exact release/content format and qualifiers: say dance practice video, ' +
   'teaser, live clip, lyric video, behind-the-scenes or music video only as the post states; never ' +
-  'upgrade a dance practice, teaser or other clip to a music video or drop format qualifiers.'
+  'upgrade a dance practice, teaser or other clip to a music video or drop format qualifiers. Preserve ' +
+  'exact show/program titles: use canonical romanizations verbatim, never translate, omit or shorten ' +
+  'them, and attribute MC/host roles to the show rather than its network or channel.'
 export const CARD_SECTIONS = [
   'themes',
   'people',
@@ -226,6 +229,8 @@ const postHeader = (post) => {
 }
 
 const promptSongHint = (text, songs) => songTitlesHint(canonicalSongsInText(text, songs ?? []))
+const promptShowHint = (text) => showTitlesHint(canonicalShowsInText(text))
+const promptHints = (text, songs) => [promptSongHint(text, songs), promptShowHint(text)].filter(Boolean).join(' ')
 
 /** Render one digest prompt from a bucket's posts (chronological). */
 export function digestMessages({ member_name: memberName = '', site = '', month = '', posts = [], songs = [] }) {
@@ -234,7 +239,7 @@ export function digestMessages({ member_name: memberName = '', site = '', month 
     .join('\n\n')
   const who = memberName ? `${memberName}${memberName === '' ? '' : ''}` : 'member'
   const head = `Member: ${who}${site ? ` (${site})` : ''}\nMonth: ${month}\nPosts: ${posts.length}`
-  const hint = promptSongHint(body, songs)
+  const hint = promptHints(body, songs)
   return [
     { role: 'system', content: hint ? `${INSTR_DIGEST} ${hint}` : INSTR_DIGEST },
     { role: 'user', content: `${head}\n\n${body}` },
@@ -247,7 +252,7 @@ export function notesMessages({ member_name: memberName = '', site = '', month =
     .map((p) => `${postHeader(p)}\n${String(p.en ?? p.body ?? '').trim()}`)
     .join('\n\n')
   const head = `Member: ${memberName || 'member'}${site ? ` (${site})` : ''}\nMonth: ${month}\nPart: ${chunk + 1}/${chunks}\nPosts: ${posts.length}`
-  const hint = promptSongHint(body, songs)
+  const hint = promptHints(body, songs)
   return [
     { role: 'system', content: hint ? `${INSTR_NOTES} ${hint}` : INSTR_NOTES },
     { role: 'user', content: `${head}\n\n${body}` },
@@ -268,7 +273,7 @@ export function reduceMessages({ member_name: memberName = '', site = '', month 
     })
     .join('\n\n')
   const head = `Member: ${memberName || 'member'}${site ? ` (${site})` : ''}\nMonth: ${month}`
-  const hint = promptSongHint(block, songs)
+  const hint = promptHints(block, songs)
   return [
     { role: 'system', content: hint ? `${INSTR_REDUCE} ${hint}` : INSTR_REDUCE },
     { role: 'user', content: `${head}\n\n${block}` },
@@ -298,7 +303,7 @@ export function cardMessages({ member_name: memberName = '', site = '', facts = 
     'Monthly digests (newest first):',
     digestBlock || '(none)',
   ].join('\n')
-  const hint = promptSongHint(`${factsStr}\n${digestBlock}`, songs)
+  const hint = promptHints(`${factsStr}\n${digestBlock}`, songs)
   return [
     { role: 'system', content: hint ? `${INSTR_CARD} ${hint}` : INSTR_CARD },
     { role: 'user', content: user },
@@ -431,7 +436,7 @@ function normalizeNotable(list, allowed, where, max = 4) {
   return out
 }
 
-/** Validate + normalize a monthly digest (`md-v3`). */
+/** Validate + normalize a monthly digest (`md-v4`). */
 export function validateDigest(raw, { allowedIds }) {
   const obj = typeof raw === 'string' ? extractJsonObject(raw) : raw
   const allowed = allowedIds instanceof Set ? allowedIds : new Set((allowedIds ?? []).map(String))

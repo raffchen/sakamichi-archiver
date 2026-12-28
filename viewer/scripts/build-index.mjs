@@ -30,6 +30,7 @@ import { createCardGenerator, pendingCardsFromStore } from './cards.mjs'
 import { loadWikiFacts, wikiCacheSig } from './wiki-facts.mjs'
 import { syncNotableMonths } from './notables.mjs'
 import { loadSongRoster } from './songs.mjs'
+import { SHOW_TITLES } from './shows.mjs'
 import { mapPool } from './pool.mjs'
 import { fileURLToPath } from 'node:url'
 
@@ -1134,7 +1135,7 @@ if (
                 timeoutMs: TRANSLATE_TIMEOUT_MS,
                 log: say,
               })
-            : await buildFuguMTFiller({ say, members: translationMembers, songs: SONGS })
+            : await buildFuguMTFiller({ say, members: translationMembers, songs: SONGS, shows: SHOW_TITLES })
           if (!filler) {
             // no downgrade, no partial writes: the rows stay targets and the
             // next rebuild (minutes away) retries with the filler available
