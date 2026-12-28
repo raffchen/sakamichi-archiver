@@ -61,6 +61,24 @@ async function routeFilterFeed(page: import('@playwright/test').Page) {
   await page.route('**/api/digests/notable', (route) => route.fulfill({ json: filterFeed }))
 }
 
+/* Playwright's setViewportSize can return before Chromium finishes the
+   responsive layout pass: media queries flip the 3-pane rail on while the
+   grid still measures the old width (stage = oldWidth - leftRail, so the
+   thread briefly reports 580px instead of 768px on slow CI). Wait until the
+   shell and stage agree with the new viewport before measuring. */
+async function waitForShellWidth(page: import('@playwright/test').Page, width: number) {
+  await page.waitForFunction((w) => {
+    if (window.innerWidth !== w) return false
+    const shell = document.querySelector('.app-shell')?.getBoundingClientRect()
+    const left = document.querySelector('.rail-left')?.getBoundingClientRect()
+    const stage = document.querySelector('.app-stage')?.getBoundingClientRect()
+    if (!shell || !left || !stage) return false
+    return (
+      Math.round(shell.width) === w && Math.round(stage.width) === w - Math.round(left.width)
+    )
+  }, width)
+}
+
 test('desktop reading columns cap at 48rem', async ({ page }) => {
   await mockBackend(page)
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -95,11 +113,13 @@ test('desktop reading columns cap at 48rem', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 800 })
   await page.goto('/#/talk/nogizaka46/test-member')
   await page.locator('.msg').first().waitFor()
+  await waitForShellWidth(page, 1100)
   let thread = await page.locator('.thread').boundingBox()
   expect(Math.round(thread!.width)).toBe(768)
   await expect(page.locator('aside.rail-right')).toBeHidden()
 
   await page.setViewportSize({ width: 1440, height: 900 })
+  await waitForShellWidth(page, 1440)
   await expect(page.locator('aside.rail-right')).toBeVisible()
   thread = await page.locator('.thread').boundingBox()
   expect(Math.round(thread!.width)).toBe(768)
