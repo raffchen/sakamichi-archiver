@@ -95,6 +95,18 @@ Icon buttons that sit *inside* another control rather than beside it
 colour step alone, on hover and on press, plus the scale: a wash there draws
 a second button-shaped box on top of the bubble they belong to.
 
+**Touch comfort targets are invisible.** Small controls keep their visual size
+and press scale; a transparent `::after` extends the hit area to 44×44px
+(pseudo-elements are hit-tested as part of the control, so no extra markup or
+wrapper is needed). Insets used here: `.head .ic` and `.lb-top .dl/.x/.zoom`
+`-5px`; `.msg .kebab` `-10px -8.5px`; `.msg .translate` `-7px`; compact
+`.blog-pager` controls `-7px` (standard 36px circles `-4px`);
+`.month-filter-chip button` `-12px`. Touch-only spacing keeps those rings from
+overlapping labels/neighbours: the month chip gets `gap: 12px; padding-right:
+12px` and the compact pager widens its gap to 10px at `(hover: none), (pointer:
+coarse)`. Hover and press still belong to the visible element (pseudo-elements
+cannot take a `transform`).
+
 **Nothing on hover retints an image.** Photographs *are* this site's content,
 and a hover that brightens or washes one changes what the reader is looking at
 rather than what they are pointing at. Brightness stays a property of
@@ -123,6 +135,27 @@ thing the control shows.
 - Theme choices are pressed segmented buttons: unpressed picks take an accent
   wash on hover and `--chip` press, pressed state uses the accent fill and is
   excluded from the hover wash (state beats hover).
+
+### Touch lightbox: chrome toggle, zoom toggle, swipe-down dismiss
+
+- The lightbox stays dark/acrylic on every device. On coarse pointers the
+  edge arrows are visible while chrome is up (they sit in their existing
+  96×100px click zones and fade out with the header/caption when chrome is
+  hidden); a single tap on a picture toggles `chromeVisible`, with a 300ms
+  double-tap window so the second tap still zooms instead. Hidden chrome is
+  translucent/inert, not removed from the tab order: `:focus-within` reveals
+  the header/caption again for keyboard and screen-reader users.
+- A new top-bar `.zoom` button (same round overlay chip as download/close)
+  toggles fit ↔ 2× fit capped at natural, matching double-tap's geometry; it
+  only appears for pictures that can zoom (`shrunk || scale > 1`).
+- Swiping down on a fitted picture follows the finger 1:1: `dismissY` drives
+  `--lb-dy` (translate all three lightbox rows), `--lb-fade` (scrim alpha and
+  backdrop blur dim together) and `--lb-chrome-opacity` (header/caption fade
+  as the drag starts). Release past ~100px or a downward flick closes with a
+  190ms slide/fade (`closeLightbox({ morph: false })`); otherwise it snaps
+  back over 200ms on the `--e-view` settle curve. Reduced motion closes or
+  resets instantly. While zoomed, one-finger drag still pans the image; videos
+  and the caption/controls keep their own gestures.
 - News / Official site rows and Archive info are `.ms-row` menu rows
   (`--press` hover, ink 8 % + `--card` press). External links keep the visible
   ↗ glyph and a hidden "opens in a new tab" cue; Archive info closes the sheet

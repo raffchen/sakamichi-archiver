@@ -1,0 +1,208 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+import { archive, blogEntries } from './fixture'
+import { mockBackend } from './harness'
+
+/* 2.3: comfort touch targets (invisible 44×44 hit areas around small visual
+   controls) and non-gesture touch lightbox controls: visible arrows while
+   chrome is up, a zoom toggle, single-tap chrome hiding, and swipe-down
+   dismiss with backdrop fade / snap-back. */
+
+const PHOTO =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200"><rect width="900" height="1200" fill="#b85c7a"/><circle cx="650" cy="380" r="140" fill="#ffe3a8"/></svg>',
+  )
+
+function twoPhotoArchive() {
+  const base = archive.members[0]!
+  const pic = base.messages[1]!
+  const photos = [2, 4].map((id, i) => ({
+    ...pic,
+    id,
+    at: `2026-11-0${i + 2}T10:00:00Z`,
+    updated: `2026-11-0${i + 2}T10:00:00Z`,
+    text: `photo ${i + 1}`,
+    file: PHOTO,
+    thumb: PHOTO,
+    ratio: 0.75,
+  }))
+  const messages = [base.messages[0]!, photos[0]!, base.messages[2]!, photos[1]!]
+  return {
+    ...archive,
+    totals: { messages: messages.length, media: 2 },
+    members: [
+      {
+        ...base,
+        messages,
+        message_count: messages.length,
+        media_count: 2,
+      },
+    ],
+  }
+}
+
+async function serveTwoPhotos(page: Page) {
+  const data = twoPhotoArchive()
+  await mockBackend(page)
+  await page.route('**/index.json', (route) => route.fulfill({ json: data }))
+  await page.route('**/api/index', (route) => route.fulfill({ json: data }))
+}
+
+async function hitAt(page: Page, selector: string, x: number, y: number) {
+  return page.evaluate(
+    ({ selector, x, y }) => {
+      const el = document.elementFromPoint(x, y) as HTMLElement | null
+      return !!el?.closest(selector)
+    },
+    { selector, x, y },
+  )
+}
+
+test.describe('touch phone shell', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+
+  test('small controls expose 44×44 hit areas on touch', async ({ page }) => {
+    await mockBackend(page)
+    await page.goto('/#/talk/nogizaka46/test-member')
+    await page.locator('.msg').first().waitFor()
+    expect(
+      await page.evaluate(() => matchMedia('(hover: none), (pointer: coarse)').matches),
+    ).toBe(true)
+
+    for (const sel of ['.head .ic.back', '.msg .kebab', '.msg .translate']) {
+      const box = (await page.locator(sel).first().boundingBox())!
+      const cx = box.x + box.width / 2
+      const cy = box.y + box.height / 2
+      expect(await hitAt(page, sel, cx, box.y - 4), `${sel} top hit`).toBe(true)
+      expect(await hitAt(page, sel, cx, box.y + box.height + 4), `${sel} bottom hit`).toBe(true)
+      // the visual control itself is still well under 44px
+      expect(Math.min(box.width, box.height)).toBeLessThan(44)
+    }
+
+    // BlogMember: month-clear target inside the chip and compact pager controls
+    await page.route('**/api/blog/test-member*', (route) =>
+      route.fulfill({ json: { entries: blogEntries, total: 105 } }),
+    )
+    await page.goto('/#/blog/nogizaka46/test-member?month=2026-11')
+    await page.locator('.blog-pager.compact').waitFor()
+    const chip = page.locator('.month-filter-chip')
+    const chipStyle = await chip.evaluate((el) => {
+      const s = getComputedStyle(el)
+      return { gap: s.gap, paddingRight: s.paddingRight }
+    })
+    expect(chipStyle).toEqual({ gap: '12px', paddingRight: '12px' })
+    const clear = (await chip.locator('button').boundingBox())!
+    expect(
+      await hitAt(page, '.month-filter-chip button', clear.x + clear.width / 2, clear.y - 9),
+    ).toBe(true)
+
+    const pager = page.locator('.blog-pager.compact')
+    await pager.scrollIntoViewIfNeeded()
+    expect(await pager.evaluate((el) => getComputedStyle(el).gap)).toBe('10px')
+    const num = (await pager.locator('.pg-num:not(.cur)').first().boundingBox())!
+    expect(
+      await hitAt(page, '.blog-pager.compact .pg-num', num.x - 4, num.y + num.height / 2),
+    ).toBe(true)
+    // the widened row still fits inside the narrowest phone column
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.waitForFunction(() => window.innerWidth === 360)
+    const fits = await pager.evaluate((el) => {
+      const col = el.closest('.col')!.getBoundingClientRect()
+      const r = el.getBoundingClientRect()
+      return r.left >= col.left - 0.5 && r.right <= col.right + 0.5 && el.scrollWidth <= el.clientWidth + 1
+    })
+    expect(fits).toBe(true)
+  })
+
+  test('touch lightbox has arrows, zoom button, tap-toggle chrome and swipe-down dismiss', async ({
+    page,
+  }) => {
+    await serveTwoPhotos(page)
+    await page.goto('/#/talk/nogizaka46/test-member')
+    await page.locator('.msg').first().waitFor()
+    await page.locator('.shot-btn').first().tap()
+    const lb = page.locator('.lb')
+    await expect(lb).toBeVisible()
+    await expect(lb.locator('.lb-cur')).toBeVisible()
+    await expect(lb.locator('.lb-top .zoom')).toBeVisible()
+
+    const axe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze()
+    expect(axe.violations, JSON.stringify(axe.violations, null, 2)).toEqual([])
+
+    // while chrome is visible, touch gets visible arrows and working next
+    await expect(lb.locator('.lb-glyph.r')).toBeVisible()
+    await expect(lb.locator('.lb-nav.r')).toBeVisible()
+    await expect(lb.locator('.lb-top')).toContainText('1 / 2')
+    await lb.locator('.lb-nav.r').tap()
+    await expect(lb.locator('.lb-top')).toContainText('2 / 2')
+
+    // zoom toggle is a real non-gesture control (wait for the new slide's
+    // natural size to load so the button is present)
+    const zoom = lb.locator('.lb-top .zoom')
+    await expect(zoom).toBeVisible()
+    await expect(zoom).toHaveAttribute('aria-label', 'Zoom in')
+    await zoom.tap()
+    await expect(zoom).toHaveAttribute('aria-label', 'Zoom out')
+    await expect(lb.locator('.lb-cur')).toHaveAttribute('style', /scale\(2\)/)
+    await zoom.tap()
+    await expect(zoom).toHaveAttribute('aria-label', 'Zoom in')
+
+    // single tap toggles chrome (+ arrows) off, then back on
+    const img = (await lb.locator('.lb-cur').boundingBox())!
+    const cx = img.x + img.width / 2
+    const cy = img.y + img.height / 2
+    await page.touchscreen.tap(cx, cy)
+    await expect(lb).toHaveClass(/chrome-off/)
+    await expect(lb.locator('.lb-top')).toHaveCSS('opacity', '0')
+    await expect(lb.locator('.lb-nav.l')).toBeHidden()
+    await page.touchscreen.tap(cx, cy)
+    await expect(lb).not.toHaveClass(/chrome-off/)
+    await expect(lb.locator('.lb-top')).toHaveCSS('opacity', '1')
+    await expect(lb.locator('.lb-nav.l')).toBeVisible()
+
+    // swipe helpers via CDP touch events
+    const cdp = await page.context().newCDPSession(page)
+    const swipe = async (dy: number, check?: () => Promise<void>) => {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: cx, y: cy }],
+      })
+      for (let i = 1; i <= 8; i++) {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: cx, y: cy + (dy * i) / 8 }],
+        })
+        await page.waitForTimeout(18)
+      }
+      if (check) await check()
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+
+    // below threshold: content follows the finger, backdrop fades, then snaps back
+    await swipe(60, async () => {
+      const during = await lb.evaluate((el) => {
+        const s = getComputedStyle(el)
+        const body = el.querySelector('.lb-body')!
+        return {
+          dy: Number(s.getPropertyValue('--lb-dy').replace('px', '')),
+          fade: Number(s.getPropertyValue('--lb-fade')),
+          transform: getComputedStyle(body).transform,
+        }
+      })
+      expect(during.dy).toBeGreaterThan(40)
+      expect(during.fade).toBeLessThan(1)
+      expect(during.transform).not.toBe('none')
+    })
+    await expect(lb).toBeVisible()
+    await expect
+      .poll(() => lb.evaluate((el) => getComputedStyle(el).getPropertyValue('--lb-dy').trim()))
+      .toBe('0px')
+
+    // past threshold: closes the viewer
+    await swipe(140)
+    await expect(lb).toHaveCount(0)
+  })
+})

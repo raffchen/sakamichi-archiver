@@ -1,6 +1,6 @@
 <script lang="ts">
   import { fade } from 'svelte/transition'
-  import { onMount } from 'svelte'
+  import { onDestroy, onMount } from 'svelte'
   import { keynav, noPageZoom, scrollFocus } from '../lib/actions'
   import { closeLightbox, claimMedia, releaseMedia, lightbox, stepLightbox } from '../lib/store.svelte'
   import { motionDuration, prefersReducedMotion } from '../lib/motion.svelte'
@@ -82,7 +82,7 @@
      only when fit); two fingers pinch-zoom with the midpoint's content
      pinned; a quick tap pairs with the previous one into a double-tap
      (fit ↔ 2× fit, centered on the tap — same geometry as the mouse). */
-  let mode: '' | 'x' | 'y' | 'pan' | 'pinch' = ''
+  let mode: '' | 'x' | 'y' | 'dismiss' | 'pan' | 'pinch' = ''
   let startX = 0
   let startY = 0
   let lastX = 0
@@ -99,6 +99,70 @@
   let lastTapT = 0
   let lastTapX = 0
   let lastTapY = 0
+
+  /* touch chrome + swipe-down dismiss (2.3): a single tap toggles the header/
+     caption/arrows, while a downward drag on a fitted picture moves the
+     content and fades the backdrop; past ~100px (or a downward flick) it
+     closes, otherwise it springs back. */
+  let chromeVisible = $state(true)
+  let dismissY = $state(0)
+  let dismissAnim = $state(false)
+  let canDismiss = false
+  let dragStartY = 0
+  let lastY = 0
+  let velY = 0
+  let tapTimer: ReturnType<typeof setTimeout> | undefined
+  let dismissTimer: ReturnType<typeof setTimeout> | undefined
+  const lbStyle = $derived.by(() => {
+    const p = Math.min(1, dismissY / 260)
+    return `--lb-dy:${dismissY}px;--lb-fade:${(1 - p * 0.85).toFixed(3)};--lb-chrome-opacity:${(1 - p * 0.8).toFixed(3)};`
+  })
+
+  function clearTapTimer() {
+    clearTimeout(tapTimer)
+    tapTimer = undefined
+  }
+  function toggleChrome() {
+    if (chromeVisible) {
+      const active = document.activeElement as HTMLElement | null
+      if (active && lbEl?.contains(active)) lbEl?.focus({ preventScroll: true })
+    }
+    chromeVisible = !chromeVisible
+  }
+  function snapBackDismiss() {
+    clearTimeout(dismissTimer)
+    if (prefersReducedMotion() || dismissY === 0) {
+      dismissY = 0
+      dismissAnim = false
+      return
+    }
+    dismissAnim = true
+    dismissY = 0
+    dismissTimer = setTimeout(() => {
+      dismissTimer = undefined
+      dismissAnim = false
+    }, 220)
+  }
+  function dismissOut() {
+    clearTimeout(dismissTimer)
+    if (prefersReducedMotion()) {
+      dismissY = 0
+      closeLightbox({ morph: false })
+      return
+    }
+    dismissAnim = true
+    dismissY = Math.max(window.innerHeight * 0.45, 280)
+    dismissTimer = setTimeout(() => {
+      dismissTimer = undefined
+      closeLightbox({ morph: false })
+    }, 190)
+  }
+
+  onDestroy(() => {
+    clearTapTimer()
+    clearTimeout(dismissTimer)
+    clearTimeout(zoomAnimTimer)
+  })
 
   function startPinch(e: TouchEvent) {
     const a = e.touches[0]
@@ -127,6 +191,7 @@
     if (!(e.target as HTMLElement)?.closest?.('.lb-media img')) return
     const now = performance.now()
     if (now - lastTapT < 300 && Math.hypot(t.clientX - lastTapX, t.clientY - lastTapY) < 30) {
+      clearTapTimer()
       lastTapT = 0
       /* fit → 2× fit (capped at natural), zoomed → back to fit; the tapped
          point centers, edge-flush when it can't */
@@ -144,9 +209,18 @@
     lastTapT = now
     lastTapX = t.clientX
     lastTapY = t.clientY
+    /* a single tap toggles overlay chrome after the double-tap window so a
+       quick second tap can still zoom instead */
+    clearTapTimer()
+    tapTimer = setTimeout(() => {
+      tapTimer = undefined
+      if (lightbox.open) toggleChrome()
+    }, 300)
   }
 
   function onTouchStart(e: TouchEvent) {
+    clearTapTimer()
+    canDismiss = false
     if (settling || (e.target as HTMLElement)?.closest('button, a')) {
       mode = 'y'
       return
@@ -168,8 +242,10 @@
     startX = e.touches[0].clientX
     startY = e.touches[0].clientY
     lastX = startX
+    lastY = startY
     lastT = performance.now()
     vel = 0
+    velY = 0
     tapMoved = 0
     if (scale > 1) {
       /* zoomed: one finger on the image pans, everything else is dead —
@@ -183,6 +259,7 @@
       }
       return
     }
+    canDismiss = !!(e.target as HTMLElement)?.closest?.('.lb-media img')
     mode = ''
   }
   function onTouchMove(e: TouchEvent) {
@@ -221,7 +298,23 @@
     if (!mode) {
       if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
       mode = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y'
-      if (mode === 'y') return
+      if (mode === 'y') {
+        if (!(canDismiss && dy > 0 && scale <= 1)) return
+        mode = 'dismiss'
+        dragStartY = startY
+        lastY = t.clientY
+        lastT = performance.now()
+      }
+    }
+    if (mode === 'dismiss') {
+      dismissY = Math.max(0, t.clientY - dragStartY)
+      const now = performance.now()
+      if (now > lastT) {
+        velY = (t.clientY - lastY) / (now - lastT)
+        lastY = t.clientY
+        lastT = now
+      }
+      return
     }
     /* rubber-band past the ends — there is nothing to slide in from there */
     let x = dx
@@ -235,6 +328,15 @@
     }
   }
   function onTouchEnd(e: TouchEvent) {
+    if (mode === 'dismiss') {
+      mode = ''
+      const cancel = e.type === 'touchcancel'
+      const far = dismissY > 100
+      const flick = velY > 0.5 && dismissY > 24
+      if (!cancel && (far || flick)) dismissOut()
+      else snapBackDismiss()
+      return
+    }
     if (mode === 'pinch') {
       if (e.touches.length === 1) {
         /* one finger left: the pinch ends here (browsers lift fingers one
@@ -386,6 +488,12 @@
     scale = 1
     zx = 0
     zy = 0
+  }
+  /* explicit non-gesture zoom control: same fit ↔ 2×-capped-at-natural step
+     as double-tap, centered on the image */
+  function toggleZoom() {
+    if (scale > 1) animateZoom(zoomOut)
+    else if (shrunk && nat.w > 0) animateZoom(() => zoomAt(0.5, 0.5, Math.min(2, sNat)))
   }
 
   /* any slide change (or close) returns to the fitted view */
@@ -601,6 +709,9 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class="lb"
+  class:chrome-off={!chromeVisible}
+  class:dismiss-anim={dismissAnim}
+  style={lbStyle}
   role="dialog"
   aria-modal="true"
   aria-label="Media viewer"
@@ -620,11 +731,21 @@
   <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{statusText}</p>
   <div class="lb-top">
     <span>{lightbox.i + 1} / {n}</span>
-    {#if m}<span>{fmtFull(m.at)}</span> · <span>{m.type}</span>{/if}
-    {#if m?.file || m?.thumb}
-      <a class="dl" href={m.file ?? m.thumb!} download={fileName(m)} aria-label="download" title="download">{@html icon('download')}</a>
-    {/if}
-    <button class="x" aria-label="close" onclick={() => closeLightbox()}>{@html icon('xmark')}</button>
+    {#if m}<span class="lb-date">{fmtFull(m.at)}</span> · <span class="lb-type">{m.type}</span>{/if}
+    <span class="lb-actions">
+      {#if m?.type === 'picture' && (scale > 1 || shrunk)}
+        <button
+          class="zoom"
+          aria-label={scale > 1 ? 'Zoom out' : 'Zoom in'}
+          title={scale > 1 ? 'Zoom out' : 'Zoom in'}
+          onclick={toggleZoom}
+        >{@html icon(scale > 1 ? 'zoom-out' : 'zoom-in')}</button>
+      {/if}
+      {#if m?.file || m?.thumb}
+        <a class="dl" href={m.file ?? m.thumb!} download={fileName(m)} aria-label="download" title="download">{@html icon('download')}</a>
+      {/if}
+      <button class="x" aria-label="close" onclick={() => closeLightbox()}>{@html icon('xmark')}</button>
+    </span>
   </div>
 
   <div class="lb-body">

@@ -154,6 +154,18 @@ the same IDs commit messages have always used.
   escape, and the device's own media buttons own volume; media autoplay on
   open is a deliberate exception, since opening an item is already an
   explicit gesture (H4, L6).
+- Small visual controls carry invisible **44×44px hit areas** (`::after`, the
+  `.bfs-apply` pattern) without changing their look: header icon buttons,
+  message kebab, translate chip, month-clear (the chip gains 12px gap/right
+  padding on touch so the target stays clear of its label), compact blog pager
+  circles (30px visuals, 10px touch gaps; still fits at 360px) and lightbox
+  top-bar controls. See `docs/interaction.md` for the recipe.
+- The touch lightbox exposes non-gesture paths: edge arrows stay visible while
+  the chrome is up, a top-bar zoom toggle swaps fit ↔ 2× (capped at natural),
+  a single tap toggles the chrome/controls (hidden controls remain in the tab
+  order and reveal on `:focus-within`), and swiping down a fitted photo moves
+  it with a fading backdrop, dismissing past ~100px or a downward flick and
+  snapping back otherwise. Reduced motion makes the dismiss instant (H3, L9).
 - The pointer-only `confirm()` dialogs are gone; bulk read actions go through
   a real alertdialog with a 12-second undo that restores the exact prior read
   state and syncs the undo to other devices (L4).
@@ -170,14 +182,9 @@ Japanese dates, and all Japanese content are tagged `lang="ja"` (M10).
 ## Known limitations
 
 These are known barriers in the viewer, with workarounds where we have them.
-The open tracker items are **L9** (next up), **H3** (partially addressed),
-**M12** (parked at maintainer request), and **L1** (partially addressed).
+The open tracker items are **M12** (parked at maintainer request) and **L1**
+(partially addressed).
 
-- **Lightbox navigation is swipe-only on touch.** On a coarse pointer the
-  only way to step between items is a swipe, and zoom/pan are gesture-only
-  (double-tap, pinch, drag). Desktop keeps the pointer chevrons and arrow
-  keys. A zoom/pan control that doesn't cover the photo is the planned fix
-  (H3, L9).
 - **Brand chrome deliberately fails contrast.** White text on the official
   Sakurazaka/Hinatazaka header gradients, the login gate's official solid,
   count numerals on pale badges, and the selected site pill's label measure
@@ -185,9 +192,9 @@ The open tracker items are **L9** (next up), **H3** (partially addressed),
   compliance here; the axe scans exclude exactly these selectors, and the
   exception list in `viewer/test/a11y` is the place to extend if a new brand
   exception appears (C1).
-- **Most small targets sit between 24px and 44px.** They clear the WCAG 2.5.8
-  AA minimum but not the 44px comfort target, and the volume slider's track
-  is 4px (L1).
+- **The desktop volume slider's track is 4px** (L1). On touch the volume
+  popover is hidden and the device's hardware buttons own the level; desktop
+  keeps the slider thumb and keyboard arrows.
 - **The custom scrollbar is pointer-only and transient.** It's decorative to
   assistive tech (correctly), but it only shows on hover/scroll, can't be
   clicked as a track, and leaves no persistent position cue (M12, parked).
@@ -213,7 +220,10 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   theme controls, external-link cues, Archive info handoff, account form and
   resize-to-desktop close. Blog chrome specs cover the mobile scroll-away
   search/count block, compact page-aware summaries (single- and multi-page,
-  live read updates), and desktop sticky chrome. Desktop-width specs also cover the left/right rail
+  live read updates), and desktop sticky chrome. Touch specs cover the 44px
+  hit areas (header, message controls, month chip, compact pager) plus the
+  touch lightbox arrows, zoom toggle, tap-to-toggle chrome and swipe-down
+  dismiss / snap-back. Desktop-width specs also cover the left/right rail
   states, site unread badges, the 48rem reading columns, Digest's desktop rail
   and sheet/drawer kind filters + month jump (including focus restore and
   inert background), and the blog month calendar and history. The suite is
