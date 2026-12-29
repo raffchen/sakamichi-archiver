@@ -16,6 +16,7 @@
   import { talkPanel, rosterGroups, memberPulse, TYPE_EMOJI } from '../lib/talkStats'
   import { ui } from '../lib/store.svelte'
   import { motionDuration, sheetFly } from '../lib/motion.svelte'
+  import Scrollbar from './Scrollbar.svelte'
   import { onDestroy } from 'svelte'
   import { fade, fly } from 'svelte/transition'
   import { cubicOut } from 'svelte/easing'
@@ -35,6 +36,7 @@
     returnFocus?: HTMLElement | null
     onclosed?: () => void
   } = $props()
+  let scrollEl = $state<HTMLElement | null>(null)
   onDestroy(() => onclosed?.())
 
   /* the panel mirrors whichever archive you opened it from: the blog tab gets
@@ -187,7 +189,7 @@
   onclick={onclose}
 >
   <div
-    class="card"
+    class="card sheet-scrollcard"
     role="dialog"
     aria-modal="true"
     aria-label={blog ? 'blog archive info' : 'archive info'}
@@ -196,6 +198,8 @@
     onclick={(e) => e.stopPropagation()}
     use:dialog={{ onClose: onclose, returnFocus }}
   >
+    <div class="sheet-scrollwrap">
+    <div class="sheet-scroll" bind:this={scrollEl}>
     {#if blog && panel}
       {@const v = recent ?? panel}
       <h2>Blog archive</h2>
@@ -460,6 +464,9 @@
         new messages appear here automatically after each sync<br />
       </p>
     {/if}
+    </div>
+    <Scrollbar nested scroller={scrollEl} />
+    </div>
   </div>
 </div>
 
@@ -490,10 +497,9 @@
   }
   .card {
     position: relative;
-    /* reserve the scrollbar gutter even when a panel fits, so the absolutely
-       positioned close button sits the same distance from the right edge in
-       every panel (matching its 17px top offset). */
-    scrollbar-gutter: stable;
+  }
+  .sheet-scroll {
+    padding: 16px 16px calc(20px + env(safe-area-inset-bottom));
   }
   .big {
     font-size: 15px;

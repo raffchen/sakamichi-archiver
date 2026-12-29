@@ -25,6 +25,7 @@
   import { popoverScale } from '../lib/motion.svelte'
   import { sectionTabs } from '../lib/sections'
   import { notableHash } from '../lib/notables'
+  import Scrollbar from './Scrollbar.svelte'
   import nogizakaLogo from '../assets/site-logos/nogizaka46.svg'
   import sakurazakaLogo from '../assets/site-logos/sakurazaka46.svg'
   import hinatazakaLogo from '../assets/site-logos/hinatazaka46.svg'
@@ -59,6 +60,7 @@
   const displayName = $derived(auth.name ?? auth.user)
   const initial = $derived((displayName?.trim()[0] ?? 'G').toUpperCase())
   let lastChecked = $state<string | null>(null)
+  let convListEl = $state<HTMLElement | null>(null)
   onMount(() => {
     let alive = true
     const load = () =>
@@ -227,21 +229,24 @@
   {#if ui.view === 'thread'}
     <div class="rail-conversations">
       <p class="rail-heading">Conversations</p>
-      <nav class="rail-conv-list" aria-label="Conversations">
-        {#each conversations as m (m.slug)}
-          {@const n = unreadCount(m.slug, m.messages)}
-          <a
-            class="rail-conv"
-            class:on={m.slug === ui.slug}
-            aria-current={m.slug === ui.slug ? 'page' : undefined}
-            href={threadHref({ site: ui.site }, m.slug)}
-          >
-            <img class="rail-conv-ava" src={m.avatar ?? m.home ?? ''} alt="" loading="lazy" />
-            <span class="rail-conv-name" lang="ja">{m.name}</span>
-            {#if n > 0}<span class="rail-conv-count">{n}</span>{/if}
-          </a>
-        {/each}
-      </nav>
+      <div class="rail-conv-wrap">
+        <nav class="rail-conv-list" aria-label="Conversations" bind:this={convListEl}>
+          {#each conversations as m (m.slug)}
+            {@const n = unreadCount(m.slug, m.messages)}
+            <a
+              class="rail-conv"
+              class:on={m.slug === ui.slug}
+              aria-current={m.slug === ui.slug ? 'page' : undefined}
+              href={threadHref({ site: ui.site }, m.slug)}
+            >
+              <img class="rail-conv-ava" src={m.avatar ?? m.home ?? ''} alt="" loading="lazy" />
+              <span class="rail-conv-name" lang="ja">{m.name}</span>
+              {#if n > 0}<span class="rail-conv-count">{n}</span>{/if}
+            </a>
+          {/each}
+        </nav>
+        <Scrollbar nested scroller={convListEl} flashOnMount />
+      </div>
     </div>
   {/if}
 

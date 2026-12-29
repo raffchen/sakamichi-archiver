@@ -48,6 +48,10 @@ test('a long lightbox caption becomes a keyboard scroll target', async ({ page }
   expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight)
   expect(metrics.outlineStyle).not.toBe('none')
   expect(metrics.outlineWidth).toBeGreaterThanOrEqual(2)
+  // 5.5: the caption is a custom-scroll region too (no native scrollbar)
+  await expect(page.locator('.lb-cap-wrap .sb')).toHaveCount(1)
+  await expect(page.locator('.sb-hit')).toHaveCount(0)
+  expect(await caption.evaluate((el) => getComputedStyle(el).scrollbarWidth)).toBe('none')
 
   const before = await caption.evaluate((el) => el.scrollTop)
   await page.keyboard.press('PageDown')

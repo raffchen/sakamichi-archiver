@@ -162,10 +162,12 @@ the same IDs commit messages have always used.
   45em reading measure and the shell has no horizontal overflow. On desktop
   (45rem+), Digest's feed + count strip, Search's field + results and Talk
   threads cap at 48rem and centre in the main plane, so long lines never run
-  edge-to-edge; Thread's 48rem cap applies in the 2-pane range too. Digest's
-  custom overlay scrollbar is decorative (the native scroll plane stays the
-  accessible scroller) and sits at the scroll-plane edge, not inside the 48rem
-  column.
+  edge-to-edge; Thread's 48rem cap applies in the 2-pane range too. Every
+  vertical scroller (screens, right rails, conversation list, search results,
+  filter sheets, dialog bodies and the lightbox caption) now uses the same
+  decorative custom overlay scrollbar, while the native scroller remains the
+  accessible surface; Digest's screen rail sits at the scroll-plane edge, not
+  inside the 48rem column.
 - `prefers-reduced-motion: reduce` collapses CSS transitions and keyframes,
   and JS-driven motion (Svelte fades/flights/scale, lightbox zoom, the inertial
   fling) routes through a shared helper that reads the same preference (M11).
@@ -283,8 +285,12 @@ The open tracker items are **M12** (parked at maintainer request) and **L1**
   popover is hidden and the device's hardware buttons own the level; desktop
   keeps the slider thumb and keyboard arrows.
 - **The custom scrollbar is pointer-only and transient.** It's decorative to
-  assistive tech (correctly), but it only shows on hover/scroll, can't be
-  clicked as a track, and leaves no persistent position cue (M12, parked).
+  assistive tech (correctly), now used on every vertical scroll surface, and
+  fades after 1.1s idle / 3.2s touch. Screen rails accept a hover track
+  click-jump; nested rails are pass-through on the track with thumb-only drag.
+  The 32px inboard `.sb-hit` band was removed everywhere (5.5), so the touch
+  drag target is only the 5→7px thumb and there is no persistent native OS
+  scrollbar cue/preference (M12, parked).
 - **Media autoplays when you open it.** Voice and video items start playing
   on open. The volume popover, the touch mute escape, and OS media controls
   are the escapes (L6).
@@ -348,7 +354,11 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   accessible labels), the four outline volume states via the voice toggle,
   zero `.fa-solid` markup and zero Font Awesome font/asset requests; the
   `icons.test.ts` unit spec checks the eight new stroke SVGs and the
-  `aria-hidden` wrapper. Member month-picker specs cover the phone
+  `aria-hidden` wrapper. Scrollbar specs cover custom rails on the
+  screen plane, overflowing Digest right rail (with `.sb-hit` absent and native
+  scrollbars hidden), left-rail conversation list, search results, blog and
+  Digest filter drawers, dialog sheet bodies (Menu/Info/Month/Confirm), login
+  gate and the long lightbox caption. Member month-picker specs cover the phone
   bottom sheet (3-column grid, ≥44px controls, focus return, chip/badge
   filtering, Esc/backdrop) and the desktop anchored popover (4-column grid,
   year switching, active-month state, All months, outside/Esc close), plus

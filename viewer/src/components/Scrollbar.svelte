@@ -1,22 +1,20 @@
 <script lang="ts">
-  /* Custom overlay scrollbar that hugs the phone column's right edge.
-     The .screen scroll plane spans the whole window, so its native scrollbar
-     sits at the screen edge — this component replaces it with a rail anchored
-     to the column. The native scroller stays in charge of all scrolling
-     (wheel, touch, keyboard, autoscroll); this only mirrors and drives it.
-     Rendered inside .col: a sticky wrapper pins the rail to the visible
-     screen area while the column scrolls underneath it.
+  /* Custom overlay scrollbar used on every vertical scroll surface in the
+     viewer (5.5). In a screen plane, .screen spans the whole window while the
+     phone column is centered, so this rail is anchored to the column edge;
+     native scrollers stay in charge of all scrolling (wheel, touch, keyboard,
+     autoscroll) and this only mirrors/drives them. Rendered inside .col: a
+     sticky wrapper pins the rail to the visible screen area while the column
+     scrolls underneath it.
 
-     `nested` scopes the rail to an inner scroll region instead — the blog
-     filter sheet's accordion area, which is not a .screen/.col pair. There
-     the component renders *beside* the region (a sibling inside a
+     `nested` scopes the rail to an inner scroll region instead — filter
+     sheets, search results, side rails and other non-.screen/.col pairs. The
+     component renders *beside* the region (a sibling inside a
      position:relative wrapper, taking the region from `scroller`), so the
-     rail, its grab band and its thumb can never become part of the region's
-     scrollable overflow; an in-region rail did exactly that and handed a
-     sheet that fits a phantom pixel or two of scroll. The track is also a
-     pass-through indicator there (no click-jump band over the sheet's rows),
-     the grab area only has to cover the rail, and there is no arrival flash:
-     a modal that opens shouldn't announce a scrollbar. */
+     rail and its thumb can never become part of the region's scrollable
+     overflow. The track is a pass-through indicator there (no click-jump
+     over the rows' own controls), the thumb is the sole drag target, and
+     nested rails stay quiet on mount unless `flashOnMount` is passed. */
   import { onMount } from 'svelte'
 
   let {
@@ -25,7 +23,16 @@
     /* pin the rail to the .screen right edge instead of the .col's own edge
        (Digest's reading column is 48rem, centred in a wider main plane) */
     screenEdge = false,
-  }: { nested?: boolean; scroller?: HTMLElement | null; screenEdge?: boolean } = $props()
+    /* nested rails stay quiet on mount by default (modal sheets shouldn't
+       announce a scrollbar); persistent side rails can opt into the same
+       arrival flash the screens use */
+    flashOnMount = !nested,
+  }: {
+    nested?: boolean
+    scroller?: HTMLElement | null
+    screenEdge?: boolean
+    flashOnMount?: boolean
+  } = $props()
 
   let host = $state<HTMLElement | null>(null) // sticky wrapper (inside .col)
   let screen = $state<HTMLElement | null>(null) // the scroll plane
@@ -96,8 +103,7 @@
     has = sh - ch > MIN_OVERFLOW
     if (!has) {
       /* reset the geometry too: a tab/filter that fits after a taller one
-         would otherwise keep the old thumb (and its grab band) parked at the
-         bottom of the rail, where the band can hang below the scrollport */
+         would otherwise keep the old thumb parked at the bottom of the rail */
       thumbH = 0
       thumbTop = 0
       return
@@ -192,7 +198,7 @@
 
   /* Mobile Firefox: Gecko's APZ resolves touch-action from its own
      compositor-side hit-testing and can claim a drag that starts on the
-     thumb (or its hit-area) as a pan — firing pointercancel and killing the
+     thumb as a pan — firing pointercancel and killing the
      drag even though touch-action: none is set. Claiming the gesture at the
      touch level too (non-passive preventDefault) guarantees no native pan
      ever starts from the thumb. Pointer events fire before the touch
@@ -270,7 +276,7 @@
        modal that opens under the pointer doesn't need that, and the intro
        animation's transient heights would flash a rail for a sheet that ends
        up not scrolling at all */
-    if (!nested) flash()
+    if (flashOnMount) flash()
     return () => {
       thumbEl?.removeEventListener('touchstart', onTouchStart)
       thumbEl?.removeEventListener('touchmove', onTouchMove)
@@ -305,9 +311,7 @@
         style="height: {thumbH}px; transform: translateY({thumbTop}px)"
         onpointerdown={thumbDown}
         bind:this={thumbEl}
-      >
-        <div class="sb-hit"></div>
-      </div>
+      ></div>
     </div>
   </div>
 
@@ -363,14 +367,12 @@
   .sb:not(.on) .sb-thumb {
     pointer-events: none;
   }
-  /* nested region (blog filter sheet): the rail sits beside the scroll
-     region, not inside it, so its box, grab band and thumb stay out of the
-     region's scrollable overflow (an in-region rail that reached past the
-     scrollport — or its grab band hanging below a bottomed-out thumb — used
-     to add a phantom scroll range). pointer-events: none on the root keeps
+  /* nested region (filter sheets, search results, side rails): the rail sits
+     beside the scroll region, not inside it, so its box and thumb stay out of
+     the region's scrollable overflow. pointer-events: none on the root keeps
      its 14px strip a pass-through except for the thumb (which opts back in),
      and the track stays an indicator: a click-jump band there would eat the
-     right edge of every generation row's checkbox. */
+     right edge of every row's own controls. */
   .sb.nested {
     position: absolute;
     top: 0;
@@ -381,31 +383,6 @@
   }
   .sb.nested .sb-rail {
     pointer-events: none;
-  }
-  /* invisible hit-area extension: fingers need ~40px targets and the thumb
-     is 5px wide. On touch phones the thumb hugs the screen edge, inside the
-     system back-gesture zone — touches that START there are eaten by the
-     OS (emulated: a 1px-from-edge drag navigated back instead of scrolling)
-     — so the grabbable band must reach ~30px INBOARD, letting users start
-     the drag beside the thumb instead of on it. A real element (not
-     ::before) so every browser's hit-testing and touch-action resolution
-     treat it identically.
-
-     No extension below the thumb: a bottomed-out thumb sits at the rail's
-     bottom edge, and an 8px overhang there landed below the scrollport as
-     scrollable overflow — a fitting screen could still take a wheel/arrow
-     nudge, and a real scroll gained 8px of phantom range at the end. */
-  .sb-hit {
-    position: absolute;
-    inset: -8px -10px 0 -32px;
-    touch-action: none;
-  }
-  /* nested regions shrink the grab area to the rail plus a small cushion: the
-     ~30px inboard reach exists for touch's screen-edge back gesture, which a
-     rail drawn inside the sheet doesn't face — and the band sits over the
-     rows' own controls there */
-  .sb.nested .sb-hit {
-    inset: -8px -2px -8px -10px;
   }
   .sb-rail:hover .sb-thumb,
   .sb-thumb:hover,

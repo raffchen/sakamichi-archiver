@@ -264,9 +264,10 @@ thing the control shows.
   the same `notableView` state, so resizing between widths keeps filters.
 - The desktop rail cards are native `<details>` disclosures: each summary is a
   `.panel-toggle` with the shared `.panel-chev` rotation and `.disc` body,
-  Kinds ordered above Months. Digest's overlay scrollbar uses
-  `Scrollbar`'s `screenEdge` prop so it hugs the scroll-plane edge instead of
-  the centred 48rem column.
+  Kinds ordered above Months. Digest's custom scrollbar uses `Scrollbar`'s
+  `screenEdge` prop so it hugs the scroll-plane edge instead of the centred
+  48rem column; the right rail itself mounts the same custom rail when its
+  cards overflow.
 
 ## Adding feedback to a new control
 
@@ -649,6 +650,34 @@ everywhere else.
 - VoiceMsg volume states remain thirds: speaker + ✕ (muted), 1 wave
   (low), 2 waves (medium), 3 waves (high); `volIcon` now returns icon keys
   consumed by `{@html icon(volIcon)}` rather than FA classes.
+
+### Scrollbars, hit band & coverage (5.5)
+
+- `Scrollbar.svelte` is the only scrollbar on every vertical scroll surface
+  at all widths; native scrollbars stay hidden. The 32px inboard `.sb-hit` is
+  removed everywhere (DOM + CSS): the 14px `.sb-rail` remains the hover
+  track click-jump target on screen rails, and the 5px thumb (7px on
+  hover/drag) is the sole drag target on both screen and nested rails. Fade
+  timing is unchanged (1.1s desktop idle, 3.2s touch); nested rails stay quiet
+  on mount unless `flashOnMount` is passed (desktop right rails and the
+  conversation list do).
+- Converted native scroll surfaces: desktop right rails (`App.svelte` wraps
+  each responsive aside content in `.rail-right-scroll` + nested `Scrollbar`),
+  left-rail conversation list (`.rail-conv-wrap`, `padding-right: 8px` for the
+  rail), SearchPalette results (`.sp-results-wrap`), NotableFilterSheet
+  `.dfs-body` (`.dfs-scrollwrap`), every dialog sheet body via
+  `.card.sheet-scrollcard` > `.sheet-scrollwrap` > `.sheet-scroll` (Info,
+  Mobile Menu, Login, Confirm, Month) with the sheet padding moved onto the
+  inner scroller, and the Lightbox caption (`.lb-cap-wrap`, with light
+  `--sb-thumb` overrides on the dark `.lb` scrim). Horizontal chip strips
+  (`sp-scopes`, `digest-timeline-chips`) hide their native bars; native thin
+  declarations were removed from the rails.
+- `MobileMenuSheet`'s close button sits above the wrapped content
+  (`z-index: 3`) so it stays clickable; InfoSheet's close remains pinned in the
+  wrapper. `.msg .menu-anchor` / `.msg .translate` z-index 30 and
+  `.jump-bottom` 31 are deliberately left in place for now (originally for the
+  hit band; harmless after its removal). `screenEdge` remains for Digest's
+  main-plane rail.
 
 ## Verifying
 

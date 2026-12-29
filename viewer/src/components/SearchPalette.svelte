@@ -28,6 +28,7 @@
   import { icon } from '../lib/icons'
   import { dialog } from '../lib/dialog'
   import { motionDuration } from '../lib/motion.svelte'
+  import Scrollbar from './Scrollbar.svelte'
 
   let { archive }: { archive: Archive } = $props()
 
@@ -334,6 +335,7 @@
       >{memberLabel}</button>
     </div>
 
+    <div class="sp-results-wrap">
     <div class="sp-results" id="search-palette-results" bind:this={resultsEl} aria-busy={searching}>
       <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{searchStatus}</p>
       {#if !q}
@@ -419,6 +421,8 @@
           <p class="sp-empty-sub">Try a different word, or switch scope above.</p>
         </div>
       {/if}
+    </div>
+    <Scrollbar nested scroller={resultsEl} />
     </div>
 
     <div class="sp-foot">
@@ -642,6 +646,12 @@
   .sp-pill:not(:disabled):active {
     transform: scale(var(--chip));
   }
+  .sp-results-wrap {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+  }
   .sp-results {
     flex: 1;
     min-height: 0;
@@ -649,6 +659,10 @@
     padding-bottom: 12px;
     display: flex;
     flex-direction: column;
+    scrollbar-width: none;
+  }
+  .sp-results::-webkit-scrollbar {
+    display: none;
   }
   .sp-results :global(.muted-note) {
     margin: 14px 16px;

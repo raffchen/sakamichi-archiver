@@ -469,10 +469,10 @@
 
     <!-- the accordion region and its rail: the rail is a SIBLING of the
          scroller, not a child — anything drawn inside the scroller joins its
-         scrollable overflow, and a rail whose bottom (or grab band) reached
-         past a near-fitting region handed the sheet a phantom few-pixel
-         scroll. The wrapper is the rail's containing block; the scroller is
-         handed to the component (see Scrollbar.svelte's `nested`). -->
+         scrollable overflow, and a rail whose bottom reached past a
+         near-fitting region handed the sheet a phantom few-pixel scroll. The
+         wrapper is the rail's containing block; the scroller is handed to the
+         component (see Scrollbar.svelte's `nested`). -->
     <div class="bfs-scrollwrap">
     <div class="bfs-scroll" bind:this={scrollEl}>
     <!-- one box around the scrollable content: the rail's ResizeObserver

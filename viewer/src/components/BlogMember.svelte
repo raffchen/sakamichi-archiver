@@ -5,10 +5,9 @@
      slices via ?limit/?offset). The numbered window adapts to the column
      the way the card grids pick their column count: 3 numbers at the
      430px floor, 5 up to tablet-wide, 7 beyond — and below ~560px the row
-     also compacts (smaller circles, tighter gaps) so it fits without
-     spilling under the scrollbar's grab band. The page is baked into the
-     URL as #/blog/<key>?p=<n> (bare = page 1) so links to a specific page
-     are shareable. */
+     also compacts (smaller circles, tighter gaps) so it fits inside the
+     column edge. The page is baked into the URL as #/blog/<key>?p=<n> (bare
+     = page 1) so links to a specific page are shareable. */
   import type { Archive, BlogEntry } from '../lib/types'
   import { BLOG_PER_PAGE, markBlogHashReplace, monthSheet, openMonthSheet, openSearchPalette, ui, type MemberSort } from '../lib/store.svelte'
   import { blogDirectoryHref } from '../lib/back-href'

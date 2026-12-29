@@ -3,8 +3,10 @@
   import { dialog } from '../lib/dialog'
   import { motionDuration } from '../lib/motion.svelte'
   import { fade, slide } from 'svelte/transition'
+  import Scrollbar from './Scrollbar.svelte'
 
   const c = $derived(confirmState())
+  let scrollEl = $state<HTMLElement | null>(null)
 </script>
 
 {#if c}
@@ -16,7 +18,7 @@
     onclick={() => resolveConfirm(false)}
   >
     <div
-      class="card"
+      class="card sheet-scrollcard"
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="confirm-title"
@@ -26,6 +28,8 @@
       onclick={(e) => e.stopPropagation()}
       use:dialog={{ onClose: () => resolveConfirm(false), focus: 'first' }}
     >
+      <div class="sheet-scrollwrap">
+      <div class="sheet-scroll" bind:this={scrollEl}>
       <h2 id="confirm-title">{c.title}</h2>
       <p class="confirm-body" id="confirm-body">{c.body}</p>
       <div class="confirm-actions">
@@ -33,6 +37,9 @@
         <button class="confirm-ok" onclick={() => resolveConfirm(true)}>
           {c.confirmLabel ?? 'Mark all read'}
         </button>
+      </div>
+      </div>
+      <Scrollbar nested scroller={scrollEl} />
       </div>
     </div>
   </div>

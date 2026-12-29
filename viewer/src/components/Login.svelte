@@ -6,7 +6,9 @@
   import { icon } from '../lib/icons'
   import { fade, slide } from 'svelte/transition'
   import { motionDuration } from '../lib/motion.svelte'
+  import Scrollbar from './Scrollbar.svelte'
 
+  let scrollEl = $state<HTMLElement | null>(null)
   let input = $state<HTMLInputElement | undefined>()
   let userInput = $state<HTMLInputElement | undefined>()
   let uname = $state('')
@@ -48,7 +50,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
 <div class="sheet login" role="presentation" out:fade={{ duration: motionDuration(120) }}>
   <div
-    class="card"
+    class="card sheet-scrollcard"
     role="dialog"
     aria-modal="true"
     aria-labelledby="login-title"
@@ -56,6 +58,8 @@
     out:slide={{ duration: motionDuration(200) }}
     use:dialog={{ onClose: browseBlog, focus: 'none' }}
   >
+    <div class="sheet-scrollwrap">
+    <div class="sheet-scroll login-scroll" bind:this={scrollEl}>
     <span class="lock" aria-hidden="true">{@html icon('lock')}</span>
     <h2 id="login-title">Log in</h2>
     <p class="note">
@@ -100,6 +104,9 @@
       <p class="err" id="login-err" role="alert">{auth.error}</p>
     {/if}
     <a class="browse" href={blogDirectoryHref(ui)} onclick={dismissGate}>Browse the blog</a>
+    </div>
+    <Scrollbar nested scroller={scrollEl} />
+    </div>
   </div>
 </div>
 
@@ -111,11 +118,18 @@
     max-height: none;
     display: flex;
     flex-direction: column;
-    justify-content: center; /* a tall card reads better with the form mid-screen */
+    padding: 0;
+    overflow: hidden;
     /* the gate wears the site's solid color (--section — nogi's header
        gradient would clash with the other sites' flat gates) */
     background: var(--section, var(--accent, #7b6cd9));
     color: #fff;
+  }
+  .sheet.login .sheet-scroll {
+    padding: 16px 16px calc(20px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    justify-content: center; /* a tall card reads better with the form mid-screen */
   }
   .lock {
     display: block;

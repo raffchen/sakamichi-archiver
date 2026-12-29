@@ -9,6 +9,7 @@
   import { dialog } from '../lib/dialog'
   import { motionDuration, sheetFly } from '../lib/motion.svelte'
   import { icon } from '../lib/icons'
+  import Scrollbar from './Scrollbar.svelte'
   import { notableKindLabel, notableMonthLabel } from '../lib/notables'
   import {
     activeNotableKindFilters,
@@ -24,6 +25,7 @@
   } from '../lib/notableView.svelte'
 
   let { onclose }: { onclose: () => void } = $props()
+  let dfsScrollEl = $state<HTMLElement | null>(null)
 
   const siteMonths = $derived(siteNotableMonths(ui.site))
   const visibleMonths = $derived(visibleNotableMonths(siteMonths))
@@ -65,7 +67,8 @@
       </button>
     </header>
 
-    <div class="dfs-body">
+    <div class="dfs-scrollwrap">
+    <div class="dfs-body" bind:this={dfsScrollEl}>
       <section class="dfs-section" aria-labelledby="dfs-kinds-title">
         <h3 id="dfs-kinds-title">Kinds</h3>
         {#if kinds.length}
@@ -116,6 +119,8 @@
           <p class="notable-filter-note">No months shown.</p>
         {/if}
       </section>
+    </div>
+    <Scrollbar nested scroller={dfsScrollEl} />
     </div>
 
     <footer class="dfs-foot">

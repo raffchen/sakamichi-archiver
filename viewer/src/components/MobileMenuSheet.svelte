@@ -10,6 +10,7 @@
   import { dialog } from '../lib/dialog'
   import { icon } from '../lib/icons'
   import { motionDuration, sheetFly } from '../lib/motion.svelte'
+  import Scrollbar from './Scrollbar.svelte'
   import { sectionTabs } from '../lib/sections'
   import {
     POST_SCALES,
@@ -25,6 +26,7 @@
     onclose,
     oninfo,
   }: { archive: Archive; onclose: () => void; oninfo: () => void } = $props()
+  let scrollEl = $state<HTMLElement | null>(null)
 
   const tabs = $derived(sectionTabs(archive))
   const newsTab = $derived(tabs.find((t) => t.id === 'news'))
@@ -102,7 +104,7 @@
 >
   <div
     id="mobile-menu-sheet"
-    class="card"
+    class="card sheet-scrollcard"
     role="dialog"
     aria-modal="true"
     aria-label="Menu"
@@ -115,6 +117,8 @@
       {@html icon('xmark')}
     </button>
 
+    <div class="sheet-scrollwrap">
+    <div class="sheet-scroll" bind:this={scrollEl}>
     <div class="ms-head">
       <span class="ms-ava" aria-hidden="true">{initial}</span>
       <div class="ms-who">
@@ -257,6 +261,9 @@
         {#if logoutErr}<span class="ms-err" role="alert">{logoutErr}</span>{/if}
       </section>
     {/if}
+    </div>
+    <Scrollbar nested scroller={scrollEl} />
+    </div>
   </div>
 </div>
 
@@ -264,10 +271,14 @@
   .card {
     position: relative;
   }
+  .sheet-scroll {
+    padding: 16px 16px calc(20px + env(safe-area-inset-bottom));
+  }
   .ms-close {
     position: absolute;
     top: 12px;
     right: 12px;
+    z-index: 3;
     display: grid;
     place-items: center;
     width: 34px;

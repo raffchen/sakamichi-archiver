@@ -55,6 +55,7 @@
   import NavRail from './components/NavRail.svelte'
   import BlogPostRail from './components/BlogPostRail.svelte'
   import ThreadRail from './components/ThreadRail.svelte'
+  import Scrollbar from './components/Scrollbar.svelte'
   import Thread from './components/Thread.svelte'
   import Login from './components/Login.svelte'
   import ConfirmSheet from './components/ConfirmSheet.svelte'
@@ -341,6 +342,13 @@
      it re-derives this from scratch — only the push branch (below) can
      set it true. */
   let mediaWasPushed = false
+
+  /* 5.5: the desktop right rail is a custom-scroll region like the screens;
+     each branch keeps its own bound scroller so the Scrollbar remounts with
+     the aside that appeared. */
+  let blogRailEl = $state<HTMLElement | null>(null)
+  let threadRailEl = $state<HTMLElement | null>(null)
+  let digestRailEl = $state<HTMLElement | null>(null)
 
   /* reconcile one site's filter entries (URL content state) with the
      params a parsed route carried — the directory carries them directly,
@@ -1010,15 +1018,24 @@
       </div>
       {#if ui.view === 'blog' && ui.blogPost != null && ui.blogMember}
         <aside class="rail-right" aria-label="Post context">
-          <BlogPostRail {archive} />
+          <div class="rail-right-scroll" bind:this={blogRailEl}>
+            <BlogPostRail {archive} />
+          </div>
+          <Scrollbar nested scroller={blogRailEl} flashOnMount />
         </aside>
       {:else if ui.view === 'thread' && current}
         <aside class="rail-right" aria-label="Member context">
-          <ThreadRail {archive} member={current} />
+          <div class="rail-right-scroll" bind:this={threadRailEl}>
+            <ThreadRail {archive} member={current} />
+          </div>
+          <Scrollbar nested scroller={threadRailEl} flashOnMount />
         </aside>
       {:else if ui.view === 'notable'}
         <aside class="rail-right" aria-label="Digest filters">
-          <NotableRail />
+          <div class="rail-right-scroll" bind:this={digestRailEl}>
+            <NotableRail />
+          </div>
+          <Scrollbar nested scroller={digestRailEl} flashOnMount />
         </aside>
       {/if}
     </div>

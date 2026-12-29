@@ -223,9 +223,10 @@ Milestone with counts, pressed checkboxes and Reset) and the Months jump list
 below; each card is a native `<details>` disclosure with a summary header, a
 rotating chevron and an animated `.disc` body. Below 73.75rem the header funnel opens the same controls
 in a bottom sheet on phones or a right-side drawer at 45rem+, with an
-active-filter badge on the trigger. Digest's overlay scrollbar hugs the
+active-filter badge on the trigger. Digest's custom scrollbar hugs the
 scroll-plane edge (next to the context rail at ≥73.75rem) rather than the
-48rem reading column. Blog
+48rem reading column; the right rail itself uses the same custom rail when
+its cards overflow. Blog
 directory/member feeds and the gallery use density instead of a right rail
 (the gallery keeps its All/Photos/Videos/Voice tabs, month headings and
 header item count).
@@ -392,6 +393,38 @@ header item count).
   stay bespoke; no Lucide or other icon package is added. The `<noscript>`
   fallback uses no icons.
 
+### Custom scrollbars everywhere (5.5)
+
+- **One scrollbar at every width and on every vertical scroll surface.**
+  `Scrollbar.svelte` stays mounted everywhere (no desktop disable/native
+  fallback). The former 32px inboard `.sb-hit` grab band is removed everywhere
+  — DOM and CSS — so the 14px `.sb-rail` remains the hover/track click-jump
+  target on screen rails and the 5px thumb (7px on hover/drag) is the sole
+  drag target on both screen and nested rails. Fade timing stays 1.1s desktop /
+  3.2s touch; native vertical scrollbars stay hidden on every custom scroller.
+- **Converted surfaces:** desktop right rails (`App.svelte` wraps each
+  BlogPost / Thread / Digest rail in `.rail-right-scroll` + `<Scrollbar nested
+  scroller={…} flashOnMount />`), left-rail conversation list
+  (`.rail-conv-wrap`); SearchPalette results (`.sp-results-wrap`); Notable
+  filter sheet `.dfs-body` (`.dfs-scrollwrap`); Blog filter sheet already
+  custom; all dialog sheet bodies via `.card.sheet-scrollcard` >
+  `.sheet-scrollwrap` > `.sheet-scroll` (InfoSheet, MobileMenuSheet, Login,
+  ConfirmSheet, BlogMonthSheet) with the original sheet padding moved onto the
+  inner scroller; Lightbox caption (`.lb-cap-wrap` with light `--sb-thumb`
+  override for the dark scrim). Horizontal chip strips (`sp-scopes`,
+  `digest-timeline-chips`) hide their native scrollbars; native thin
+  declarations were removed from `.rail-left` / `.rail-conv-list` /
+  `.rail-right`.
+- **Layout & wrappers:** `.rail-right` is a non-scrolling flex column with an
+  inner `.rail-right-scroll` (padding `18px 16px 28px`); `.rail-conv-list`
+  gains `padding-right: 8px` for the overlay rail; `.sheet .card.sheet-
+  scrollcard` zeroes the card padding and clips it for the inner scroller;
+  MobileMenu close button gains `z-index: 3` to stay above the wrapped
+  content; InfoSheet close stays pinned in the wrapper. `.msg .menu-anchor` /
+  `.msg .translate` z-index 30 and `.jump-bottom` 31 are retained for now
+  (originally for the removed hit band). Digest main-plane `screenEdge` stays
+  unchanged.
+
 ## Configuration — `archive.config.json`
 
 The archive folders are named `山川_宇衣` and carry no site attribution, so the
@@ -554,8 +587,9 @@ described above.
   instant client-side scan (messages only) only when the served index still
   carries full texts — i.e. no local container is answering
 - **Digest** — site-scoped month-grouped happenings (`#/digest/<site>`) whose
-  feed + count strip cap at 48rem, with the overlay scrollbar pinned to the
-  scroll-plane edge. Month headers group storylines with domain
+  feed + count strip cap at 48rem, with the custom scrollbar pinned to the
+  scroll-plane edge; the right filter rail uses the same custom rail when it
+  overflows. Month headers group storylines with domain
   kind badges (Release / Live / Roster / Solo / Milestone), significance tags,
   key perspectives, collapsed related posts and post links that return to
   Digest. At ≥73.75rem a sticky right rail has two collapsible cards: Kinds on

@@ -8,6 +8,7 @@
   import { icon } from '../lib/icons'
   import { loadVolume, saveVolume, loadPosition, savePosition, clearPosition } from '../lib/mediaPersist'
   import { expandReaderName } from '../lib/readerName'
+  import Scrollbar from './Scrollbar.svelte'
 
   const m = $derived(lightbox.items[lightbox.i])
   const n = $derived(lightbox.items.length)
@@ -733,6 +734,7 @@
      works while the close fade is still playing). Tab stays inside — see
      onDialogKey. */
   let lbEl = $state<HTMLElement>()
+  let capEl = $state<HTMLElement | null>(null)
 
   onMount(() => {
     lbEl?.focus({ preventScroll: true })
@@ -940,5 +942,10 @@
     {/if}
   </div>
 
-  {#if caption}<div class="lb-cap" use:scrollFocus>{caption}</div>{/if}
+  {#if caption}
+    <div class="lb-cap-wrap">
+      <div class="lb-cap" bind:this={capEl} use:scrollFocus>{caption}</div>
+      <Scrollbar nested scroller={capEl} />
+    </div>
+  {/if}
 </div>

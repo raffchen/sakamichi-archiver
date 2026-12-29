@@ -705,10 +705,9 @@ img {
      the column's right edge, not the window's */
   right: max(14px, calc((100% - var(--phone-w)) / 2 + 14px));
   bottom: 78px;
-  /* over the custom scrollbar's hit band (.sb-hit reaches ~40px inboard of
-     the thumb, which overlaps this chip's right edge) — see .msg .menu-anchor.
-     Also above the message kebab menus (30): the jump control keeps
-     precedence, so a kebab underneath it cannot be opened. */
+  /* kept above the message kebab menus (30): the jump control takes
+     precedence so a kebab underneath it cannot be opened. (Retained from the
+     removed 5.5 scrollbar hit-band workaround for now.) */
   z-index: 31;
   width: 48px;
   height: 48px;
@@ -1055,13 +1054,9 @@ img {
 }
 .msg .menu-anchor {
   position: relative;
-  /* above the custom scrollbar (Scrollbar.svelte, z-index 20). The rail's
-     invisible hit band (.sb-hit) reaches ~40px inboard of the thumb, which
-     covers the kebab box completely (col padding is 12px): left at the flow
-     z-index the band eats the pointerdown and the menu never opens. The band
-     stays grabbable everywhere else, and a thumb drag already captures the
-     pointer, so sliding past a row mid-drag still works. Same layer as the
-     popover it holds, so the open menu rides above the rail too. */
+  /* above the custom scrollbar rail (z-index 20) and its kebab menu:
+     retained from the removed 5.5 hit-band workaround for now — harmless and
+     keeps the open menu above the rail. */
   z-index: 30;
   margin-left: auto;
   display: flex;
@@ -1164,9 +1159,8 @@ img {
 }
 .msg .translate {
   flex: none;
-  /* above the custom scrollbar (z-index 20): same reason as .msg
-     .menu-anchor — the rail's invisible .sb-hit band reaches ~40px inboard
-     and overlaps the chip on narrow screens, eating its pointerdown. */
+  /* kept above the custom scrollbar rail (z-index 20) from the removed 5.5
+     hit-band workaround for now. */
   position: relative;
   z-index: 30;
   width: 30px;
@@ -1886,6 +1880,10 @@ img {
   --lb-dy: 0px;
   --lb-fade: 1;
   --lb-chrome-opacity: 1;
+  /* the lightbox is always a dark scrim, so its custom rail needs light thumbs
+     even when the app theme is light */
+  --sb-thumb: rgba(255, 255, 255, 0.35);
+  --sb-thumb-strong: rgba(255, 255, 255, 0.55);
   position: fixed;
   inset: 0;
   z-index: 60;
@@ -2222,6 +2220,13 @@ img {
 .lb-media img.zanim {
   transition: transform 220ms cubic-bezier(0.25, 1, 0.4, 1);
 }
+.lb-cap-wrap {
+  flex: none;
+  position: relative;
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+}
 .lb-cap {
   flex: none;
   color: #e9e9ee;
@@ -2231,8 +2236,12 @@ img {
   font-size: 15px;
   max-height: 32dvh;
   overflow-y: auto;
+  scrollbar-width: none;
   transform: translateY(var(--lb-dy, 0px));
   opacity: var(--lb-chrome-opacity, 1);
+}
+.lb-cap::-webkit-scrollbar {
+  display: none;
 }
 
 /* keep the lightbox topbar on one line at 360–390px once the zoom button is
@@ -2398,6 +2407,29 @@ img {
   padding: 16px 16px calc(20px + env(safe-area-inset-bottom));
   max-height: 78dvh;
   overflow-y: auto;
+}
+/* 5.5: sheets that scroll inside a custom hero use a flex column card with an
+   inner scroller + nested Scrollbar (no native scrollbar anywhere). */
+.sheet .card.sheet-scrollcard {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.sheet-scrollwrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.sheet-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.sheet-scroll::-webkit-scrollbar {
+  display: none;
 }
 .sheet h2 {
   margin: 0 0 12px;
@@ -3751,8 +3783,10 @@ a.vthumb,
 
 /* mobile month bottom sheet: larger 3-column cells and 44px+ controls */
 .month-sheet .card {
-  padding: 10px 16px calc(18px + env(safe-area-inset-bottom));
   background: var(--raise);
+}
+.month-sheet .sheet-scroll {
+  padding: 10px 16px calc(18px + env(safe-area-inset-bottom));
 }
 .month-sheet .rail-cal-head {
   margin-bottom: 10px;
@@ -3923,10 +3957,9 @@ a.vthumb,
 }
 /* member list pagination: first/prev + numbered pages + next/last between
    the post cards; every control is a true circle, the current page a solid
-   accent chip. No right reserve for the scrollbar thumb's grab band is
-   needed: the adaptive window + centered row keep the trailing ›/⏭ well
-   inside the band's ~40px reach from the column edge at every tier (checked
-   down to a 360px viewport with the thumb parked on the pager). */
+   accent chip. The adaptive window + centered row keep the trailing ›/⏭
+   comfortably inside the column edge at every tier (checked down to a 360px
+   viewport). */
 .blog-pager {
   display: flex;
   align-items: center;
@@ -4714,8 +4747,8 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
 }
 
 /* confirmation + undo (L4) */
-.sheet.confirm .card {
-  padding-bottom: calc(18px + env(safe-area-inset-bottom));
+.sheet.confirm .sheet-scroll {
+  padding: 16px 16px calc(18px + env(safe-area-inset-bottom));
 }
 .confirm-body {
   margin: 0 0 16px;
@@ -5696,14 +5729,24 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   text-transform: uppercase;
   color: var(--muted);
 }
+.rail-conv-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
 .rail-conv-list {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-height: 0;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #d6d6dc transparent;
+  padding-right: 8px;
+  scrollbar-width: none;
+}
+.rail-conv-list::-webkit-scrollbar {
+  display: none;
 }
 .rail-conv {
   display: grid;
@@ -5782,8 +5825,6 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     overflow: hidden;
     background: var(--bar);
     border-right: 1px solid var(--line);
-    scrollbar-width: thin;
-    scrollbar-color: #d6d6dc transparent;
   }
   /* desktop site switcher (1.5): circular group-logo bubbles using the same
      avatar language as Talk home. The text label is sr-only (the logo carries
@@ -6309,10 +6350,21 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     flex-direction: column;
     min-height: 0;
     margin-top: var(--head-h);
-    padding: 18px 16px 28px;
-    overflow-y: auto;
+    padding: 0;
+    overflow: hidden;
+    position: relative;
     background: var(--bar);
     border-left: 1px solid var(--line);
+  }
+  .rail-right-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 18px 16px 28px;
+    scrollbar-width: none;
+  }
+  .rail-right-scroll::-webkit-scrollbar {
+    display: none;
   }
 }
 
@@ -6522,7 +6574,10 @@ details.acc > summary::-webkit-details-marker {
   min-width: 0;
   overflow-x: auto;
   padding: 2px 1px 4px;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+.digest-timeline-chips::-webkit-scrollbar {
+  display: none;
 }
 .digest-month-chip {
   flex: none;
@@ -7245,6 +7300,12 @@ details[open] .panel-chev {
 .dfs-close:active {
   transform: scale(var(--tap));
 }
+.dfs-scrollwrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
 .dfs-body {
   flex: 1;
   min-height: 0;
@@ -7253,7 +7314,10 @@ details[open] .panel-chev {
   flex-direction: column;
   gap: 14px;
   padding: 2px 0 6px;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+.dfs-body::-webkit-scrollbar {
+  display: none;
 }
 .dfs-section + .dfs-section {
   padding-top: 12px;

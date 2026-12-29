@@ -7,6 +7,7 @@
   import { dialog } from '../lib/dialog'
   import { icon } from '../lib/icons'
   import { motionDuration, sheetFly } from '../lib/motion.svelte'
+  import Scrollbar from './Scrollbar.svelte'
   import {
     closeMonthSheet,
     monthSheet,
@@ -18,6 +19,7 @@
     b.localeCompare(a),
   )
   let year = $state(monthSheet.selected?.slice(0, 4) ?? years[0] ?? '')
+  let scrollEl = $state<HTMLElement | null>(null)
 
   function pick(month: string | null) {
     if (ui.blogMonth !== month) {
@@ -40,7 +42,7 @@
 >
   <div
     id="blog-month-sheet"
-    class="card"
+    class="card sheet-scrollcard"
     role="dialog"
     aria-modal="true"
     aria-label="Filter posts by month"
@@ -49,6 +51,8 @@
     use:dialog={{ onClose: closeMonthSheet, returnFocus: monthSheetReturnFocus() }}
     onclick={(e) => e.stopPropagation()}
   >
+    <div class="sheet-scrollwrap">
+    <div class="sheet-scroll" bind:this={scrollEl}>
     <header class="mbm-head">
       <h2>Filter by month</h2>
       <button type="button" class="mbm-close" aria-label="Close" onclick={closeMonthSheet}>
@@ -63,6 +67,9 @@
       onyear={setYear}
       allLabel="All months"
     />
+    </div>
+    <Scrollbar nested scroller={scrollEl} />
+    </div>
   </div>
 </div>
 
