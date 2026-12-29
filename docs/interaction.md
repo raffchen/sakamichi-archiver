@@ -274,6 +274,18 @@ thing the control shows.
   the centred 48rem column; the right rail itself mounts the same custom rail
   when its cards overflow.
 
+### Digest scroll-plane count (6.3)
+
+- The `N happenings · M months` summary moved from the pinned
+  `.blog-count.notable-count` bar outside `#main` to the top of the scrolling
+  `.notable-col` (`.notable-count`). It renders before the month groups,
+  scrolls away with the feed at every width (no permanent mobile chrome),
+  aligns with the 48rem column's inner edge, updates with kind filters, and
+  uses the 12px muted/600 weight/tabular-numerals summary style.
+- `.notable-col > .sb { margin-bottom: -14px }` cancels the zero-height sticky
+  scrollbar wrapper's flex gap so the count sits at the column's normal top
+  padding.
+
 ### Digest citation rows (6.2)
 
 - Key-perspective and related-post citations render as one full-row

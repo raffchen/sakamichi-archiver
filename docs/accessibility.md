@@ -107,7 +107,10 @@ the same IDs commit messages have always used.
   full-row 48px+ links whose decorative avatar is `aria-hidden`/`alt=""`,
   whose metadata reads in DOM order (member, angle, date, title), and whose
   Japanese post title carries `lang="ja"`; the related `<details>` body keeps
-  its inert/visibility-hidden closed state. The shell's **Display Settings** (desktop
+  its inert/visibility-hidden closed state. The `N happenings · M months`
+  summary sits inside the `#main` scroll plane before the month headings (so
+  screen-reader reading order matches visual order and it scrolls away on
+  phones); it is muted 12px tabular text with no extra landmark. The shell's **Display Settings** (desktop
   `NavRail` disclosure with `aria-expanded`/`aria-controls`; phone Menu sheet)
   exposes Theme as a 3-way Light / Dark / System `aria-pressed` group, Reading
   as five `aria-pressed` size pills, and Account as its own labelled section
@@ -363,7 +366,9 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   `icons.test.ts` unit spec checks the eight new stroke SVGs and the
   `aria-hidden` wrapper. Digest citation coverage (`notable.spec.ts`) checks
   the 390px full-width 48px+ row target, avatar/fallback initial, 13px
-  `lang="ja"` title, tabular date, row hover wash and related-row parity. Scrollbar specs cover custom rails on the
+  `lang="ja"` title, tabular date, row hover wash and related-row parity;
+  `reading-widths.spec.ts` covers the count summary's in-plane placement
+  (48rem column, 740px inner width at 1440) and phone scroll-away. Scrollbar specs cover custom rails on the
   screen plane, overflowing Digest right rail (with `.sb-hit` absent and native
   scrollbars hidden), left-rail conversation list, search results, blog and
   Digest filter drawers, dialog sheet bodies (Menu/Info/Month/Confirm), login

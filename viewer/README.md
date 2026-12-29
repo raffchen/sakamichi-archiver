@@ -187,10 +187,10 @@ full-window). All non-login/confirm sheets use the shared `sheetFly()`
 geometry-matched transition (4.1): 240ms cubicOut transform flight — `x: 100%`
 on right drawers at ≥45rem and `y: 100%` on phone bottom sheets, in and out,
 under the existing 120ms scrim fade, with no height/padding reflow and instant
-reduced motion. At this breakpoint Digest's feed + count strip,
-Search's field + results, and Talk threads all cap at a 48rem reading measure
-and centre in the main plane; Thread's cap now starts here instead of waiting
-for the right rail.
+reduced motion. At this breakpoint Digest's feed (including its in-plane
+count summary), Search's field + results, and Talk threads all cap at a 48rem
+reading measure and centre in the main plane; Thread's cap now starts here
+instead of waiting for the right rail.
 - **73.75rem (1180px) and up**: a third pane appears when the view has
 context — `.has-rail-right` gives the main column a 20rem right rail
 (`BlogPostRail` on a blog post, `ThreadRail` on a talk thread, `NotableRail`
@@ -354,8 +354,9 @@ header item count).
   `.notable-date`, `.notable-post-date`, `.digest-meta`, `.card-stats`,
   `.card-item-seen`, `.digest-cite`), progress/stats/count strips
   (`.rail-progress-line`, `.rail-prefs-txt span`, `.rail-profile-text span`,
-  `.blog-count`, `.blog-count-strip .rd-progress`, `.notable-month-count`,
-  `.notable-kind-summary`), search meta/count (`.sp-meta`, `.sp-count`),
+  `.blog-count`, `.notable-count`, `.blog-count-strip .rd-progress`,
+  `.notable-month-count`, `.notable-kind-summary`), search meta/count
+  (`.sp-meta`, `.sp-count`),
   Info chart/table values (`.tlabel`, `.ycount`, `.xlab`, `.sheet td.r`) and
   filter counts (`.notable-month-jump-count`, `.notable-kind-filter-count`,
   `.month-trigger .mt-count`, `.head .cal-badge`). Prose numbers stay
@@ -654,7 +655,10 @@ described above.
   `alt=""`), two-line body (member · truncating muted angle · right-aligned
   tabular date, then a 13px `lang="ja"` title) and a trailing right chevron;
   rows keep a 48px minimum target, use the row hover/press wash instead of a
-  title underline, and return to Digest (`from=notable`). At ≥73.75rem a
+  title underline, and return to Digest (`from=notable`). The
+  `N happenings · M months` summary (`.notable-count`) sits at the top of the
+  scrolling `.notable-col`, scrolls away with the feed on every width instead
+  of occupying a pinned strip, and updates with kind filters. At ≥73.75rem a
   sticky right rail has two collapsible cards: Kinds on
   top (pressed checkboxes with counts, live summary and Reset) and Months below
   (jumps reveal older months past the 4-month page and scroll the feed while

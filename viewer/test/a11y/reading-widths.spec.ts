@@ -100,14 +100,15 @@ test('desktop reading columns cap at 48rem', async ({ page }) => {
   await mockBackend(page)
   await page.setViewportSize({ width: 1440, height: 900 })
 
-  // Digest feed + count strip + right rail
+  // Digest feed + scroll-plane count + right rail
   await page.goto('/#/digest/nogizaka46')
   await page.locator('.notable-storyline').first().waitFor()
+  await expect(page.locator('#main .col.notable-col .notable-count')).toHaveCount(1)
   const col = await page.locator('.col.notable-col').boundingBox()
-  const count = await page.locator('.blog-count.notable-count').boundingBox()
+  const count = await page.locator('.notable-count').boundingBox()
   expect(Math.round(col!.width)).toBe(768)
-  expect(Math.round(count!.width)).toBe(768)
-  expect(Math.abs(col!.x - count!.x)).toBeLessThanOrEqual(1)
+  expect(Math.round(count!.width)).toBe(740)
+  expect(Math.abs(count!.x - (col!.x + 14))).toBeLessThanOrEqual(1)
   await expect(page.locator('aside.rail-right')).toBeVisible()
   await expect(page.locator('.notable-filter-trigger')).toBeHidden()
   // the overlay scrollbar hugs the scroll-plane's right edge, not the 48rem col
@@ -298,6 +299,24 @@ test('Digest navigates with the full-stage tab animation including its rail', as
   expect(info.stageName).toBe('vt-stage')
   expect(info.mainName).toBe('none')
   expect(info.railInStage).toBe(true)
+})
+
+test('phone Digest count summary scrolls away inside the scroll plane', async ({ page }) => {
+  await mockBackend(page)
+  await routeFilterFeed(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/#/digest/nogizaka46')
+  await page.locator('.notable-storyline').first().waitFor()
+
+  await expect(page.locator('.blog-count.notable-count')).toHaveCount(0)
+  await expect(page.locator('#main .col.notable-col .notable-count')).toHaveCount(1)
+  const count = page.locator('.notable-count')
+  const top0 = (await count.boundingBox())!.y
+  await expect(count).toContainText('6 happenings · 5 months')
+  await page.locator('#main').evaluate((el) => el.scrollTo(0, 220))
+  await expect
+    .poll(() => count.evaluate((el) => el.getBoundingClientRect().top))
+    .toBeLessThan(top0 - 50)
 })
 
 test('2-pane Digest filter opens as a right-side drawer', async ({ page }) => {

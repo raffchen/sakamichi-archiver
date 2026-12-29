@@ -6503,11 +6503,6 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     max-width: 48rem;
     margin-inline: auto;
   }
-  .blog-count.notable-count {
-    max-width: 48rem;
-    margin-inline: auto;
-    padding-inline: 14px;
-  }
   .searchbar.search-page {
     width: 100%;
     max-width: 48rem;
@@ -6851,6 +6846,18 @@ html[data-theme='dark'] {
   display: flex;
   justify-content: space-between;
   gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+/* 6.3: the count line now lives inside the scrolling .notable-col. The
+   zero-height sticky scrollbar wrapper still participates in the flex gap;
+   cancel that one gap like BlogMember does so the count starts at the
+   column's normal top padding. */
+.notable-col > .sb {
+  margin-bottom: -14px;
 }
 .notable-col {
   padding: 12px 14px 28px;
@@ -7570,6 +7577,7 @@ details[open] .panel-chev {
 .blog-card .dt,
 .rd-chip,
 .blog-count,
+.notable-count,
 .blog-count-strip .rd-progress,
 .bp-date,
 .blog-post-row .dt,

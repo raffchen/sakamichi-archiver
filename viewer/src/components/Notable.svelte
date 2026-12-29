@@ -183,12 +183,6 @@
   {/each}
 </nav>
 
-{#if notableView.payload}
-  <div class="blog-count notable-count">
-    <span>{totalStorylines} {totalStorylines === 1 ? 'happening' : 'happenings'} · {visibleMonths.length} {visibleMonths.length === 1 ? 'month' : 'months'}</span>
-  </div>
-{/if}
-
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div
   id="main"
@@ -205,6 +199,11 @@
       {!notableView.payload && !notableView.error ? 'Loading happenings' : ''}
     </p>
     <Scrollbar screenEdge />
+    {#if notableView.payload}
+      <div class="notable-count">
+        <span>{totalStorylines} {totalStorylines === 1 ? 'happening' : 'happenings'} · {visibleMonths.length} {visibleMonths.length === 1 ? 'month' : 'months'}</span>
+      </div>
+    {/if}
     {#if notableView.error}
       <div class="muted-note" role="alert">Could not load — {notableView.error}</div>
     {:else if !notableView.payload}
