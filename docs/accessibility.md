@@ -110,7 +110,11 @@ the same IDs commit messages have always used.
   its inert/visibility-hidden closed state. The `N happenings · M months`
   summary sits inside the `#main` scroll plane before the month headings (so
   screen-reader reading order matches visual order and it scrolls away on
-  phones); it is muted 12px tabular text with no extra landmark. The shell's **Display Settings** (desktop
+  phones); it is muted 12px tabular text with no extra landmark. Returning to
+  Digest from a cited post restores the per-site kind filters (`aria-pressed`),
+  active month (`aria-current`), expanded related `<details>` (and matching
+  non-inert bodies), paging limit and scroll offset, so control state stays
+  consistent after Back without refetching the feed. The shell's **Display Settings** (desktop
   `NavRail` disclosure with `aria-expanded`/`aria-controls`; phone Menu sheet)
   exposes Theme as a 3-way Light / Dark / System `aria-pressed` group, Reading
   as five `aria-pressed` size pills, and Account as its own labelled section

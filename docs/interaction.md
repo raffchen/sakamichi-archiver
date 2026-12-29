@@ -304,6 +304,28 @@ thing the control shows.
   (resolves 6.9). The related `<details>` toggle, disclosure motion and
   `from=notable` return href are unchanged.
 
+### Digest state restoration (6.4)
+
+- `notableView.svelte.ts` keeps the loaded payload plus per-site UI snapshots
+  (`hiddenKinds`, `activeMonth`, `monthLimit`, `expanded` storyline ids, and
+  `scrollTop`) in `notableView.sites`; the active fields mirror the current
+  site. `syncNotableViewSite(site)` saves the previous site and restores the
+  target snapshot on mount/site switch (same-site re-entry leaves the live
+  fields untouched); `leaveNotableView()` clears the transient filter-sheet and
+  month-jump state while persisting the current snapshot. Site switches and
+  cited-post → Back never refetch `/api/digests/notable` once loaded.
+- `Notable.svelte` records the scroll plane offset synchronously in
+  `onDigestScroll` (the active-month spy stays rAF-throttled) and ignores clamp
+  events fired between `ui.site` changing and the site-sync effect binding the
+  new site, so a shorter site cannot overwrite the leaving site's offset.
+  Restoration runs after render/payload readiness and re-applies the snapshot's
+  scrollTop on the next tick; a teardown-detached `.screen` is never re-read.
+- Expanded related posts live in the shared `notableView.expanded` map keyed by
+  storyline id; native `<details open>` plus the closed `.disc`'s `inert` state
+  are restored together. `monthLimit` restoration keeps the whole `Show older
+  months` expansion, and per-site snapshots keep each site's filters/paging/
+  scroll independent.
+
 ## Adding feedback to a new control
 
 1. Pick the family from the table above — the visual shape of the control,

@@ -18,14 +18,29 @@ export const NOTABLE_KIND_ORDER = [
   'milestone',
 ] as const
 
+export type NotableSiteUIState = {
+  hiddenKinds: Record<string, boolean>
+  activeMonth: string | null
+  monthLimit: number
+  expanded: Record<string, boolean>
+  scrollTop: number
+}
+
 export const notableView = $state({
   payload: null as NotablePayload | null,
   error: '',
   loaded: false,
+  /* the site the active UI fields below belong to, plus its per-site
+     snapshots so Digest paging/filters/expanded rows/scroll survive a cited
+     post -> Back remount and switching sites */
+  site: null as string | null,
+  sites: {} as Record<string, NotableSiteUIState>,
   /* true means the kind is hidden; missing/false keeps it visible */
   hiddenKinds: {} as Record<string, boolean>,
   activeMonth: null as string | null,
   monthLimit: 4,
+  expanded: {} as Record<string, boolean>,
+  scrollTop: 0,
   jumpMonth: '',
   jumpNonce: 0,
   sheetOpen: false,
@@ -49,14 +64,56 @@ export function ensureNotableFeed(): void {
     })
 }
 
-/* Site switches and leaving the page start fresh at the newest months with
-   all kinds visible; the fetched payload stays cached for instant returns. */
-export function resetNotableView(): void {
-  notableView.monthLimit = 4
-  notableView.hiddenKinds = {}
-  notableView.activeMonth = null
+const freshSiteUI = (): NotableSiteUIState => ({
+  hiddenKinds: {},
+  activeMonth: null,
+  monthLimit: 4,
+  expanded: {},
+  scrollTop: 0,
+})
+
+function persistNotableSite(): void {
+  const site = notableView.site
+  if (!site) return
+  notableView.sites[site] = {
+    hiddenKinds: { ...notableView.hiddenKinds },
+    activeMonth: notableView.activeMonth,
+    monthLimit: notableView.monthLimit,
+    expanded: { ...notableView.expanded },
+    scrollTop: notableView.scrollTop,
+  }
+}
+
+/* Bind the active Digest UI fields to a site, saving the previous site's
+   state and restoring the target's cached snapshot (fresh on first visit).
+   Re-entering the same site leaves the live fields untouched, so opening a
+   cited post and pressing Back restores paging, filters, expanded related
+   lists and scroll position without refetching the feed. */
+export function syncNotableViewSite(site: string): void {
+  if (notableView.site === site) return
+  persistNotableSite()
+  notableView.site = site
+  const state = notableView.sites[site] ?? freshSiteUI()
+  notableView.hiddenKinds = { ...state.hiddenKinds }
+  notableView.activeMonth = state.activeMonth
+  notableView.monthLimit = state.monthLimit
+  notableView.expanded = { ...state.expanded }
+  notableView.scrollTop = state.scrollTop
   notableView.jumpMonth = ''
   notableView.sheetOpen = false
+}
+
+export function rememberNotableScroll(scrollTop: number): void {
+  notableView.scrollTop = Math.max(0, Math.round(scrollTop))
+}
+
+/* Leaving the Digest screen only clears transient overlay/jump state and
+   persists the current site snapshot; it intentionally does not reset the
+   site's filters/paging/expanded rows/scroll so Back can restore them. */
+export function leaveNotableView(): void {
+  persistNotableSite()
+  notableView.sheetOpen = false
+  notableView.jumpMonth = ''
 }
 
 export function siteNotableMonths(site: string): NotableMonth[] {

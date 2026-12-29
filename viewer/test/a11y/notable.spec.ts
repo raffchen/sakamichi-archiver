@@ -248,6 +248,129 @@ test('Digest citation avatars prefer the member single artwork over the latest p
   await expect(img).toHaveAttribute('loading', 'lazy')
 })
 
+test('Back from a cited post restores Digest paging, filters, expanded lists and scroll without refetching', async ({
+  page,
+}) => {
+  await mockBackend(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const source = (month: string, id: string, site = 'nogizaka46') => ({
+    post_id: id,
+    member_key: site === 'nogizaka46' ? 'test-member' : 'sakura-member',
+    member_name: site === 'nogizaka46' ? 'Hana Test' : 'Sakura Test',
+    site,
+    at: `${month}/15 10:00:00`,
+    title: `Post ${id}`,
+    angle: '',
+    attached: false,
+  })
+  const makeStory = (
+    month: string,
+    kind: string,
+    id: string,
+    site = 'nogizaka46',
+    keyId = '1',
+  ) => {
+    const key = { ...source(month, keyId, site), angle: 'Key angle' }
+    const related = { ...source(month, '2', site), angle: 'Related angle', attached: true }
+    return {
+      id: `${site}:${id}`,
+      site,
+      month,
+      kind,
+      title: `${month} ${kind}`,
+      summary: 'Summary text. '.repeat(40),
+      significance: 'Why chosen',
+      anchor_post_id: keyId,
+      anchor_at: key.at,
+      first_at: key.at,
+      last_at: related.at,
+      date_range: { start: key.at, end: related.at },
+      post_count: 2,
+      post_ids: [keyId, '2'],
+      key_posts: [key],
+      posts: [key, related],
+    }
+  }
+  const months = [
+    { month: '2027-01', kind: 'release' },
+    { month: '2026-12', kind: 'release' },
+    { month: '2026-11', kind: 'live' },
+    { month: '2026-10', kind: 'release' },
+    { month: '2026-09', kind: 'release' },
+  ].map(({ month, kind }, i) => ({
+    month,
+    start: `${month}-01`,
+    end: `${month}-28`,
+    generated_at: `${month}-28T00:00:00Z`,
+    storylines: [makeStory(month, kind, String(80 + i))],
+  }))
+  months
+    .find((m) => m.month === '2026-11')!
+    .storylines.push(makeStory('2026-11', 'milestone', '99', 'sakurazaka46', '99'))
+  const feed = {
+    months,
+    generated: { months: 6, storylines: 6, entries: 12, latest_at: '2027-01-28T00:00:00Z' },
+  }
+  let feedFetches = 0
+  await page.route('**/api/digests/notable', (route) => {
+    feedFetches += 1
+    return route.fulfill({ json: feed })
+  })
+
+  await page.goto('/#/digest/nogizaka46')
+  await expect(page.locator('.notable-storyline')).toHaveCount(4)
+  await expect(feedFetches).toBe(1)
+
+  await page.getByRole('button', { name: 'Show older months' }).click()
+  await expect(page.locator('.notable-month')).toHaveCount(5)
+  await expect(page.getByRole('button', { name: 'Show older months' })).toHaveCount(0)
+
+  const first = page.locator('.notable-month').first()
+  await first.locator('.notable-related-toggle').click()
+  await expect(first.locator('.notable-related-list')).toBeVisible()
+
+  const live = page.locator('aside.rail-right .notable-kind-filter').filter({ hasText: 'Live' })
+  await live.click()
+  await expect(live).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('.notable-month')).toHaveCount(4)
+
+  const oldest = page.locator('#notable-month-2026-09')
+  await oldest.scrollIntoViewIfNeeded()
+  const before = await page.locator('#main').evaluate((el) => el.scrollTop)
+  expect(before).toBeGreaterThan(100)
+  await oldest.locator('.notable-key-post .notable-cite').evaluate((el) => (el as HTMLElement).click())
+  await expect(page.locator('.bp-title')).toHaveText('はじめまして')
+
+  await page.goBack()
+  await expect(page).toHaveURL(/#\/digest\/nogizaka46$/)
+  await expect(page.locator('.notable-month')).toHaveCount(4)
+  expect(feedFetches).toBe(1)
+  await expect(live).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('.notable-related').first()).toHaveJSProperty('open', true)
+  await expect(page.locator('.notable-related-list').first()).toBeVisible()
+  await expect
+    .poll(() => page.locator('#main').evaluate((el, target) => Math.abs(el.scrollTop - target), before))
+    .toBeLessThanOrEqual(2)
+
+  // resetting filters proves the expanded 5-month paging limit survived Back
+  await page.locator('aside.rail-right').getByRole('button', { name: 'Reset filters' }).click()
+  await expect(page.locator('.notable-month')).toHaveCount(5)
+  await expect(page.getByRole('button', { name: 'Show older months' })).toHaveCount(0)
+
+  // per-site state: switching sites and back restores the same Digest snapshot
+  const kept = await page.locator('#main').evaluate((el) => el.scrollTop)
+  await page.locator('.rail-sites a[href="#/digest/sakurazaka46"]').click()
+  await expect(page.locator('.notable-month-head')).toContainText('November 2026')
+  await expect(page.locator('.notable-storyline')).toHaveCount(1)
+  await page.locator('.rail-sites a[href="#/digest/nogizaka46"]').click()
+  await expect(page.locator('.notable-month')).toHaveCount(5)
+  await expect(page.locator('.notable-related').first()).toHaveJSProperty('open', true)
+  await expect
+    .poll(() => page.locator('#main').evaluate((el, target) => Math.abs(el.scrollTop - target), kept))
+    .toBeLessThanOrEqual(2)
+  expect(feedFetches).toBe(1)
+})
+
 test('a legacy #/notable URL redirects to the canonical #/digest route', async ({ page }) => {
   await mockBackend(page)
   await page.goto('/#/notable/nogizaka46')

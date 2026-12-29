@@ -22,11 +22,13 @@
   import {
     activeNotableKindFilters,
     ensureNotableFeed,
+    leaveNotableView,
     notableView,
     openNotableFilterSheet,
+    rememberNotableScroll,
     resetNotableKinds,
-    resetNotableView,
     siteNotableMonths,
+    syncNotableViewSite,
     visibleNotableMonths,
   } from '../lib/notableView.svelte'
   import Scrollbar from './Scrollbar.svelte'
@@ -47,14 +49,37 @@
   )
   const activeFilterCount = $derived(activeNotableKindFilters())
 
+  /* 6.4: opening a cited post unmounts this screen; keep per-site paging,
+     filters, expanded related lists and scroll in notableView so Back
+     restores the exact position without refetching the payload. */
+  let boundSite = ''
+  let restoredSite = ''
   onDestroy(() => {
     if (spyRaf) cancelAnimationFrame(spyRaf)
-    resetNotableView()
+    /* don't re-read screen.scrollTop here: teardown detaches the scroll plane
+       and resets it to 0; onDigestScroll already saved every real scroll */
+    leaveNotableView()
   })
 
   $effect(() => {
-    void ui.site
-    resetNotableView() // a site change starts at the newest months again
+    const site = ui.site
+    if (site === boundSite) return
+    boundSite = site
+    untrack(() => syncNotableViewSite(site))
+  })
+
+  $effect(() => {
+    const site = ui.site
+    if (!screen || !notableView.payload || restoredSite === site) return
+    /* wait for the site-switch effect to bind the active fields first */
+    if (notableView.site !== site) return
+    restoredSite = site
+    const top = untrack(() => notableView.scrollTop)
+    if (top <= 0) return
+    void tick().then(() => {
+      if (!screen || ui.site !== site || restoredSite !== site) return
+      screen.scrollTop = top
+    })
   })
 
   /* month-jump requests arrive from the desktop rail or the filter sheet
@@ -93,6 +118,11 @@
   })
 
   function onDigestScroll() {
+    /* record synchronously so a click that lands before the spy rAF still
+       saves the exact offset before the screen unmounts; ignore clamp events
+       fired between ui.site changing and the site-sync effect binding the
+       new site's state */
+    if (screen && ui.site === notableView.site) rememberNotableScroll(screen.scrollTop)
     if (spyRaf) return
     spyRaf = requestAnimationFrame(() => {
       spyRaf = 0
@@ -133,11 +163,12 @@
   const citeInitial = (name: string) => [...name.trim()][0] ?? '?'
 
   /* Native <details> owns each storyline's related list; mirror open state
-     only to toggle the closed .disc's inert attribute. */
-  let relatedOpen = $state<Record<string, boolean>>({})
+     into the shared per-site map (6.4) only to toggle the closed .disc's
+     inert attribute and restore expanded lists after Back. */
   function syncRelated(e: Event, id: string) {
     const open = (e.currentTarget as HTMLDetailsElement).open
-    if (!!relatedOpen[id] !== open) relatedOpen[id] = open
+    if (open) notableView.expanded[id] = true
+    else delete notableView.expanded[id]
   }
 </script>
 
@@ -255,14 +286,14 @@
                 {#if related.length}
                   <details
                     class="notable-related acc"
-                    open={!!relatedOpen[story.id]}
+                    open={!!notableView.expanded[story.id]}
                     ontoggle={(e) => syncRelated(e, story.id)}
                   >
                     <summary class="notable-related-toggle">
                       <span>+ {related.length} related {related.length === 1 ? 'post' : 'posts'}</span>
                       <span class="notable-related-chevron" aria-hidden="true">{@html icon('chevron')}</span>
                     </summary>
-                    <div class="disc" inert={!relatedOpen[story.id]}>
+                    <div class="disc" inert={!notableView.expanded[story.id]}>
                       <div class="disc-inner">
                         <ul class="notable-related-list">
                           {#each related as p (p.post_id)}

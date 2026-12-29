@@ -514,7 +514,9 @@ src/assets/site-logos/      normalized 240×300 group marks for the desktop rail
 src/lib/store.svelte.ts     shared $state: view/slug/site, lightbox, "seen" markers,
                             on-demand full-text member cache
 src/lib/notableView.svelte.ts  shared Digest feed/filter state: loaded payload,
-                            hidden kinds, active month, month jump, sheet open
+                            per-site UI snapshots (hidden kinds, active month,
+                            month limit, expanded related lists, scroll offset),
+                            month jump, sheet open
 src/lib/auth.svelte.ts      login-gate state (user/name) — asks /api/auth once
 src/lib/readerScope.ts      per-reader localStorage namespace + guest adoption
 src/lib/readerName.ts       runtime %%% expansion with the preferred name
@@ -666,7 +668,11 @@ described above.
   tracking the active month). Below that breakpoint the header funnel (with
   active-filter count badge) opens the same controls in a phone bottom sheet or
   a 45rem+ right-side drawer; choosing a month closes the sheet and jumps the
-  feed
+  feed. The fetched payload and per-site UI state (kind filters, `monthLimit`,
+  expanded related disclosures, scroll offset) stay cached in `notableView`:
+  opening a cited post and pressing Back restores the exact Digest position
+  instantaneously without refetching, and switching sites keeps independent
+  per-site snapshots
 - **Info sheet** — per-member counts and date ranges; opened from the desktop
   rail's Info entry or the phone Menu sheet's Archive info row (the sheet
   mirrors the side it was opened from: message stats on Talk views, blog stats
