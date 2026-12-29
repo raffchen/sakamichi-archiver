@@ -440,20 +440,21 @@ header item count).
   (`margin-bottom: 6px`) until `groupEnd`, which keeps the normal 20px rhythm.
   A deep-linked grouped follow-up (`.msg.grouped.linked`) keeps `padding-left:
   74px` inside the tinted `.linked` band.
-- **The existing kebab menu stays on every message — without a persistent
-  follow-up button.** The 5.6 proposal's direct copy icon was declined;
-  `Message.svelte` shares one `messageMenu` snippet. Group starts keep the
-  header kebab in `.who-row` as before. Grouped follow-ups put the same
-  `.menu-anchor` + `.kebab` + `.menu` in `.msg-overlay-menu`, absolutely
-  positioned at the bubble's top-right (`opacity: 0; pointer-events: none` at
-  rest, 30px circular surface chip, 44×44 hit area via `::after`). On
-  hover-capable pointers (`@media (hover: hover)`) row hover reveals it;
-  keyboard focus-visible reveals it too; touch opens the same one-item
-  `copy link` menu on a 500ms long-press (cancelled by >10px movement/scroll)
-  and suppresses the release click so long-pressing a photo/video doesn't
-  also open the lightbox. `.menu-open` keeps the overlay visible while the
-  menu is open. Menu behaviour (`copyLink()`, 900ms `copied!`/check state, Esc
-  focus return) is unchanged.
+- **The existing kebab menu stays on every message — hidden by default.**
+  The 5.6 proposal's direct copy icon was declined; `Message.svelte` shares
+  one `messageMenu` snippet. Group starts render it in `.who-row`; grouped
+  follow-ups put the same `.menu-anchor` + `.kebab` + `.menu` in
+  `.msg-overlay-menu`, absolutely positioned at the bubble's top-right (30px
+  circular surface chip, 44×44 hit area via `::after`). Every message's
+  `.msg .menu-anchor` starts hidden (`opacity: 0; pointer-events: none`, no
+  layout shift). On hover-capable pointers (`@media (hover: hover)`) row hover
+  reveals the trigger; keyboard `:focus-visible` reveals it via
+  `:has(.kebab:focus-visible)`; touch opens the same one-item `copy link`
+  menu on a 500ms long-press (cancelled by >10px movement/scroll) and
+  suppresses the release click so long-pressing a photo/video doesn't also
+  open the lightbox; `.menu-open` keeps the trigger + menu visible while open.
+  Menu behaviour (`copyLink()`, 900ms `copied!`/check state, Esc focus return)
+  is unchanged.
 - **Bubbles keep the group-start width.** Follow-up favourites sit in the
   empty avatar gutter (`.msg-followup-fav`, `left: 48px; top: 8px`), and the
   menu trigger is an overlay, so nothing occupies layout next to the bubble.

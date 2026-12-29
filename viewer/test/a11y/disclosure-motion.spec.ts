@@ -279,6 +279,7 @@ test('anchored popovers and context menus share the 110ms scale recipe', async (
   await page.goto('/#/talk/nogizaka46/test-member')
   await page.locator('.msg').first().waitFor()
   await clearWaapi(page)
+  await page.locator('.msg').first().hover()
   await page.locator('.msg .kebab').first().click()
   await expect(page.locator('.msg .menu').first()).toBeVisible()
   anim = await waitAnimFor(page, 'menu')

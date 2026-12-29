@@ -70,7 +70,7 @@ test.describe('touch phone shell', () => {
       await page.evaluate(() => matchMedia('(hover: none), (pointer: coarse)').matches),
     ).toBe(true)
 
-    for (const sel of ['.head .ic.back', '.msg .kebab', '.msg .translate']) {
+    for (const sel of ['.head .ic.back', '.msg .translate']) {
       const box = (await page.locator(sel).first().boundingBox())!
       const cx = box.x + box.width / 2
       const cy = box.y + box.height / 2
@@ -79,6 +79,34 @@ test.describe('touch phone shell', () => {
       // the visual control itself is still well under 44px
       expect(Math.min(box.width, box.height)).toBeLessThan(44)
     }
+    // message kebab triggers are hidden at rest on touch; a long-press reveals
+    // the trigger + menu and keeps the 44×44 hit area
+    await page.evaluate(() => {
+      const target = document.querySelector('.msg .bubble')!
+      const r = target.getBoundingClientRect()
+      target.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          bubbles: true,
+          pointerId: 31,
+          pointerType: 'touch',
+          button: 0,
+          clientX: r.left + 20,
+          clientY: r.top + 20,
+        }),
+      )
+    })
+    await expect(page.locator('.msg').first()).toHaveClass(/menu-open/)
+    const kebab = (await page.locator('.msg .kebab').first().boundingBox())!
+    const kcx = kebab.x + kebab.width / 2
+    expect(await hitAt(page, '.msg.menu-open .kebab', kcx, kebab.y - 4), 'kebab top hit').toBe(true)
+    expect(Math.min(kebab.width, kebab.height)).toBeLessThan(44)
+    // the menu now sits directly below the trigger; verify the invisible 44×44
+    // hit extension comes from the pseudo-element insets instead
+    const after = await page.locator('.msg .kebab').first().evaluate((el) => {
+      const s = getComputedStyle(el, '::after')
+      return { top: s.top, right: s.right, bottom: s.bottom, left: s.left }
+    })
+    expect(after).toEqual({ top: '-10px', right: '-8.5px', bottom: '-10px', left: '-8.5px' })
 
     // BlogMember: month-clear target inside the chip and compact pager controls
     await page.route('**/api/blog/test-member*', (route) =>

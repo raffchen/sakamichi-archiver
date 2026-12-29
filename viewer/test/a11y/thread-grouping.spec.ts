@@ -104,6 +104,7 @@ test('same-minute follow-ups group under one header and keep their own kebab men
   await expect(page.locator('#m-12 .ava')).toHaveCount(0)
   await expect(page.locator('#m-12 .who-row')).toHaveCount(0)
   await expect(page.locator('#m-12 .msg-followup-fav')).toBeVisible()
+  await expect(page.locator('#m-11 .menu-anchor')).toHaveCSS('opacity', '0')
   await expect(page.locator('#m-12 .msg-overlay-menu .kebab')).toHaveCount(1)
   await expect(page.locator('#m-12 .msg-overlay-menu .menu-anchor')).toHaveCSS('opacity', '0')
   await expect(page.locator('#m-13 .ava')).toHaveCount(0)
@@ -130,8 +131,11 @@ test('same-minute follow-ups group under one header and keep their own kebab men
   expect(boxes[0]!.w).toBeGreaterThan(280)
   for (const box of boxes.slice(1, 3)) expect(Math.abs(box.w - boxes[0]!.w)).toBeLessThanOrEqual(1)
   expect(Math.abs(boxes[4]!.w - boxes[3]!.w)).toBeLessThanOrEqual(1)
-  // hover reveals the overlay kebab without moving the bubble; it opens the
-  // same one-item menu and Esc restores focus
+  // hover reveals the header kebab on a group start, and the overlay kebab on
+  // a follow-up, without moving the bubble; it opens the same one-item menu
+  // and Esc restores focus
+  await page.locator('#m-11').hover()
+  await expect(page.locator('#m-11 .menu-anchor')).toHaveCSS('opacity', '1')
   const anchor = page.locator('#m-12 .msg-overlay-menu .menu-anchor')
   const kebab = page.locator('#m-12 .msg-overlay-menu .kebab')
   await page.locator('#m-12').hover()

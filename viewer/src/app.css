@@ -1072,6 +1072,23 @@ img {
   z-index: 30;
   margin-left: auto;
   display: flex;
+  /* 5.6: every message kebab starts hidden (group-start header and grouped
+     follow-up overlay alike); row hover / keyboard focus / an open menu reveals
+     it, and touch uses long-press to open the menu */
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t-state);
+}
+@media (hover: hover) {
+  .msg:hover .menu-anchor {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.msg.menu-open .menu-anchor,
+.msg .menu-anchor:has(.kebab:focus-visible) {
+  opacity: 1;
+  pointer-events: auto;
 }
 .msg .kebab {
   color: var(--muted);
@@ -1181,9 +1198,6 @@ img {
 }
 .msg.grouped .msg-overlay-menu .menu-anchor {
   margin-left: 0;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--t-state);
 }
 .msg.grouped .msg-overlay-menu .kebab {
   width: 30px;
@@ -1203,17 +1217,6 @@ img {
 .msg.grouped .msg-overlay-menu .kebab svg {
   width: 18px;
   height: 18px;
-}
-@media (hover: hover) {
-  .msg.grouped:hover .msg-overlay-menu .menu-anchor {
-    opacity: 1;
-    pointer-events: auto;
-  }
-}
-.msg.grouped.menu-open .msg-overlay-menu .menu-anchor,
-.msg.grouped .msg-overlay-menu .menu-anchor:has(.kebab:focus-visible) {
-  opacity: 1;
-  pointer-events: auto;
 }
 .msg-followup-fav {
   position: absolute;

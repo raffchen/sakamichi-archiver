@@ -362,10 +362,11 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   follow-ups (text + captioned picture) at 390px: no repeated avatar/header,
   6px inside-group vs 20px group-end spacing, aligned bubble column, equal
   300px bubble widths (follow-up actions are overlays/gutter marks, not layout
-  columns), hidden-at-rest overlay kebab revealed on hover/focus and opening
-  the same one-item copy-link menu (Esc returns focus), touch long-press with
-  scroll cancellation + suppressed release click (no accidental lightbox) and
-  deep-link highlight alignment without lost content; the `format.test.ts`
+  columns), hidden-at-rest kebab triggers (group-start header and follow-up
+  overlay) revealed on hover/focus and opening the same one-item copy-link
+  menu (Esc returns focus), touch long-press with scroll cancellation +
+  suppressed release click (no accidental lightbox) and deep-link highlight
+  alignment without lost content; the `format.test.ts`
   unit spec covers local clock-minute bucketing including seconds within a
   minute. Every message still keeps its own kebab trigger (focusable even when
   the follow-up overlay is visually hidden; each opens its own
