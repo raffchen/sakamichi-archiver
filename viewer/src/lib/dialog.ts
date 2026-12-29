@@ -69,7 +69,12 @@ export function dialog(
       first.focus({ preventScroll: true })
     }
   }
-  node.addEventListener('keydown', onKey)
+  /* Listen on the document in the capture phase rather than the node: an
+     immediate Esc can arrive while the deferred focusInitial() is still
+     pending (the click that opened the sheet left focus on the trigger
+     behind the inert background), and a race at slow CI timings otherwise
+     drops the key. The dialog is modal, so it owns Esc while mounted. */
+  document.addEventListener('keydown', onKey, true)
 
   return {
     update(next) {
@@ -77,7 +82,7 @@ export function dialog(
     },
     destroy() {
       clearTimeout(t)
-      node.removeEventListener('keydown', onKey)
+      document.removeEventListener('keydown', onKey, true)
       /* defer one task: the app's inert effect removes the background's
          inert attribute after this unmount, and focusing while it is still
          inert is a no-op (the opener is usually the Info tab inside .phone) */
