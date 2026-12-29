@@ -1025,7 +1025,9 @@ img {
    align to the group-start bubble column (12px row padding + 52px avatar + 10px
    gap). Rows inside a group tighten to 6px; .group-end keeps the 20px rhythm. */
 .msg.grouped {
+  position: relative;
   padding-left: 74px;
+  -webkit-touch-callout: none;
 }
 .msg.group-tight {
   margin-bottom: 6px;
@@ -1167,44 +1169,59 @@ img {
   align-items: flex-end;
   gap: 8px;
 }
-/* bubble + its corner translation chip share one flex unit so a grouped
-   follow-up's trailing actions can wrap below on narrow phones without
-   squeezing the bubble narrower than the group-start bubble */
-.msg .bubble-content {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  min-width: 0;
-  max-width: 100%;
+/* 5.6 follow-up actions do not occupy layout space: the favourite star sits
+   in the empty avatar gutter and the kebab is a hover/focus overlay at the
+   bubble's top-right (hidden at rest on touch; long-press opens the same menu).
+   Bubbles therefore keep the group-start width on phones with no wrapped row. */
+.msg.grouped .msg-overlay-menu {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  z-index: 31;
 }
-/* media bubbles size from --bubble-media-w; give their wrapper that definite
-   width so the percentage inside the token resolves (otherwise a nested flex
-   wrapper shrinks it to the caption's min-content width) */
-.msg .bubble-content:has(> .bubble.media) {
-  flex: 0 0 auto;
-  width: var(--bubble-media-w);
-  max-width: 100%;
-}
-/* 5.6 follow-up actions (favourite star + kebab menu) are one unit at the
-   trailing edge; on a phone they fit beside short bubbles and wrap to a right
-   aligned line under full-width bubbles — the bubble keeps the same max width
-   as the group-start message */
-.msg.grouped .bubble-row {
-  flex-wrap: wrap;
-  row-gap: 2px;
-}
-.msg .grouped-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: auto;
-  flex: none;
-}
-.msg .grouped-actions .menu-anchor {
+.msg.grouped .msg-overlay-menu .menu-anchor {
   margin-left: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t-state);
 }
-.msg.grouped .fav {
-  flex: none;
+.msg.grouped .msg-overlay-menu .kebab {
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.16),
+    0 0 0 1px var(--line);
+}
+.msg.grouped .msg-overlay-menu .kebab::after {
+  inset: -7px;
+}
+.msg.grouped .msg-overlay-menu .kebab svg {
+  width: 18px;
+  height: 18px;
+}
+@media (hover: hover) {
+  .msg.grouped:hover .msg-overlay-menu .menu-anchor {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.msg.grouped.menu-open .msg-overlay-menu .menu-anchor,
+.msg.grouped .msg-overlay-menu .menu-anchor:has(.kebab:focus-visible) {
+  opacity: 1;
+  pointer-events: auto;
+}
+.msg-followup-fav {
+  position: absolute;
+  left: 48px;
+  top: 8px;
+  z-index: 2;
+  font-size: 14px;
+  line-height: 1;
 }
 .msg .translate {
   flex: none;
@@ -1280,7 +1297,7 @@ img {
 /* media bubbles share the text bubbles' toggle row (chip outside, centred
    like every other message); the bubble can give up the chip's width on narrow
    screens rather than overflow the message column */
-.msg .bubble-content > .bubble.media {
+.msg .bubble-row > .bubble.media {
   min-width: 0;
 }
 .bubble.media {

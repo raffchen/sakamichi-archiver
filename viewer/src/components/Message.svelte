@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte'
   import { scale } from 'svelte/transition'
   import type { Member, Msg, MsgTranslation } from '../lib/types'
   import { fmtStamp } from '../lib/format'
@@ -34,7 +35,9 @@
     /* true when this row is the target of a shared #/talk/<site>/<slug>?msg=<id> link */
     linked?: boolean
     /* 5.6: a same-minute follow-up omits the repeated avatar/name header; its
-       favourite star and kebab menu ride the bubble row instead */
+       favourite star sits in the avatar gutter and its kebab menu is a
+       hover/focus overlay (long-press on touch) so it never competes with the
+       bubble width or the next header */
     grouped?: boolean
     /* false while the next visible message shares this clock minute (tight gap) */
     groupEnd?: boolean
@@ -88,6 +91,71 @@
       }
     }, 900)
   }
+
+  /* 5.6 follow-up menu: no persistent button in the layout. On hover-capable
+     pointers the kebab appears at the bubble's top-right corner on row hover
+     or keyboard focus; on touch a long-press (500ms, cancelled by >10px
+     movement/scroll) opens the same one-item menu. The release click is
+     suppressed so long-pressing a photo/video doesn't also open the viewer.
+     A tap on a hidden-but-focusable kebab still works for keyboard/AT. */
+  let pressTimer: ReturnType<typeof setTimeout> | undefined
+  let pressPointer: number | null = null
+  let pressStart = { x: 0, y: 0 }
+  let longPressed = false
+
+  function clearPress() {
+    if (pressTimer) {
+      clearTimeout(pressTimer)
+      pressTimer = undefined
+    }
+    window.removeEventListener('pointermove', onPressMove)
+    window.removeEventListener('pointerup', onPressEnd)
+    window.removeEventListener('pointercancel', onPressEnd)
+    pressPointer = null
+  }
+  function onPressMove(e: PointerEvent) {
+    if (e.pointerId !== pressPointer) return
+    if (Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y) > 10) clearPress()
+  }
+  function onPressEnd(e: PointerEvent) {
+    if (e.pointerId === pressPointer) clearPress()
+  }
+  function startLongPress(e: PointerEvent) {
+    if (e.pointerType === 'mouse' || e.button !== 0) return
+    if (e.target instanceof Element && e.target.closest('.menu, .kebab, .translate')) return
+    clearPress()
+    longPressed = false
+    pressPointer = e.pointerId
+    pressStart = { x: e.clientX, y: e.clientY }
+    window.addEventListener('pointermove', onPressMove)
+    window.addEventListener('pointerup', onPressEnd)
+    window.addEventListener('pointercancel', onPressEnd)
+    pressTimer = setTimeout(() => {
+      longPressed = true
+      menuOpen = true
+      clearPress()
+    }, 500)
+  }
+  function onClickCapture(e: MouseEvent) {
+    if (!longPressed) return
+    const target = e.target as Element | null
+    if (target?.closest('.menu, .kebab')) return
+    e.preventDefault()
+    e.stopPropagation()
+    longPressed = false
+  }
+  function suppressLongPressClick(node: HTMLElement) {
+    node.addEventListener('click', onClickCapture, true)
+    return {
+      destroy() {
+        node.removeEventListener('click', onClickCapture, true)
+      },
+    }
+  }
+  function onMessageContextMenu(e: MouseEvent) {
+    if (longPressed || menuOpen) e.preventDefault()
+  }
+  onDestroy(clearPress)
 </script>
 
 {#snippet translateToggle()}
@@ -149,18 +217,21 @@
   </div>
 {/snippet}
 
-{#snippet groupedActions()}
-  {#if grouped}
-    <div class="grouped-actions">
-      {#if m.fav}<span class="fav" title="favorite"><span class="sr-only">favorite</span><span aria-hidden="true">★</span></span>{/if}
-      {@render messageMenu()}
-    </div>
-  {/if}
-{/snippet}
-
-<div class="msg {m.type}{linked ? ' linked' : ''}" class:grouped class:group-tight={!groupEnd} id="m-{m.id}">
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+  class="msg {m.type}{linked ? ' linked' : ''}"
+  class:grouped
+  class:group-tight={!groupEnd}
+  class:menu-open={menuOpen}
+  id="m-{m.id}"
+  use:suppressLongPressClick
+  onpointerdown={startLongPress}
+  oncontextmenu={onMessageContextMenu}
+>
   {#if !grouped}
     <img class="ava" src={member.avatar ?? member.home ?? ''} alt="" loading="lazy" />
+  {:else if m.fav}
+    <span class="fav msg-followup-fav" title="favorite"><span class="sr-only">favorite</span><span aria-hidden="true">★</span></span>
   {/if}
   <div class="col">
     {#if !grouped}
@@ -175,93 +246,66 @@
     {#if m.type === 'text'}
       {#if body}
         <div class="bubble-row">
-          <div class="bubble-content">
-            <div class="bubble" lang="ja">{body}</div>
-            {@render translateToggle()}
-          </div>
-          {@render groupedActions()}
+          <div class="bubble" lang="ja">{body}</div>
+          {@render translateToggle()}
         </div>
         {@render translatedBody()}
       {:else}
-        {#if grouped}
-          <div class="bubble-row">
-            <div class="bubble-content"><div class="missing">Empty message</div></div>
-            {@render groupedActions()}
-          </div>
-        {:else}
-          <div class="missing">Empty message</div>
-        {/if}
+        <div class="missing">Empty message</div>
       {/if}
     {:else if m.type === 'picture'}
       <div class="bubble-row">
-        <div class="bubble-content">
-          <div class="bubble media">
-            {#if m.file}
-              <button
-                class="shot-btn"
-                onclick={(e) => onOpenMedia(m, mediaSource(e))}
-                aria-label={`Open photo — ${whoLabel ?? who} — ${fmtStamp(m.at)}`}
-              >
-                <img class="shot" style={style} src={m.thumb ?? m.file} alt="" loading="lazy" />
-              </button>
-            {:else}
-              <div class="missing">📷 Image not archived</div>
-            {/if}
-            {#if body}<div class="cap" lang="ja">{body}</div>{/if}
-          </div>
-          {@render translateToggle()}
+        <div class="bubble media">
+          {#if m.file}
+            <button
+              class="shot-btn"
+              onclick={(e) => onOpenMedia(m, mediaSource(e))}
+              aria-label={`Open photo — ${whoLabel ?? who} — ${fmtStamp(m.at)}`}
+            >
+              <img class="shot" style={style} src={m.thumb ?? m.file} alt="" loading="lazy" />
+            </button>
+          {:else}
+            <div class="missing">📷 Image not archived</div>
+          {/if}
+          {#if body}<div class="cap" lang="ja">{body}</div>{/if}
         </div>
-        {@render groupedActions()}
+        {@render translateToggle()}
       </div>
       {@render translatedBody()}
     {:else if m.type === 'video'}
       <div class="bubble-row">
-        <div class="bubble-content">
-          <div class="bubble media">
-            {#if m.file}
-              <div class="video-wrap">
-                {#if m.poster}
-                  <img class="poster" style={style} src={m.poster} alt="" loading="lazy" />
-                {:else}
-                  <video class="poster" src={m.file} preload="metadata" muted playsinline></video>
-                {/if}
-                <button
-                  class="play"
-                  onclick={(e) => onOpenMedia(m, mediaSource(e))}
-                  aria-label={`Play video — ${whoLabel ?? who} — ${fmtStamp(m.at)}`}
-                >
-                  <i>{@html icon('play')}</i>
-                </button>
-                {#if m.silent}<span class="no-audio">🔇 This video has no audio</span>{/if}
-              </div>
-            {:else}
-              <div class="missing">🎬 Video not archived</div>
-            {/if}
-            {#if body}<div class="cap" lang="ja">{body}</div>{/if}
-          </div>
-          {@render translateToggle()}
+        <div class="bubble media">
+          {#if m.file}
+            <div class="video-wrap">
+              {#if m.poster}
+                <img class="poster" style={style} src={m.poster} alt="" loading="lazy" />
+              {:else}
+                <video class="poster" src={m.file} preload="metadata" muted playsinline></video>
+              {/if}
+              <button
+                class="play"
+                onclick={(e) => onOpenMedia(m, mediaSource(e))}
+                aria-label={`Play video — ${whoLabel ?? who} — ${fmtStamp(m.at)}`}
+              >
+                <i>{@html icon('play')}</i>
+              </button>
+              {#if m.silent}<span class="no-audio">🔇 This video has no audio</span>{/if}
+            </div>
+          {:else}
+            <div class="missing">🎬 Video not archived</div>
+          {/if}
+          {#if body}<div class="cap" lang="ja">{body}</div>{/if}
         </div>
-        {@render groupedActions()}
+        {@render translateToggle()}
       </div>
       {@render translatedBody()}
     {:else if m.type === 'voice'}
-      {#if grouped}
-        <div class="bubble-row">
-          <div class="bubble-content"><VoiceMsg {m} /></div>
-          {@render groupedActions()}
-        </div>
-      {:else}
-        <VoiceMsg {m} />
-      {/if}
+      <VoiceMsg {m} />
     {:else}
-      {#if grouped}
-        <div class="bubble-row">
-          <div class="bubble-content"><div class="missing">Unsupported message type: {m.type}</div></div>
-          {@render groupedActions()}
-        </div>
-      {:else}
-        <div class="missing">Unsupported message type: {m.type}</div>
-      {/if}
+      <div class="missing">Unsupported message type: {m.type}</div>
     {/if}
   </div>
+  {#if grouped}
+    <div class="msg-overlay-menu">{@render messageMenu()}</div>
+  {/if}
 </div>

@@ -691,21 +691,27 @@ everywhere else.
   (`.msg.group-tight`); the last row gets the normal 20px `.msg` margin. A
   deep-linked follow-up keeps the alignment inside the `.linked` band.
 - **The kebab menu is unchanged and remains on every message** (the
-  direct-copy-button prototype idea was dropped). On group starts it is the
-  existing header control; on grouped follow-ups the same `messageMenu` snippet
-  sits at the trailing end of `.bubble-row` (`margin-left: auto`,
-  `align-self: flex-end`, 44×44 hit area preserved) and opens the same
-  one-item `copy link` popover with the 110ms `popoverScale()` animation, the
-  900ms `copied!` state and Esc focus return. Follow-up favourites ride the
-  bubble row beside it. Translation chips, media lightboxes and deep-link
-  scrolling are unchanged; no new motion was added.
-- Pictures/videos/voice group like text. Bubbles + translation chips live in
-  `.bubble-content`; the grouped follow-up `.grouped-actions` cluster (fav +
-  kebab) sits after it and `.msg.grouped .bubble-row` wraps on narrow phones.
-  Long follow-up bubbles keep the group-start width (media wrappers use the
-  `--bubble-media-w` width token via `:has(> .bubble.media)`) and the actions
-  wrap to a right-aligned line below with a 2px row gap; short bubbles keep the
-  actions inline. Grouped media rows keep their caption inside the bubble.
+  direct-copy-button prototype idea was dropped). Group starts keep the
+  existing header control; grouped follow-ups place the same `messageMenu`
+  snippet in `.msg-overlay-menu`, absolutely positioned at the bubble's
+  top-right. At rest it is invisible and `pointer-events: none` so it takes no
+  layout space. On hover-capable pointers (`@media (hover: hover)`) row hover
+  reveals a 30px circular surface chip (44×44 hit area via `::after`); keyboard
+  `:focus-visible` reveals it via `:has(.kebab:focus-visible)`; `.menu-open`
+  shows it while the menu is open. Touch opens the same one-item `copy link`
+  popover on a 500ms long-press (cancelled by >10px pointer movement/scroll),
+  suppresses the release click so a long-pressed photo/video doesn't also open
+  the lightbox, and blocks the native context menu while long-pressed/open.
+  The popover keeps the 110ms `popoverScale()` animation, 900ms `copied!`
+  state and Esc focus return.
+- Follow-up favourites sit in the empty avatar gutter
+  (`.msg-followup-fav`), not in the bubble flow. Bubbles therefore keep the
+  group-start width (300px at 390px) with no wrapped action row or
+  `.bubble-content` width workaround; pictures/videos/voice group like text and
+  keep captions/translation chips in their normal positions.
+- Group starts use the same long-press path on touch (the visible header kebab
+  remains available too); translation chips, media lightboxes and deep-link
+  scrolling are unchanged, and no new animation was added.
 
 ## Verifying
 

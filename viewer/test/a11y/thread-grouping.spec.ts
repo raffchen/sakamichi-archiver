@@ -6,7 +6,8 @@ import { mockBackend } from './harness'
 /* 5.6: consecutive talk messages in the same local clock minute collapse into
    one group (header only on the first row, aligned follow-ups with a tight
    gap). The existing kebab copy-link menu stays on every message — on grouped
-   follow-ups it rides the bubble row beside the favourite star. */
+   follow-ups it is a hover/focus overlay (long-press on touch), with the
+   favourite star in the empty avatar gutter so bubbles keep their full width. */
 
 const PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nGQAAAAASUVORK5CYII='
@@ -98,14 +99,17 @@ test('same-minute follow-ups group under one header and keep their own kebab men
   await expect(page.locator('#m-12 .when')).toHaveCount(0)
   await expect(page.locator('#m-13 .when')).toHaveCount(0)
 
-  // follow-ups omit the avatar/name header but keep favourite, caption and menu
+  // follow-ups omit the avatar/name header but keep favourite, caption and a
+  // hover/focus overlay menu trigger (hidden at rest so nothing crowds bubbles)
   await expect(page.locator('#m-12 .ava')).toHaveCount(0)
   await expect(page.locator('#m-12 .who-row')).toHaveCount(0)
-  await expect(page.locator('#m-12 .fav')).toBeVisible()
-  await expect(page.locator('#m-12 .bubble-row .kebab')).toBeVisible()
+  await expect(page.locator('#m-12 .msg-followup-fav')).toBeVisible()
+  await expect(page.locator('#m-12 .msg-overlay-menu .kebab')).toHaveCount(1)
+  await expect(page.locator('#m-12 .msg-overlay-menu .menu-anchor')).toHaveCSS('opacity', '0')
   await expect(page.locator('#m-13 .ava')).toHaveCount(0)
   await expect(page.locator('#m-13 .bubble.media .cap')).toHaveText('写真です')
-  await expect(page.locator('#m-13 .bubble-row .kebab')).toBeVisible()
+  await expect(page.locator('#m-13 .msg-overlay-menu .kebab')).toHaveCount(1)
+  await expect(page.locator('.grouped-actions')).toHaveCount(0)
 
   // tight inside the group (6px), 20px after the group ends
   const margins = await page.evaluate(() =>
@@ -126,24 +130,88 @@ test('same-minute follow-ups group under one header and keep their own kebab men
   expect(boxes[0]!.w).toBeGreaterThan(280)
   for (const box of boxes.slice(1, 3)) expect(Math.abs(box.w - boxes[0]!.w)).toBeLessThanOrEqual(1)
   expect(Math.abs(boxes[4]!.w - boxes[3]!.w)).toBeLessThanOrEqual(1)
-  const wrapped = await page.evaluate(() => {
-    const bubble = document.querySelector('#m-12 .bubble')!.getBoundingClientRect()
-    const actions = document.querySelector('#m-12 .grouped-actions')!.getBoundingClientRect()
-    return { gap: Math.round(actions.top - bubble.bottom), actionsRight: Math.round(actions.right), colRight: Math.round(document.querySelector('#m-12 .col')!.getBoundingClientRect().right) }
-  })
-  expect(wrapped.gap).toBeGreaterThanOrEqual(0)
-  expect(Math.abs(wrapped.actionsRight - wrapped.colRight)).toBeLessThanOrEqual(1)
-
-  // grouped follow-up kebab still opens its one-item menu and Esc restores focus
-  const kebab = page.locator('#m-12 .kebab')
+  // hover reveals the overlay kebab without moving the bubble; it opens the
+  // same one-item menu and Esc restores focus
+  const anchor = page.locator('#m-12 .msg-overlay-menu .menu-anchor')
+  const kebab = page.locator('#m-12 .msg-overlay-menu .kebab')
+  await page.locator('#m-12').hover()
+  await expect(anchor).toHaveCSS('opacity', '1')
+  const beforeMenu = boxes[1]
   await kebab.click()
   const menu = page.locator('#m-12 .menu')
   await expect(menu).toBeVisible()
   await expect(kebab).toHaveAttribute('aria-expanded', 'true')
   await expect(menu.getByRole('button', { name: /copy link/i })).toBeVisible()
+  expect(
+    await page.evaluate(() =>
+      Math.round(document.querySelector('#m-12 .bubble')!.getBoundingClientRect().width),
+    ),
+  ).toBe(beforeMenu!.w)
   await page.keyboard.press('Escape')
   await expect(menu).toHaveCount(0)
   await expect(kebab).toBeFocused()
+})
+
+test('touch long-press opens the follow-up menu, cancels on scroll and suppresses the release click', async ({
+  page,
+}) => {
+  await serveGrouped(page)
+  await page.setViewportSize({ width: 390, height: 900 })
+  await page.goto('/#/talk/nogizaka46/test-member')
+  await page.locator('.msg').first().waitFor()
+
+  // moving >10px cancels the long-press (a scroll gesture must not open a menu)
+  await page.evaluate(() => {
+    const target = document.querySelector('#m-12 .bubble')!
+    const r = target.getBoundingClientRect()
+    target.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        pointerId: 22,
+        pointerType: 'touch',
+        button: 0,
+        clientX: r.left + 20,
+        clientY: r.top + 20,
+      }),
+    )
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        pointerId: 22,
+        pointerType: 'touch',
+        clientX: r.left + 45,
+        clientY: r.top + 20,
+      }),
+    )
+  })
+  await page.waitForTimeout(600)
+  await expect(page.locator('#m-12 .menu')).toHaveCount(0)
+
+  // long-press on a photo follow-up opens the menu and swallows the release
+  // click, so the lightbox does not also open
+  await page.evaluate(() => {
+    const target = document.querySelector('#m-13 .shot-btn')!
+    const r = target.getBoundingClientRect()
+    target.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        pointerId: 23,
+        pointerType: 'touch',
+        button: 0,
+        clientX: r.left + 20,
+        clientY: r.top + 20,
+      }),
+    )
+  })
+  await expect(page.locator('#m-13 .menu')).toBeVisible()
+  await expect(page.locator('#m-13')).toHaveClass(/menu-open/)
+  await expect(page.locator('#m-13 .msg-overlay-menu .menu-anchor')).toHaveCSS('opacity', '1')
+  await page.evaluate(() => {
+    const target = document.querySelector('#m-13 .shot-btn')!
+    target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+  })
+  await expect(page.locator('.lb')).toHaveCount(0)
+  await expect(page.locator('#m-13 .menu')).toBeVisible()
 })
 
 test('a deep-link to a grouped follow-up keeps alignment and highlight', async ({ page }) => {

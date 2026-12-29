@@ -361,14 +361,16 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   gate and the long lightbox caption. Thread-grouping specs cover same-minute
   follow-ups (text + captioned picture) at 390px: no repeated avatar/header,
   6px inside-group vs 20px group-end spacing, aligned bubble column, equal
-  bubble widths (actions wrap below rather than squeezing the bubble), and the
-  retained 44×44 kebab menu on a grouped follow-up (open, one-item copy-link
-  menu, Esc returns focus), plus deep-link highlight alignment without lost
-  content;
-  the `format.test.ts` unit spec covers local clock-minute bucketing including
-  seconds within a minute. Every message still keeps its own kebab menu (the
-  menu label is the same; each opens its own `msg-menu-<id>`), and a follow-up
-  favourite still exposes its sr-only “favorite” label. Member month-picker specs cover the phone
+  300px bubble widths (follow-up actions are overlays/gutter marks, not layout
+  columns), hidden-at-rest overlay kebab revealed on hover/focus and opening
+  the same one-item copy-link menu (Esc returns focus), touch long-press with
+  scroll cancellation + suppressed release click (no accidental lightbox) and
+  deep-link highlight alignment without lost content; the `format.test.ts`
+  unit spec covers local clock-minute bucketing including seconds within a
+  minute. Every message still keeps its own kebab trigger (focusable even when
+  the follow-up overlay is visually hidden; each opens its own
+  `msg-menu-<id>`), and a follow-up favourite still exposes its sr-only
+  “favorite” label in the avatar gutter. Member month-picker specs cover the phone
   bottom sheet (3-column grid, ≥44px controls, focus return, chip/badge
   filtering, Esc/backdrop) and the desktop anchored popover (4-column grid,
   year switching, active-month state, All months, outside/Esc close), plus

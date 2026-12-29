@@ -440,37 +440,37 @@ header item count).
   (`margin-bottom: 6px`) until `groupEnd`, which keeps the normal 20px rhythm.
   A deep-linked grouped follow-up (`.msg.grouped.linked`) keeps `padding-left:
   74px` inside the tinted `.linked` band.
-- **The existing kebab menu stays on every message.** The 5.6 proposal's direct
-  copy icon was declined; `Message.svelte` instead shares one `messageMenu`
-  snippet: group starts render it in `.who-row` as before, while grouped
-  follow-ups render the same `.menu-anchor` + `.kebab` + `.menu` inside
-  `.bubble-row` after the bubble/translation chip (`align-self: flex-end`,
-  `margin-left: auto` pushing it to the column's right edge). It opens the same
-  one-item `copy link` menu with unchanged `copyLink()`, 900ms `copied!`/check
-  state and Esc focus return. Follow-up favourites move beside that kebab in
-  the bubble row (`.msg.grouped .fav`) since there is no header; translation
-  toggles stay at the bubble corner.
-- **Bubble width stays uniform on phones.** Every bubble + translation chip
-  sits in a `.bubble-content` flex unit; a grouped follow-up's
-  `.grouped-actions` cluster (favourite star + kebab) follows it with
-  `margin-left: auto`. `.msg.grouped .bubble-row` sets `flex-wrap: wrap` with a
-  2px row gap, so on narrow phones a full-width follow-up bubble keeps the same
-  300px/`--bubble-w` width as the group-start bubble and the actions wrap to a
-  right-aligned line underneath; short bubbles keep the actions inline to the
-  right. Media wrappers get `width: var(--bubble-media-w); max-width: 100%` via
-  `:has(> .bubble.media)` so the media token resolves inside the nested flex
-  wrapper (previously a nested media bubble collapsed to caption min-content
-  width); captioned pictures keep their caption inside the bubble. Empty/
-  unsupported and voice rows wrap in `.bubble-row` only when grouped, leaving
-  ungrouped DOM/layout unchanged.
+- **The existing kebab menu stays on every message — without a persistent
+  follow-up button.** The 5.6 proposal's direct copy icon was declined;
+  `Message.svelte` shares one `messageMenu` snippet. Group starts keep the
+  header kebab in `.who-row` as before. Grouped follow-ups put the same
+  `.menu-anchor` + `.kebab` + `.menu` in `.msg-overlay-menu`, absolutely
+  positioned at the bubble's top-right (`opacity: 0; pointer-events: none` at
+  rest, 30px circular surface chip, 44×44 hit area via `::after`). On
+  hover-capable pointers (`@media (hover: hover)`) row hover reveals it;
+  keyboard focus-visible reveals it too; touch opens the same one-item
+  `copy link` menu on a 500ms long-press (cancelled by >10px movement/scroll)
+  and suppresses the release click so long-pressing a photo/video doesn't
+  also open the lightbox. `.menu-open` keeps the overlay visible while the
+  menu is open. Menu behaviour (`copyLink()`, 900ms `copied!`/check state, Esc
+  focus return) is unchanged.
+- **Bubbles keep the group-start width.** Follow-up favourites sit in the
+  empty avatar gutter (`.msg-followup-fav`, `left: 48px; top: 8px`), and the
+  menu trigger is an overlay, so nothing occupies layout next to the bubble.
+  Full-width follow-ups stay 300px on 390px phones, equal to the group-start
+  and caption picture bubbles, with no wrapped action row and no width hack on
+  `.bubble-content`/media wrappers. Translations stay anchored at the bubble's
+  corner; captioned pictures keep their captions inside the bubble.
 - **Coverage:** `viewer/test/a11y/thread-grouping.spec.ts` covers five same-day
   messages spanning two clock minutes (text follow-up with fav, captioned
   picture follow-up, next-minute group + follow-up) at 390px: class flags,
   2 avatars / 2 headers / 5 kebabs, 6px vs 20px margins, shared bubble-column
-  x-axis, equal bubble widths across group-start / follow-up / picture (300px),
-  the wrapped action cluster's right alignment, the grouped follow-up kebab
-  menu + Esc focus, and deep-link highlight alignment. `format.test.ts` covers
-  `minuteKey` / `isSameMinute` including seconds inside the same minute.
+  x-axis, equal 300px bubble widths across group-start / follow-up / picture,
+  hidden-at-rest/focus-hover-revealed overlay kebab opening the same one-item
+  menu + Esc focus, touch long-press (scroll cancellation, release-click
+  suppression on a photo, overlay visible), and deep-link highlight alignment.
+  `format.test.ts` covers `minuteKey` / `isSameMinute` including seconds inside
+  the same minute.
 
 ## Configuration — `archive.config.json`
 
