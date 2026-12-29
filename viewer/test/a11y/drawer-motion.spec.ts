@@ -152,15 +152,31 @@ test.describe('sheet motion (4.1)', () => {
     await page.setViewportSize({ width: 1024, height: 800 })
     await page.goto('/#/talk/nogizaka46')
     await page.locator('.cell').first().waitFor()
-    await page.evaluate(() => {
+    const opened = await page.evaluate(async () => {
       const btn = [...document.querySelectorAll<HTMLButtonElement>('aside.rail-left .rail-nav button')]
         .find((b) => b.textContent?.trim() === 'Info')
       btn!.click()
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      const sheet = document.querySelector<HTMLElement>('.sheet')!
+      const card = sheet.querySelector<HTMLElement>('.card')!
+      const rect = card.getBoundingClientRect()
+      const durations = (el: HTMLElement) =>
+        el
+          .getAnimations({ subtree: false })
+          .map((a) => Number(a.effect?.getTiming().duration ?? 0))
+      return {
+        sheetDurations: durations(sheet),
+        cardDurations: durations(card),
+        rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+      }
     })
     await expect(page.locator('.sheet .card')).toBeVisible()
-    const anims = await page.evaluate(() =>
-      [...document.querySelectorAll('.sheet, .sheet .card')].flatMap((el) => el.getAnimations().length),
-    )
-    expect(anims).toEqual([0, 0])
+    // no 120/240ms sheet animation remains in flight; the card is at its final box
+    expect(opened.sheetDurations.filter((d) => d > 1)).toEqual([])
+    expect(opened.cardDurations.filter((d) => d > 1)).toEqual([])
+    expect(Math.round(opened.rect.x)).toBe(576)
+    expect(Math.round(opened.rect.y)).toBe(0)
+    expect(Math.round(opened.rect.width)).toBe(448)
+    expect(Math.round(opened.rect.height)).toBe(800)
   })
 })
