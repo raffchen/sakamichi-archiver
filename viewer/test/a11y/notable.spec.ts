@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { archive } from './fixture'
 import { mockBackend } from './harness'
 
 /* Phase 4 group Digest page: site-scoped month-grouped happenings, domain
@@ -218,6 +219,33 @@ test('Digest citations are full-row 44px targets with avatars and lang-ja titles
   await expect(relatedLink).toBeVisible()
   expect((await relatedLink.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
+test('Digest citation avatars prefer the member single artwork over the latest post thumb', async ({
+  page,
+}) => {
+  await mockBackend(page)
+  const blogs = archive.blogs!
+  const single =
+    'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2210%22 height=%2210%22%3E%3Crect width=%2210%22 height=%2210%22 fill=%22red%22/%3E%3C/svg%3E'
+  const thumb =
+    'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2210%22 height=%2210%22%3E%3Crect width=%2210%22 height=%2210%22 fill=%22blue%22/%3E%3C/svg%3E'
+  const custom = {
+    ...archive,
+    blogs: {
+      ...blogs,
+      members: blogs.members.map((m) =>
+        m.key === 'test-member' ? { ...m, home: single, thumb } : m,
+      ),
+    },
+  }
+  await page.route('**/api/index', (route) => route.fulfill({ json: custom }))
+  await page.goto('/#/digest/nogizaka46')
+  await page.locator('.notable-storyline').first().waitFor()
+  const img = page.locator('.notable-key-post .notable-cite-ava img')
+  await expect(img).toHaveAttribute('src', single)
+  await expect(img).toHaveAttribute('alt', '')
+  await expect(img).toHaveAttribute('loading', 'lazy')
 })
 
 test('a legacy #/notable URL redirects to the canonical #/digest route', async ({ page }) => {

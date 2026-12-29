@@ -651,8 +651,9 @@ described above.
   kind badges (Release / Live / Roster / Solo / Milestone), significance tags,
   key perspectives and collapsed related posts. Every citation is one
   full-row `.notable-cite` link — 28px circular avatar from
-  `archive.blogs.members` (`thumb` → `home` → initial fallback, decorative
-  `alt=""`), two-line body (member · truncating muted angle · right-aligned
+  `archive.blogs.members` (`home` single artwork → latest post `thumb` →
+  initial fallback, decorative `alt=""`), two-line body (member · truncating
+  muted angle · right-aligned
   tabular date, then a 13px `lang="ja"` title) and a trailing right chevron;
   rows keep a 48px minimum target, use the row hover/press wash instead of a
   title underline, and return to Digest (`from=notable`). The

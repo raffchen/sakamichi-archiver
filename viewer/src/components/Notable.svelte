@@ -120,14 +120,15 @@
     notableEntryHref(ui, p)
   const relatedOf = (story: NotableStoryline) => relatedNotablePosts(story)
 
-  /* 6.2: citation avatars come from the archived blog member record (latest
-     blog thumb first, then the talk artwork), falling back to an initial. */
+  /* 6.2: citation avatars use the member's single artwork (`home`, mirrored
+     from blogs/<key>/single) first, then the latest blog post thumb as the
+     last-resort fallback, else an initial. */
   const blogByKey = $derived.by(
     () => new Map((archive.blogs?.members ?? []).map((m) => [m.key, m])),
   )
   const citeAvatar = (memberKey: string) => {
     const info = blogByKey.get(memberKey)
-    return info?.thumb || info?.home || null
+    return info?.home || info?.thumb || null
   }
   const citeInitial = (name: string) => [...name.trim()][0] ?? '?'
 

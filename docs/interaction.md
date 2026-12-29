@@ -291,9 +291,9 @@ thing the control shows.
 - Key-perspective and related-post citations render as one full-row
   `<a class="notable-cite">` (min-height 48px, full width) shared by
   `Notable.svelte`'s key + related lists. Each row has a 28px circular avatar
-  from `archive.blogs.members` (`thumb`, then `home`, else a quiet initial
-  fallback; decorative `aria-hidden`/`alt=""`), a two-line body, and a
-  trailing right `forward` chevron.
+  from `archive.blogs.members` (`home` single artwork, then latest post
+  `thumb`, else a quiet initial fallback; decorative `aria-hidden`/`alt=""`),
+  a two-line body, and a trailing right `forward` chevron.
 - Line 1 is the meta row: bold 12px member name, 12px muted angle truncated to
   one line with a `·` separator, and a right-aligned 11px tabular date. Line 2
   is the 13px accent-ink Japanese post title (`lang="ja"`, `overflow-wrap:
