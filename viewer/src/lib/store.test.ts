@@ -573,9 +573,10 @@ describe('setArchive (in-place swap, docs/inplace-reindex.md)', () => {
   })
 })
 
-describe('theme (dark mode preference)', () => {
-  it('defaults to light; toggleTheme flips and persists', () => {
-    expect(store.ui.theme).toBe('light')
+describe('theme (light/dark/system preference)', () => {
+  it('defaults to system; toggleTheme flips the resolved side and persists', () => {
+    expect(store.ui.theme).toBe('system')
+    expect(store.effectiveTheme()).toBe('light')
     store.toggleTheme()
     expect(store.ui.theme).toBe('dark')
     expect(localStorage.getItem('sakamichi-viewer:theme')).toBe('dark')
@@ -584,12 +585,16 @@ describe('theme (dark mode preference)', () => {
     expect(localStorage.getItem('sakamichi-viewer:theme')).toBe('light') // explicit choice
   })
 
-  it('setTheme accepts explicit values', () => {
+  it('setTheme accepts explicit values including system', () => {
     store.setTheme('dark')
     expect(store.ui.theme).toBe('dark')
     store.setTheme('light')
     expect(store.ui.theme).toBe('light')
     expect(localStorage.getItem('sakamichi-viewer:theme')).toBe('light')
+    store.setTheme('system')
+    expect(store.ui.theme).toBe('system')
+    expect(localStorage.getItem('sakamichi-viewer:theme')).toBe('system')
+    expect(store.effectiveTheme()).toBe('light')
   })
 
   it('restores the dark preference on load', async () => {
@@ -599,14 +604,22 @@ describe('theme (dark mode preference)', () => {
     expect(store.ui.theme).toBe('dark')
   })
 
-  it('anything but dark/light follows the OS fallback', async () => {
+  it('restores the stored system preference on load', async () => {
+    localStorage.setItem('sakamichi-viewer:theme', 'system')
+    vi.resetModules()
+    store = await import('./store.svelte')
+    expect(store.ui.theme).toBe('system')
+  })
+
+  it('anything but light/dark/system follows the OS fallback', async () => {
     localStorage.setItem('sakamichi-viewer:theme', 'DARK') // exact-match check
     vi.resetModules()
     store = await import('./store.svelte')
-    expect(store.ui.theme).toBe('light')
+    expect(store.ui.theme).toBe('system')
+    expect(store.effectiveTheme()).toBe('light')
   })
 
-  it('defaults to the OS colour scheme when nothing is saved', async () => {
+  it('defaults to system, resolving under a dark OS', async () => {
     vi.stubGlobal(
       'matchMedia',
       vi.fn((q: string) => ({
@@ -618,7 +631,8 @@ describe('theme (dark mode preference)', () => {
     )
     vi.resetModules()
     store = await import('./store.svelte')
-    expect(store.ui.theme).toBe('dark')
+    expect(store.ui.theme).toBe('system')
+    expect(store.effectiveTheme()).toBe('dark')
   })
 
   it('keeps an explicit light choice under a dark OS', async () => {
@@ -635,10 +649,36 @@ describe('theme (dark mode preference)', () => {
     vi.resetModules()
     store = await import('./store.svelte')
     expect(store.ui.theme).toBe('light')
+    expect(store.effectiveTheme()).toBe('light')
+  })
+
+  it('System follows live OS changes through initSystemTheme', async () => {
+    localStorage.setItem('sakamichi-viewer:theme', 'system')
+    let change: ((e: { matches: boolean }) => void) | undefined
+    const mql = {
+      matches: true,
+      media: '(prefers-color-scheme: dark)',
+      addEventListener: vi.fn((_ev: string, fn: (e: { matches: boolean }) => void) => {
+        change = fn
+      }),
+      removeEventListener: vi.fn(),
+    }
+    vi.stubGlobal('matchMedia', vi.fn(() => mql))
+    vi.resetModules()
+    store = await import('./store.svelte')
+    expect(store.effectiveTheme()).toBe('dark')
+    const stop = store.initSystemTheme()
+    expect(store.themeLabel()).toBe('System (Dark)')
+    mql.matches = false
+    change?.({ matches: false })
+    expect(store.effectiveTheme()).toBe('light')
+    expect(store.themeLabel()).toBe('System (Light)')
+    stop()
+    expect(mql.removeEventListener).toHaveBeenCalled()
   })
 })
 
-describe('blog text size (the post header\'s Aa menu)', () => {
+describe('blog text size (Display Settings / phone Menu)', () => {
   it('defaults to 1× and setPostScale persists the choice', () => {
     expect(store.ui.postScale).toBe(1)
     store.setPostScale(1.5)
@@ -654,6 +694,21 @@ describe('blog text size (the post header\'s Aa menu)', () => {
     expect(store.postScaleLabel(1.25)).toBe('125%')
     expect(store.postScaleLabel(1.75)).toBe('175%')
     expect(store.postScaleLabel(2)).toBe('200%')
+  })
+
+  it('fires anchor events only when the scale actually changes', () => {
+    const before = vi.fn()
+    const after = vi.fn()
+    window.addEventListener(store.POST_SCALE_BEFORE_EVENT, before)
+    window.addEventListener(store.POST_SCALE_AFTER_EVENT, after)
+    store.setPostScale(1.5)
+    expect(before).toHaveBeenCalledTimes(1)
+    expect(after).toHaveBeenCalledTimes(1)
+    store.setPostScale(1.5)
+    expect(before).toHaveBeenCalledTimes(1)
+    expect(after).toHaveBeenCalledTimes(1)
+    window.removeEventListener(store.POST_SCALE_BEFORE_EVENT, before)
+    window.removeEventListener(store.POST_SCALE_AFTER_EVENT, after)
   })
 
   it('restores the saved size on load', async () => {

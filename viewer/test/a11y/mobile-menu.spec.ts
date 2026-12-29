@@ -37,7 +37,8 @@ test('phone bottom bar has three core destinations and desktop keeps the rail', 
     await expect(rail.locator('.rail-nav').getByText(name, { exact: true })).toBeVisible()
   }
   await expect(page.locator('.mobile-menu-btn')).toBeHidden()
-  await expect(page.locator('.head .ic.theme-toggle')).toBeVisible()
+  await expect(page.locator('.head .ic.theme-toggle')).toHaveCount(0)
+  await expect(rail.getByRole('button', { name: /Display Settings/ })).toBeVisible()
 })
 
 test('every mobile screen offers the Menu trigger and hides the header theme icon', async ({
@@ -61,7 +62,7 @@ test('every mobile screen offers the Menu trigger and hides the header theme ico
     const menu = page.locator('.head .mobile-menu-btn')
     await expect(menu).toHaveCount(1)
     await expect(menu).toBeVisible()
-    await expect(page.locator('.head .ic.theme-toggle')).toBeHidden()
+    await expect(page.locator('.head .ic.theme-toggle')).toHaveCount(0)
     await expect(page.locator('.head [aria-label="reader settings"]')).toHaveCount(0)
   }
 })
@@ -113,13 +114,37 @@ test('mobile Menu sheet contains theme, external links and Archive info', async 
   await page.getByRole('button', { name: 'Menu', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Menu' })
 
-  // Theme is a pressed segmented control inside the sheet.
+  // Appearance is a 3-way pressed segmented control inside the sheet.
+  const light = dialog.getByRole('button', { name: 'Light', exact: true })
   const dark = dialog.getByRole('button', { name: 'Dark', exact: true })
+  const system = dialog.getByRole('button', { name: 'System', exact: true })
+  await expect(system).toHaveAttribute('aria-pressed', 'true') // stored default
   await dark.click()
   await expect(dark).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await dialog.getByRole('button', { name: 'Light', exact: true }).click()
+  await light.click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await system.click()
+  await expect(system).toHaveAttribute('aria-pressed', 'true')
+  expect(
+    await page.evaluate(() => localStorage.getItem('sakamichi-viewer:theme')),
+  ).toBe('system')
+
+  // Reading controls live in the same unified sheet (3.5).
+  const reading = dialog.getByRole('group', { name: 'Reading' })
+  await expect(reading.getByRole('button')).toHaveCount(5)
+  await expect(reading.getByRole('button', { name: '100%' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await reading.getByRole('button', { name: '150%' }).click()
+  await expect(reading.getByRole('button', { name: '150%' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  expect(
+    await page.evaluate(() => localStorage.getItem('sakamichi-viewer:post-scale')),
+  ).toBe('1.5')
 
   // External links are real new-tab anchors with a visible ↗ cue.
   const links = dialog.locator('a[target="_blank"]')

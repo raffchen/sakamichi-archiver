@@ -414,9 +414,9 @@ img {
   background: var(--overlay-wash-press);
   transform: scale(var(--tap));
 }
-/* 2.1 phone header: one top-right Menu / Profile avatar replaces the per-screen
-   theme/gear icons below 45rem; desktop keeps the existing theme toggle and
-   the rail handles account/links. */
+/* 2.1 + 3.5 phone header: one top-right Menu / Profile avatar replaces the
+   per-screen theme/gear icons below 45rem; desktop keeps Display Settings in
+   the rail and every header stays free of duplicated theme controls. */
 .head .ic.mobile-menu-btn {
   border-radius: 50%;
 }
@@ -433,11 +433,6 @@ img {
   font-weight: 800;
   letter-spacing: 0.02em;
 }
-@media (max-width: 44.999rem) {
-  .head .ic.theme-toggle {
-    display: none;
-  }
-}
 /* Font Awesome header buttons */
 .head .ic .fa-solid {
   font-size: 19px;
@@ -447,7 +442,7 @@ img {
   width: 20px;
   height: 20px;
 }
-/* Talk home: title stays centred with a gear + theme pair on the right */
+/* Talk home: title stays centred with the phone Menu trigger on the right */
 .head.home-head {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -470,95 +465,6 @@ img {
   position: relative;
   display: flex;
   z-index: 30;
-}
-.reader-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 30;
-  /* the open/close scale anchors at the gear it hangs from */
-  transform-origin: top right;
-  width: min(260px, calc(100vw - 24px));
-  padding: 12px;
-  border-radius: 10px;
-  background: var(--raise);
-  color: var(--ink);
-  text-align: left;
-  box-shadow:
-    0 4px 20px rgba(0, 0, 0, 0.16),
-    0 0 0 1px rgba(0, 0, 0, 0.04);
-}
-.reader-menu label {
-  display: block;
-  margin-bottom: 4px;
-  color: var(--muted);
-  font-size: 12px;
-}
-.reader-menu .reader-name-row {
-  display: flex;
-  gap: 6px;
-}
-.reader-menu input {
-  flex: 1;
-  min-width: 0;
-  min-height: 36px;
-  padding: 6px 9px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--input-bg);
-  color: var(--ink);
-  font-size: 14px;
-}
-.reader-menu input:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: var(--focus-ring-offset);
-}
-.reader-menu button[type='submit'] {
-  min-height: 36px;
-  padding: 6px 12px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: filter var(--t-state), transform var(--t-move);
-}
-@media (hover: hover) {
-  .reader-menu button[type='submit']:not(:disabled):hover {
-    filter: brightness(1.06);
-  }
-}
-.reader-menu button[type='submit']:not(:disabled):active {
-  filter: brightness(0.94);
-  transform: scale(var(--chip));
-}
-.reader-menu button[type='submit']:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.reader-menu .reader-name-err,
-.reader-menu .reader-name-ok {
-  display: block;
-  margin-top: 5px;
-  font-size: 12px;
-}
-.reader-menu .reader-name-err {
-  color: var(--accent-ink);
-}
-.reader-menu .menu-logout {
-  display: block;
-  width: 100%;
-  margin-top: 10px;
-  padding: 8px 0 0;
-  border-top: 1px solid var(--line);
-  min-height: 32px;
-  text-align: left;
-  font-size: 12.5px;
-}
-.reader-menu .reader-name-ok {
-  color: var(--muted);
 }
 .head .ic.back .fa-solid {
   font-size: 18px;
@@ -3963,66 +3869,6 @@ a.vthumb,
   line-height: 1.8;
 }
 
-/* the post header's text-size trigger (a wordmark, not a glyph: "Aa" reads
-   as type size in every language and needs no icon font) and its popover,
-   which borrows the .blog-sort-menu card language with a row of pills —
-   the same pressed-pill control the Info sheet's timescale selector uses.
-   NOT `.pill`: that class is the unread-count badge (absolute, offset), and
-   a shared name silently collapsed this container to its padding. */
-.head .ic.bp-aa span {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1;
-}
-.bp-textsize {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 10px;
-  z-index: 31;
-  max-width: calc(100% - 20px);
-  padding: 8px;
-  border-radius: 12px;
-  background: var(--raise);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
-}
-.bp-textsize .ts-pill {
-  min-height: 32px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--raise);
-  color: var(--filter-ink, var(--muted));
-  font-weight: 600;
-  font-size: 12.5px;
-  cursor: pointer;
-  transition: border-color var(--t-state), background-color var(--t-state), transform var(--t-move);
-}
-.bp-textsize .ts-pill[aria-pressed='true'] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent, #fff);
-}
-/* the unpressed pills take the count strip's accent hairline and the same
-   faint accent fill the filter sheet's outlined chips take; press gives every
-   pill a small scale (the current one keeps its accent fill). */
-@media (hover: hover) {
-  .bp-textsize .ts-pill:not([aria-pressed='true']):hover {
-    border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 6%, var(--raise));
-  }
-}
-.bp-textsize .ts-pill:active {
-  transform: scale(var(--chip));
-}
-.bp-textsize .ts-pill:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: var(--focus-ring-offset);
-}
 .blog-post img {
   max-width: 100%;
   height: auto;
@@ -5709,13 +5555,262 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     font-size: 10.5px;
     font-weight: 700;
   }
-  .rail-profile {
-    /* auto margin pins the profile to the rail's bottom on every view; thread
-       views additionally let the conversation list flex to fill the gap */
+  /* 3.5: Display Settings row + anchored panel + profile share the pinned
+     footer stack; the panel is open to guest readers too (Account only when
+     signed in), so Theme/Reading never disappear with the auth gate. */
+  .rail-prefs {
     margin-top: auto;
     flex: none;
+    min-width: 0;
     padding-top: 14px;
     border-top: 1px solid var(--line);
+    position: relative;
+  }
+  .rail-prefs-btn {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 8px 9px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--page);
+    color: var(--ink);
+    text-align: left;
+    transition: background-color var(--t-state), border-color var(--t-state),
+      transform var(--t-move);
+  }
+  .rail-prefs-btn[aria-expanded='true'] {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    border-color: color-mix(in srgb, var(--accent) 36%, var(--line));
+  }
+  .rail-prefs-ic {
+    display: grid;
+    place-items: center;
+    flex: none;
+    color: var(--muted);
+  }
+  .rail-prefs-ic svg {
+    width: 16px;
+    height: 16px;
+  }
+  .rail-prefs-txt {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .rail-prefs-txt strong {
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  .rail-prefs-txt span {
+    color: var(--muted);
+    font-size: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rail-prefs-chev {
+    display: grid;
+    place-items: center;
+    flex: none;
+    color: var(--muted);
+    transition: transform var(--t-state);
+  }
+  .rail-prefs-chev svg {
+    width: 14px;
+    height: 14px;
+  }
+  .rail-prefs-btn[aria-expanded='true'] .rail-prefs-chev {
+    transform: rotate(180deg);
+  }
+  @media (hover: hover) {
+    .rail-prefs-btn:hover {
+      background: var(--press);
+    }
+    .rail-prefs-btn[aria-expanded='true']:hover {
+      background: color-mix(in srgb, var(--accent) 14%, transparent);
+    }
+  }
+  .rail-prefs-btn:active {
+    transform: scale(var(--card));
+  }
+  .display-settings {
+    position: absolute;
+    z-index: 31;
+    left: 0;
+    bottom: calc(100% + 8px);
+    width: 100%;
+    padding: 11px;
+    border-radius: 12px;
+    background: var(--raise);
+    color: var(--ink);
+    text-align: left;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.04);
+    transform-origin: bottom left;
+  }
+  .ds-section + .ds-section {
+    margin-top: 12px;
+    padding-top: 11px;
+    border-top: 1px solid var(--line);
+  }
+  .ds-h {
+    margin: 0 0 6px;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+  .ds-seg {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 3px;
+    border-radius: 11px;
+    background: var(--pill-bg);
+  }
+  .ds-seg button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 46px;
+    padding: 4px 2px;
+    border-radius: 8px;
+    color: var(--filter-ink, var(--muted));
+    font-size: 10.5px;
+    font-weight: 700;
+    transition: background-color var(--t-state), color var(--t-state),
+      transform var(--t-move);
+  }
+  .ds-seg button svg {
+    width: 15px;
+    height: 15px;
+  }
+  @media (hover: hover) {
+    .ds-seg button:not([aria-pressed='true']):hover,
+    .ds-scale button:not([aria-pressed='true']):hover {
+      background: color-mix(in srgb, var(--accent) 9%, var(--pill-bg));
+      color: var(--ink);
+    }
+    .ds-scale button:not([aria-pressed='true']):hover {
+      background: color-mix(in srgb, var(--accent) 6%, var(--raise));
+      border-color: var(--accent);
+    }
+  }
+  .ds-seg button:active,
+  .ds-scale button:active {
+    transform: scale(var(--chip));
+  }
+  .ds-seg button[aria-pressed='true'] {
+    background: var(--accent);
+    color: var(--on-accent, #fff);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  }
+  .ds-hint {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 10.5px;
+    line-height: 1.35;
+  }
+  .ds-scale {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .ds-scale button {
+    min-height: 36px;
+    padding: 0 4px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--raise);
+    color: var(--filter-ink, var(--muted));
+    font-size: 11.5px;
+    font-weight: 700;
+    transition: background-color var(--t-state), border-color var(--t-state),
+      color var(--t-state), transform var(--t-move);
+  }
+  .ds-scale button[aria-pressed='true'] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent, #fff);
+  }
+  .ds-note {
+    margin: 7px 0 0;
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1.4;
+  }
+  .ds-section label {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .ds-name-row {
+    display: flex;
+    gap: 6px;
+  }
+  .ds-name-row input {
+    flex: 1;
+    min-width: 0;
+    min-height: 36px;
+    padding: 6px 9px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--input-bg);
+    color: var(--ink);
+    font-size: 13px;
+  }
+  .ds-save {
+    min-height: 36px;
+    padding: 6px 11px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--on-accent, #fff);
+    font-size: 12.5px;
+    font-weight: 600;
+    flex: none;
+    transition: filter var(--t-state), transform var(--t-move);
+  }
+  @media (hover: hover) {
+    .ds-save:not(:disabled):hover {
+      filter: brightness(1.06);
+    }
+  }
+  .ds-save:not(:disabled):active {
+    filter: brightness(0.94);
+    transform: scale(var(--chip));
+  }
+  .ds-save:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .ds-err,
+  .ds-ok {
+    display: block;
+    margin-top: 5px;
+    font-size: 12px;
+  }
+  .ds-err {
+    color: var(--accent-ink);
+  }
+  .ds-ok {
+    color: var(--muted);
+  }
+  .rail-profile {
+    /* the footer stack owns the auto margin now; profile sits directly below
+       Display Settings */
+    margin-top: 0;
+    flex: none;
+    padding-top: 0;
+    border-top: 0;
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -5727,45 +5822,6 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     align-items: center;
     gap: 9px;
     min-width: 0;
-  }
-  .rail-profile-btn {
-    width: 28px;
-    height: 28px;
-    flex: none;
-    display: grid;
-    place-items: center;
-    border-radius: 8px;
-    color: var(--muted);
-    transition: background-color var(--t-state), color var(--t-state),
-      transform var(--t-move);
-  }
-  .rail-profile-btn svg {
-    width: 17px;
-    height: 17px;
-  }
-  @media (hover: hover) {
-    .rail-profile-btn:hover {
-      background: var(--press);
-      color: var(--ink);
-    }
-  }
-  .rail-profile-btn:active {
-    background: var(--press);
-    transform: scale(var(--chip));
-  }
-  /* the name editor opens upward inside the rail width instead of the
-     header's top-right popover */
-  .rail-profile-menu {
-    position: static;
-    margin-left: auto;
-  }
-  .rail-profile .reader-menu {
-    top: auto;
-    right: auto;
-    left: 0;
-    bottom: calc(100% + 8px);
-    width: 100%;
-    transform-origin: bottom left;
   }
   .rail-profile-ava {
     width: 28px;

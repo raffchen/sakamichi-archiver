@@ -14,7 +14,6 @@
     memberSettingKey,
     openSearchPalette,
     siteUnreadCount,
-    toggleTheme,
     ui,
     type BlogSort,
   } from '../lib/store.svelte'
@@ -489,14 +488,6 @@
       {#if hiddenCount}
         <span class="count-badge">{hiddenCount}</span>
       {/if}
-    </button>
-    <!-- dark-mode toggle (desktop); on phones the Menu sheet owns theme -->
-    <button
-      class="ic theme-toggle"
-      aria-label={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
-      onclick={toggleTheme}
-    >
-      {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
     </button>
     <MobileMenuButton />
     {#if menuOpen}

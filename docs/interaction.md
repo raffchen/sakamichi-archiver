@@ -79,7 +79,7 @@ every other button, and the hover growth at 0.1s is not perceptibly harder.
 | Content row | ink 4–5 % into its base | ink 8–10 % into its base | `.hit`, `.vrow`, `.blog-post-row` |
 | Menu row | `--bubble` (or `--press` on a sheet card) | ink 8 % + `scale(--card)` | `.msg .menu button`, `.row-ctx button`, `.blog-sort-menu button`, `.bfs-row`, `.notable-month-jump`, `.notable-kind-filter`, `.ms-row` |
 | Chip / button | state colour or accent wash | wash deepened + `scale(--chip)` | `.sel-btn`, `.confirm-cancel`, `.mark-all`, `.bfs-apply` |
-| Accent CTA | `brightness(1.06)` | `brightness(0.94)` + `scale(--chip)` | `.confirm-ok`, `.sel-btn.primary`, `.bfs-done`, `.dfs-done`, `.reader-menu button[type=submit]`, `.ms-save` |
+| Accent CTA | `brightness(1.06)` | `brightness(0.94)` + `scale(--chip)` | `.confirm-ok`, `.sel-btn.primary`, `.bfs-done`, `.dfs-done`, `.ds-save`, `.ms-save` |
 | Icon button | `--press` (chrome) or `--overlay-wash` (header/lightbox) | same wash, `--overlay-wash-press` on the overlay | `scale(--tap)` | `.msg .kebab`, `.sel-x`, `.info .close`, `.dfs-close`, `.ms-close`, `.head .ic`, `.lb-top .dl` |
 | Tab | accent ink + accent 8 % | accent 14 % + `scale(--chip)` on the face | `.tabs` (3 core phone tabs), `.tabs-row` |
 | Card / tile | lift, artwork zoom, muted ink → ink | `scale(--card)` | `.blog-card`, `.cell`, `.mgrid figure`, `.bp-nav-btn`, `.sites a`, `.rail-site-bubble` |
@@ -132,9 +132,27 @@ thing the control shows.
   reader's initial; its sheet `MobileMenuSheet` reuses the modal `.sheet` card
   (fade backdrop + slide card, same as InfoSheet) and is mounted outside
   `.phone` for the inert background and dialog focus trap.
-- Theme choices are pressed segmented buttons: unpressed picks take an accent
-  wash on hover and `--chip` press, pressed state uses the accent fill and is
-  excluded from the hover wash (state beats hover).
+- Appearance (Light / Dark / System) is a labelled 3-way segmented group of
+  pressed buttons; unpressed picks take an accent wash on hover and `--chip`
+  press, pressed state uses the accent fill and is excluded from the hover
+  wash (state beats hover). Reading is a 5-up pressed pill group with the same
+  feedback and 44px touch targets; Account stays its own section below.
+- Resizing into the desktop shell (`≥45rem`) closes the sheet automatically;
+  the desktop rail footer keeps **Display Settings** + the profile block.
+
+### Display Settings (desktop rail popover)
+
+- The rail footer's `Display Settings` row (`.rail-prefs-btn`) is a disclosure
+  button: `--press` hover, accent-tinted open state (`aria-expanded="true"`),
+  `--card` press and a chevron that rotates 180° while open. The live summary
+  (`Light · 100%`, `System (Dark) · 150%`) doubles as a status readout.
+- Its panel (`.display-settings`) opens upward inside the rail width as a
+  non-modal popover, matching the old reader-menu language. Theme uses a
+  3-column `.ds-seg` pressed group (icons + labels); Reading uses a wrapped
+  `.ds-scale` pill grid; Account is a separate `.ds-section` form. Unpressed
+  options take the accent wash on hover and `--chip` press; pressed options
+  keep the accent fill. Esc/outside press closes the panel and returns focus to
+  the trigger.
 
 ### Search palette & trigger bars
 
@@ -218,8 +236,8 @@ thing the control shows.
 - The account Save is an accent CTA (`.ms-save`) and Log out is the outlined
   button; errors/status use `role="alert"` / `role="status"`.
 - Resizing into the desktop shell (`≥45rem`) closes the sheet automatically;
-  the desktop rail and header theme toggle (`.theme-toggle`, hidden only below
-  `45rem`) keep their existing controls.
+  the desktop rail takes over with the Display Settings popover and profile
+  block (no header theme toggle or BlogPost Aa remains).
 
 ### Digest filter controls
 

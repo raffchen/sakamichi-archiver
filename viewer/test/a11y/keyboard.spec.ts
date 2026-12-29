@@ -128,7 +128,7 @@ test('focus rings are visible on chrome, dialogs and the lightbox', async ({ pag
   expect(ring?.style).not.toBe('none')
   expect(ring?.width).toBeGreaterThanOrEqual(2)
 
-  await page.keyboard.press('Tab') // theme toggle in the coloured header
+  await page.keyboard.press('Tab') // phone Menu trigger in the coloured header
   ring = await activeRing(page)
   expect(ring?.style).not.toBe('none')
   expect(ring?.width).toBeGreaterThanOrEqual(2)

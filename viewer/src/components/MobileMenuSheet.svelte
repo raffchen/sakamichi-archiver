@@ -1,8 +1,9 @@
 <script lang="ts">
-  /* Phone-only Menu / Profile sheet (2.1): profile summary, Light/Dark
-     theme, current-site external links, Archive info and reader account
-     controls. Mounted from App outside .phone so the modal focus trap and
-     inert background cover the whole app. */
+  /* Phone-only Menu / Profile sheet (2.1 + 3.5): profile summary, unified
+     Display Settings (Appearance Light/Dark/System + Reading text size),
+     current-site external links, Archive info and reader account controls.
+     Mounted from App outside .phone so the modal focus trap and inert
+     background cover the whole app. */
   import { fade, slide } from 'svelte/transition'
   import type { Archive } from '../lib/types'
   import { auth, logout } from '../lib/auth.svelte'
@@ -10,7 +11,14 @@
   import { icon } from '../lib/icons'
   import { motionDuration } from '../lib/motion.svelte'
   import { sectionTabs } from '../lib/sections'
-  import { setTheme, ui } from '../lib/store.svelte'
+  import {
+    POST_SCALES,
+    effectiveTheme,
+    postScaleLabel,
+    setPostScale,
+    setTheme,
+    ui,
+  } from '../lib/store.svelte'
 
   let {
     archive,
@@ -134,7 +142,32 @@
           {@html icon('moon')}
           <span>Dark</span>
         </button>
+        <button
+          type="button"
+          aria-pressed={ui.theme === 'system'}
+          onclick={() => setTheme('system')}
+        >
+          {@html icon('system')}
+          <span>System</span>
+        </button>
       </div>
+      {#if ui.theme === 'system'}
+        <p class="ms-hint">Follows device · currently {effectiveTheme() === 'dark' ? 'Dark' : 'Light'}</p>
+      {/if}
+    </section>
+
+    <section class="ms-section" aria-labelledby="menu-reading-title">
+      <h3 id="menu-reading-title" class="ms-h">Reading</h3>
+      <div class="ms-scale" role="group" aria-labelledby="menu-reading-title">
+        {#each POST_SCALES as s (s)}
+          <button
+            type="button"
+            aria-pressed={ui.postScale === s}
+            onclick={() => setPostScale(s)}
+          >{postScaleLabel(s)}</button>
+        {/each}
+      </div>
+      <p class="ms-note">Applies to blog posts · reading column stays 48rem.</p>
     </section>
 
     <section class="ms-section" aria-labelledby="menu-links-title">
@@ -303,18 +336,21 @@
     color: var(--muted);
   }
   .ms-seg {
-    display: inline-flex;
+    display: flex;
+    width: 100%;
     padding: 3px;
     gap: 3px;
     border-radius: 11px;
     background: var(--pill-bg);
   }
   .ms-seg button {
+    flex: 1;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
-    min-height: 36px;
-    padding: 0 14px;
+    min-height: 44px;
+    padding: 0 6px;
     border-radius: 8px;
     color: var(--filter-ink, var(--muted));
     font-size: 12.5px;
@@ -338,6 +374,41 @@
     background: var(--accent);
     color: var(--on-accent, #fff);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  }
+  .ms-hint {
+    margin: 6px 2px 0;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .ms-scale {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .ms-scale button {
+    min-height: 44px;
+    padding: 0 2px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--raise);
+    color: var(--filter-ink, var(--muted));
+    font-size: 11.5px;
+    font-weight: 700;
+    transition: background-color var(--t-state), color var(--t-state), transform var(--t-move);
+  }
+  @media (hover: hover) {
+    .ms-scale button:not([aria-pressed='true']):hover {
+      background: color-mix(in srgb, var(--accent) 6%, var(--raise));
+      border-color: var(--accent);
+    }
+  }
+  .ms-scale button:active {
+    transform: scale(var(--chip));
+  }
+  .ms-scale button[aria-pressed='true'] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent, #fff);
   }
   .ms-group {
     border: 1px solid var(--line);

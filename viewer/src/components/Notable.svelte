@@ -5,7 +5,7 @@
      into each post (from=notable so the post's back chevron returns here). */
   import { onDestroy, tick, untrack } from 'svelte'
   import type { Archive, NotableStoryline } from '../lib/types'
-  import { siteUnreadCount, toggleTheme, ui } from '../lib/store.svelte'
+  import { siteUnreadCount, ui } from '../lib/store.svelte'
   import { icon } from '../lib/icons'
   import { fitGap, screenFocus } from '../lib/actions'
   import { prefersReducedMotion } from '../lib/motion.svelte'
@@ -136,13 +136,6 @@
     {#if activeFilterCount > 0}
       <span class="count-badge">{activeFilterCount}</span>
     {/if}
-  </button>
-  <button
-    class="ic theme-toggle"
-    aria-label={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
-    onclick={toggleTheme}
-  >
-    {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
   </button>
   <MobileMenuButton />
 </header>

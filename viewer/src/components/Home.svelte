@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import type { Archive, Member } from '../lib/types'
-  import { openSearchPalette, toggleTheme, ui, siteUnreadCount, unreadCount } from '../lib/store.svelte'
+  import { openSearchPalette, ui, siteUnreadCount, unreadCount } from '../lib/store.svelte'
   import { siteDirectoryHref, threadHref } from '../lib/back-href'
   import { icon } from '../lib/icons'
   import { daysAgo, fmtFull } from '../lib/format'
@@ -81,15 +81,8 @@
   <span class="sp"></span>
   <h1>Talk</h1>
   <div class="head-tools">
-    <!-- desktop keeps the header theme toggle; below 45rem it is replaced by
-         the Menu / Profile avatar, whose sheet carries Light/Dark too -->
-    <button
-      class="ic theme-toggle"
-      aria-label={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
-      onclick={toggleTheme}
-    >
-      {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
-    </button>
+    <!-- 3.5: theme + reading live in the shell (desktop rail / phone Menu);
+         the header keeps only the phone Menu / Profile avatar -->
     <MobileMenuButton />
   </div>
 </header>

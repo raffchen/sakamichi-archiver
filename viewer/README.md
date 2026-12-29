@@ -138,10 +138,10 @@ Timestamps are stored UTC and shown in your browser's timezone.
 
 Physical scale belongs to the browser/OS zoom, not the app: there is no CSS
 `zoom` or whole-app `transform: scale()`. The only content multiplier is the
-blog reader's **Aa** preference, `--post-scale` (100/125/150/200%), which
-scales post typography while images keep their size. Layout uses standard
-viewport CSS and rem/em tokens so browser zoom, OS text settings and the
-post preference compose predictably.
+blog reader's **Reading** preference in Display Settings, `--post-scale`
+(100/125/150/175/200%), which scales post typography while images keep their
+size. Layout uses standard viewport CSS and rem/em tokens so browser zoom, OS
+text settings and the post preference compose predictably.
 
 Tokens in `src/app.css`: `--head-h` (56px), `--gutter`,
 `--shell-max` (104rem), `--rail-left` (12.5–15.5rem), `--rail-right` (20rem),
@@ -153,10 +153,11 @@ tab bar with the three core destinations (Talk, Blog, Digest) and inline site
 pills; both rails and their content are `display:none` so no hidden duplicate
 tab stops exist. Every phone header carries one top-right profile avatar
 (`MobileMenuButton`, hidden at ≥45rem) that opens the modal `MobileMenuSheet`
-bottom sheet: profile summary, Light/Dark theme, current-site News ↗ /
-Official site ↗ links, Archive info and signed-in reader account controls
-(preferred name + Log out). The per-screen header theme/gear buttons are
-hidden below 45rem because the sheet owns those controls. On Blog directory,
+bottom sheet: profile summary, **Appearance** (Light / Dark / System),
+**Reading** text size (100–200%), current-site News ↗ / Official site ↗ links,
+Archive info and signed-in reader account controls in their own Account section
+(preferred name + Log out). Headers carry no per-screen theme toggle or post
+`Aa` button at any width — the shell owns them. On Blog directory,
 Blog feed and BlogMember, the search field, month chip and count/action strip
 live in a `.blog-chrome` block inside the scroll plane, so they scroll away
 with the list on phones and only the header (plus site pills on the directory)
@@ -173,7 +174,7 @@ one left-aligned header-title axis (Talk, member blog, and post titles align
 with Blogs / Digest / Thread; the mobile centred headers are unchanged). The
 bottom tab bar, inline site pills and phone Menu trigger are hidden; their
 controls live in the rail (full section list including News / Official / Info,
-plus the rail profile account menu) and the header theme toggle. The Blog
+plus the footer Display Settings popover and profile account controls). The Blog
 `.blog-chrome` block is pinned with `position: sticky; top: 0` inside the
 scroll plane, so desktop keeps the search field, month chip and full “Showing
 1-25 of N blogs” + progress strip in view while the list scrolls. Info,
@@ -221,6 +222,29 @@ scroll-plane edge (next to the context rail at ≥73.75rem) rather than the
 directory/member feeds and the gallery use density instead of a right rail
 (the gallery keeps its All/Photos/Videos/Voice tabs, month headings and
 header item count).
+
+### Display Settings (theme, reading, account)
+
+- **One persistent shell control (3.5).** Theme and reading size live in
+  **Display Settings**, not in per-screen headers. At ≥45rem the `NavRail`
+  footer row (live summary like `System (Light) · 100%`) opens an upward
+  anchored, non-modal `role="group"` popover (`aria-expanded`/`aria-controls`;
+  Esc/outside press closes and returns focus to the trigger). Below 45rem the
+  same sections live in the modal `MobileMenuSheet`; no per-screen `.head`
+  theme toggle or BlogPost `Aa` shortcut remains at any width.
+- **Theme:** `light | dark | system` stored under `sakamichi-viewer:theme`.
+  `system` (also the no-key default) follows `prefers-color-scheme` live via
+  `initSystemTheme` and resolves pre-paint in `index.html`; explicit `light` /
+  `dark` stay saved overrides. `setTheme` announces the choice.
+- **Reading:** 100/125/150/175/200% (`--post-scale`, pre-painted, post
+  typography only). Reading widths stay fixed (48rem Thread/Digest/Search,
+  45em blog post). Changing size while a post is open fires
+  `POST_SCALE_BEFORE_EVENT`/`POST_SCALE_AFTER_EVENT` so `BlogPost` anchors the
+  reader's scroll position across the reflow.
+- **Account:** its own `Account` section inside the desktop popover and the
+  mobile sheet (only when signed in) with preferred-name save feedback and
+  Log out. If account settings grow they can become their own section/surface
+  without disturbing Theme + Reading.
 
 ## Configuration — `archive.config.json`
 
@@ -466,10 +490,13 @@ described above.
   filtered member list shows a removable `Month: YYYY.MM` chip and scopes the
   count/empty state/pagination to that month; this month filter applies only
   to the member's post list, never the directory or cross-member feed, and
-  there is no helper hint text under the picker. **Text size**: the post header's `Aa` menu
-  sets 100/125/150/200% — a device reading preference (localStorage, like
-  dark mode; `index.html` applies it pre-paint) that multiplies the post's
-  text only, images keep their size. `--post-scale` on `:root` carries it:
+  there is no helper hint text under the picker. **Text size**: the shell's Display Settings / phone Menu
+  Reading control sets 100/125/150/175/200% — a device reading preference
+  (localStorage, like the theme; `index.html` applies it pre-paint) that
+  multiplies the post's text only, images keep their size. The post header no
+  longer carries an `Aa` shortcut; changing size while a post is open anchors
+  the article's scroll position across the reflow. `--post-scale` on `:root`
+  carries it:
   the body's base font size reads it, and `cleanStyle()` (`src/lib/blog-html.ts`)
   wraps the archived posts' own absolute inline sizes (`font-size: 20px`,
   `font: 700 18px/1.5 …`, fixed `line-height`) in the same `calc()`, so a

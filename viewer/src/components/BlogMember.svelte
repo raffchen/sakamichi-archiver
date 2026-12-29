@@ -10,7 +10,7 @@
      URL as #/blog/<key>?p=<n> (bare = page 1) so links to a specific page
      are shareable. */
   import type { Archive, BlogEntry } from '../lib/types'
-  import { BLOG_PER_PAGE, markBlogHashReplace, monthSheet, openMonthSheet, openSearchPalette, toggleTheme, ui, type MemberSort } from '../lib/store.svelte'
+  import { BLOG_PER_PAGE, markBlogHashReplace, monthSheet, openMonthSheet, openSearchPalette, ui, type MemberSort } from '../lib/store.svelte'
   import { blogDirectoryHref } from '../lib/back-href'
   import { blogHash, memberHash } from '../lib/blog-hash'
   import {
@@ -417,14 +417,6 @@
       {/each}
     </div>
   {/if}
-  <!-- dark-mode toggle (desktop); on phones the Menu sheet owns theme -->
-  <button
-    class="ic theme-toggle"
-    aria-label={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
-    onclick={toggleTheme}
-  >
-    {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
-  </button>
   <MobileMenuButton />
 </header>
 

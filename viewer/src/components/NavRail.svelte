@@ -2,10 +2,21 @@
   /* Desktop left rail: site switcher + section navigation. Hidden below the
      two-pane threshold; phone/tablet keep the inline site pills and bottom
      tab bar so every control stays reachable. */
-  import { onMount, tick } from 'svelte'
+  import { onMount } from 'svelte'
   import { scale } from 'svelte/transition'
   import type { Archive } from '../lib/types'
-  import { info, ui, siteUnreadCount, unreadCount } from '../lib/store.svelte'
+  import {
+    POST_SCALES,
+    effectiveTheme,
+    info,
+    postScaleLabel,
+    setPostScale,
+    setTheme,
+    siteUnreadCount,
+    themeLabel,
+    ui,
+    unreadCount,
+  } from '../lib/store.svelte'
   import { auth, logout } from '../lib/auth.svelte'
   import { blogSiteHref, siteDirectoryHref, threadHref } from '../lib/back-href'
   import { fmtFull } from '../lib/format'
@@ -65,33 +76,33 @@
     }
   })
 
-  /* reader settings + logout live in the rail profile once signed in */
+  /* Display Settings is the shell's one theme/reading home (3.5). The panel
+     is a disclosure anchored upward above the footer row — available to every
+     reader (Theme + Reading), with the account form in its own section only
+     when signed in; logout stays in the profile block below. */
   let preferred = $state(auth.name ?? '')
   let nameBusy = $state(false)
   let nameErr = $state('')
   let nameOk = $state('')
-  let settingsOpen = $state(false)
-  let settingsBtn = $state<HTMLButtonElement>()
-  let nameInput = $state<HTMLInputElement>()
+  let displayOpen = $state(false)
+  let displayBtn = $state<HTMLButtonElement>()
   let logoutBusy = $state(false)
   let logoutErr = $state('')
   $effect(() => {
     if (auth.name) preferred = auth.name
   })
-  $effect(() => {
-    if (settingsOpen) void tick().then(() => nameInput?.focus())
-  })
-  function toggleSettings() {
-    settingsOpen = !settingsOpen
-    if (settingsOpen) {
+  function toggleDisplay() {
+    displayOpen = !displayOpen
+    if (displayOpen) {
       preferred = auth.name ?? ''
       nameErr = ''
       nameOk = ''
     }
   }
-  function closeSettings() {
-    settingsOpen = false
-    settingsBtn?.focus({ preventScroll: true })
+  function closeDisplay(focus = true) {
+    if (!displayOpen) return
+    displayOpen = false
+    if (focus) displayBtn?.focus({ preventScroll: true })
   }
   const nameDirty = $derived(preferred.trim() !== (auth.name ?? '').trim())
   async function savePreferredName() {
@@ -146,6 +157,12 @@
       .sort((a, b) => (b.last ?? '').localeCompare(a.last ?? ''))
   })
 </script>
+
+<svelte:window
+  onkeydown={(e) => {
+    if (e.key === 'Escape' && displayOpen) closeDisplay()
+  }}
+/>
 
 <aside class="rail-left" aria-label="Sidebar">
   <nav class="rail-sites" aria-label="sites">
@@ -228,6 +245,114 @@
     </div>
   {/if}
 
+  <div class="rail-prefs" use:clickOutside={() => closeDisplay(false)}>
+    <button
+      class="rail-prefs-btn"
+      type="button"
+      bind:this={displayBtn}
+      aria-expanded={displayOpen}
+      aria-controls="display-settings-panel"
+      onkeydown={(e) => {
+        if (e.key === 'Escape' && displayOpen) closeDisplay()
+      }}
+      onclick={toggleDisplay}
+    >
+      <span class="rail-prefs-ic" aria-hidden="true">{@html icon('sliders')}</span>
+      <span class="rail-prefs-txt">
+        <strong>Display Settings</strong>
+        <span>{themeLabel()} · {postScaleLabel(ui.postScale)}</span>
+      </span>
+      <span class="rail-prefs-chev" aria-hidden="true">{@html icon('chevron')}</span>
+    </button>
+    {#if displayOpen}
+      <div
+        class="display-settings"
+        id="display-settings-panel"
+        role="group"
+        aria-label="Display Settings"
+        transition:scale={{ start: 0.96, opacity: 0, duration: motionDuration(110) }}
+      >
+        <div class="ds-section">
+          <h3 class="ds-h" id="display-theme-title">Theme</h3>
+          <div class="ds-seg" role="group" aria-labelledby="display-theme-title">
+            <button
+              type="button"
+              aria-pressed={ui.theme === 'light'}
+              onclick={() => setTheme('light')}
+            >
+              {@html icon('sun')}
+              <span>Light</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={ui.theme === 'dark'}
+              onclick={() => setTheme('dark')}
+            >
+              {@html icon('moon')}
+              <span>Dark</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={ui.theme === 'system'}
+              onclick={() => setTheme('system')}
+            >
+              {@html icon('system')}
+              <span>System</span>
+            </button>
+          </div>
+          {#if ui.theme === 'system'}
+            <p class="ds-hint">
+              Follows device · currently {effectiveTheme() === 'dark' ? 'Dark' : 'Light'}
+            </p>
+          {/if}
+        </div>
+
+        <div class="ds-section">
+          <h3 class="ds-h" id="display-reading-title">Reading</h3>
+          <div class="ds-scale" role="group" aria-labelledby="display-reading-title">
+            {#each POST_SCALES as s (s)}
+              <button
+                type="button"
+                aria-pressed={ui.postScale === s}
+                onclick={() => setPostScale(s)}
+              >{postScaleLabel(s)}</button>
+            {/each}
+          </div>
+          <p class="ds-note">Applies to blog posts · reading column stays 48rem.</p>
+        </div>
+
+        {#if auth.required && auth.authed && auth.user}
+          <div class="ds-section">
+            <h3 class="ds-h" id="display-account-title">Account</h3>
+            <form onsubmit={(e) => { e.preventDefault(); void savePreferredName() }}>
+              <label for="display-preferred-name">Preferred name</label>
+              <div class="ds-name-row">
+                <input
+                  id="display-preferred-name"
+                  bind:value={preferred}
+                  type="text"
+                  maxlength="40"
+                  autocomplete="nickname"
+                  disabled={nameBusy}
+                  aria-describedby={nameErr ? 'display-preferred-name-err' : undefined}
+                />
+                <button
+                  type="submit"
+                  class="ds-save"
+                  disabled={nameBusy || !preferred.trim() || !nameDirty}
+                >
+                  {nameBusy ? '…' : 'Save'}
+                </button>
+              </div>
+              {#if nameErr}<span class="ds-err" id="display-preferred-name-err" role="alert">{nameErr}</span>{/if}
+              {#if nameOk}<span class="ds-ok" role="status">{nameOk}</span>{/if}
+            </form>
+          </div>
+        {/if}
+      </div>
+    {/if}
+  </div>
+
   <div class="rail-profile">
     <div class="rail-profile-main">
       <span class="rail-profile-ava" aria-hidden="true">{initial}</span>
@@ -235,62 +360,6 @@
         <strong>{displayName ?? 'Guest'}</strong>
         <span>synced {fmtFull(lastChecked ?? archive.generated_at)}</span>
       </span>
-      {#if auth.required && auth.authed && auth.user}
-        <div class="head-menu rail-profile-menu" use:clickOutside={() => (settingsOpen = false)}>
-          <button
-            class="rail-profile-btn"
-            bind:this={settingsBtn}
-            aria-label="reader settings"
-            aria-expanded={settingsOpen}
-            aria-controls="reader-menu"
-            onkeydown={(e) => {
-              if (e.key === 'Escape' && settingsOpen) closeSettings()
-            }}
-            onclick={toggleSettings}
-          >
-            {@html icon('gear')}
-          </button>
-          {#if settingsOpen}
-            <div
-              class="reader-menu"
-              id="reader-menu"
-              role="group"
-              aria-label="reader settings"
-              transition:scale={{ start: 0.96, opacity: 0, duration: motionDuration(110) }}
-            >
-              <form onsubmit={(e) => { e.preventDefault(); void savePreferredName() }}>
-                <label for="reader-name">Preferred name</label>
-                <div class="reader-name-row">
-                  <input
-                    id="reader-name"
-                    bind:this={nameInput}
-                    bind:value={preferred}
-                    type="text"
-                    maxlength={40}
-                    autocomplete="nickname"
-                    disabled={nameBusy}
-                    aria-describedby={nameErr ? 'reader-name-err' : undefined}
-                    onkeydown={(e) => {
-                      if (e.key === 'Escape') closeSettings()
-                    }}
-                  />
-                  <button
-                    type="submit"
-                    disabled={nameBusy || !preferred.trim() || !nameDirty}
-                    onkeydown={(e) => {
-                      if (e.key === 'Escape') closeSettings()
-                    }}
-                  >
-                    {nameBusy ? '…' : 'Save'}
-                  </button>
-                </div>
-                {#if nameErr}<span class="reader-name-err" id="reader-name-err" role="alert">{nameErr}</span>{/if}
-                {#if nameOk}<span class="reader-name-ok" role="status">{nameOk}</span>{/if}
-              </form>
-            </div>
-          {/if}
-        </div>
-      {/if}
     </div>
     {#if auth.required && auth.authed}
       <button class="logout rail-logout" disabled={logoutBusy} aria-busy={logoutBusy} onclick={doLogout}>

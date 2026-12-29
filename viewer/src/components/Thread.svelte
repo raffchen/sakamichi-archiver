@@ -2,7 +2,7 @@
   import { onMount, tick } from 'svelte'
   import { fade } from 'svelte/transition'
   import type { Archive, Member, Msg } from '../lib/types'
-  import { markSeen, openSearchPalette, seenAt, showLightbox, toggleTheme, ui, ensureFullTexts, ensureTranslations, getTranslations } from '../lib/store.svelte'
+  import { markSeen, openSearchPalette, seenAt, showLightbox, ui, ensureFullTexts, ensureTranslations, getTranslations } from '../lib/store.svelte'
   import { galleryHref, talkHomeHref } from '../lib/back-href'
   import { dayKey, fmtDayLabel } from '../lib/format'
   import { disp } from '../lib/display'
@@ -148,15 +148,6 @@
   >
     <i class="fa-solid fa-images"></i>
   </a>
-  <!-- dark-mode toggle (desktop); on phones the Menu sheet owns theme -->
-  <button
-    class="ic theme-toggle"
-    title={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
-    aria-label={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
-    onclick={toggleTheme}
-  >
-    {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
-  </button>
   <MobileMenuButton />
 </header>
 

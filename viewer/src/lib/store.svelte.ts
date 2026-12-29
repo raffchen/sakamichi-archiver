@@ -1,5 +1,6 @@
 import type { Archive, Member, Msg, MsgTranslation } from './types'
 import { requireLogin } from './auth.svelte'
+import { announce } from './announce.svelte'
 import { loadFilterPrefs, saveFilterPrefs } from './blogFiltersPersist'
 import { recordOp, registerMerge } from './readSync.svelte'
 import { GUEST_SCOPE, IS_GUEST, guestSeenKeys, legacyKey, scopedKey } from './readerScope'
@@ -26,16 +27,18 @@ export const BLOG_SORT_IDS: readonly BlogSort[] = [
 /* a member's list is flat — only the two feed directions apply */
 export type MemberSort = 'latest' | 'oldest'
 
-/* dark mode: a binary device preference, persisted like volume. The
-   index.html inline script reads the same key before first paint so a
-   reload in dark doesn't flash light. (The blog filters are only
+/* dark mode: a stored device preference, persisted like volume. 'system'
+   follows the OS live through matchMedia; light/dark stay explicit overrides.
+   index.html reads the same key before first paint so a reload in dark (or
+   system-under-dark) doesn't flash light. (The blog filters are only
    half-persisted: their SAVED DEFAULTS live in lib/blogFiltersPersist.ts,
    but the state on screen is URL content — see blogHiddenGens.) */
-export type Theme = 'light' | 'dark'
+export type Theme = 'light' | 'dark' | 'system'
 const THEME_KEY = 'sakamichi-viewer:theme'
 
-/* first run follows the OS; once the user picks a side, that choice wins
-   (including an explicit light under a dark OS) */
+/* the OS preference: default when no key is saved, or when the stored
+   preference is 'system'. Existing light/dark keys stay valid, and a
+   hand-edited/unknown value falls back to following the device. */
 function osDark(): boolean {
   return typeof matchMedia === 'function' &&
     matchMedia('(prefers-color-scheme: dark)').matches
@@ -44,11 +47,27 @@ function osDark(): boolean {
 function loadTheme(): Theme {
   try {
     const saved = localStorage.getItem(THEME_KEY)
-    if (saved === 'dark' || saved === 'light') return saved
+    if (saved === 'dark' || saved === 'light' || saved === 'system') return saved
   } catch {
-    /* private mode — fall through to the OS preference */
+    /* private mode — fall through to the OS-following default */
   }
-  return osDark() ? 'dark' : 'light'
+  return 'system'
+}
+
+/* reactive OS preference for live 'system' changes (initSystemTheme wires
+   matchMedia in App's onMount; the initial value is read at module load so
+   the first effect paints the right side before any change event) */
+export const systemTheme = $state({ dark: osDark() })
+
+export function initSystemTheme(): () => void {
+  if (typeof matchMedia !== 'function') return () => {}
+  const mq = matchMedia('(prefers-color-scheme: dark)')
+  const sync = () => {
+    systemTheme.dark = mq.matches
+  }
+  sync()
+  mq.addEventListener('change', sync)
+  return () => mq.removeEventListener('change', sync)
 }
 
 /* blog post text size: a device reading preference, like theme — it must not
@@ -150,11 +169,12 @@ export const ui = $state({
      here (the graduated/relay members' hides ride the same state as any
      hand-picked one). */
   blogHiddenMembers: filterPrefs.members,
-  /* light/dark surfaces (index.html applies it pre-paint; App keeps it in
-     sync). The per-site header colors are theme-independent for now. */
+  /* light/dark/system preference (index.html resolves it pre-paint; App
+     applies the effective light/dark value and keeps it in sync). The
+     per-site header colors are theme-independent for now. */
   theme: loadTheme(),
-  /* blog post text size (the post header's Aa menu) — App mirrors it onto
-     :root as --post-scale, which the post CSS and cleanStyle() read */
+  /* blog post text size (now chosen from Display Settings) — App mirrors it
+     onto :root as --post-scale, which the post CSS and cleanStyle() read */
   postScale: loadPostScale(),
 })
 
@@ -243,27 +263,57 @@ export function applyBlogFiltersFor(
   persistFilterPrefs()
 }
 
+/** the effective light/dark side — 'system' resolves through the live OS
+    preference (read in an effect/template so OS flips re-run it) */
+export function effectiveTheme(): 'light' | 'dark' {
+  return ui.theme === 'system' ? (systemTheme.dark ? 'dark' : 'light') : ui.theme
+}
+
+/** human label for the current Theme setting, e.g. 'Light', 'Dark', or
+    'System (Dark)' when system currently resolves to dark */
+export function themeLabel(t: Theme = ui.theme): string {
+  if (t === 'system') return `System (${systemTheme.dark ? 'Dark' : 'Light'})`
+  return t === 'dark' ? 'Dark' : 'Light'
+}
+
 export function setTheme(t: Theme) {
   ui.theme = t
   try {
-    /* persist both sides: with no key, the next load would follow the OS
-       again and an explicit light choice under a dark OS would be lost */
+    /* persist all three values: 'system' is a stored preference like the
+       explicit sides, and light/dark must survive a dark-OS reload */
     localStorage.setItem(THEME_KEY, t)
   } catch {
     /* private mode — the toggle just won't survive reloads */
   }
+  announce(`Theme: ${themeLabel(t)}`)
 }
 
 export function toggleTheme() {
-  setTheme(ui.theme === 'dark' ? 'light' : 'dark')
+  setTheme(effectiveTheme() === 'dark' ? 'light' : 'dark')
 }
 
+/* BlogPost listens for these around a shell-driven text-size change so the
+   article can anchor its scroll position across the reflow (the control now
+   lives in the shell, not in the post header). */
+export const POST_SCALE_BEFORE_EVENT = 'sakamichi-viewer:post-scale-before'
+export const POST_SCALE_AFTER_EVENT = 'sakamichi-viewer:post-scale-after'
+
 export function setPostScale(s: PostScale) {
+  const changed = s !== ui.postScale
+  if (changed && typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(POST_SCALE_BEFORE_EVENT))
+  }
   ui.postScale = s
   try {
     localStorage.setItem(POST_SCALE_KEY, String(s))
   } catch {
     /* private mode — the size just won't survive reloads */
+  }
+  if (changed) {
+    announce(`Text size ${postScaleLabel(s)}`)
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(POST_SCALE_AFTER_EVENT))
+    }
   }
 }
 

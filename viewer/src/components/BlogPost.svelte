@@ -7,16 +7,12 @@
   import {
     genSettingKey,
     memberSettingKey,
-    POST_SCALES,
-    postScaleLabel,
-    setPostScale,
+    POST_SCALE_AFTER_EVENT,
+    POST_SCALE_BEFORE_EVENT,
     showBlogLightbox,
-    toggleTheme,
     ui,
-    type PostScale,
   } from '../lib/store.svelte'
-  import { announce } from '../lib/announce.svelte'
-  import { tick, untrack } from 'svelte'
+  import { onMount, tick, untrack } from 'svelte'
   import { blogHash, memberHash } from '../lib/blog-hash'
   import { fmtFull } from '../lib/format'
   import { normalizeBlogContent, sanitizeBlogContent } from '../lib/blog-html'
@@ -27,7 +23,6 @@
     setBlogProgress,
     READ_PCT,
   } from '../lib/blogRead.svelte'
-  import { icon } from '../lib/icons'
   import { fitGap, screenFocus } from '../lib/actions'
   import Scrollbar from './Scrollbar.svelte'
   import MobileMenuButton from './MobileMenuButton.svelte'
@@ -82,13 +77,14 @@
 
   const maxScroll = (el: HTMLElement) => postMax(el) ?? el.scrollHeight - el.clientHeight
 
-  /* text size (the Aa menu). A scale flip re-flows the whole post, so px
-     scrollTop would land the reader somewhere else: before the change we
-     record the first block still fully visible at the top of the viewport
-     and its offset from the viewport top, then put it back in place after
-     the new layout has settled. Same idea as the resume logic below. */
-  let sizeOpen = $state(false)
-  let sizeBtn = $state<HTMLButtonElement>()
+  /* The text-size control now lives in the shell's Display Settings (3.5).
+     A scale flip still re-flows the whole post, so px scrollTop would land the
+     reader somewhere else: before the change we record the first block still
+     fully visible at the top of the viewport and its offset from the viewport
+     top (setPostScale fires the before event), then put it back in place after
+     the new layout has settled (the after event). Same idea as the resume
+     logic below. */
+  let scaleAnchor: { el: HTMLElement; offset: number } | null = null
 
   function anchorTop(): { el: HTMLElement; offset: number } | null {
     if (!screen || !body) return null
@@ -99,21 +95,28 @@
     return el ? { el, offset: el.getBoundingClientRect().top - top } : null
   }
 
-  function pickScale(s: PostScale) {
-    if (s !== ui.postScale) {
-      const anchor = anchorTop()
-      setPostScale(s)
-      announce(`Text size ${postScaleLabel(s)}`)
+  onMount(() => {
+    const before = () => {
+      scaleAnchor = anchorTop()
+    }
+    const after = () => {
+      const anchor = scaleAnchor
+      scaleAnchor = null
+      if (!anchor) return
       void tick().then(() => {
-        if (!anchor || !screen) return
+        if (!screen) return
         const top = screen.getBoundingClientRect().top
         screen.scrollTop +=
           anchor.el.getBoundingClientRect().top - top - anchor.offset
       })
     }
-    sizeOpen = false
-    sizeBtn?.focus({ preventScroll: true })
-  }
+    window.addEventListener(POST_SCALE_BEFORE_EVENT, before)
+    window.addEventListener(POST_SCALE_AFTER_EVENT, after)
+    return () => {
+      window.removeEventListener(POST_SCALE_BEFORE_EVENT, before)
+      window.removeEventListener(POST_SCALE_AFTER_EVENT, after)
+    }
+  })
 
   function onScroll() {
     if (restoring) return // our own resume scroll isn't reading progress
@@ -351,16 +354,6 @@
   })
 </script>
 
-<svelte:window
-  onkeydown={(e) => {
-    /* the Aa popover is a disclosure, not a dialog: Escape closes it and
-       hands focus back to the trigger (the ⇅ menu's contract) */
-    if (e.key !== 'Escape' || !sizeOpen) return
-    sizeOpen = false
-    sizeBtn?.focus({ preventScroll: true })
-  }}
-/>
-
 <header class="head">
   <!-- the chevron is a real <a href>: its target is the listing the post URL
        itself names in from= (the member's list, the feed, or the search that
@@ -374,45 +367,8 @@
     <a class="head-name" lang="ja" href={memberHash(ui.site, key)}>{entry?.creator ?? ''}</a>
   </h1>
   <!-- read/unread marking lives in the member list's long-press selection
-       bar — the post header carries only the text size and theme toggles -->
-  <button
-    class="ic bp-aa"
-    aria-label={`text size (${postScaleLabel(ui.postScale)})`}
-    aria-expanded={sizeOpen}
-    aria-controls="bp-textsize"
-    bind:this={sizeBtn}
-    onclick={() => (sizeOpen = !sizeOpen)}
-  >
-    <span aria-hidden="true">Aa</span>
-  </button>
-  <button
-    class="ic theme-toggle"
-    aria-label={ui.theme === 'dark' ? 'Light mode' : 'Dark mode'}
-    onclick={toggleTheme}
-  >
-    {@html icon(ui.theme === 'dark' ? 'sun' : 'moon')}
-  </button>
+       bar; theme and text size now live in the shell Display Settings -->
   <MobileMenuButton />
-  {#if sizeOpen}
-    <button
-      class="menu-backdrop"
-      aria-label="close menu"
-      tabindex="-1"
-      onclick={() => (sizeOpen = false)}
-    ></button>
-    <!-- pressed pills (role=group + aria-pressed), the same control the Info
-         sheet's timescale selector uses — one tap, and the current size is
-         announced as pressed rather than hidden behind a check mark -->
-    <div class="bp-textsize" id="bp-textsize" role="group" aria-label="text size">
-      {#each POST_SCALES as s (s)}
-        <button
-          class="ts-pill"
-          aria-pressed={ui.postScale === s}
-          onclick={() => pickScale(s)}
-        >{postScaleLabel(s)}</button>
-      {/each}
-    </div>
-  {/if}
 </header>
 
 <!-- reading progress: thin accent bar under the header. It stays after the

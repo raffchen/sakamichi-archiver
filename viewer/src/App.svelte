@@ -7,10 +7,12 @@
     closeMonthSheet,
     closeSearchPalette,
     consumeBlogHashReplace,
+    effectiveTheme,
     genSettingKey,
     getArchive,
     getMember,
     info,
+    initSystemTheme,
     lightbox,
     mobileMenu,
     monthSheet,
@@ -184,7 +186,9 @@
      attribute mirrors the store (index.html set it pre-paint) */
   $effect(() => {
     document.documentElement.dataset.site = ui.site
-    document.documentElement.dataset.theme = ui.theme
+    /* 3.5: ui.theme may be 'system' — write the resolved light/dark side,
+       and read systemTheme's reactive value so live OS flips re-run this */
+    document.documentElement.dataset.theme = effectiveTheme()
     /* the blog reader's text size — a :root custom property so the post CSS
        and the calc() wrappers cleanStyle puts around archived inline sizes
        all recompute from one value (again, index.html pre-paints it) */
@@ -806,6 +810,8 @@
   }
 
   onMount(() => {
+    /* keep a stored 'system' theme live when the OS preference flips */
+    const stopSystemTheme = initSystemTheme()
     parseHash()
     /* arm view-focus only after the initial route's remount has flushed:
        a deep-linked thread/blog post mounts on load, and focusing it there
@@ -830,6 +836,7 @@
     window.addEventListener('hashchange', parseHash)
     window.addEventListener('keydown', onGlobalKey)
     return () => {
+      stopSystemTheme()
       window.removeEventListener('popstate', parseHash)
       window.removeEventListener('hashchange', parseHash)
       window.removeEventListener('keydown', onGlobalKey)

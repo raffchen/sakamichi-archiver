@@ -2,10 +2,12 @@ import { expect, test, type Page } from '@playwright/test'
 import { blogEntries } from './fixture'
 import { mockBackend } from './harness'
 
-/* The blog post's Aa menu: a device reading preference that multiplies the
-   post's text only. The archived markup keeps its own inline type sizes (they
-   ride the same multiplier through the calc() wrappers cleanStyle adds), and
-   images keep their size — 2× is a bigger page, not a magnified screenshot. */
+/* The shell's Reading control (3.5): a device preference that multiplies the
+   post's text only. On phones it lives in the unified Menu sheet's Reading
+   section; desktop uses Display Settings in the NavRail footer. The archived
+   markup keeps its own inline type sizes (they ride the same multiplier
+   through the calc() wrappers cleanStyle adds), and images keep their size —
+   2× is a bigger page, not a magnified screenshot. */
 
 const KEY = 'sakamichi-viewer:post-scale'
 
@@ -29,6 +31,14 @@ async function openPost(page: Page) {
   await page.locator('.bp-title').waitFor()
 }
 
+async function openMenuReading(page: Page) {
+  const trigger = page.getByRole('button', { name: 'Menu', exact: true })
+  await trigger.click()
+  const dialog = page.getByRole('dialog', { name: 'Menu' })
+  await expect(dialog).toBeVisible()
+  return { trigger, dialog, reading: dialog.getByRole('group', { name: 'Reading' }) }
+}
+
 const bodyFont = (page: Page) =>
   page.evaluate(() => getComputedStyle(document.querySelector('.bp-body')!).fontSize)
 
@@ -37,29 +47,33 @@ const postScale = (page: Page) =>
     getComputedStyle(document.documentElement).getPropertyValue('--post-scale').trim(),
   )
 
-test('the Aa menu sets a text size that scales the post body', async ({ page }) => {
+test('the Reading section sets a text size that scales the post body', async ({ page }) => {
   await openPost(page)
   expect(await bodyFont(page)).toBe('14.5px')
+  // no orphan Aa shortcut in the post header (3.5 decision)
+  await expect(page.locator('.bp-aa')).toHaveCount(0)
+  await expect(page.locator('.bp-textsize')).toHaveCount(0)
 
-  const trigger = page.getByRole('button', { name: /^text size/ })
-  await expect(trigger).toHaveAttribute('aria-expanded', 'false')
-  await trigger.click()
-  await expect(trigger).toHaveAttribute('aria-expanded', 'true')
-
-  const group = page.getByRole('group', { name: 'text size' })
-  await expect(group).toBeVisible()
-  await expect(group.getByRole('button', { name: '100%' })).toHaveAttribute(
+  const { trigger, dialog, reading } = await openMenuReading(page)
+  await expect(reading.getByRole('button', { name: '100%' })).toHaveAttribute(
     'aria-pressed',
     'true',
   )
 
-  await group.getByRole('button', { name: '150%' }).click()
-  // the choice applies, persists, and closes the popover (one tap, done)
+  await reading.getByRole('button', { name: '150%' }).click()
+  // the choice applies live behind the sheet, persists, and stays pressed
   await expect.poll(() => bodyFont(page)).toBe('21.75px')
   expect(await postScale(page)).toBe('1.5')
   expect(await page.evaluate((k) => localStorage.getItem(k), KEY)).toBe('1.5')
-  await expect(group).toHaveCount(0)
-  await expect(trigger).toHaveAttribute('aria-label', 'text size (150%)')
+  await expect(reading.getByRole('button', { name: '150%' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(dialog).toBeVisible()
+
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(trigger).toBeFocused()
 })
 
 test('archived inline type sizes scale with the post, keeping their ratio', async ({ page }) => {
@@ -92,8 +106,8 @@ test('archived inline type sizes scale with the post, keeping their ratio', asyn
     [14.5, 24],
   ])
 
-  await page.getByRole('button', { name: /^text size/ }).click()
-  await page.getByRole('group', { name: 'text size' }).getByRole('button', { name: '200%' }).click()
+  const { reading } = await openMenuReading(page)
+  await reading.getByRole('button', { name: '200%' }).click()
   /* absolute 20px → 40px, the 1.2em line scales with the base (29 × 1.2), and
      the post's fixed 24px line-height rides along instead of clamping the text */
   await expectLead([
@@ -106,28 +120,29 @@ test('archived inline type sizes scale with the post, keeping their ratio', asyn
 
 test('the size survives a reload and is applied before the app mounts', async ({ page }) => {
   await openPost(page)
-  await page.getByRole('button', { name: /^text size/ }).click()
-  await page.getByRole('group', { name: 'text size' }).getByRole('button', { name: '125%' }).click()
+  const { dialog, reading } = await openMenuReading(page)
+  await reading.getByRole('button', { name: '125%' }).click()
   await expect.poll(() => postScale(page)).toBe('1.25')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
 
   await page.reload()
   await page.locator('.bp-title').waitFor()
   // index.html's pre-paint script reads the same key (no flash of 1× text)
   expect(await postScale(page)).toBe('1.25')
-  await expect(page.getByRole('button', { name: /^text size/ })).toHaveAttribute(
-    'aria-label',
-    'text size (125%)',
+  const reopened = await openMenuReading(page)
+  await expect(reopened.reading.getByRole('button', { name: '125%' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
   )
-  await expect(page.getByRole('group', { name: 'text size' })).toHaveCount(0)
 })
 
-test('Escape closes the menu and returns focus to the trigger', async ({ page }) => {
+test('Escape closes the unified Menu and returns focus to the trigger', async ({ page }) => {
   await openPost(page)
-  const trigger = page.getByRole('button', { name: /^text size/ })
-  await trigger.click()
-  await expect(page.getByRole('group', { name: 'text size' })).toBeVisible()
+  const { trigger, dialog } = await openMenuReading(page)
+  await expect(dialog).toBeVisible()
 
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('group', { name: 'text size' })).toHaveCount(0)
+  await expect(dialog).toHaveCount(0)
   await expect(trigger).toBeFocused()
 })

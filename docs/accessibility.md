@@ -35,10 +35,11 @@ the same IDs commit messages have always used.
 - The responsive shell keeps one navigation path at each width: below 45rem
   the bottom tab bar (three core destinations: Talk, Blog, Digest), inline
   site pills and one top-right Menu button (profile avatar) opening the modal
-  Menu / Profile sheet for News ↗ / Official site ↗, Archive info, Light/Dark
-  theme and reader account controls; at 45rem and up a labelled left `Sidebar`
-  rail + main scroll plane (full section list including News / Official /
-  Info, plus the rail profile account menu), with the bottom bar, inline pills
+  Menu / Profile sheet for News ↗ / Official site ↗, Archive info, Appearance
+  (Light / Dark / System), Reading text size and reader account controls; at
+  45rem and up a labelled left `Sidebar` rail + main scroll plane (full section
+  list including News / Official / Info, plus the footer Display Settings
+  popover and profile account controls), with the bottom bar, inline pills
   and phone Menu trigger hidden; at 73.75rem and up an optional labelled
   context rail after the main plane (`Post context`, `Member context` or
   `Digest filters`). Hidden rails use `display:none`, so the same destination
@@ -98,9 +99,13 @@ the same IDs commit messages have always used.
   "Showing X of Y happenings" summary is a polite live region. On the desktop
   right rail the Kinds and Months cards are collapsible buttons with
   `aria-expanded`/`aria-controls` and a rotating chevron; hidden card bodies
-  drop out of the tab order. The phone Menu sheet's theme choices are pressed
-  buttons (`aria-pressed`) inside a labelled group, and its account form uses
-  explicit labels and `role="alert"` / `role="status"` feedback.
+  drop out of the tab order. The shell's **Display Settings** (desktop
+  `NavRail` disclosure with `aria-expanded`/`aria-controls`; phone Menu sheet)
+  exposes Theme as a 3-way Light / Dark / System `aria-pressed` group, Reading
+  as five `aria-pressed` size pills, and Account as its own labelled section
+  (signed-in only) with explicit labels and `role="alert"` / `role="status"`
+  feedback. System includes a visible "Follows device · currently Dark/Light"
+  hint, so the resolved side is never colour-only.
 - Every view has exactly one `<h1>`; the bottom nav is a labelled landmark
   (M3).
 - Controls have unique, informative names — gallery tiles name the action,
@@ -130,9 +135,9 @@ the same IDs commit messages have always used.
 ### Motion, theme, and preferences
 
 - There is no app-level CSS `zoom`. Layout uses standard CSS px/rem/em tokens,
-  so browser zoom and OS display scaling work normally; the blog **Aa** menu is
-  the only text multiplier (`--post-scale`) and scales post typography without
-  images. At 4K at 110% browser zoom with 125% post text the article keeps its
+  so browser zoom and OS display scaling work normally; the shell's Reading
+  control (Display Settings / phone Menu) is the only text multiplier
+  (`--post-scale`) and scales post typography without images. At 4K at 110% browser zoom with 125% post text the article keeps its
   45em reading measure and the shell has no horizontal overflow. On desktop
   (45rem+), Digest's feed + count strip, Search's field + results and Talk
   threads cap at 48rem and centre in the main plane, so long lines never run
@@ -145,8 +150,12 @@ the same IDs commit messages have always used.
   fling) routes through a shared helper that reads the same preference (M11).
   Hover/press feedback itself — timings, press scales, which control gets
   which wash — is the vocabulary in **`docs/interaction.md`**.
-- Theme follows saved choice → OS `prefers-color-scheme` → light, applied
-  pre-paint so there's no flash.
+- Theme follows the stored preference: explicit `light` / `dark`, or `system`
+  (also the no-key default) resolving via `prefers-color-scheme` and reacting
+  live to OS changes; `index.html` applies the resolved side pre-paint so
+  there's no flash. Display Settings is the one shell home for Theme, Reading
+  and Account — headers carry no duplicated theme toggles and BlogPost has no
+  `Aa` shortcut.
 - Overflowing lightbox captions become real keyboard scroll stops, and short
   ones stay out of the tab order (L8).
 
@@ -238,8 +247,13 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   focus restore, row-checkbox focusability, focus-ring visibility, scrollable
   captions, and the no-JS fallback. The phone Menu sheet suite covers its trigger on every mobile
   screen, three-tab bar, modal focus trap / Esc / backdrop / focus restore,
-  theme controls, external-link cues, Archive info handoff, account form and
-  resize-to-desktop close. Blog chrome specs cover the mobile scroll-away
+  Appearance/Reading controls, external-link cues, Archive info handoff,
+  account form and resize-to-desktop close. Display-settings specs cover the
+  desktop rail disclosure (Theme 3-way, Reading pills, Account section, guest
+  hiding, Esc/outside close + focus return, stored `system` and live OS
+  changes) and the mobile sheet's 44px Reading/Appearance controls; text-size
+  specs cover live post typography scaling, reload/pre-paint and focus return.
+  Blog chrome specs cover the mobile scroll-away
   search/count block, compact page-aware summaries (single- and multi-page,
   live read updates), and desktop sticky chrome. Touch specs cover the 44px
   hit areas (header, message controls, month chip, compact pager) plus the

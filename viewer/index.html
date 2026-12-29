@@ -4,13 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#a03fbf" />
-    <!-- dark mode + site before first paint: saved theme choice, else the OS
-         preference (lib/store.svelte.ts uses the same rule), and the site the
-         URL names (every route carries it as the second hash segment) so the
-         CSS tokens and the browser chrome are already right while the bundle
-         and the index load. App.svelte keeps data-theme/data-site/theme-color
-         in sync after. The color map is duplicated by necessity (a classic
-         inline script can't import) — src/lib/site-colors.test.ts pins it. -->
+    <!-- dark mode + site before first paint: saved theme choice
+         (light/dark/system), with system/absent following the OS preference
+         (lib/store.svelte.ts uses the same rule), and the site the URL names
+         (every route carries it as the second hash segment) so the CSS tokens
+         and the browser chrome are already right while the bundle and the
+         index load. App.svelte keeps data-theme/data-site/theme-color in sync
+         after. The color map is duplicated by necessity (a classic inline
+         script can't import) — src/lib/site-colors.test.ts pins it. -->
     <script>
       try {
         const saved = localStorage.getItem('sakamichi-viewer:theme')
