@@ -128,7 +128,7 @@
        an address the router parses back to this state, so middle-/ctrl-click
        and "open in new tab" work natively -->
   <a class="ic back" aria-label="back" href={talkHomeHref(ui)}>
-    <i class="fa-solid fa-chevron-left"></i>
+    {@html icon('back')}
   </a>
   <h1 class="title-left" lang={jp ? 'ja' : undefined}>{who}</h1>
   <button
@@ -146,7 +146,7 @@
     aria-label="media gallery"
     href={galleryHref(ui, member.slug)}
   >
-    <i class="fa-solid fa-images"></i>
+    {@html icon('images')}
   </a>
   <MobileMenuButton />
 </header>

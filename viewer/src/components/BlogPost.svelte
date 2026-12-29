@@ -24,6 +24,7 @@
     READ_PCT,
   } from '../lib/blogRead.svelte'
   import { fitGap, screenFocus } from '../lib/actions'
+  import { icon } from '../lib/icons'
   import Scrollbar from './Scrollbar.svelte'
   import MobileMenuButton from './MobileMenuButton.svelte'
 
@@ -359,7 +360,7 @@
        itself names in from= (the member's list, the feed, or the search that
        surfaced it) — see lib/back-href.ts -->
   <a class="ic back" aria-label="back" href={postBackHref(ui)}>
-    <i class="fa-solid fa-chevron-left"></i>
+    {@html icon('back')}
   </a>
   <!-- the name links the member's list page 1 — real anchor, so middle-/
        ctrl-click opens the list in a new tab too -->
@@ -398,7 +399,7 @@
       <nav class="bp-nav" aria-label="post navigation">
         {#if nav.prev}
           <a class="bp-nav-btn" href={navHref(nav.prev)}>
-            <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+            {@html icon('back')}
             <span class="txt">
               <span class="lbl">Previous post</span>
               <span class="ttl" lang="ja">{nav.prev.title || '(Untitled)'}</span>
@@ -409,7 +410,7 @@
         {/if}
         {#if nav.next}
           <a class="bp-nav-btn right" href={navHref(nav.next)}>
-            <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+            {@html icon('forward')}
             <span class="txt">
               <span class="lbl">Next post</span>
               <span class="ttl" lang="ja">{nav.next.title || '(Untitled)'}</span>

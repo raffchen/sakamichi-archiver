@@ -39,12 +39,12 @@
      it is instead of flipping straight from low to high */
   const volIcon = $derived(
     silent
-      ? 'fa-volume-xmark'
+      ? 'volume-xmark'
       : vol < 1 / 3
-        ? 'fa-volume-low'
+        ? 'volume-low'
         : vol < 2 / 3
-          ? 'fa-volume-medium'
-          : 'fa-volume-high',
+          ? 'volume-medium'
+          : 'volume-high',
   )
   function toggleMute() {
     if (!silent) {
@@ -124,7 +124,7 @@
         aria-label={silent ? 'unmute' : 'mute'}
         title={silent ? 'unmute' : 'mute'}
       >
-        <i class="fa-solid {volIcon}"></i>
+        {@html icon(volIcon)}
       </button>
       <div class="vol-pop">
         <input

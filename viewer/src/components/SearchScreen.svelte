@@ -11,6 +11,7 @@
   import { disp } from '../lib/display'
   import { expandReaderName } from '../lib/readerName'
   import { screenFocus } from '../lib/actions'
+  import { icon } from '../lib/icons'
   import Scrollbar from './Scrollbar.svelte'
   import MobileMenuButton from './MobileMenuButton.svelte'
 
@@ -190,7 +191,7 @@
   <!-- the chevron is a real <a href> to the screen that opened the search
        (member thread / member list / directory) — see lib/back-href.ts -->
   <a class="ic back" aria-label="back" href={searchBackHref(ui)}>
-    <i class="fa-solid fa-chevron-left"></i>
+    {@html icon('back')}
   </a>
   <h1 class="title-left">{blogCorpus ? 'Blog search' : 'Search'}</h1>
   <MobileMenuButton />

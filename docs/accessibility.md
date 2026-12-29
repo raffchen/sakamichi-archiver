@@ -208,6 +208,14 @@ the same IDs commit messages have always used.
   back to Japanese faces. Dates, counts, percentages and chart/table numbers
   use tabular numerals; the post body keeps the reader's `--post-scale`
   typography unchanged.
+- All UI icons are inline stroke SVGs from `lib/icons.ts`; `icon()` marks
+  every SVG `aria-hidden="true"` so icon-only links/buttons take their
+  accessible name from the control's `aria-label`/`title` (never from CSS
+  pseudo-element font glyphs). The 5.4 replacement removed the last Font
+  Awesome Solid glyphs and the webfont/CSS payload; headers are 20px,
+  post-nav 14px, pager 14/12px compact, selection ✕ 16px and voice volume
+  14px. The Gallery silent-video badge keeps its existing filled custom
+  `mute` icon.
 
 ### Touch and input methods
 
@@ -335,7 +343,12 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   rail, Digest and member digests, search hit badges/percentages/keycaps and
   Info chart labels, tabular numerals, 38px calendar cells and the 48px chart
   gutter, plus a computed sweep confirming no visible text under 11px on
-  representative screens. Member month-picker specs cover the phone
+  representative screens. Icon-unification specs cover all replaced header/
+  gallery/post-nav/pager/selection SVG icons (`aria-hidden`, sizes,
+  accessible labels), the four outline volume states via the voice toggle,
+  zero `.fa-solid` markup and zero Font Awesome font/asset requests; the
+  `icons.test.ts` unit spec checks the eight new stroke SVGs and the
+  `aria-hidden` wrapper. Member month-picker specs cover the phone
   bottom sheet (3-column grid, ≥44px controls, focus return, chip/badge
   filtering, Esc/backdrop) and the desktop anchored popover (4-column grid,
   year switching, active-month state, All months, outside/Esc close), plus

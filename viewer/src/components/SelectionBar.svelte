@@ -3,6 +3,8 @@
      or ✕ leaves selection without touching anything — the view owns the
      Esc key and the token -> (member, post) mapping for marking. -->
 <script lang="ts">
+  import { icon } from '../lib/icons'
+
   let {
     count,
     pageAllSelected,
@@ -26,6 +28,6 @@
   <button class="sel-btn primary" onclick={() => onMark(true)}>Mark read</button>
   <button class="sel-btn" onclick={() => onMark(false)}>Mark unread</button>
   <button class="sel-x" aria-label="cancel selection" onclick={onClear}>
-    <i class="fa-solid fa-xmark"></i>
+    {@html icon('xmark')}
   </button>
 </div>

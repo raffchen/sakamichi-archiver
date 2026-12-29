@@ -363,6 +363,35 @@ header item count).
   wrapped-meta spacing tracks the 12px/1.5 meta line so the reserved digest
   slot still settles with no shift.
 
+### Icon set & Font Awesome removal (5.4)
+
+- **One inline SVG icon set.** `lib/icons.ts` is the single source for UI
+  icons: 24-viewBox stroke SVGs (`fill="none"`, `stroke="currentColor"`,
+  round caps/joins) sized by CSS width/height. The last 11 Font Awesome
+  Solid glyphs are gone: 3 reuse existing icons (`fa-chevron-left` → `back`,
+  `fa-chevron-right` → `forward`, `fa-xmark` → `xmark`) and 8 are new
+  (`angles-left`, `angles-right`, `comment-dots`, `images`, `volume-xmark`,
+  `volume-low`, `volume-medium`, `volume-high`). `icon()` injects
+  `aria-hidden="true"` on every SVG so icon-only controls keep their
+  `aria-label`/`title` as the accessible name.
+- **Sizing:** header icons (back/search/thread-search/media/comment-dots)
+  are 20px via `.head .ic svg`; BlogPost prev/next chevrons are 14px
+  (`.bp-nav-btn svg` with the same hover nudge); pager first/prev/next/last
+  are 14px desktop / 12px compact (`.blog-pager .pg-btn svg`); SelectionBar
+  cancel ✕ is 16px (`.sel-bar .sel-x svg`); VoiceMsg volume is 14px
+  (`.vol-toggle svg`). All hit areas, press scales and focus rings are
+  unchanged.
+- **Font Awesome removed:** `main.ts` no longer imports the FA CSS,
+  `@fortawesome/fontawesome-free` is out of `package.json`/lock, and the
+  `.fa-solid` / `.head .ic.back .fa-solid` / `.bp-nav-btn i` /
+  `.vol-toggle .fa-solid` overrides are gone. The `dist` build no longer
+  ships `fa-solid-900.woff2` (~117KB) or the FA base CSS. No webfont, no
+  sprite, no new dependency. The existing filled custom `mute` icon on the
+  Gallery silent-video badge is intentionally left alone.
+- **Not a replacement library:** the traced official tab icons and site marks
+  stay bespoke; no Lucide or other icon package is added. The `<noscript>`
+  fallback uses no icons.
+
 ## Configuration — `archive.config.json`
 
 The archive folders are named `山川_宇衣` and carry no site attribution, so the

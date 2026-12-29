@@ -505,7 +505,7 @@
        address is the h1 link below) — middle-/ctrl-click opens the list in a
        new tab -->
   <a class="ic back" aria-label="back" href={blogDirectoryHref(ui)}>
-    <i class="fa-solid fa-chevron-left"></i>
+    {@html icon('back')}
   </a>
   <!-- the name links the list's first page (jump home from a deep page);
        real anchor, so middle-/ctrl-click opens the list in a new tab too -->

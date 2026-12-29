@@ -12,6 +12,8 @@
      circles with 12px gaps), capped at 3..7 odd so (win - 1) / 2 keeps the
      window centered. Below the width a default-spaced 5-number row needs,
      the row compacts (.blog-pager.compact in app.css). */
+  import { icon } from '../lib/icons'
+
   let {
     page,
     pages,
@@ -62,14 +64,14 @@
   <nav class="blog-pager" class:compact aria-label={label}>
     {#if page > 1}
       <a class="pg-btn" data-page={1} href={hrefFor(1)} aria-label="first page">
-        <i class="fa-solid fa-angles-left"></i>
+        {@html icon('angles-left')}
       </a>
       <a class="pg-btn" data-page={page - 1} href={hrefFor(page - 1)} aria-label="previous page">
-        <i class="fa-solid fa-chevron-left"></i>
+        {@html icon('back')}
       </a>
     {:else}
-      <span class="pg-btn off" aria-hidden="true"><i class="fa-solid fa-angles-left"></i></span>
-      <span class="pg-btn off" aria-hidden="true"><i class="fa-solid fa-chevron-left"></i></span>
+      <span class="pg-btn off" aria-hidden="true">{@html icon('angles-left')}</span>
+      <span class="pg-btn off" aria-hidden="true">{@html icon('back')}</span>
     {/if}
     <!-- index-keyed: nums can hold TWO '…' markers (window strictly
          interior), and duplicate string keys break the keyed diff —
@@ -85,14 +87,14 @@
     {/each}
     {#if page < pages}
       <a class="pg-btn" data-page={page + 1} href={hrefFor(page + 1)} aria-label="next page">
-        <i class="fa-solid fa-chevron-right"></i>
+        {@html icon('forward')}
       </a>
       <a class="pg-btn" data-page={pages} href={hrefFor(pages)} aria-label="last page">
-        <i class="fa-solid fa-angles-right"></i>
+        {@html icon('angles-right')}
       </a>
     {:else}
-      <span class="pg-btn off" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
-      <span class="pg-btn off" aria-hidden="true"><i class="fa-solid fa-angles-right"></i></span>
+      <span class="pg-btn off" aria-hidden="true">{@html icon('forward')}</span>
+      <span class="pg-btn off" aria-hidden="true">{@html icon('angles-right')}</span>
     {/if}
   </nav>
 {/if}

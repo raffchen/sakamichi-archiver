@@ -95,6 +95,22 @@ export const icons: Record<string, string> = {
      icons beside it, not a bold filled glyph. */
   translate: `<svg viewBox="0 0 512 512" fill="none" stroke="currentColor" stroke-width="42.67" stroke-linecap="round" stroke-linejoin="round"><path d="M48 112h288M192 64v48M272 448l96-224 96 224M301.5 384h133M281.3 112S257 206 199 277 80 384 80 384"/><path d="M256 336s-35-27-72-75-56-85-56-85"/></svg>`,
 
+  /* 5.4: inline stroke replacements for the last Font Awesome Solid glyphs */
+  'angles-left': `<svg ${S} fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 6 5.5 12l6 6M18.5 6l-6 6 6 6"/></svg>`,
+  'angles-right': `<svg ${S} fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 6l6 6-6 6M5.5 6l6 6-6 6"/></svg>`,
+  'comment-dots': `<svg ${S} fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6.1 4.3h11.8c1 0 1.8.8 1.8 1.8v7.8c0 1-.8 1.8-1.8 1.8h-2.9v4.9l-2.9-4.9H6.1c-1 0-1.8-.8-1.8-1.8V6.1c0-1 .8-1.8 1.8-1.8z"/><circle cx="8.5" cy="10.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="10.5" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="10.5" r="1" fill="currentColor" stroke="none"/></svg>`,
+  images: `<svg ${S} fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7.2" y="7.2" width="12.6" height="11.6" rx="2"/><path d="M4.6 16.8V6.3A1.8 1.8 0 0 1 6.4 4.5h10.4"/><circle cx="10.6" cy="10.8" r="1.15" fill="currentColor" stroke="none"/><path d="m19.8 17.2-3.4-3.4-5.2 5"/></svg>`,
+  'volume-xmark': `<svg ${S} fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 9.5v5h3l4.5 3.8V5.7L7 9.5H4z"/><path d="M15.5 9.5 20 14M20 9.5l-4.5 4.5"/></svg>`,
+  'volume-low': `<svg ${S} fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 9.5v5h3l4.5 3.8V5.7L7 9.5H4z"/><path d="M14.8 9.9a3.1 3.1 0 0 1 0 4.2"/></svg>`,
+  'volume-medium': `<svg ${S} fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 9.5v5h3l4.5 3.8V5.7L7 9.5H4z"/><path d="M14.6 9.2a4 4 0 0 1 0 5.6"/><path d="M17.2 7.3a6.8 6.8 0 0 1 0 9.4"/></svg>`,
+  'volume-high': `<svg ${S} fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 9.5v5h3l4.5 3.8V5.7L7 9.5H4z"/><path d="M14.4 9a3.8 3.8 0 0 1 0 6"/><path d="M16.9 7a6.8 6.8 0 0 1 0 10"/><path d="M19.4 5.1a9.4 9.4 0 0 1 0 13.8"/></svg>`,
+
 }
 
-export const icon = (name: string) => icons[name] ?? ''
+export const icon = (name: string) => {
+  const svg = icons[name]
+  if (!svg) return ''
+  return svg.startsWith('<svg ') && !svg.includes('aria-hidden=')
+    ? svg.replace('<svg ', '<svg aria-hidden="true" ')
+    : svg
+}

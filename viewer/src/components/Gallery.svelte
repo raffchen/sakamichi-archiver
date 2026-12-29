@@ -107,12 +107,12 @@
   <!-- both header controls land on the thread's own address (real anchors:
        middle-/ctrl-click opens it in a new tab) -->
   <a class="ic back" aria-label="back" href={threadHref(ui, member.slug)}>
-    <i class="fa-solid fa-chevron-left"></i>
+    {@html icon('back')}
   </a>
   <h1 class="title-left"><span lang={jp ? 'ja' : undefined}>{who}</span> — Media</h1>
   <span class="gal-count">{sorted.length} items</span>
   <a class="ic" aria-label="open thread" title="thread" href={threadHref(ui, member.slug)}>
-    <i class="fa-solid fa-comment-dots"></i>
+    {@html icon('comment-dots')}
   </a>
   <MobileMenuButton />
 </header>

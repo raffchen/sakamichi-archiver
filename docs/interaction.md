@@ -632,6 +632,24 @@ everywhere else.
   margin matches the new 12px/1.5 line box so the reserved digest slot keeps
   zero settle shift.
 
+### Icons, sizing & hover/press (5.4)
+
+- Every UI icon is now an inline stroke SVG from `lib/icons.ts` (no Font
+  Awesome CSS, webfont or dependency). The 8 new paths (`angles-left/right`,
+  `comment-dots`, `images`, `volume-*`) and 3 reused ones (`back`,
+  `forward`, `xmark`) inherit `currentColor`; `icon()` adds
+  `aria-hidden="true"`. The existing filled `mute` badge on silent Gallery
+  videos is intentionally unchanged.
+- Sizes replace the old `.fa-solid` font-size overrides: header icons 20px
+  via `.head .ic svg`; `.bp-nav-btn svg` 14px; `.blog-pager .pg-btn svg`
+  14px (12px compact); `.sel-bar .sel-x svg` 16px; `.vol-toggle svg` 14px.
+  Hover/press feedback is unchanged — the post-nav chevron nudge now targets
+  `svg`, pager/selection/volume keep their circle/tap scales, and header
+  icons keep the site overlay wash/focus ring.
+- VoiceMsg volume states remain thirds: speaker + ✕ (muted), 1 wave
+  (low), 2 waves (medium), 3 waves (high); `volIcon` now returns icon keys
+  consumed by `{@html icon(volIcon)}` rather than FA classes.
+
 ## Verifying
 
 `./deploy.sh` ships what is committed: CI builds the images from the pushed

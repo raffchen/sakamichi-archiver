@@ -453,11 +453,7 @@ img {
   font-weight: 800;
   letter-spacing: 0.02em;
 }
-/* Font Awesome header buttons */
-.head .ic .fa-solid {
-  font-size: 19px;
-}
-/* inline-SVG header buttons (thread search, blog sort) size to the button */
+/* inline-SVG header buttons size to the button */
 .head .ic svg {
   width: 20px;
   height: 20px;
@@ -485,9 +481,6 @@ img {
   position: relative;
   display: flex;
   z-index: 30;
-}
-.head .ic.back .fa-solid {
-  font-size: 18px;
 }
 /* a per-site accent for the header (the blog post's read ✓) — chosen bright
    enough to stand out on each site's gradient header */
@@ -1366,8 +1359,9 @@ img {
   flex: none;
   transition: color var(--t-state), transform var(--t-move);
 }
-.vol-toggle .fa-solid {
-  font-size: 14px;
+.vol-toggle svg {
+  width: 14px;
+  height: 14px;
 }
 /* the popover is a pointer affordance, and the icon echoes it while it is up.
    Gated like every other hover: behind (hover: none) the popover is
@@ -3953,6 +3947,12 @@ a.vthumb,
   color: var(--accent-ink);
   cursor: pointer;
 }
+.blog-pager .pg-btn svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+  flex: none;
+}
 /* the ends of the list: no address to offer, so the slot is an inert span
    (an anchor can't be disabled) — same dimming as the old disabled button */
 .blog-pager .pg-btn.off {
@@ -4043,6 +4043,10 @@ a.vthumb,
 .blog-pager.compact .pg-num {
   width: 30px;
   height: 30px;
+}
+.blog-pager.compact .pg-btn svg {
+  width: 12px;
+  height: 12px;
 }
 /* 30px visual controls get a 7px-expanded 44px hit area; on touch the row
    widens to 10px gaps so the 5-number compact window still fits at 360px */
@@ -4236,19 +4240,20 @@ a.vthumb,
     box-shadow var(--t-state),
     transform var(--t-move);
 }
-.bp-nav-btn i {
+.bp-nav-btn svg {
   color: var(--accent-ink);
-  font-size: 12px;
+  width: 14px;
+  height: 14px;
   flex: none;
   transition: transform var(--t-state);
 }
 /* the cards are the post's sibling links: take the feed-row wash, and nudge
    the chevron toward the direction it already points. */
 @media (hover: hover) {
-  .bp-nav-btn:not(.right):hover i {
+  .bp-nav-btn:not(.right):hover svg {
     transform: translateX(-2px);
   }
-  .bp-nav-btn.right:hover i {
+  .bp-nav-btn.right:hover svg {
     transform: translateX(2px);
   }
 }
@@ -4633,9 +4638,13 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
   border-radius: 50%;
   background: transparent;
   color: var(--muted);
-  font-size: 16px;
   cursor: pointer;
   transition: background-color var(--t-state), color var(--t-state), transform var(--t-move);
+}
+.sel-bar .sel-x svg {
+  width: 16px;
+  height: 16px;
+  display: block;
 }
 @media (hover: hover) {
   .sel-bar .sel-x:hover {

@@ -2,9 +2,6 @@ import { mount } from 'svelte'
 import App from './App.svelte'
 import { getArchive, setArchive } from './lib/store.svelte'
 import './app.css'
-// Font Awesome for the header buttons — served locally by Vite, no CDN
-import '@fortawesome/fontawesome-free/css/fontawesome.min.css'
-import '@fortawesome/fontawesome-free/css/solid.min.css'
 
 const target = document.getElementById('app')
 if (!target) throw new Error('#app missing')
