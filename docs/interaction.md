@@ -699,9 +699,13 @@ everywhere else.
   900ms `copied!` state and Esc focus return. Follow-up favourites ride the
   bubble row beside it. Translation chips, media lightboxes and deep-link
   scrolling are unchanged; no new motion was added.
-- Pictures/videos/voice group like text; grouped media rows keep their caption
-  and share `.bubble-row` with the kebab, so media bubbles may narrow by the
-  chip width on narrow columns.
+- Pictures/videos/voice group like text. Bubbles + translation chips live in
+  `.bubble-content`; the grouped follow-up `.grouped-actions` cluster (fav +
+  kebab) sits after it and `.msg.grouped .bubble-row` wraps on narrow phones.
+  Long follow-up bubbles keep the group-start width (media wrappers use the
+  `--bubble-media-w` width token via `:has(> .bubble.media)`) and the actions
+  wrap to a right-aligned line below with a 2px row gap; short bubbles keep the
+  actions inline. Grouped media rows keep their caption inside the bubble.
 
 ## Verifying
 

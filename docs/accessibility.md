@@ -359,10 +359,12 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   scrollbars hidden), left-rail conversation list, search results, blog and
   Digest filter drawers, dialog sheet bodies (Menu/Info/Month/Confirm), login
   gate and the long lightbox caption. Thread-grouping specs cover same-minute
-  follow-ups (text + captioned picture): no repeated avatar/header, 6px inside-
-  group vs 20px group-end spacing, aligned bubble column, and the retained
-  44×44 kebab menu on a grouped follow-up (open, one-item copy-link menu,
-  Esc returns focus), plus deep-link highlight alignment without lost content;
+  follow-ups (text + captioned picture) at 390px: no repeated avatar/header,
+  6px inside-group vs 20px group-end spacing, aligned bubble column, equal
+  bubble widths (actions wrap below rather than squeezing the bubble), and the
+  retained 44×44 kebab menu on a grouped follow-up (open, one-item copy-link
+  menu, Esc returns focus), plus deep-link highlight alignment without lost
+  content;
   the `format.test.ts` unit spec covers local clock-minute bucketing including
   seconds within a minute. Every message still keeps its own kebab menu (the
   menu label is the same; each opens its own `msg-menu-<id>`), and a follow-up

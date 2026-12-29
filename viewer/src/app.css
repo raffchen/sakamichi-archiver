@@ -1030,14 +1030,7 @@ img {
 .msg.group-tight {
   margin-bottom: 6px;
 }
-.msg.grouped .menu-anchor {
-  align-self: flex-end;
-}
-.msg.grouped .fav {
-  flex: none;
-  align-self: flex-end;
-  padding-bottom: 5px;
-}
+
 .msg .ava {
   width: 52px;
   height: 52px;
@@ -1174,6 +1167,45 @@ img {
   align-items: flex-end;
   gap: 8px;
 }
+/* bubble + its corner translation chip share one flex unit so a grouped
+   follow-up's trailing actions can wrap below on narrow phones without
+   squeezing the bubble narrower than the group-start bubble */
+.msg .bubble-content {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+/* media bubbles size from --bubble-media-w; give their wrapper that definite
+   width so the percentage inside the token resolves (otherwise a nested flex
+   wrapper shrinks it to the caption's min-content width) */
+.msg .bubble-content:has(> .bubble.media) {
+  flex: 0 0 auto;
+  width: var(--bubble-media-w);
+  max-width: 100%;
+}
+/* 5.6 follow-up actions (favourite star + kebab menu) are one unit at the
+   trailing edge; on a phone they fit beside short bubbles and wrap to a right
+   aligned line under full-width bubbles — the bubble keeps the same max width
+   as the group-start message */
+.msg.grouped .bubble-row {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.msg .grouped-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  flex: none;
+}
+.msg .grouped-actions .menu-anchor {
+  margin-left: 0;
+}
+.msg.grouped .fav {
+  flex: none;
+}
 .msg .translate {
   flex: none;
   /* kept above the custom scrollbar rail (z-index 20) from the removed 5.5
@@ -1248,7 +1280,7 @@ img {
 /* media bubbles share the text bubbles' toggle row (chip outside, centred
    like every other message); the bubble can give up the chip's width on narrow
    screens rather than overflow the message column */
-.msg .bubble-row > .bubble.media {
+.msg .bubble-content > .bubble.media {
   min-width: 0;
 }
 .bubble.media {

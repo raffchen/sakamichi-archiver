@@ -450,18 +450,27 @@ header item count).
   state and Esc focus return. Follow-up favourites move beside that kebab in
   the bubble row (`.msg.grouped .fav`) since there is no header; translation
   toggles stay at the bubble corner.
-- **All message types group identically.** Text, picture, video and voice use
-  the same boundary; captioned pictures keep the caption inside the bubble and
-  their kebab shares the row (shrinking the media bubble by the chip width on
-  narrow columns). Empty/unsupported and voice rows wrap in `.bubble-row` only
-  when grouped, leaving ungrouped DOM/layout unchanged.
+- **Bubble width stays uniform on phones.** Every bubble + translation chip
+  sits in a `.bubble-content` flex unit; a grouped follow-up's
+  `.grouped-actions` cluster (favourite star + kebab) follows it with
+  `margin-left: auto`. `.msg.grouped .bubble-row` sets `flex-wrap: wrap` with a
+  2px row gap, so on narrow phones a full-width follow-up bubble keeps the same
+  300px/`--bubble-w` width as the group-start bubble and the actions wrap to a
+  right-aligned line underneath; short bubbles keep the actions inline to the
+  right. Media wrappers get `width: var(--bubble-media-w); max-width: 100%` via
+  `:has(> .bubble.media)` so the media token resolves inside the nested flex
+  wrapper (previously a nested media bubble collapsed to caption min-content
+  width); captioned pictures keep their caption inside the bubble. Empty/
+  unsupported and voice rows wrap in `.bubble-row` only when grouped, leaving
+  ungrouped DOM/layout unchanged.
 - **Coverage:** `viewer/test/a11y/thread-grouping.spec.ts` covers five same-day
   messages spanning two clock minutes (text follow-up with fav, captioned
-  picture follow-up, next-minute group + follow-up): class flags, 2 avatars /
-  2 headers / 5 kebabs, 6px vs 20px margins, shared bubble-column x-axis, the
-  grouped follow-up kebab menu + Esc focus, and deep-link highlight alignment.
-  `format.test.ts` covers `minuteKey` / `isSameMinute` including seconds inside
-  the same minute.
+  picture follow-up, next-minute group + follow-up) at 390px: class flags,
+  2 avatars / 2 headers / 5 kebabs, 6px vs 20px margins, shared bubble-column
+  x-axis, equal bubble widths across group-start / follow-up / picture (300px),
+  the wrapped action cluster's right alignment, the grouped follow-up kebab
+  menu + Esc focus, and deep-link highlight alignment. `format.test.ts` covers
+  `minuteKey` / `isSameMinute` including seconds inside the same minute.
 
 ## Configuration — `archive.config.json`
 

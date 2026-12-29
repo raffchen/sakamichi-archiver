@@ -151,8 +151,10 @@
 
 {#snippet groupedActions()}
   {#if grouped}
-    {#if m.fav}<span class="fav" title="favorite"><span class="sr-only">favorite</span><span aria-hidden="true">★</span></span>{/if}
-    {@render messageMenu()}
+    <div class="grouped-actions">
+      {#if m.fav}<span class="fav" title="favorite"><span class="sr-only">favorite</span><span aria-hidden="true">★</span></span>{/if}
+      {@render messageMenu()}
+    </div>
   {/if}
 {/snippet}
 
@@ -173,75 +175,90 @@
     {#if m.type === 'text'}
       {#if body}
         <div class="bubble-row">
-          <div class="bubble" lang="ja">{body}</div>
-          {@render translateToggle()}
+          <div class="bubble-content">
+            <div class="bubble" lang="ja">{body}</div>
+            {@render translateToggle()}
+          </div>
           {@render groupedActions()}
         </div>
         {@render translatedBody()}
       {:else}
         {#if grouped}
-          <div class="bubble-row"><div class="missing">Empty message</div>{@render groupedActions()}</div>
+          <div class="bubble-row">
+            <div class="bubble-content"><div class="missing">Empty message</div></div>
+            {@render groupedActions()}
+          </div>
         {:else}
           <div class="missing">Empty message</div>
         {/if}
       {/if}
     {:else if m.type === 'picture'}
       <div class="bubble-row">
-        <div class="bubble media">
-          {#if m.file}
-            <button
-              class="shot-btn"
-              onclick={(e) => onOpenMedia(m, mediaSource(e))}
-              aria-label={`Open photo — ${whoLabel ?? who} — ${fmtStamp(m.at)}`}
-            >
-              <img class="shot" style={style} src={m.thumb ?? m.file} alt="" loading="lazy" />
-            </button>
-          {:else}
-            <div class="missing">📷 Image not archived</div>
-          {/if}
-          {#if body}<div class="cap" lang="ja">{body}</div>{/if}
+        <div class="bubble-content">
+          <div class="bubble media">
+            {#if m.file}
+              <button
+                class="shot-btn"
+                onclick={(e) => onOpenMedia(m, mediaSource(e))}
+                aria-label={`Open photo — ${whoLabel ?? who} — ${fmtStamp(m.at)}`}
+              >
+                <img class="shot" style={style} src={m.thumb ?? m.file} alt="" loading="lazy" />
+              </button>
+            {:else}
+              <div class="missing">📷 Image not archived</div>
+            {/if}
+            {#if body}<div class="cap" lang="ja">{body}</div>{/if}
+          </div>
+          {@render translateToggle()}
         </div>
-        {@render translateToggle()}
         {@render groupedActions()}
       </div>
       {@render translatedBody()}
     {:else if m.type === 'video'}
       <div class="bubble-row">
-        <div class="bubble media">
-          {#if m.file}
-            <div class="video-wrap">
-              {#if m.poster}
-                <img class="poster" style={style} src={m.poster} alt="" loading="lazy" />
-              {:else}
-                <video class="poster" src={m.file} preload="metadata" muted playsinline></video>
-              {/if}
-              <button
-                class="play"
-                onclick={(e) => onOpenMedia(m, mediaSource(e))}
-                aria-label={`Play video — ${whoLabel ?? who} — ${fmtStamp(m.at)}`}
-              >
-                <i>{@html icon('play')}</i>
-              </button>
-              {#if m.silent}<span class="no-audio">🔇 This video has no audio</span>{/if}
-            </div>
-          {:else}
-            <div class="missing">🎬 Video not archived</div>
-          {/if}
-          {#if body}<div class="cap" lang="ja">{body}</div>{/if}
+        <div class="bubble-content">
+          <div class="bubble media">
+            {#if m.file}
+              <div class="video-wrap">
+                {#if m.poster}
+                  <img class="poster" style={style} src={m.poster} alt="" loading="lazy" />
+                {:else}
+                  <video class="poster" src={m.file} preload="metadata" muted playsinline></video>
+                {/if}
+                <button
+                  class="play"
+                  onclick={(e) => onOpenMedia(m, mediaSource(e))}
+                  aria-label={`Play video — ${whoLabel ?? who} — ${fmtStamp(m.at)}`}
+                >
+                  <i>{@html icon('play')}</i>
+                </button>
+                {#if m.silent}<span class="no-audio">🔇 This video has no audio</span>{/if}
+              </div>
+            {:else}
+              <div class="missing">🎬 Video not archived</div>
+            {/if}
+            {#if body}<div class="cap" lang="ja">{body}</div>{/if}
+          </div>
+          {@render translateToggle()}
         </div>
-        {@render translateToggle()}
         {@render groupedActions()}
       </div>
       {@render translatedBody()}
     {:else if m.type === 'voice'}
       {#if grouped}
-        <div class="bubble-row"><VoiceMsg {m} />{@render groupedActions()}</div>
+        <div class="bubble-row">
+          <div class="bubble-content"><VoiceMsg {m} /></div>
+          {@render groupedActions()}
+        </div>
       {:else}
         <VoiceMsg {m} />
       {/if}
     {:else}
       {#if grouped}
-        <div class="bubble-row"><div class="missing">Unsupported message type: {m.type}</div>{@render groupedActions()}</div>
+        <div class="bubble-row">
+          <div class="bubble-content"><div class="missing">Unsupported message type: {m.type}</div></div>
+          {@render groupedActions()}
+        </div>
       {:else}
         <div class="missing">Unsupported message type: {m.type}</div>
       {/if}

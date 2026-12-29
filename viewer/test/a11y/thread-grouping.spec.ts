@@ -32,8 +32,8 @@ function msg(id: number, at: string, text: string, extra: Partial<Msg> = {}): Ms
 }
 
 const messages: Msg[] = [
-  msg(11, '2026-11-12T02:57:00Z', '同じ分の1'),
-  msg(12, '2026-11-12T02:57:20Z', '同じ分の2', { fav: true }),
+  msg(11, '2026-11-12T02:57:00Z', '同じ分の1です。少し長めのメッセージで、吹き出しの幅を確認します。'),
+  msg(12, '2026-11-12T02:57:20Z', '同じ分の2です。こちらも同じくらいの長さにして、幅が揃うことを確認します。', { fav: true }),
   msg(13, '2026-11-12T02:57:59Z', '写真です', {
     type: 'picture',
     mime: 'image/png',
@@ -74,6 +74,7 @@ test('same-minute follow-ups group under one header and keep their own kebab men
   page,
 }) => {
   await serveGrouped(page)
+  await page.setViewportSize({ width: 390, height: 900 })
   await page.goto('/#/talk/nogizaka46/test-member')
   await page.locator('.msg').first().waitFor()
 
@@ -112,13 +113,26 @@ test('same-minute follow-ups group under one header and keep their own kebab men
   )
   expect(margins).toEqual(['6px', '6px', '20px', '6px', '20px'])
 
-  // every row's bubble shares the group-start column axis
-  const xs = await page.evaluate(() =>
-    [11, 12, 13, 14, 15].map((id) =>
-      Math.round(document.querySelector(`#m-${id} .bubble`)!.getBoundingClientRect().x),
-    ),
+  // every row's bubble shares the group-start column axis, and grouped
+  // follow-ups keep the group-start bubble's width on a narrow phone (the
+  // action cluster wraps below instead of squeezing the bubble)
+  const boxes = await page.evaluate(() =>
+    [11, 12, 13, 14, 15].map((id) => {
+      const b = document.querySelector(`#m-${id} .bubble`)!.getBoundingClientRect()
+      return { x: Math.round(b.x), w: Math.round(b.width) }
+    }),
   )
-  expect(new Set(xs).size).toBe(1)
+  expect(new Set(boxes.map((b) => b.x)).size).toBe(1)
+  expect(boxes[0]!.w).toBeGreaterThan(280)
+  for (const box of boxes.slice(1, 3)) expect(Math.abs(box.w - boxes[0]!.w)).toBeLessThanOrEqual(1)
+  expect(Math.abs(boxes[4]!.w - boxes[3]!.w)).toBeLessThanOrEqual(1)
+  const wrapped = await page.evaluate(() => {
+    const bubble = document.querySelector('#m-12 .bubble')!.getBoundingClientRect()
+    const actions = document.querySelector('#m-12 .grouped-actions')!.getBoundingClientRect()
+    return { gap: Math.round(actions.top - bubble.bottom), actionsRight: Math.round(actions.right), colRight: Math.round(document.querySelector('#m-12 .col')!.getBoundingClientRect().right) }
+  })
+  expect(wrapped.gap).toBeGreaterThanOrEqual(0)
+  expect(Math.abs(wrapped.actionsRight - wrapped.colRight)).toBeLessThanOrEqual(1)
 
   // grouped follow-up kebab still opens its one-item menu and Esc restores focus
   const kebab = page.locator('#m-12 .kebab')
