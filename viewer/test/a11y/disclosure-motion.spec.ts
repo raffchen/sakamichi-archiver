@@ -120,6 +120,20 @@ async function lastAnimFor(page: Page, needle: string) {
   }, needle)
 }
 
+/* Svelte creates the real WAAPI animation in a microtask after the DOM node
+   appears, so poll instead of reading the recording once on the visibility
+   tick (a fast machine can observe the node before the animation exists). */
+async function waitAnimFor(page: Page, needle: string) {
+  let found: Record<string, unknown> | null = null
+  await expect
+    .poll(async () => {
+      found = (await lastAnimFor(page, needle)) as Record<string, unknown> | null
+      return found?.duration
+    })
+    .toBe(110)
+  return found!
+}
+
 test('native details disclosures animate grid rows and keep closed content inert', async ({
   page,
 }) => {
@@ -241,9 +255,8 @@ test('anchored popovers and context menus share the 110ms scale recipe', async (
   await clearWaapi(page)
   await page.getByRole('button', { name: 'sort', exact: true }).click()
   await expect(page.locator('#blog-sort-menu')).toBeVisible()
-  let anim = await lastAnimFor(page, 'blog-sort-menu')
-  expect(anim?.duration).toBe(110)
-  expect(String(anim?.frames)).toContain('scale(0.96')
+  let anim = await waitAnimFor(page, 'blog-sort-menu')
+  expect(String(anim.frames)).toContain('scale(0.96')
 
   // BlogMember sort menu
   await page.goto('/#/blog/nogizaka46/test-member')
@@ -251,16 +264,14 @@ test('anchored popovers and context menus share the 110ms scale recipe', async (
   await clearWaapi(page)
   await page.getByRole('button', { name: 'sort', exact: true }).click()
   await expect(page.locator('#blog-member-sort-menu')).toBeVisible()
-  anim = await lastAnimFor(page, 'blog-member-sort-menu')
-  expect(anim?.duration).toBe(110)
-  expect(String(anim?.frames)).toContain('scale(0.96')
+  anim = await waitAnimFor(page, 'blog-member-sort-menu')
+  expect(String(anim.frames)).toContain('scale(0.96')
 
   // Member month popover
   await clearWaapi(page)
   await page.locator('.month-trigger').click()
   await expect(page.locator('.month-panel')).toBeVisible()
-  anim = await lastAnimFor(page, 'month-panel')
-  expect(anim?.duration).toBe(110)
+  anim = await waitAnimFor(page, 'month-panel')
   await expectOrigin(page.locator('.month-panel'), 'top right')
   await page.keyboard.press('Escape')
 
@@ -270,17 +281,15 @@ test('anchored popovers and context menus share the 110ms scale recipe', async (
   await clearWaapi(page)
   await page.locator('.msg .kebab').first().click()
   await expect(page.locator('.msg .menu').first()).toBeVisible()
-  anim = await lastAnimFor(page, 'menu')
-  expect(anim?.duration).toBe(110)
-  expect(String(anim?.frames)).toContain('scale(0.96')
+  anim = await waitAnimFor(page, 'menu')
+  expect(String(anim.frames)).toContain('scale(0.96')
   await expectOrigin(page.locator('.msg .menu').first(), 'top right')
 
   // Display Settings popover
   await clearWaapi(page)
   await page.locator('.rail-prefs-btn').click()
   await expect(page.locator('.display-settings')).toBeVisible()
-  anim = await lastAnimFor(page, 'display-settings')
-  expect(anim?.duration).toBe(110)
+  anim = await waitAnimFor(page, 'display-settings')
   await expectOrigin(page.locator('.display-settings'), 'bottom left')
   await page.keyboard.press('Escape')
 
@@ -296,8 +305,7 @@ test('anchored popovers and context menus share the 110ms scale recipe', async (
   })
   const ctx = page.locator('.row-ctx')
   await expect(ctx).toBeVisible()
-  anim = await lastAnimFor(page, 'row-ctx')
-  expect(anim?.duration).toBe(110)
+  anim = await waitAnimFor(page, 'row-ctx')
   await expectOrigin(ctx, 'top left')
   await page.keyboard.press('Escape')
   await expect(ctx).toHaveCount(0)
@@ -309,8 +317,7 @@ test('anchored popovers and context menus share the 110ms scale recipe', async (
     )
   })
   await expect(ctx).toBeVisible()
-  anim = await lastAnimFor(page, 'row-ctx')
-  expect(anim?.duration).toBe(110)
+  anim = await waitAnimFor(page, 'row-ctx')
   await expectOrigin(ctx, 'bottom right')
 })
 
