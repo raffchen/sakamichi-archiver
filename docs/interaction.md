@@ -546,6 +546,32 @@ everywhere else.
   `Page N of M, K posts` (or the empty message); `aria-busy` is only on
   `.rows-region` / `.digest-slot`, not on the live region.
 
+### Lightbox slide settle (4.4)
+
+- The slide carousel's `.lb-track.settle` CSS transition (260ms `--e-view`
+  transform) is paired with `ontransitionend` on the track instead of a fixed
+  JS timer. The handler accepts only `e.target === trackEl` and
+  `e.propertyName === 'transform'`, so bubbled zoom `img.zanim` transitions and
+  non-transform events cannot commit early.
+- Each settle arms one named 400ms fallback (`SETTLE_FALLBACK_MS`, longer than
+  the CSS transition) and bumps a settle token. `transitionend` and the
+  fallback both call the same token-checked `finishSettle`; the first clears the
+  timer, flips the index once, and the loser is a no-op. A new settle clears
+  the previous timer.
+- While `settling`, `step()` queues each click/keypress in `pendingSteps`; after
+  a flip, one queued step starts on `requestAnimationFrame` so Svelte has
+  rendered the new neighbours and reset `dragPx = 0` before the next settle.
+  Queued steps re-check the list bounds (clamped ends drop out without
+  blocking later queued steps).
+- Closing or unmounting mid-settle cancels the fallback timer and queued rAF,
+  clears the queue, and bumps the token, so no late `stepLightbox` mutation can
+  land. Reduced motion keeps the synchronous `dragPx = target; flip()` path
+  with no `.settle` class, no transitionend wait and no timers; a preference
+  flip mid-flight collapses the transition and commits via transitionend or
+  the fallback. Touch drag/flick thresholds, swipe-down dismiss, zoom, keyboard
+  arrows and clamped ends are unchanged; the separate dismiss/zoom timers are
+  out of scope.
+
 ## Verifying
 
 `./deploy.sh` ships what is committed: CI builds the images from the pushed

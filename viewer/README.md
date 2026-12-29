@@ -126,7 +126,10 @@ address in place, so an old link doesn't leave itself in history.
 Inside a thread or blog post, tapping any photo/video opens the same shared
 lightbox (`←` `→` step, `Esc`/backdrop close, `1 / N` counter, download;
 swipe/drag on touch — the track follows the finger and spring-settles,
-X-style). On touch the edge arrows stay visible while the chrome is up, a
+X-style). The slide commit is driven by the track's own transform
+`transitionend` (with a 400ms token-guarded fallback), rapid steps queue and
+replay one per settle after a frame, and reduced motion flips synchronously.
+On touch the edge arrows stay visible while the chrome is up, a
 top-bar zoom toggle switches fit ↔ 2× (capped at natural), a single tap on a
 photo toggles the chrome (header, caption + arrows), and a downward swipe on a
 fitted photo follows the finger with a fading backdrop — past ~100px or a

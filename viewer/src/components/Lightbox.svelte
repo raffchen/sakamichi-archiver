@@ -43,11 +43,25 @@
   let dragPx = $state(0) /* finger offset from the current slide, px */
   let settling = $state(false) /* the track is animating to its target */
 
+  /* 4.4: commit the slide on the track's own transform transitionend, with a
+     safety fallback longer than the 260ms CSS transition. A token guards each
+     settle so transitionend and the fallback can never both flip the index;
+     rapid steps are queued and replay one per settle after a frame so Svelte
+     renders the new neighbours before the next slide animates. */
+  const SETTLE_FALLBACK_MS = 400
+  let settleTimer: ReturnType<typeof setTimeout> | undefined
+  let settleToken = 0
+  let pendingSteps: number[] = []
+  let queueRaf = 0
+
   /* a programmatic step (arrow chip / keyboard): animate the track a full
      slide over, then flip the index underneath — visually identical to a
      committed drag, and clamped ends do nothing */
   function step(d: number) {
-    if (settling) return
+    if (settling) {
+      pendingSteps.push(d)
+      return
+    }
     if (d < 0 ? lightbox.i === 0 : lightbox.i === n - 1) return
     beginSettle(-d * bodyW)
   }
@@ -59,10 +73,74 @@
       flip()
       return
     }
+    clearTimeout(settleTimer)
+    settleTimer = undefined
+    const token = ++settleToken
     settling = true
     dragPx = target
-    setTimeout(flip, 280)
+    settleTimer = setTimeout(() => {
+      settleTimer = undefined
+      finishSettle(token)
+    }, SETTLE_FALLBACK_MS)
   }
+
+  function onTrackTransitionEnd(e: TransitionEvent) {
+    if (
+      !settling ||
+      !lightbox.open ||
+      e.target !== trackEl ||
+      e.propertyName !== 'transform'
+    )
+      return
+    finishSettle(settleToken)
+  }
+
+  function finishSettle(token: number) {
+    if (!settling || !lightbox.open || token !== settleToken) return
+    clearTimeout(settleTimer)
+    settleTimer = undefined
+    flip()
+    scheduleQueuedStep()
+  }
+
+  /* wait one frame after a flip so Svelte has rendered the new neighbour
+     slides and reset dragPx = 0 before starting the next queued settle */
+  function scheduleQueuedStep() {
+    if (queueRaf || !pendingSteps.length || !lightbox.open) return
+    queueRaf = requestAnimationFrame(() => {
+      queueRaf = 0
+      if (!lightbox.open) {
+        pendingSteps.length = 0
+        return
+      }
+      while (pendingSteps.length) {
+        const d = pendingSteps.shift()!
+        if (d < 0 ? lightbox.i === 0 : lightbox.i === n - 1) continue
+        beginSettle(-d * bodyW)
+        if (settling) return
+      }
+    })
+  }
+
+  function cleanupSettle() {
+    clearTimeout(settleTimer)
+    settleTimer = undefined
+    if (queueRaf) {
+      cancelAnimationFrame(queueRaf)
+      queueRaf = 0
+    }
+    pendingSteps.length = 0
+    settleToken++
+  }
+
+  /* closing or unmounting mid-settle must never mutate the store */
+  $effect(() => {
+    if (!lightbox.open) {
+      cleanupSettle()
+      settling = false
+      dragPx = 0
+    }
+  })
 
   /* the settle animation ends here: with the track now parked one full slide
      over, swapping i (and zeroing the offset) recomputes every slide's
@@ -162,6 +240,7 @@
     clearTapTimer()
     clearTimeout(dismissTimer)
     clearTimeout(zoomAnimTimer)
+    cleanupSettle()
   })
 
   function startPinch(e: TouchEvent) {
@@ -750,7 +829,7 @@
 
   <div class="lb-body">
     {#if m}
-      <div class="lb-track" bind:this={trackEl} bind:clientWidth={bodyW} bind:clientHeight={bodyH} class:settle={settling} style:transform={`translateX(${dragPx}px)`}>
+      <div class="lb-track" bind:this={trackEl} bind:clientWidth={bodyW} bind:clientHeight={bodyH} class:settle={settling} style:transform={`translateX(${dragPx}px)`} ontransitionend={onTrackTransitionEnd}>
         {#each slides as s (s.it.id)}
           <div class="lb-media" class:on-top={s.k === lightbox.i && scale > 1} style:transform={`translateX(${(s.k - lightbox.i) * 100}%)`}>
             {#if s.k === lightbox.i}

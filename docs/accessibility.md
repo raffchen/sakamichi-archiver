@@ -179,7 +179,10 @@ the same IDs commit messages have always used.
   scale + opacity). Loading states use skeleton blocks / a 3px progress sweep
   only while busy; under reduced motion both become static (flat block, 35%
   accent bar) and dims are instant, while the same state still reads through
-  `aria-busy`, the live status and the Retry button. Hover/
+  `aria-busy`, the live status and the Retry button. The lightbox slide commit
+  listens to the track's transform `transitionend` with a 400ms token-guarded
+  fallback (queued rapid steps replay one per settle); reduced motion still
+  flips synchronously with no settle class or timers. Hover/
   press feedback itself — timings, press scales, which control gets which
   wash — is the vocabulary in **`docs/interaction.md`**.
 - Theme follows the stored preference: explicit `light` / `dark`, or `system`
@@ -301,7 +304,11 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   `<details>` grid-row disclosures (inert/visibility + `::details-content`),
   expand/collapse-all, and the shared 110ms anchored scale/origin for every
   popover and context menu including clamped right-click origins and reduced
-  motion. Loading-state specs cover cold skeleton geometry and digest-slot
+  motion. Lightbox-settle specs cover commit-on-transitionend with target and
+  transform-property filtering (ignored child/non-transform events), rapid
+  queued steps + clamping, the 400ms fallback when transitionend is missing,
+  synchronous reduced motion and a mid-flight preference flip, and cleanup
+  when closing mid-settle. Loading-state specs cover cold skeleton geometry and digest-slot
   reservation (390/1440), stale-while-revalidate member/feed refreshes with
   pager focus and live announcements, inline failure alerts + Retry (cold and
   refresh), explicit empty states, digest slot collapse, month-chip focus
