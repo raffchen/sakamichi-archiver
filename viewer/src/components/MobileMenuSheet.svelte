@@ -4,12 +4,12 @@
      current-site external links, Archive info and reader account controls.
      Mounted from App outside .phone so the modal focus trap and inert
      background cover the whole app. */
-  import { fade, slide } from 'svelte/transition'
+  import { fade, fly } from 'svelte/transition'
   import type { Archive } from '../lib/types'
   import { auth, logout } from '../lib/auth.svelte'
   import { dialog } from '../lib/dialog'
   import { icon } from '../lib/icons'
-  import { motionDuration } from '../lib/motion.svelte'
+  import { motionDuration, sheetFly } from '../lib/motion.svelte'
   import { sectionTabs } from '../lib/sections'
   import {
     POST_SCALES,
@@ -97,7 +97,7 @@
 <div
   class="sheet mobile-menu-sheet"
   role="presentation"
-  in:fade={{ duration: motionDuration(120) }}
+  transition:fade={{ duration: motionDuration(120) }}
   onclick={onclose}
 >
   <div
@@ -107,7 +107,7 @@
     aria-modal="true"
     aria-label="Menu"
     tabindex="0"
-    in:slide={{ duration: motionDuration(200) }}
+    transition:fly={sheetFly()}
     onclick={(e) => e.stopPropagation()}
     use:dialog={{ onClose: onclose }}
   >

@@ -146,10 +146,13 @@ the same IDs commit messages have always used.
   accessible scroller) and sits at the scroll-plane edge, not inside the 48rem
   column.
 - `prefers-reduced-motion: reduce` collapses CSS transitions and keyframes,
-  and JS-driven motion (Svelte fades/slides, lightbox zoom, the inertial
+  and JS-driven motion (Svelte fades/flights/scale, lightbox zoom, the inertial
   fling) routes through a shared helper that reads the same preference (M11).
-  Hover/press feedback itself — timings, press scales, which control gets
-  which wash — is the vocabulary in **`docs/interaction.md`**.
+  Modal sheets use the shared `sheetFly()` transform flight (desktop right
+  drawers x, phone bottom sheets y, 240ms cubicOut) rather than animating
+  layout height/padding; reduced motion makes open and close instant. Hover/
+  press feedback itself — timings, press scales, which control gets which
+  wash — is the vocabulary in **`docs/interaction.md`**.
 - Theme follows the stored preference: explicit `light` / `dark`, or `system`
   (also the no-key default) resolving via `prefers-color-scheme` and reacting
   live to OS changes; `index.html` applies the resolved side pre-paint so
@@ -262,7 +265,10 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   `?q=&scope=` reloads and bad-scope normalization, scope switches with the
   Current Member suffix, `⌘K`/`/`/Esc focus handling, arrow-key + Enter hit
   navigation, and the phone top sheet + Cancel; its axe scan includes the
-  open palette with results. Member month-picker specs cover the phone
+  open palette with results. Drawer-motion specs cover the shared sheet
+  flight (desktop x-axis full-height drawers for Info and Digest filters,
+  phone y-axis bottom sheets including Menu close-out, wrapper fade and
+  instant reduced motion). Member month-picker specs cover the phone
   bottom sheet (3-column grid, ≥44px controls, focus return, chip/badge
   filtering, Esc/backdrop) and the desktop anchored popover (4-column grid,
   year switching, active-month state, All months, outside/Esc close), plus

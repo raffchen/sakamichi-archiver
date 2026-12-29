@@ -2,11 +2,11 @@
   /* Phone month/year filter bottom sheet (3.3). Mounted from App outside
      .phone so the modal dialog contract/inert background covers the shell;
      selecting a month updates the member-list ?month= filter in place. */
-  import { fade, slide } from 'svelte/transition'
+  import { fade, fly } from 'svelte/transition'
   import MonthCalendar from './MonthCalendar.svelte'
   import { dialog } from '../lib/dialog'
   import { icon } from '../lib/icons'
-  import { motionDuration } from '../lib/motion.svelte'
+  import { motionDuration, sheetFly } from '../lib/motion.svelte'
   import {
     closeMonthSheet,
     monthSheet,
@@ -35,7 +35,7 @@
 <div
   class="sheet month-sheet"
   role="presentation"
-  in:fade={{ duration: motionDuration(120) }}
+  transition:fade={{ duration: motionDuration(120) }}
   onclick={closeMonthSheet}
 >
   <div
@@ -45,7 +45,7 @@
     aria-modal="true"
     aria-label="Filter posts by month"
     tabindex="-1"
-    in:slide={{ duration: motionDuration(200) }}
+    transition:fly={sheetFly()}
     use:dialog={{ onClose: closeMonthSheet, returnFocus: monthSheetReturnFocus() }}
     onclick={(e) => e.stopPropagation()}
   >

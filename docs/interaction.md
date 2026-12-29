@@ -130,8 +130,8 @@ thing the control shows.
 - Below `45rem`, each header's top-right `.mobile-menu-btn` is an icon button
   (`--overlay-wash` hover, `aria-expanded` wash, `--tap` press) showing the
   reader's initial; its sheet `MobileMenuSheet` reuses the modal `.sheet` card
-  (fade backdrop + slide card, same as InfoSheet) and is mounted outside
-  `.phone` for the inert background and dialog focus trap.
+  (fade backdrop + fly card, same as InfoSheet) and is mounted outside `.phone`
+  for the inert background and dialog focus trap.
 - Appearance (Light / Dark / System) is a labelled 3-way segmented group of
   pressed buttons; unpressed picks take an accent wash on hover and `--chip`
   press, pressed state uses the accent fill and is excluded from the hover
@@ -188,7 +188,7 @@ thing the control shows.
 - Below `45rem` the trigger is the header calendar icon (`--overlay-wash` on
   hover/expanded/active filter, `--tap` press, 44px hit area, white count
   badge with the selected month's post count); it opens the shared `.sheet`
-  bottom-sheet language: fade backdrop + slide card, bottom padding with
+  bottom-sheet language: fade backdrop + fly card, bottom padding with
   safe-area inset. Inside the sheet the calendar controls are touch-sized:
   44×44 year step buttons on `--bubble`, a 44px year select, 3-column 50px
   month cells and a 46px `All months` row. Empty months are transparent/dimmed
@@ -251,7 +251,7 @@ thing the control shows.
   `aria-pressed` with a drawn check box, so their state is never colour-only.
   Reset is a quiet text button and disables at the default (all kinds visible).
 - `NotableFilterSheet` reuses the modal `.sheet`: bottom sheet below `45rem`,
-  right-side drawer at `45rem+`. Choosing a month closes the sheet and jumps
+  right-side drawer at `45rem+` using the shared sheet flight. Choosing a month closes the sheet and jumps
   the feed (instant scroll under `prefers-reduced-motion`); Done/backdrop/Esc
   close it and focus returns to the header trigger. The rail and sheet read
   the same `notableView` state, so resizing between widths keeps filters.
@@ -449,13 +449,27 @@ extra rules needed, but do not add a route-level animation *and* a
 
 Svelte transitions stay for overlays (sheets, the lightbox, menus, the toast),
 where the outgoing DOM is small and the animation is a real state change rather
-than a page swap. The header popovers — the desktop rail profile's reader
-settings and the blog tab's sort menu — open and close with `scale` from their
+than a page swap. The header popovers — the desktop rail's Display Settings
+and the blog tab's sort menu — open and close with `scale` from their
 anchor corner (`transform-origin: top right`, 0.96 → 1 and opacity 0 → 1 over
 110ms, the same ease-out family as `--e-view`). A popover that hangs from a
 button grows out of it instead of blinking in; `motionDuration` keeps reduced
-motion instant, as everywhere else. The phone Menu / Profile sheet uses the
-same fade backdrop + slide card as InfoSheet.
+motion instant, as everywhere else.
+
+### Modal sheet / drawer transitions (4.1)
+
+- All non-login/confirm `.sheet` cards use the shared `sheetFly()` helper in
+  `lib/motion.svelte.ts`: at `≥45rem` right-side drawers (`InfoSheet`,
+  `BlogFilterSheet`, `NotableFilterSheet`) fly on `x: '100%'`; below `45rem`
+  bottom sheets (`InfoSheet`, `BlogFilterSheet`, `NotableFilterSheet`,
+  `MobileMenuSheet`, `BlogMonthSheet`) fly on `y: '100%'`. Both open and close
+  are `fly` over 240ms `cubicOut` at `opacity: 1`; the `.sheet` wrapper keeps
+  its 120ms backdrop/card fade.
+- Only `transform` animates: the card is already at its final width/height
+  from the first frame, so charts/tables/chip grids never reflow per frame.
+  The breakpoint is read per transition call, so crossing `45rem` between
+  opens picks the current axis. Reduced motion collapses the duration to 0.
+  `ConfirmSheet`, `Login` and `SearchPalette` keep their own treatments.
 
 ## Verifying
 

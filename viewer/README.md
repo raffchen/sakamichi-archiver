@@ -180,7 +180,11 @@ scroll plane, so desktop keeps the search field, month chip and full “Showing
 1-25 of N blogs” + progress strip in view while the list scrolls. Info,
 blog-filter and Digest-filter sheets become 28rem right-side drawers (login
 gate and confirm dialog keep their centred sheet treatment; lightbox stays
-full-window). At this breakpoint Digest's feed + count strip,
+full-window). All non-login/confirm sheets use the shared `sheetFly()`
+geometry-matched transition (4.1): 240ms cubicOut transform flight — `x: 100%`
+on right drawers at ≥45rem and `y: 100%` on phone bottom sheets, in and out,
+under the existing 120ms scrim fade, with no height/padding reflow and instant
+reduced motion. At this breakpoint Digest's feed + count strip,
 Search's field + results, and Talk threads all cap at a 48rem reading measure
 and centre in the main plane; Thread's cap now starts here instead of waiting
 for the right rail.

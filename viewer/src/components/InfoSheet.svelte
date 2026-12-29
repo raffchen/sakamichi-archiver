@@ -15,9 +15,9 @@
   import type { BlogRange } from '../lib/blogStats'
   import { talkPanel, rosterGroups, memberPulse, TYPE_EMOJI } from '../lib/talkStats'
   import { ui } from '../lib/store.svelte'
-  import { motionDuration } from '../lib/motion.svelte'
+  import { motionDuration, sheetFly } from '../lib/motion.svelte'
   import { onDestroy } from 'svelte'
-  import { fade, slide } from 'svelte/transition'
+  import { fade, fly } from 'svelte/transition'
   import { cubicOut } from 'svelte/easing'
 
   let {
@@ -192,7 +192,7 @@
     aria-modal="true"
     aria-label={blog ? 'blog archive info' : 'archive info'}
     tabindex="0"
-    transition:slide={{ duration: motionDuration(200) }}
+    transition:fly={sheetFly()}
     onclick={(e) => e.stopPropagation()}
     use:dialog={{ onClose: onclose, returnFocus }}
   >

@@ -24,8 +24,8 @@
     resetFiltersFor,
     ui,
   } from '../lib/store.svelte'
-  import { fade, slide } from 'svelte/transition'
-  import { motionDuration } from '../lib/motion.svelte'
+  import { fade, fly } from 'svelte/transition'
+  import { motionDuration, sheetFly } from '../lib/motion.svelte'
   import { icon } from '../lib/icons'
   import Scrollbar from './Scrollbar.svelte'
 
@@ -339,7 +339,7 @@
     tabindex="0"
     bind:this={card}
     use:autoFocus
-    transition:slide={{ duration: motionDuration(200) }}
+    transition:fly={sheetFly()}
     onclick={(e) => e.stopPropagation()}
     onkeydown={trapTab}
   >

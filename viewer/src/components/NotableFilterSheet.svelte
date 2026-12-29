@@ -4,10 +4,10 @@
      rules handle both). On ≥ 73.75rem the same controls live in the sticky
      right rail (NotableRail.svelte). Mounted from App outside .phone so the
      inert background and dialog focus trap cover the whole app. */
-  import { fade, slide } from 'svelte/transition'
+  import { fade, fly } from 'svelte/transition'
   import { ui } from '../lib/store.svelte'
   import { dialog } from '../lib/dialog'
-  import { motionDuration } from '../lib/motion.svelte'
+  import { motionDuration, sheetFly } from '../lib/motion.svelte'
   import { icon } from '../lib/icons'
   import { notableKindLabel, notableMonthLabel } from '../lib/notables'
   import {
@@ -54,7 +54,7 @@
     aria-modal="true"
     aria-labelledby="digest-filter-title"
     tabindex="0"
-    transition:slide={{ duration: motionDuration(200) }}
+    transition:fly={sheetFly()}
     onclick={(e) => e.stopPropagation()}
     use:dialog={{ onClose: onclose }}
   >
