@@ -4,7 +4,7 @@
   import type { Archive, Member, Msg } from '../lib/types'
   import { markSeen, openSearchPalette, seenAt, showLightbox, ui, ensureFullTexts, ensureTranslations, getTranslations } from '../lib/store.svelte'
   import { galleryHref, talkHomeHref } from '../lib/back-href'
-  import { dayKey, fmtDayLabel } from '../lib/format'
+  import { dayKey, fmtDayLabel, isSameMinute } from '../lib/format'
   import { disp } from '../lib/display'
   import { sentinel, screenFocus } from '../lib/actions'
   import { motionDuration, prefersReducedMotion } from '../lib/motion.svelte'
@@ -43,9 +43,17 @@
   const atStart = $derived(visible.length === member.messages.length)
   const media = $derived(member.messages.filter((m) => m.file))
 
-  /* flat block list: day separators + the "New" marker interleaved */
+  type ThreadBlock =
+    | { k: string; kind: 'sep'; at: string }
+    | { k: string; kind: 'new' }
+    | { k: string; kind: 'msg'; m: Msg; groupStart: boolean; groupEnd: boolean }
+
+  /* flat block list: day separators + the "New" marker interleaved, plus
+     same-minute grouping flags (5.6). A group is a contiguous run of visible
+     messages whose local clock minute matches; day separators, the "New"
+     divider and the start of the visible list always break it. */
   const blocks = $derived.by(() => {
-    const out: Array<{ k: string; kind: 'sep'; at: string } | { k: string; kind: 'new' } | { k: string; kind: 'msg'; m: Msg }> = []
+    const out: ThreadBlock[] = []
     let prev: string | null = null
     let newPlaced = false
     for (const m of visible) {
@@ -58,7 +66,15 @@
         out.push({ k: 'new', kind: 'new' })
         newPlaced = true
       }
-      out.push({ k: `m${m.id}`, kind: 'msg', m })
+      out.push({ k: `m${m.id}`, kind: 'msg', m, groupStart: true, groupEnd: true })
+    }
+    for (let i = 0; i < out.length; i++) {
+      const b = out[i]
+      if (b.kind !== 'msg') continue
+      const before = out[i - 1]
+      const after = out[i + 1]
+      b.groupStart = !before || before.kind !== 'msg' || !isSameMinute(before.m.at, b.m.at)
+      b.groupEnd = !after || after.kind !== 'msg' || !isSameMinute(b.m.at, after.m.at)
     }
     return out
   })
@@ -168,7 +184,18 @@
         {:else if b.kind === 'new'}
           <div class="newsep">New</div>
         {:else}
-          <Message m={b.m} {member} {who} whoLabel={disp(member)} whoLang={jp ? 'ja' : undefined} trans={translations?.[b.m.id] ?? null} onOpenMedia={openMedia} linked={linked === b.m.id} />
+          <Message
+            m={b.m}
+            {member}
+            {who}
+            whoLabel={disp(member)}
+            whoLang={jp ? 'ja' : undefined}
+            trans={translations?.[b.m.id] ?? null}
+            onOpenMedia={openMedia}
+            linked={linked === b.m.id}
+            grouped={!b.groupStart}
+            groupEnd={b.groupEnd}
+          />
         {/if}
       {/each}
     </div>

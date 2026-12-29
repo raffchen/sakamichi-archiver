@@ -1021,6 +1021,23 @@ img {
   padding: 0 12px;
   margin-bottom: 20px;
 }
+/* 5.6: same-minute follow-ups omit the repeated 52px avatar + name header and
+   align to the group-start bubble column (12px row padding + 52px avatar + 10px
+   gap). Rows inside a group tighten to 6px; .group-end keeps the 20px rhythm. */
+.msg.grouped {
+  padding-left: 74px;
+}
+.msg.group-tight {
+  margin-bottom: 6px;
+}
+.msg.grouped .menu-anchor {
+  align-self: flex-end;
+}
+.msg.grouped .fav {
+  flex: none;
+  align-self: flex-end;
+  padding-bottom: 5px;
+}
 .msg .ava {
   width: 52px;
   height: 52px;
@@ -1643,6 +1660,11 @@ img {
     background: color-mix(in srgb, var(--accent) 30%, var(--page));
     box-shadow: inset 0 0 0 2px var(--accent);
   }
+}
+/* a deep-linked grouped follow-up keeps its bubble-column alignment inside
+   the tinted band (the linked rule's padding shorthand would reset it) */
+.msg.grouped.linked {
+  padding-left: 74px;
 }
 .top-load {
   display: grid;

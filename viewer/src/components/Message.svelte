@@ -17,6 +17,8 @@
     who,
     onOpenMedia,
     linked = false,
+    grouped = false,
+    groupEnd = true,
     whoLang,
     whoLabel,
     trans = null,
@@ -31,6 +33,11 @@
     onOpenMedia: (m: Msg, source?: Element | null) => void
     /* true when this row is the target of a shared #/talk/<site>/<slug>?msg=<id> link */
     linked?: boolean
+    /* 5.6: a same-minute follow-up omits the repeated avatar/name header; its
+       favourite star and kebab menu ride the bubble row instead */
+    grouped?: boolean
+    /* false while the next visible message shares this clock minute (tight gap) */
+    groupEnd?: boolean
     /* the displayed member name is Japanese (nogi uses the romanized name) */
     whoLang?: 'ja'
     /* English translation of the message (search-db.md §7 item 8) — null
@@ -108,55 +115,75 @@
   {/if}
 {/snippet}
 
-<div class="msg {m.type}{linked ? ' linked' : ''}" id="m-{m.id}">
-  <img class="ava" src={member.avatar ?? member.home ?? ''} alt="" loading="lazy" />
-  <div class="col">
-    <div class="who-row">
-      <span class="who" lang={whoLang}>{who}</span>
-      <span class="when">{fmtStamp(m.at)}</span>
-      {#if m.fav}<span class="fav" title="favorite"><span class="sr-only">favorite</span><span aria-hidden="true">★</span></span>{/if}
-      <div class="menu-anchor" use:clickOutside={() => (menuOpen = false)}>
+{#snippet messageMenu()}
+  <div class="menu-anchor" use:clickOutside={() => (menuOpen = false)}>
+    <button
+      class="kebab"
+      aria-label="message menu"
+      aria-expanded={menuOpen}
+      aria-controls="msg-menu-{m.id}"
+      bind:this={kebab}
+      onkeydown={(e) => {
+        if (e.key === 'Escape' && menuOpen) menuOpen = false
+      }}
+      onclick={() => (menuOpen = !menuOpen)}
+    >
+      <i>{@html icon('kebab')}</i>
+    </button>
+    {#if menuOpen}
+      <div class="menu" id="msg-menu-{m.id}" role="group" aria-label="message actions" transition:scale={popoverScale()}>
         <button
-          class="kebab"
-          aria-label="message menu"
-          aria-expanded={menuOpen}
-          aria-controls="msg-menu-{m.id}"
-          bind:this={kebab}
+          onclick={copyLink}
           onkeydown={(e) => {
-            if (e.key === 'Escape' && menuOpen) menuOpen = false
+            if (e.key === 'Escape') {
+              menuOpen = false
+              kebab?.focus({ preventScroll: true })
+            }
           }}
-          onclick={() => (menuOpen = !menuOpen)}
         >
-          <i>{@html icon('kebab')}</i>
+          <i>{@html icon(copied ? 'check' : 'link')}</i>
+          {copied ? 'copied!' : 'copy link'}
         </button>
-        {#if menuOpen}
-          <div class="menu" id="msg-menu-{m.id}" role="group" aria-label="message actions" transition:scale={popoverScale()}>
-            <button
-              onclick={copyLink}
-              onkeydown={(e) => {
-                if (e.key === 'Escape') {
-                  menuOpen = false
-                  kebab?.focus({ preventScroll: true })
-                }
-              }}
-            >
-              <i>{@html icon(copied ? 'check' : 'link')}</i>
-              {copied ? 'copied!' : 'copy link'}
-            </button>
-          </div>
-        {/if}
       </div>
-    </div>
+    {/if}
+  </div>
+{/snippet}
+
+{#snippet groupedActions()}
+  {#if grouped}
+    {#if m.fav}<span class="fav" title="favorite"><span class="sr-only">favorite</span><span aria-hidden="true">★</span></span>{/if}
+    {@render messageMenu()}
+  {/if}
+{/snippet}
+
+<div class="msg {m.type}{linked ? ' linked' : ''}" class:grouped class:group-tight={!groupEnd} id="m-{m.id}">
+  {#if !grouped}
+    <img class="ava" src={member.avatar ?? member.home ?? ''} alt="" loading="lazy" />
+  {/if}
+  <div class="col">
+    {#if !grouped}
+      <div class="who-row">
+        <span class="who" lang={whoLang}>{who}</span>
+        <span class="when">{fmtStamp(m.at)}</span>
+        {#if m.fav}<span class="fav" title="favorite"><span class="sr-only">favorite</span><span aria-hidden="true">★</span></span>{/if}
+        {@render messageMenu()}
+      </div>
+    {/if}
 
     {#if m.type === 'text'}
       {#if body}
         <div class="bubble-row">
           <div class="bubble" lang="ja">{body}</div>
           {@render translateToggle()}
+          {@render groupedActions()}
         </div>
         {@render translatedBody()}
       {:else}
-        <div class="missing">Empty message</div>
+        {#if grouped}
+          <div class="bubble-row"><div class="missing">Empty message</div>{@render groupedActions()}</div>
+        {:else}
+          <div class="missing">Empty message</div>
+        {/if}
       {/if}
     {:else if m.type === 'picture'}
       <div class="bubble-row">
@@ -175,6 +202,7 @@
           {#if body}<div class="cap" lang="ja">{body}</div>{/if}
         </div>
         {@render translateToggle()}
+        {@render groupedActions()}
       </div>
       {@render translatedBody()}
     {:else if m.type === 'video'}
@@ -202,12 +230,21 @@
           {#if body}<div class="cap" lang="ja">{body}</div>{/if}
         </div>
         {@render translateToggle()}
+        {@render groupedActions()}
       </div>
       {@render translatedBody()}
     {:else if m.type === 'voice'}
-      <VoiceMsg {m} />
+      {#if grouped}
+        <div class="bubble-row"><VoiceMsg {m} />{@render groupedActions()}</div>
+      {:else}
+        <VoiceMsg {m} />
+      {/if}
     {:else}
-      <div class="missing">Unsupported message type: {m.type}</div>
+      {#if grouped}
+        <div class="bubble-row"><div class="missing">Unsupported message type: {m.type}</div>{@render groupedActions()}</div>
+      {:else}
+        <div class="missing">Unsupported message type: {m.type}</div>
+      {/if}
     {/if}
   </div>
 </div>

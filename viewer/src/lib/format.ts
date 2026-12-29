@@ -13,6 +13,14 @@ export function dayKey(iso: string): string {
 
 export const isSameDay = (a: string, b: string) => dayKey(a) === dayKey(b)
 
+/** Local clock-minute bucket: "YYYY-MM-DD HH:MM" (used by thread grouping) */
+export function minuteKey(iso: string): string {
+  const x = d(iso)
+  return `${dayKey(iso)} ${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`
+}
+
+export const isSameMinute = (a: string, b: string) => minuteKey(a) === minuteKey(b)
+
 /** "11/12 03:57" — the per-message stamp (24-hour clock, zero-padded) */
 export function fmtStamp(iso: string): string {
   const x = d(iso)

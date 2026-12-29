@@ -14,6 +14,8 @@ import {
   fmtMonthKeyLong,
   fmtStamp,
   isSameDay,
+  isSameMinute,
+  minuteKey,
   sizeOf,
 } from './format'
 
@@ -31,6 +33,15 @@ describe('dayKey / isSameDay', () => {
   it('compares by local day, not by instant', () => {
     expect(isSameDay(T, '2026-11-12T23:59:00Z')).toBe(true)
     expect(isSameDay(T, '2026-11-13T00:00:00Z')).toBe(false)
+  })
+})
+
+describe('minuteKey / isSameMinute', () => {
+  it('compares local clock minutes, including seconds within the same minute', () => {
+    expect(minuteKey(T)).toBe('2026-11-12 02:57')
+    expect(isSameMinute(T, '2026-11-12T02:57:59Z')).toBe(true)
+    expect(isSameMinute(T, '2026-11-12T02:58:00Z')).toBe(false)
+    expect(isSameMinute(T, '2026-11-13T02:57:00Z')).toBe(false)
   })
 })
 

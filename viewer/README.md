@@ -425,6 +425,44 @@ header item count).
   (originally for the removed hit band). Digest main-plane `screenEdge` stays
   unchanged.
 
+### Thread message grouping (5.6)
+
+- **Same-minute groups only.** `Thread.svelte` marks each visible message block
+  with `groupStart` / `groupEnd` using `isSameMinute()` from
+  `lib/format.ts` — a local clock-minute bucket (`YYYY-MM-DD HH:MM` in
+  `minuteKey`, so messages at `02:57:00` and `02:57:59` group, `02:58:00` starts
+  a new group). Day separators, the `New` divider and the first visible row
+  break runs; the day/New interleaving is untouched. Only the group start
+  renders the 52px avatar and `.who-row` (`Name  timestamp  ★?  ···`).
+- **Follow-up geometry.** Follow-ups (`.msg.grouped`) omit the avatar and
+  header, align to the group-start bubble column with `padding-left: 74px`
+  (12px row padding + 52px avatar + 10px gap), and use `.msg.group-tight`
+  (`margin-bottom: 6px`) until `groupEnd`, which keeps the normal 20px rhythm.
+  A deep-linked grouped follow-up (`.msg.grouped.linked`) keeps `padding-left:
+  74px` inside the tinted `.linked` band.
+- **The existing kebab menu stays on every message.** The 5.6 proposal's direct
+  copy icon was declined; `Message.svelte` instead shares one `messageMenu`
+  snippet: group starts render it in `.who-row` as before, while grouped
+  follow-ups render the same `.menu-anchor` + `.kebab` + `.menu` inside
+  `.bubble-row` after the bubble/translation chip (`align-self: flex-end`,
+  `margin-left: auto` pushing it to the column's right edge). It opens the same
+  one-item `copy link` menu with unchanged `copyLink()`, 900ms `copied!`/check
+  state and Esc focus return. Follow-up favourites move beside that kebab in
+  the bubble row (`.msg.grouped .fav`) since there is no header; translation
+  toggles stay at the bubble corner.
+- **All message types group identically.** Text, picture, video and voice use
+  the same boundary; captioned pictures keep the caption inside the bubble and
+  their kebab shares the row (shrinking the media bubble by the chip width on
+  narrow columns). Empty/unsupported and voice rows wrap in `.bubble-row` only
+  when grouped, leaving ungrouped DOM/layout unchanged.
+- **Coverage:** `viewer/test/a11y/thread-grouping.spec.ts` covers five same-day
+  messages spanning two clock minutes (text follow-up with fav, captioned
+  picture follow-up, next-minute group + follow-up): class flags, 2 avatars /
+  2 headers / 5 kebabs, 6px vs 20px margins, shared bubble-column x-axis, the
+  grouped follow-up kebab menu + Esc focus, and deep-link highlight alignment.
+  `format.test.ts` covers `minuteKey` / `isSameMinute` including seconds inside
+  the same minute.
+
 ## Configuration — `archive.config.json`
 
 The archive folders are named `山川_宇衣` and carry no site attribution, so the
@@ -523,7 +561,9 @@ described above.
   on phone views without site pills the bottom Talk tab shows a small
   site-colour dot per other site with unread messages, with the exact counts
   in its accessible label
-- **Thread** — day separators, `New` divider, inline video with poster and
+- **Thread** — day separators, `New` divider, same-minute message grouping
+  (follow-ups omit the repeated avatar/name header but keep their own kebab
+  menu; see 5.6 below), inline video with poster and
   play overlay, "no audio" badge for `is_silent`, voice bubbles with a scrub
   bar. Every message with a stored English translation gets the chat-app
   **文A toggle** anchored to the original bubble's bottom-right corner — one

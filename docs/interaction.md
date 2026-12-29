@@ -679,6 +679,30 @@ everywhere else.
   hit band; harmless after its removal). `screenEdge` remains for Digest's
   main-plane rail.
 
+### Thread message grouping & kebab actions (5.6)
+
+- Consecutive Talk messages group only when they fall in the **same local clock
+  minute** (`isSameMinute`; compare minute buckets, not a 60-second gap). Day
+  separators, the `New` divider and the start of the visible list break a
+  group; grouping is computed over the visible blocks in `Thread.svelte`.
+- A group start keeps the 52px avatar and `.who-row` (`Name  timestamp  ★?
+  ···`). Follow-ups (`.msg.grouped`) drop the repeated avatar/header, align to
+  the bubble column (`padding-left: 74px`) and tighten to a 6px gap
+  (`.msg.group-tight`); the last row gets the normal 20px `.msg` margin. A
+  deep-linked follow-up keeps the alignment inside the `.linked` band.
+- **The kebab menu is unchanged and remains on every message** (the
+  direct-copy-button prototype idea was dropped). On group starts it is the
+  existing header control; on grouped follow-ups the same `messageMenu` snippet
+  sits at the trailing end of `.bubble-row` (`margin-left: auto`,
+  `align-self: flex-end`, 44×44 hit area preserved) and opens the same
+  one-item `copy link` popover with the 110ms `popoverScale()` animation, the
+  900ms `copied!` state and Esc focus return. Follow-up favourites ride the
+  bubble row beside it. Translation chips, media lightboxes and deep-link
+  scrolling are unchanged; no new motion was added.
+- Pictures/videos/voice group like text; grouped media rows keep their caption
+  and share `.bubble-row` with the kebab, so media bubbles may narrow by the
+  chip width on narrow columns.
+
 ## Verifying
 
 `./deploy.sh` ships what is committed: CI builds the images from the pushed
