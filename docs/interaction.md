@@ -59,6 +59,8 @@ Defined in `viewer/src/app.css` `:root`, next to `--press`.
 | `--t-view` | `240ms` | a route change's arrival settle, and the tab/rail marker's travel |
 | `--t-view-out` | `110ms` | the outgoing screen's press-away on a route change |
 | `--t-site` | `180ms` | the site-marker travel on a site switch |
+| `--t-disclose` | `180ms` | native `<details>` height reveal and matching chevron rotation |
+| `--e-disclose` | `var(--e-view)` | settle curve for disclosures (same as `--e-view`) |
 | `--e-view` | `cubic-bezier(.25, 1, .4, 1)` | the settle curve for arrivals and marker travel — settle-out, not a plain ease |
 | `--e-view-out` | `cubic-bezier(.4, 0, 1, 1)` | the ease-in curve for the outgoing press-away |
 | `--tap` | `0.92` | press scale for icon buttons (≤36px) |
@@ -147,7 +149,8 @@ thing the control shows.
   `--card` press and a chevron that rotates 180° while open. The live summary
   (`Light · 100%`, `System (Dark) · 150%`) doubles as a status readout.
 - Its panel (`.display-settings`) opens upward inside the rail width as a
-  non-modal popover, matching the old reader-menu language. Theme uses a
+  non-modal popover with the shared 110ms anchored scale from `bottom left`.
+  Theme uses a
   3-column `.ds-seg` pressed group (icons + labels); Reading uses a wrapped
   `.ds-scale` pill grid; Account is a separate `.ds-section` form. Unpressed
   options take the accent wash on hover and `--chip` press; pressed options
@@ -198,8 +201,9 @@ thing the control shows.
   (`.month-trigger`: bubble background, accent-ink label/count pill, rotating
   chevron, accent hairline when a month is active, `--chip` press, muted
   hover wash) inside the sticky `.blog-chrome` toolbar. It opens an anchored
-  `.month-panel` (17rem, raise surface, hairline, soft shadow) using the
-  shared 4-column compact calendar; clicking outside or Esc closes and Esc
+  `.month-panel` (17rem, raise surface, hairline, soft shadow; shared 110ms
+  anchored scale from `top right`) using the shared 4-column compact calendar;
+  clicking outside or Esc closes and Esc
   restores focus to the trigger. Selecting a month closes the picker and
   focuses the trigger; the existing `Month: YYYY.MM` chip × clears the filter
   and keeps the normal history behaviour.
@@ -255,9 +259,9 @@ thing the control shows.
   the feed (instant scroll under `prefers-reduced-motion`); Done/backdrop/Esc
   close it and focus returns to the header trigger. The rail and sheet read
   the same `notableView` state, so resizing between widths keeps filters.
-- The desktop rail cards are collapsible: each header is a `.panel-toggle`
-  button (`aria-expanded`/`aria-controls`) with the shared `.panel-chev`
-  rotation, Kinds ordered above Months. Digest's overlay scrollbar uses
+- The desktop rail cards are native `<details>` disclosures: each summary is a
+  `.panel-toggle` with the shared `.panel-chev` rotation and `.disc` body,
+  Kinds ordered above Months. Digest's overlay scrollbar uses
   `Scrollbar`'s `screenEdge` prop so it hugs the scroll-plane edge instead of
   the centred 48rem column.
 
@@ -449,12 +453,13 @@ extra rules needed, but do not add a route-level animation *and* a
 
 Svelte transitions stay for overlays (sheets, the lightbox, menus, the toast),
 where the outgoing DOM is small and the animation is a real state change rather
-than a page swap. The header popovers — the desktop rail's Display Settings
-and the blog tab's sort menu — open and close with `scale` from their
-anchor corner (`transform-origin: top right`, 0.96 → 1 and opacity 0 → 1 over
-110ms, the same ease-out family as `--e-view`). A popover that hangs from a
-button grows out of it instead of blinking in; `motionDuration` keeps reduced
-motion instant, as everywhere else.
+than a page swap. All anchored popovers and context menus — both sort menus,
+the member month picker, the message kebab, the feed/member row menu and
+Display Settings — open and close with `scale` from their anchor corner via
+`popoverScale()` (0.96 → 1 and opacity 0 → 1 over 110ms, the same ease-out
+family as `--e-view`). A popover that hangs from a button grows out of it
+instead of blinking in; `motionDuration` keeps reduced motion instant, as
+everywhere else.
 
 ### Modal sheet / drawer transitions (4.1)
 
@@ -470,6 +475,40 @@ motion instant, as everywhere else.
   The breakpoint is read per transition call, so crossing `45rem` between
   opens picks the current axis. Reduced motion collapses the duration to 0.
   `ConfirmSheet`, `Login` and `SearchPalette` keep their own treatments.
+
+### Native disclosures & anchored popovers (4.2)
+
+- **One disclosure recipe.** Every accordion panel is a native
+  `<details class="acc">`, with a `<summary>` trigger and its body wrapped in
+  `.disc > .disc-inner` (MemberDigests Career facts / Profile / Monthly digest,
+  BlogFilterSheet generations, BlogPostRail's month calendar, Notable related
+  posts, and NotableRail Kinds / Months). `.disc` is `display: grid;
+  grid-template-rows: 0fr` and transitions to `1fr` when the parent
+  `<details>` is open, using `--t-disclose` (180ms) and `--e-disclose`
+  (`var(--e-view)`); chevrons share the same timing. `.disc-inner` clips with
+  `min-height: 0; overflow: hidden` and delays `visibility: hidden` until the
+  close finishes; the closed wrapper is marked `inert` so its links/buttons
+  stay out of focus and the accessibility tree. Inside
+  `@supports selector(::details-content)`, `details.acc::details-content`
+  keeps content rendered (`content-visibility: visible; block-size: auto;
+  overflow: visible`) so the closing transition can run in every browser that
+  supports the pseudo-element; older engines fall back to the native instant
+  hide. Reduced motion collapses the grid/visibility transitions to instant.
+- **BlogFilterSheet's two controls per row** keep the native summary as the
+  disclosure title and place the tri-state checkbox button beside it (absolute
+  in the corner with summary padding to clear it); `Expand all` / `Collapse
+  all` and search drive the details `open` state together, and the modal focus
+  trap skips `[inert]`/hidden chip controls.
+- **One popover recipe.** `popoverScale()` in `lib/motion.svelte.ts` returns
+  `{ start: 0.96, opacity: 0, duration: motionDuration(110) }` and is used by
+  `#blog-sort-menu`, `#blog-member-sort-menu`, `.month-panel`, `.msg .menu`,
+  `.row-ctx` and `.display-settings`. `transform-origin` lives on the panel:
+  `top right` for sort menus, the month popover and the message kebab;
+  `bottom left` for Display Settings; `top left` at the pointer for `.row-ctx`.
+  `openCtx()` records the clamped edge corner in `ctx.origin` (top/bottom ×
+  left/right) so a menu near the viewport edge grows from the visible corner
+  instead of from off-screen. The message kebab replaces its 90ms fade; the
+  member sort menu and row menu gain the same transition they were missing.
 
 ## Verifying
 

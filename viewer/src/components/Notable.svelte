@@ -119,6 +119,14 @@
   const entryHref = (p: { member_key: string; post_id: string; site: string | null }) =>
     notableEntryHref(ui, p)
   const relatedOf = (story: NotableStoryline) => relatedNotablePosts(story)
+
+  /* Native <details> owns each storyline's related list; mirror open state
+     only to toggle the closed .disc's inert attribute. */
+  let relatedOpen = $state<Record<string, boolean>>({})
+  function syncRelated(e: Event, id: string) {
+    const open = (e.currentTarget as HTMLDetailsElement).open
+    if (!!relatedOpen[id] !== open) relatedOpen[id] = open
+  }
 </script>
 
 <header class="head">
@@ -243,25 +251,33 @@
                   </ul>
                 {/if}
                 {#if related.length}
-                  <details class="notable-related">
+                  <details
+                    class="notable-related acc"
+                    open={!!relatedOpen[story.id]}
+                    ontoggle={(e) => syncRelated(e, story.id)}
+                  >
                     <summary class="notable-related-toggle">
                       <span>+ {related.length} related {related.length === 1 ? 'post' : 'posts'}</span>
                       <span class="notable-related-chevron" aria-hidden="true">{@html icon('chevron')}</span>
                     </summary>
-                    <ul class="notable-related-list">
-                      {#each related as p (p.post_id)}
-                        <li class="notable-related-item">
-                          <span class="notable-member">{p.member_name}</span>
-                          {#if p.angle}
-                            <span class="notable-angle">{p.angle}</span>
-                          {/if}
-                          <a class="notable-post-link" href={entryHref(p)}>{notableTitleText(p.title)}</a>
-                          {#if p.at}
-                            <span class="notable-post-date">{notableDateLabel(p.at)}</span>
-                          {/if}
-                        </li>
-                      {/each}
-                    </ul>
+                    <div class="disc" inert={!relatedOpen[story.id]}>
+                      <div class="disc-inner">
+                        <ul class="notable-related-list">
+                          {#each related as p (p.post_id)}
+                            <li class="notable-related-item">
+                              <span class="notable-member">{p.member_name}</span>
+                              {#if p.angle}
+                                <span class="notable-angle">{p.angle}</span>
+                              {/if}
+                              <a class="notable-post-link" href={entryHref(p)}>{notableTitleText(p.title)}</a>
+                              {#if p.at}
+                                <span class="notable-post-date">{notableDateLabel(p.at)}</span>
+                              {/if}
+                            </li>
+                          {/each}
+                        </ul>
+                      </div>
+                    </div>
                   </details>
                 {/if}
               </li>

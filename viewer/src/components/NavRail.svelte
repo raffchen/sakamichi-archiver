@@ -22,7 +22,7 @@
   import { fmtFull } from '../lib/format'
   import { icon } from '../lib/icons'
   import { clickOutside } from '../lib/actions'
-  import { motionDuration } from '../lib/motion.svelte'
+  import { popoverScale } from '../lib/motion.svelte'
   import { sectionTabs } from '../lib/sections'
   import { notableHash } from '../lib/notables'
   import nogizakaLogo from '../assets/site-logos/nogizaka46.svg'
@@ -270,7 +270,7 @@
         id="display-settings-panel"
         role="group"
         aria-label="Display Settings"
-        transition:scale={{ start: 0.96, opacity: 0, duration: motionDuration(110) }}
+        transition:scale={popoverScale()}
       >
         <div class="ds-section">
           <h3 class="ds-h" id="display-theme-title">Theme</h3>

@@ -35,7 +35,7 @@
   } from '../lib/blogRead.svelte'
   import { createRowSelection } from '../lib/rowSelection.svelte'
   import { icon } from '../lib/icons'
-  import { motionDuration } from '../lib/motion.svelte'
+  import { popoverScale } from '../lib/motion.svelte'
   import { announce } from '../lib/announce.svelte'
   import { askConfirm } from '../lib/confirm.svelte'
   import { showUndo } from '../lib/undo.svelte'
@@ -502,7 +502,7 @@
         id="blog-sort-menu"
         role="group"
         aria-label="sort posts"
-        transition:scale={{ start: 0.96, opacity: 0, duration: motionDuration(110) }}
+        transition:scale={popoverScale()}
       >
         {#each sortOptions as o (o.id)}
           <button class:on={ui.blogSort === o.id} onclick={() => pickSort(o.id)}>
@@ -810,8 +810,10 @@
     class="row-ctx"
     role="group"
     aria-label="post actions"
-    style:left="{feedSel.ctx.x}px"
-    style:top="{feedSel.ctx.y}px"
+    style:left={`${feedSel.ctx.x}px`}
+    style:top={`${feedSel.ctx.y}px`}
+    style:transform-origin={feedSel.ctx.origin}
+    transition:scale={popoverScale()}
   >
     <button onclick={feedCtxMark}>
       <span>{isBlogRead(pt.key, pt.id) ? 'Mark unread' : 'Mark read'}</span>

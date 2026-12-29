@@ -217,8 +217,8 @@ thread's right rail holds the member profile and Media card; its
 Media icon is hidden only when the rail is present. Digest's right rail holds two
 collapsible cards — kind filters on top (Release / Live / Roster / Solo /
 Milestone with counts, pressed checkboxes and Reset) and the Months jump list
-below; each header is a panel-toggle button with `aria-expanded`/`aria-controls`
-and a rotating chevron. Below 73.75rem the header funnel opens the same controls
+below; each card is a native `<details>` disclosure with a summary header, a
+rotating chevron and an animated `.disc` body. Below 73.75rem the header funnel opens the same controls
 in a bottom sheet on phones or a right-side drawer at 45rem+, with an
 active-filter badge on the trigger. Digest's overlay scrollbar hugs the
 scroll-plane edge (next to the context rail at ≥73.75rem) rather than the
@@ -249,6 +249,21 @@ header item count).
   mobile sheet (only when signed in) with preferred-name save feedback and
   Log out. If account settings grow they can become their own section/surface
   without disturbing Theme + Reading.
+
+### Disclosures & popovers (4.2)
+
+- All accordion panels are native `<details>/<summary>`: MemberDigests Career
+  facts / Profile / Monthly digest, blog filter generations, the post-rail
+  calendar, Digest rail Kinds / Months and Digest related posts. Bodies animate
+  height through the shared `.disc` grid-row wrapper (180ms on `--e-view`),
+  chevrons share the curve, closed bodies are `inert` + `visibility: hidden`,
+  and `::details-content` is kept rendered (inside `@supports`) so closing
+  animates too.
+- Every anchored popover/context menu shares `popoverScale()` (110ms scale
+  0.96→1 + opacity): blog directory and member sort menus, member month
+  picker, message kebab menu, feed/member row right-click menu (origin flips at
+  clamped viewport edges), and Display Settings. Reduced motion makes both
+  disclosures and popovers instant.
 
 ## Configuration — `archive.config.json`
 

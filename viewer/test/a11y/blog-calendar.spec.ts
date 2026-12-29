@@ -48,15 +48,16 @@ test('the post rail month picker is a compact calendar, not a chip wall', async 
   await page.goto('/#/blog/nogizaka46/test-member?post=1')
 
   const rail = page.locator('aside.rail-right')
-  const trigger = rail.locator('.rail-cal-trigger')
+  const details = rail.locator('details.rail-cal')
+  const trigger = details.locator('summary.rail-cal-trigger')
   await expect(trigger).toHaveAccessibleName(/Filter recent posts by month: Latest posts/)
   await expect(trigger).toBeVisible()
-  await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  await expect(details).toHaveJSProperty('open', false)
   await expect(rail.locator('.rail-month-chips')).toHaveCount(0)
-  await expect(rail.locator('.rail-cal-panel')).toHaveCount(0)
+  await expect(rail.locator('.rail-cal-panel')).toBeHidden()
 
   await trigger.click()
-  await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  await expect(details).toHaveJSProperty('open', true)
   const panel = rail.getByRole('group', { name: 'Filter member blog list by month' })
   await expect(panel).toBeVisible()
   const year = panel.getByRole('combobox', { name: /Calendar year/ })
@@ -78,7 +79,8 @@ test('the post rail month picker is a compact calendar, not a chip wall', async 
   await expect(panel.getByRole('group', { name: 'Months in 2019' })).toBeVisible()
   await panel.getByRole('button', { name: 'February 2019, 1 post' }).click()
 
-  await expect(panel).toHaveCount(0)
+  await expect(details).toHaveJSProperty('open', false)
+  await expect(panel).toBeHidden()
   await expect(trigger).toBeFocused()
   await expect(trigger).toHaveAccessibleName(/February 2019, 1 post/)
   await expect(rail.locator('.rail-mini-row')).toHaveCount(1)
@@ -116,19 +118,22 @@ test('the calendar closes with Escape or an outside press and restores focus', a
   await page.goto('/#/blog/nogizaka46/test-member?post=1')
 
   const rail = page.locator('aside.rail-right')
-  const trigger = rail.locator('.rail-cal-trigger')
+  const details = rail.locator('details.rail-cal')
+  const trigger = details.locator('summary.rail-cal-trigger')
   const panel = rail.getByRole('group', { name: 'Filter member blog list by month' })
 
   await trigger.click()
   await expect(panel).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(panel).toHaveCount(0)
+  await expect(details).toHaveJSProperty('open', false)
+  await expect(panel).toBeHidden()
   await expect(trigger).toBeFocused()
 
   await trigger.click()
   await expect(panel).toBeVisible()
   await rail.locator('.rail-card h3').first().click()
-  await expect(panel).toHaveCount(0)
+  await expect(details).toHaveJSProperty('open', false)
+  await expect(panel).toBeHidden()
 })
 
 test('the open month calendar has no axe violations', async ({ page }) => {

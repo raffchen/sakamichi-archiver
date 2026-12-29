@@ -46,7 +46,13 @@
       card.querySelectorAll<HTMLElement>(
         'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
       ),
-    ).filter((el) => !el.hidden && el.offsetParent !== null)
+    ).filter(
+      (el) =>
+        !el.hidden &&
+        el.offsetParent !== null &&
+        !el.closest('[inert]') &&
+        getComputedStyle(el).visibility !== 'hidden',
+    )
     if (!items.length) {
       e.preventDefault()
       return
@@ -125,10 +131,20 @@
   let genOpen = $state<Record<string, boolean>>({})
   const genOpenKey = (s: Section) => `${ui.site}:${genKeyOf(s.gen)}`
   const isOpen = (s: Section) => genOpen[genOpenKey(s)] ?? false
-  function toggleOpen(s: Section) {
+  function setOpen(s: Section, open: boolean) {
+    if (isOpen(s) === open) return
     const next = { ...genOpen }
-    next[genOpenKey(s)] = !isOpen(s)
+    next[genOpenKey(s)] = open
     genOpen = next
+  }
+  function syncOpen(e: Event, s: Section) {
+    const el = e.currentTarget as HTMLDetailsElement
+    if (searching) {
+      /* the query drives every section open; keep the native toggle neutral */
+      if (!el.open) el.open = true
+      return
+    }
+    setOpen(s, el.open)
   }
 
   /* hand the whole desired state for this site to the store — it marks the
@@ -469,60 +485,67 @@
         {@const partial = shown > 0 && shown < matched.length}
         {@const open = searching ? true : isOpen(s)}
         <section class="bfs-gen">
-          <header class="bfs-gen-head">
-            <button
+          <details
+            class="bfs-gen-details acc"
+            open={open}
+            ontoggle={(e) => syncOpen(e, s)}
+          >
+            <summary
               class="bfs-gen-title"
-              aria-expanded={open}
-              onclick={() => toggleOpen(s)}
+              onclick={(e) => {
+                if (searching) e.preventDefault()
+              }}
             >
-              <span class="chev" class:closed={!open}>{@html icon('chevron')}</span>
+              <span class="chev" aria-hidden="true">{@html icon('chevron')}</span>
               <span class="lbl" lang="ja">{s.label}</span>
               <span class="cnt">{shown}/{matched.length}</span>
-            </button>
-            <button
-              class="bfs-row bfs-gen-check"
-              role="checkbox"
-              aria-label={s.label}
-              lang="ja"
-              aria-checked={partial ? 'mixed' : shown > 0}
-              aria-describedby={partial ? `bfs-partial-${s.gen ?? 'other'}` : undefined}
-              class:on={shown === matched.length}
-              class:off={shown === 0}
-              class:mixed={partial}
-              title={partial ? 'Some hidden — tap to show all' : ''}
-              onclick={() => clickGen(s, matched)}
-            >
-              {@html icon(partial ? 'minus' : 'check')}
-            </button>
-            {#if partial}<span class="sr-only" id={`bfs-partial-${s.gen ?? 'other'}`}>Some hidden — tap to show all</span>{/if}
-          </header>
-          {#if open}
-            <div class="bfs-chips">
-              {#each matched as b (b.uuid)}
-                {@const chipHidden = genHidden(s.gen) || memberHidden(b)}
-                <button
-                  class="bfs-chip"
-                  class:off={chipHidden}
-                  class:empty={!b.count}
-                  title={b.count ? '' : 'not archived yet'}
-                  onclick={() => clickMember(s, b)}
-                >
-                  {#if b.home}
-                    <img src={b.home} loading="lazy" alt="" />
-                  {:else if b.thumb}
-                    <img src={b.thumb} loading="lazy" alt="" />
-                  {:else}
-                    <div class="ph"></div>
-                  {/if}
-                  <span class="nm" lang="ja">
-                      {b.name}{#if b.graduated}<span class="grad">(卒)</span>{/if}
-                    </span>
-                  {#if b.roman}<span class="sub">{b.roman}</span>{/if}
-                  {#if !b.count}<span class="sr-only">not archived yet</span>{/if}
-                </button>
-              {/each}
+            </summary>
+            <div class="disc" inert={!open}>
+              <div class="disc-inner">
+                <div class="bfs-chips">
+                  {#each matched as b (b.uuid)}
+                    {@const chipHidden = genHidden(s.gen) || memberHidden(b)}
+                    <button
+                      class="bfs-chip"
+                      class:off={chipHidden}
+                      class:empty={!b.count}
+                      title={b.count ? '' : 'not archived yet'}
+                      onclick={() => clickMember(s, b)}
+                    >
+                      {#if b.home}
+                        <img src={b.home} loading="lazy" alt="" />
+                      {:else if b.thumb}
+                        <img src={b.thumb} loading="lazy" alt="" />
+                      {:else}
+                        <div class="ph"></div>
+                      {/if}
+                      <span class="nm" lang="ja">
+                          {b.name}{#if b.graduated}<span class="grad">(卒)</span>{/if}
+                        </span>
+                      {#if b.roman}<span class="sub">{b.roman}</span>{/if}
+                      {#if !b.count}<span class="sr-only">not archived yet</span>{/if}
+                    </button>
+                  {/each}
+                </div>
+              </div>
             </div>
-          {/if}
+          </details>
+          <button
+            class="bfs-row bfs-gen-check"
+            role="checkbox"
+            aria-label={s.label}
+            lang="ja"
+            aria-checked={partial ? 'mixed' : shown > 0}
+            aria-describedby={partial ? `bfs-partial-${s.gen ?? 'other'}` : undefined}
+            class:on={shown === matched.length}
+            class:off={shown === 0}
+            class:mixed={partial}
+            title={partial ? 'Some hidden — tap to show all' : ''}
+            onclick={() => clickGen(s, matched)}
+          >
+            {@html icon(partial ? 'minus' : 'check')}
+          </button>
+          {#if partial}<span class="sr-only" id={`bfs-partial-${s.gen ?? 'other'}`}>Some hidden — tap to show all</span>{/if}
         </section>
       {/if}
     {/each}

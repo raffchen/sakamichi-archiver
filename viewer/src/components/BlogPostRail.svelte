@@ -57,18 +57,15 @@
 
   let calOpen = $state(false)
   let calYear = $state('')
-  let calBtn = $state<HTMLButtonElement>()
+  let calBtn = $state<HTMLElement>()
   const years = $derived(
     [...new Set(months.map((m) => m.month.slice(0, 4)))].sort((a, b) => b.localeCompare(a)),
   )
 
-  function toggleCalendar() {
-    if (calOpen) {
-      calOpen = false
-      return
-    }
-    calYear = selectedMonth?.slice(0, 4) ?? years[0] ?? ''
-    calOpen = true
+  function syncCalendar(e: Event) {
+    const open = (e.currentTarget as HTMLDetailsElement).open
+    if (open) calYear = selectedMonth?.slice(0, 4) ?? years[0] ?? ''
+    calOpen = open
   }
   function closeCalendar(refocus = false) {
     if (!calOpen) return
@@ -210,18 +207,19 @@
 <div class="rail-card">
   <h3>Recent posts</h3>
   {#if months.length > 0}
-    <div class="rail-cal" use:clickOutside={() => closeCalendar()}>
-      <button
-        type="button"
+    <details
+      class="rail-cal acc"
+      open={calOpen}
+      ontoggle={syncCalendar}
+      use:clickOutside={() => closeCalendar()}
+    >
+      <summary
         class="rail-cal-trigger"
-        class:open={calOpen}
-        aria-expanded={calOpen}
         aria-controls="rail-month-calendar"
         aria-label={`Filter recent posts by month: ${
           selectedMonth ? `${fmtMonthKeyLong(selectedMonth)}, ${postCount(selectedCount)}` : 'Latest posts'
         }`}
         bind:this={calBtn}
-        onclick={toggleCalendar}
       >
         <span class="rail-cal-label">
           {selectedMonth ? fmtMonthKeyLong(selectedMonth) : 'Latest posts'}
@@ -230,25 +228,27 @@
           <span class="rail-cal-count" aria-hidden="true">{selectedCount}</span>
         {/if}
         <span class="rail-cal-chev" aria-hidden="true">{@html icon('chevron')}</span>
-      </button>
-      {#if calOpen}
-        <div
-          class="rail-cal-panel"
-          id="rail-month-calendar"
-          role="group"
-          aria-label="Filter member blog list by month"
-        >
-          <MonthCalendar
-            {months}
-            year={calYear}
-            selected={selectedMonth}
-            onpick={pickMonth}
-            onyear={changeYear}
-            allLabel="Latest posts"
-          />
+      </summary>
+      <div class="disc" inert={!calOpen}>
+        <div class="disc-inner">
+          <div
+            class="rail-cal-panel"
+            id="rail-month-calendar"
+            role="group"
+            aria-label="Filter member blog list by month"
+          >
+            <MonthCalendar
+              {months}
+              year={calYear}
+              selected={selectedMonth}
+              onpick={pickMonth}
+              onyear={changeYear}
+              allLabel="Latest posts"
+            />
+          </div>
         </div>
-      {/if}
-    </div>
+      </div>
+    </details>
   {/if}
   {#if monthErr}
     <p class="rail-note" role="alert">Could not load — {monthErr}</p>

@@ -40,6 +40,8 @@
   import { askConfirm } from '../lib/confirm.svelte'
   import { showUndo } from '../lib/undo.svelte'
   import { clickOutside, fitGap, screenFocus } from '../lib/actions'
+  import { scale } from 'svelte/transition'
+  import { popoverScale } from '../lib/motion.svelte'
   import { onDestroy } from 'svelte'
 
   let { archive }: { archive: Archive } = $props()
@@ -408,6 +410,7 @@
       id="blog-member-sort-menu"
       role="group"
       aria-label="sort posts"
+      transition:scale={popoverScale()}
     >
       {#each sortOptions as o (o.id)}
         <button class:on={ui.blogMemberSort === o.id} onclick={() => pickSort(o.id)}>
@@ -476,6 +479,7 @@
                 id="member-month-picker"
                 role="dialog"
                 aria-label="Filter posts by month"
+                transition:scale={popoverScale()}
               >
                 <MonthCalendar
                   {months}
@@ -619,8 +623,10 @@
     class="row-ctx"
     role="group"
     aria-label="post actions"
-    style:left="{selState.ctx.x}px"
-    style:top="{selState.ctx.y}px"
+    style:left={`${selState.ctx.x}px`}
+    style:top={`${selState.ctx.y}px`}
+    style:transform-origin={selState.ctx.origin}
+    transition:scale={popoverScale()}
   >
     <button onclick={ctxMark}>
       <span>{isBlogRead(key, Number(selState.ctx.token)) ? 'Mark unread' : 'Mark read'}</span>

@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { fade } from 'svelte/transition'
+  import { scale } from 'svelte/transition'
   import type { Member, Msg, MsgTranslation } from '../lib/types'
   import { fmtStamp } from '../lib/format'
   import { clickOutside } from '../lib/actions'
   import { announce } from '../lib/announce.svelte'
-  import { motionDuration } from '../lib/motion.svelte'
+  import { popoverScale } from '../lib/motion.svelte'
   import { icon } from '../lib/icons'
   import { threadHash } from '../lib/talk-hash'
   import { expandReaderName } from '../lib/readerName'
@@ -130,7 +130,7 @@
           <i>{@html icon('kebab')}</i>
         </button>
         {#if menuOpen}
-          <div class="menu" id="msg-menu-{m.id}" role="group" aria-label="message actions" transition:fade={{ duration: motionDuration(90) }}>
+          <div class="menu" id="msg-menu-{m.id}" role="group" aria-label="message actions" transition:scale={popoverScale()}>
             <button
               onclick={copyLink}
               onkeydown={(e) => {

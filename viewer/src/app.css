@@ -72,6 +72,9 @@
   --t-site: 180ms;
   --e-view: cubic-bezier(0.25, 1, 0.4, 1);
   --e-view-out: cubic-bezier(0.4, 0, 1, 1);
+  /* 4.2 disclosures: panel height and chevron share one settle curve */
+  --t-disclose: 180ms;
+  --e-disclose: var(--e-view);
   --tap: 0.92;
   --chip: 0.96;
   --card: 0.98;
@@ -1093,6 +1096,7 @@ img {
   top: calc(100% + 2px);
   right: 0;
   z-index: 30;
+  transform-origin: top right;
   background: var(--raise);
   border-radius: 10px;
   box-shadow:
@@ -2916,20 +2920,20 @@ img {
 }
 .bfs-gen {
   margin-top: 4px;
+  position: relative;
 }
-.bfs-gen-head {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+.bfs-gen-details {
+  display: block;
+  min-width: 0;
 }
 .bfs-gen-title {
-  flex: 1;
+  width: 100%;
   min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 44px; /* touch target */
-  padding: 8px 12px;
+  padding: 8px 52px 8px 12px;
   border-radius: 10px;
   font-size: 14.5px;
   font-weight: 700;
@@ -2952,14 +2956,15 @@ img {
   width: 15px;
   height: 15px;
   color: var(--muted);
-  transition: transform var(--t-state);
+  transition: transform var(--t-disclose) var(--e-disclose);
+  transform: rotate(-90deg);
+}
+.bfs-gen-details[open] .bfs-gen-title .chev {
+  transform: rotate(0deg);
 }
 .bfs-gen-title .chev svg {
   width: 14px;
   height: 14px;
-}
-.bfs-gen-title .chev.closed {
-  transform: rotate(-90deg);
 }
 .bfs-gen-title .cnt {
   margin-left: auto;
@@ -2969,6 +2974,10 @@ img {
   white-space: nowrap;
 }
 .bfs-gen-check {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
   flex: none;
   width: 44px; /* 44×44 touch target */
   min-height: 44px;
@@ -3459,6 +3468,7 @@ a.vthumb,
   right: 0;
   top: calc(100% + 6px);
   z-index: 40;
+  transform-origin: top right;
   width: 17rem;
   padding: 10px;
   border: 1px solid var(--line);
@@ -4334,6 +4344,7 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
 .row-ctx {
   position: fixed;
   z-index: 90;
+  transform-origin: top left;
   min-width: 170px;
   background: var(--raise);
   border-radius: 12px;
@@ -5066,9 +5077,9 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   width: 14px;
   height: 14px;
   display: block;
-  transition: transform var(--t-move);
+  transition: transform var(--t-disclose) var(--e-disclose);
 }
-.rail-cal-trigger.open .rail-cal-chev svg {
+.rail-cal[open] .rail-cal-chev svg {
   transform: rotate(180deg);
 }
 .rail-cal-panel {
@@ -6109,11 +6120,47 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   }
 }
 
+/* 4.2: native <details> disclosures animate their height through a grid-row
+   wrapper instead of snapping open. The inner stays hidden from AT/tab order
+   after the closing transition; :details-content is kept rendered so the
+   close animation works in browsers that implement it (older engines simply
+   keep the native instant hide). */
+.disc {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--t-disclose) var(--e-disclose);
+}
+details[open] > .disc {
+  grid-template-rows: 1fr;
+}
+.disc > .disc-inner {
+  min-height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  transition: visibility 0s linear var(--t-disclose);
+}
+details[open] > .disc > .disc-inner {
+  visibility: visible;
+  transition-delay: 0s;
+}
+@supports selector(::details-content) {
+  details.acc::details-content {
+    content-visibility: visible;
+    block-size: auto;
+    overflow: visible;
+  }
+}
+details.acc > summary {
+  list-style: none;
+  cursor: pointer;
+}
+details.acc > summary::-webkit-details-marker {
+  display: none;
+}
+
 /* member digests (Phase 2): reserved card slot, month timeline, month panel */
 .digest-card-slot {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: block;
 }
 .member-digests {
   display: flex;
@@ -6171,9 +6218,7 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   background: color-mix(in srgb, var(--accent) 12%, var(--bubble));
 }
 .digest-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: block;
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -6274,9 +6319,7 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
 }
 .facts-panel,
 .card-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: block;
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -6308,6 +6351,7 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   overflow-wrap: anywhere;
 }
 .card-stats {
+  display: block;
   margin: 0;
   font-size: 10.5px;
   color: var(--muted);
@@ -6533,7 +6577,7 @@ html[data-theme='dark'] {
   width: 16px;
   height: 16px;
   color: var(--muted);
-  transition: transform var(--t-state), color var(--t-state);
+  transition: transform var(--t-disclose) var(--e-disclose), color var(--t-state);
 }
 .notable-related-chevron svg {
   width: 14px;
@@ -6596,14 +6640,14 @@ html[data-theme='dark'] {
   width: 18px;
   height: 18px;
   color: var(--muted);
-  transition: transform var(--t-state), color var(--t-state);
+  transition: transform var(--t-disclose) var(--e-disclose), color var(--t-state);
 }
 .panel-chev svg {
   width: 16px;
   height: 16px;
   display: block;
 }
-.panel-toggle[aria-expanded='true'] .panel-chev {
+details[open] .panel-chev {
   transform: rotate(180deg);
 }
 @media (hover: hover) {
@@ -6617,6 +6661,16 @@ html[data-theme='dark'] {
 .panel-title,
 .digest-title {
   margin: 0;
+}
+.panel-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.digest-body {
+  padding-top: 8px;
 }
 
 /* desktop two-column member list: digest surfaces span the whole grid and

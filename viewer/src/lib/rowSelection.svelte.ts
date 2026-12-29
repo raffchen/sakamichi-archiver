@@ -606,7 +606,7 @@ export function createRowSelection(opts: RowSelectionOpts) {
      and selection already owns that gesture. The view renders the menu
      itself (marking needs the token -> (member, post) mapping it owns);
      this holds the state and the dismissal wiring. */
-  let ctx = $state<{ x: number; y: number; token: string } | null>(null)
+  let ctx = $state<{ x: number; y: number; token: string; origin: string } | null>(null)
   /* Firefox for Android matches neither (pointer: coarse) nor (pointer:
      fine) — it reports the touch device as neither, which made rowCtx open
      the DESKTOP menu on a touch long-press (Chrome reports coarse=true).
@@ -618,11 +618,12 @@ export function createRowSelection(opts: RowSelectionOpts) {
   function openCtx(e: MouseEvent, token: string) {
     e.preventDefault() // touch long-press: selection owns it; desktop: our menu
     if (coarsePointer) return
-    ctx = {
-      x: Math.min(e.clientX, window.innerWidth - 190),
-      y: Math.min(e.clientY, window.innerHeight - 130),
-      token,
-    }
+    const x = Math.min(e.clientX, window.innerWidth - 190)
+    const y = Math.min(e.clientY, window.innerHeight - 130)
+    /* grow from the pointer corner; flip to the clamped edge corner when the
+       menu would spill past the right/bottom viewport edge */
+    const origin = `${y < e.clientY ? 'bottom' : 'top'} ${x < e.clientX ? 'right' : 'left'}`
+    ctx = { x, y, token, origin }
   }
   function closeCtx() {
     ctx = null

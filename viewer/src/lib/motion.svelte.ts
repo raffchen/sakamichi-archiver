@@ -48,3 +48,12 @@ export function sheetFly() {
     easing: cubicOut,
   } satisfies NonNullable<Parameters<typeof fly>[1]>
 }
+
+/** Shared anchored popover motion (4.2): every disclosure menu grows from
+    its anchor corner (transform-origin lives on the panel's CSS) over 110ms
+    while fading in. Svelte's scale transition defaults to cubicOut, matching
+    the settle family used by sheets and disclosures. Reduced motion collapses
+    the duration to 0. */
+export function popoverScale() {
+  return { start: 0.96, opacity: 0, duration: motionDuration(110) }
+}

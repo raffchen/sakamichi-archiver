@@ -116,8 +116,8 @@ test('blog post has no axe violations', async ({ page }) => {
 test('blog member expanded digest cards have no axe violations', async ({ page }) => {
   await open(page, '/#/blog/nogizaka46/test-member')
   await page.locator('.blog-post-row').first().waitFor()
-  await page.getByRole('button', { name: 'Career facts' }).click()
-  await page.getByRole('button', { name: 'Profile' }).click()
+  await page.locator('.facts-panel summary').click()
+  await page.locator('.card-panel summary').click()
   await page.locator('#digest-card-body').waitFor()
   await scan(page, 'blog member expanded cards')
 })

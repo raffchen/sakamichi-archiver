@@ -97,9 +97,10 @@ the same IDs commit messages have always used.
   `aria-pressed` and a drawn check box; the header filter funnel carries
   `aria-expanded`, `aria-controls` and an active-filter count badge, and the
   "Showing X of Y happenings" summary is a polite live region. On the desktop
-  right rail the Kinds and Months cards are collapsible buttons with
-  `aria-expanded`/`aria-controls` and a rotating chevron; hidden card bodies
-  drop out of the tab order. The shell's **Display Settings** (desktop
+  right rail the Kinds and Months cards are native `<details>` disclosures:
+  the summary carries the native expanded state and rotating chevron, and the
+  closed body is `inert` + `visibility: hidden` so hidden controls drop out of
+  the tab order and accessibility tree. The shell's **Display Settings** (desktop
   `NavRail` disclosure with `aria-expanded`/`aria-controls`; phone Menu sheet)
   exposes Theme as a 3-way Light / Dark / System `aria-pressed` group, Reading
   as five `aria-pressed` size pills, and Account as its own labelled section
@@ -115,11 +116,17 @@ the same IDs commit messages have always used.
   count, and the mobile Talk tab names which other sites have unread messages
   when its site-colour dots are visible. The blog rail month calendar labels the year
   select and older/newer year controls, and names each month cell with its full
-  month/year and post count (or "no posts" when disabled); the trigger exposes
-  its current Latest/month state with `aria-expanded`/`aria-controls`.
+  month/year and post count (or "no posts" when disabled); the post-rail calendar is a native
+  `<details>` disclosure whose summary names the current Latest/month state;
+  its closed body is inert and hidden from the tab order.
 - Sort and context popovers are plain named button groups with
   `aria-expanded`/`aria-controls` and Esc-to-trigger, not fake `role="menu"`
   patterns (M7).
+- Accordion/disclosure surfaces are native `<details>/<summary>` (MemberDigests
+  facts/profile/month digest, blog filter generations, post-rail calendar,
+  Digest rail cards and related posts). Summaries keep native keyboard and
+  expanded semantics; mounted closed bodies are marked `inert` and get delayed
+  `visibility: hidden`, so their links/buttons are not tabbable while closed.
 
 ### Contrast and colour
 
@@ -150,7 +157,12 @@ the same IDs commit messages have always used.
   fling) routes through a shared helper that reads the same preference (M11).
   Modal sheets use the shared `sheetFly()` transform flight (desktop right
   drawers x, phone bottom sheets y, 240ms cubicOut) rather than animating
-  layout height/padding; reduced motion makes open and close instant. Hover/
+  layout height/padding; reduced motion makes open and close instant. Native
+  `<details>` disclosures animate their bodies through the shared `.disc`
+  grid-row wrapper over 180ms on `--e-view`; every anchored popover/context
+  menu (sort menus, member month picker, message kebab, row menu, Display
+  Settings) grows from its origin corner via shared `popoverScale()` (110ms
+  scale + opacity). Reduced motion collapses both to instant. Hover/
   press feedback itself — timings, press scales, which control gets which
   wash — is the vocabulary in **`docs/interaction.md`**.
 - Theme follows the stored preference: explicit `light` / `dark`, or `system`
@@ -268,7 +280,11 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   open palette with results. Drawer-motion specs cover the shared sheet
   flight (desktop x-axis full-height drawers for Info and Digest filters,
   phone y-axis bottom sheets including Menu close-out, wrapper fade and
-  instant reduced motion). Member month-picker specs cover the phone
+  instant reduced motion). Disclosure-motion specs cover the native
+  `<details>` grid-row disclosures (inert/visibility + `::details-content`),
+  expand/collapse-all, and the shared 110ms anchored scale/origin for every
+  popover and context menu including clamped right-click origins and reduced
+  motion. Member month-picker specs cover the phone
   bottom sheet (3-column grid, ≥44px controls, focus return, chip/badge
   filtering, Esc/backdrop) and the desktop anchored popover (4-column grid,
   year switching, active-month state, All months, outside/Esc close), plus
