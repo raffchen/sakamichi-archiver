@@ -54,7 +54,8 @@ test.describe('sheet motion (4.1)', () => {
     await page.keyboard.press('Escape')
     await expect(page.locator('.sheet')).toHaveCount(0)
     await page.goto('/#/digest/nogizaka46')
-    await page.locator('.head').waitFor()
+    const digestTrigger = page.locator('.head .notable-filter-trigger')
+    await expect(digestTrigger).toBeVisible()
     const digest = await page.evaluate(async () => {
       document.querySelector<HTMLButtonElement>('.head .notable-filter-trigger')!.click()
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
