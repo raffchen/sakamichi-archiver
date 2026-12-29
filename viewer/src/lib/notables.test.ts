@@ -5,6 +5,7 @@ import { postBackHref } from './back-href'
 import {
   filterNotableMonths,
   filterNotableMonthsByKinds,
+  latestNotableGenerated,
   loadNotableFeed,
   normalizeMonthKey,
   notableDateLabel,
@@ -273,6 +274,21 @@ describe('sanitize + filter + load', () => {
     })
     expect(none).toEqual([])
     expect(filterNotableMonthsByKinds(feed.months, {})).toHaveLength(2)
+  })
+
+  it('derives the newest valid generated stamp for a set of site months', () => {
+    const feed = sanitizeNotablePayload(payload)
+    const base = feed.months[0]
+    expect(
+      latestNotableGenerated([
+        { ...base, generated_at: '2026-01-02T00:00:00Z' },
+        { ...base, generated_at: '2026-03-04T00:00:00Z' },
+        { ...base, generated_at: null },
+        { ...base, generated_at: 'not-a-date' },
+      ]),
+    ).toBe('2026-03-04T00:00:00Z')
+    expect(latestNotableGenerated([])).toBeNull()
+    expect(latestNotableGenerated([{ ...base, generated_at: undefined }])).toBeNull()
   })
 
   it('derives related posts as posts outside the key perspectives', () => {

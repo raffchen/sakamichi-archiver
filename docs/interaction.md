@@ -264,10 +264,15 @@ thing the control shows.
   the same `notableView` state, so resizing between widths keeps filters.
 - The desktop rail cards are native `<details>` disclosures: each summary is a
   `.panel-toggle` with the shared `.panel-chev` rotation and `.disc` body,
-  Kinds ordered above Months. Digest's custom scrollbar uses `Scrollbar`'s
-  `screenEdge` prop so it hugs the scroll-plane edge instead of the centred
-  48rem column; the right rail itself mounts the same custom rail when its
-  cards overflow.
+  Kinds ordered above Months. Below the cards the rail renders a muted
+  **Digest generated** line from the current site's newest month
+  `generated_at` (`fmtFull` local time, `tabular-nums` `<time datetime>`);
+  it sits outside the `<details>` cards so collapsing them never hides
+  provenance, is omitted until the payload has a valid stamp, and is not
+  repeated in the phone/2-pane filter sheet. Digest's custom scrollbar uses
+  `Scrollbar`'s `screenEdge` prop so it hugs the scroll-plane edge instead of
+  the centred 48rem column; the right rail itself mounts the same custom rail
+  when its cards overflow.
 
 ## Adding feedback to a new control
 

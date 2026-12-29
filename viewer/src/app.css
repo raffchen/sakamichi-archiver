@@ -7314,6 +7314,24 @@ details[open] .panel-chev {
 .notable-rail-body {
   margin-top: 10px;
 }
+/* 6.1: per-site Digest generation provenance at the bottom of the rail;
+   sits outside the collapsible Kinds/Months cards so collapsing never hides it */
+.notable-rail-updated {
+  margin: 12px 2px 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.notable-rail-updated time {
+  color: var(--pill-ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .notable-filter-empty p {
   margin: 0;
 }

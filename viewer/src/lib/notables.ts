@@ -350,6 +350,19 @@ export function filterNotableMonthsByKinds(
     .filter((m) => m.storylines.length > 0)
 }
 
+/** Newest valid generation timestamp among a site's displayed months. */
+export function latestNotableGenerated(months: NotableMonth[]): string | null {
+  let best: { raw: string; ms: number } | null = null
+  for (const m of months) {
+    const raw = typeof m.generated_at === 'string' ? m.generated_at.trim() : ''
+    if (!raw) continue
+    const ms = Date.parse(raw)
+    if (Number.isNaN(ms)) continue
+    if (!best || ms > best.ms) best = { raw, ms }
+  }
+  return best?.raw ?? null
+}
+
 /** Posts in a storyline that are not among its 1–3 key perspectives. */
 export function relatedNotablePosts(storyline: NotableStoryline): NotablePost[] {
   const keyIds = new Set(storyline.key_posts.map((k) => k.post_id))

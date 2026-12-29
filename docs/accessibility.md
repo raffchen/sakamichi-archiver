@@ -100,7 +100,10 @@ the same IDs commit messages have always used.
   right rail the Kinds and Months cards are native `<details>` disclosures:
   the summary carries the native expanded state and rotating chevron, and the
   closed body is `inert` + `visibility: hidden` so hidden controls drop out of
-  the tab order and accessibility tree. The shell's **Display Settings** (desktop
+  the tab order and accessibility tree. Below the cards a muted **Digest
+  generated** line exposes a machine-readable `<time datetime="…">` with the
+  local formatted stamp (`fmtFull`, 11px floor, `tabular-nums`), omitted until
+  a valid per-site timestamp is present. The shell's **Display Settings** (desktop
   `NavRail` disclosure with `aria-expanded`/`aria-controls`; phone Menu sheet)
   exposes Theme as a 3-way Light / Dark / System `aria-pressed` group, Reading
   as five `aria-pressed` size pills, and Account as its own labelled section

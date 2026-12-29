@@ -5,7 +5,8 @@
      Below the three-pane threshold the same controls move into the
      header-triggered filter sheet. */
   import { ui } from '../lib/store.svelte'
-  import { notableKindLabel, notableMonthLabel } from '../lib/notables'
+  import { fmtFull } from '../lib/format'
+  import { latestNotableGenerated, notableKindLabel, notableMonthLabel } from '../lib/notables'
   import {
     activeNotableKindFilters,
     notableKindCounts,
@@ -35,6 +36,9 @@
   const totalAll = $derived(siteMonths.reduce((n, m) => n + m.storylines.length, 0))
   const totalVisible = $derived(visibleMonths.reduce((n, m) => n + m.storylines.length, 0))
   const activeFilters = $derived(activeNotableKindFilters())
+  /* per-site newest month generation stamp (not the global payload max,
+     which can come from another site's more recent regeneration) */
+  const generatedAt = $derived(latestNotableGenerated(siteMonths))
 </script>
 
 <section class="rail-card notable-rail-card">
@@ -128,3 +132,10 @@
     </div>
   </details>
 </section>
+
+{#if notableView.payload && generatedAt}
+  <p class="notable-rail-updated">
+    <span>Digest generated</span>
+    <time datetime={generatedAt}>{fmtFull(generatedAt)}</time>
+  </p>
+{/if}

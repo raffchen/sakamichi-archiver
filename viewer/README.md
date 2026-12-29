@@ -223,10 +223,15 @@ Milestone with counts, pressed checkboxes and Reset) and the Months jump list
 below; each card is a native `<details>` disclosure with a summary header, a
 rotating chevron and an animated `.disc` body. Below 73.75rem the header funnel opens the same controls
 in a bottom sheet on phones or a right-side drawer at 45rem+, with an
-active-filter badge on the trigger. Digest's custom scrollbar hugs the
-scroll-plane edge (next to the context rail at ≥73.75rem) rather than the
-48rem reading column; the right rail itself uses the same custom rail when
-its cards overflow. Blog
+active-filter badge on the trigger. Below the two cards the rail shows a muted
+**Digest generated** timestamp — the local `fmtFull` time of the current
+site's newest month `generated_at` (derived per site, not from another site's
+global payload max), in tabular numerals and omitted until a valid timestamp
+loads; it sits outside the collapsible cards so collapsing them never hides
+provenance. The phone/2-pane filter sheet does not repeat it. Digest's custom
+scrollbar hugs the scroll-plane edge (next to the context rail at ≥73.75rem)
+rather than the 48rem reading column; the right rail itself uses the same
+custom rail when its cards overflow. Blog
 directory/member feeds and the gallery use density instead of a right rail
 (the gallery keeps its All/Photos/Videos/Voice tabs, month headings and
 header item count).

@@ -53,8 +53,25 @@ const months = [
 }))
 
 const filterFeed = {
-  months,
-  generated: { months: 5, storylines: 6, entries: 6, latest_at: '2027-01-28T00:00:00Z' },
+  months: [
+    ...months,
+    {
+      month: '2027-02',
+      start: '2027-02-01',
+      end: '2027-02-28',
+      generated_at: '2027-02-28T00:00:00Z',
+      storylines: [
+        {
+          ...story('2027-02', 'release', '99'),
+          id: 'sakurazaka46:99',
+          site: 'sakurazaka46',
+          key_posts: [{ ...story('2027-02', 'release', '99').key_posts[0], site: 'sakurazaka46' }],
+          posts: [{ ...story('2027-02', 'release', '99').posts[0], site: 'sakurazaka46' }],
+        },
+      ],
+    },
+  ],
+  generated: { months: 6, storylines: 7, entries: 7, latest_at: '2027-02-28T00:00:00Z' },
 }
 
 async function routeFilterFeed(page: import('@playwright/test').Page) {
@@ -140,6 +157,13 @@ test('desktop Digest right rail filters kinds, resets and jumps to older months'
   await expect(rail.locator('.notable-month-jump')).toHaveCount(5)
   await expect(rail.locator('.notable-kind-filter')).toHaveCount(4) // Roster has no stories here
 
+  // 6.1: per-site generated timestamp comes from this site's months (2027-01-28),
+  // not the global payload max from another site (2027-02-28)
+  const updated = rail.locator('.notable-rail-updated')
+  await expect(updated).toContainText('Digest generated')
+  await expect(updated.locator('time')).toHaveAttribute('datetime', '2027-01-28T00:00:00Z')
+  await expect(updated).toBeVisible()
+
   // Kinds sits above Months, and both cards collapse independently
   const kinds = rail.locator('details.notable-rail-details').nth(0)
   const months = rail.locator('details.notable-rail-details').nth(1)
@@ -159,6 +183,7 @@ test('desktop Digest right rail filters kinds, resets and jumps to older months'
   await expect(months).toHaveJSProperty('open', false)
   await expect(rail.locator('#digest-rail-months')).toBeHidden()
   await expect(rail.locator('.notable-month-jump').first()).toBeHidden()
+  await expect(updated).toBeVisible()
   await monthsToggle.click()
   await expect(rail.locator('#digest-rail-months')).toBeVisible()
 
