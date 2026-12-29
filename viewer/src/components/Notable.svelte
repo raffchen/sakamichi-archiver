@@ -4,7 +4,7 @@
      significance tags, key perspectives, collapsed related posts, and links
      into each post (from=notable so the post's back chevron returns here). */
   import { onDestroy, tick, untrack } from 'svelte'
-  import type { Archive, NotableStoryline } from '../lib/types'
+  import type { Archive, NotableKeyPost, NotablePost, NotableStoryline } from '../lib/types'
   import { siteUnreadCount, ui } from '../lib/store.svelte'
   import { icon } from '../lib/icons'
   import { fitGap, screenFocus } from '../lib/actions'
@@ -119,6 +119,17 @@
   const entryHref = (p: { member_key: string; post_id: string; site: string | null }) =>
     notableEntryHref(ui, p)
   const relatedOf = (story: NotableStoryline) => relatedNotablePosts(story)
+
+  /* 6.2: citation avatars come from the archived blog member record (latest
+     blog thumb first, then the talk artwork), falling back to an initial. */
+  const blogByKey = $derived.by(
+    () => new Map((archive.blogs?.members ?? []).map((m) => [m.key, m])),
+  )
+  const citeAvatar = (memberKey: string) => {
+    const info = blogByKey.get(memberKey)
+    return info?.thumb || info?.home || null
+  }
+  const citeInitial = (name: string) => [...name.trim()][0] ?? '?'
 
   /* Native <details> owns each storyline's related list; mirror open state
      only to toggle the closed .disc's inert attribute. */
@@ -237,16 +248,7 @@
                 {#if story.key_posts.length}
                   <ul class="notable-key-list" aria-label={`Key posts about ${story.title}`}>
                     {#each story.key_posts as kp (kp.post_id)}
-                      <li class="notable-key-post">
-                        <span class="notable-member">{kp.member_name}</span>
-                        {#if kp.angle}
-                          <span class="notable-angle">{kp.angle}</span>
-                        {/if}
-                        <a class="notable-post-link" href={entryHref(kp)}>{notableTitleText(kp.title)}</a>
-                        {#if kp.at}
-                          <span class="notable-post-date">{notableDateLabel(kp.at)}</span>
-                        {/if}
-                      </li>
+                      <li class="notable-key-post">{@render citeRow(kp)}</li>
                     {/each}
                   </ul>
                 {/if}
@@ -264,16 +266,7 @@
                       <div class="disc-inner">
                         <ul class="notable-related-list">
                           {#each related as p (p.post_id)}
-                            <li class="notable-related-item">
-                              <span class="notable-member">{p.member_name}</span>
-                              {#if p.angle}
-                                <span class="notable-angle">{p.angle}</span>
-                              {/if}
-                              <a class="notable-post-link" href={entryHref(p)}>{notableTitleText(p.title)}</a>
-                              {#if p.at}
-                                <span class="notable-post-date">{notableDateLabel(p.at)}</span>
-                              {/if}
-                            </li>
+                            <li class="notable-related-item">{@render citeRow(p)}</li>
                           {/each}
                         </ul>
                       </div>
@@ -295,3 +288,29 @@
     {/if}
   </div>
 </div>
+
+
+{#snippet citeRow(p: NotableKeyPost | NotablePost)}
+  <a class="notable-cite" href={entryHref(p)}>
+    <span class="notable-cite-ava" aria-hidden="true">
+      {#if citeAvatar(p.member_key)}
+        <img src={citeAvatar(p.member_key)} alt="" loading="lazy" />
+      {:else}
+        <span class="notable-cite-initial" aria-hidden="true">{citeInitial(p.member_name)}</span>
+      {/if}
+    </span>
+    <span class="notable-cite-body">
+      <span class="notable-cite-meta">
+        <span class="notable-member">{p.member_name}</span>
+        {#if p.angle}
+          <span class="notable-angle">{p.angle}</span>
+        {/if}
+        {#if p.at}
+          <time class="notable-post-date">{notableDateLabel(p.at)}</time>
+        {/if}
+      </span>
+      <span class="notable-cite-title" lang="ja">{notableTitleText(p.title)}</span>
+    </span>
+    <span class="notable-cite-chev" aria-hidden="true">{@html icon('forward')}</span>
+  </a>
+{/snippet}

@@ -36,11 +36,15 @@ test('the Digest tab is site-scoped and lists month-grouped happenings', async (
 
   const key = story.locator('.notable-key-post')
   await expect(key).toHaveCount(1)
+  await expect(key.locator('.notable-cite')).toHaveCount(1)
   await expect(key.locator('.notable-member')).toHaveText('Hana Test')
   await expect(key.locator('.notable-angle')).toHaveText('Shared the news')
   await expect(key.locator('.notable-post-date')).toHaveText('Dec 1')
-  const link = key.locator('.notable-post-link')
-  await expect(link).toHaveText('はじめまして')
+  const link = key.locator('.notable-cite')
+  await expect(link.locator('.notable-cite-title')).toHaveText('はじめまして')
+  await expect(link.locator('.notable-cite-title')).toHaveAttribute('lang', 'ja')
+  await expect(link.locator('.notable-cite-ava')).toHaveCount(1)
+  await expect(link.locator('.notable-cite-chev')).toHaveCount(1)
   await expect(link).toHaveAttribute('href', '#/blog/nogizaka46/test-member?post=1&from=notable')
 
   const related = story.locator('.notable-related')
@@ -48,9 +52,9 @@ test('the Digest tab is site-scoped and lists month-grouped happenings', async (
   await expect(related.locator('.notable-related-list')).toBeHidden()
   await related.locator('.notable-related-toggle').click()
   await expect(related.locator('.notable-related-item')).toHaveCount(1)
-  await expect(related.locator('.notable-related-item .notable-post-link')).toHaveText('今日の出来事')
+  await expect(related.locator('.notable-related-item .notable-cite-title')).toHaveText('今日の出来事')
   await expect(related.locator('.notable-related-item .notable-angle')).toHaveText('Reacted')
-  await expect(related.locator('.notable-related-item .notable-post-link')).toHaveAttribute(
+  await expect(related.locator('.notable-related-item .notable-cite')).toHaveAttribute(
     'href',
     '#/blog/nogizaka46/test-member?post=2&from=notable',
   )
@@ -164,7 +168,7 @@ test('domain badges, blank-title trimming and older-month paging work', async ({
   await expect(page.locator('.notable-kind')).toHaveText(['Release', 'Live', 'Roster', 'Solo'])
   await expect(page.locator('.notable-month-head').first()).toContainText('May 2027')
   // full-width blank post titles trim to the Untitled fallback
-  await expect(page.locator('.notable-post-link').first()).toHaveText('(Untitled)')
+  await expect(page.locator('.notable-cite-title').first()).toHaveText('(Untitled)')
 
   const more = page.getByRole('button', { name: 'Show older months' })
   await expect(more).toBeVisible()
@@ -179,6 +183,41 @@ test('domain badges, blank-title trimming and older-month paging work', async ({
   ])
   await expect(page.locator('.notable-month-head').last()).toContainText('January 2027')
   await expect(more).toHaveCount(0)
+})
+
+test('Digest citations are full-row 44px targets with avatars and lang-ja titles', async ({
+  page,
+}) => {
+  await mockBackend(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/#/digest/nogizaka46')
+  await page.locator('.notable-storyline').first().waitFor()
+
+  const list = page.locator('.notable-key-list').first()
+  const link = list.locator('.notable-cite').first()
+  const linkBox = (await link.boundingBox())!
+  const listBox = (await list.boundingBox())!
+  expect(Math.abs(linkBox.width - listBox.width)).toBeLessThanOrEqual(1)
+  expect(linkBox.height).toBeGreaterThanOrEqual(44)
+
+  await expect(link.locator('.notable-cite-ava')).toHaveCount(1)
+  await expect(link.locator('.notable-cite-initial')).toHaveText('H')
+  const title = link.locator('.notable-cite-title')
+  await expect(title).toHaveAttribute('lang', 'ja')
+  await expect(title).toHaveCSS('font-size', '13px')
+  await expect(link.locator('.notable-post-date')).toHaveCSS('font-variant-numeric', 'tabular-nums')
+
+  const rest = await link.evaluate((el) => getComputedStyle(el).backgroundColor)
+  await link.hover()
+  await expect
+    .poll(() => link.evaluate((el) => getComputedStyle(el).backgroundColor))
+    .not.toBe(rest)
+
+  await page.locator('.notable-related-toggle').first().click()
+  const relatedLink = page.locator('.notable-related-item .notable-cite').first()
+  await expect(relatedLink).toBeVisible()
+  expect((await relatedLink.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
 
 test('a legacy #/notable URL redirects to the canonical #/digest route', async ({ page }) => {

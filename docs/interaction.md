@@ -274,6 +274,24 @@ thing the control shows.
   the centred 48rem column; the right rail itself mounts the same custom rail
   when its cards overflow.
 
+### Digest citation rows (6.2)
+
+- Key-perspective and related-post citations render as one full-row
+  `<a class="notable-cite">` (min-height 48px, full width) shared by
+  `Notable.svelte`'s key + related lists. Each row has a 28px circular avatar
+  from `archive.blogs.members` (`thumb`, then `home`, else a quiet initial
+  fallback; decorative `aria-hidden`/`alt=""`), a two-line body, and a
+  trailing right `forward` chevron.
+- Line 1 is the meta row: bold 12px member name, 12px muted angle truncated to
+  one line with a `·` separator, and a right-aligned 11px tabular date. Line 2
+  is the 13px accent-ink Japanese post title (`lang="ja"`, `overflow-wrap:
+  anywhere`).
+- Hover is the shared row wash (`--surface-hover-bg`); press deepens the wash
+  to ink 10% into the card surface with `scale(var(--card))`; the chevron picks
+  up accent ink and nudges 1px on hover. The old title-only underline is gone
+  (resolves 6.9). The related `<details>` toggle, disclosure motion and
+  `from=notable` return href are unchanged.
+
 ## Adding feedback to a new control
 
 1. Pick the family from the table above — the visual shape of the control,

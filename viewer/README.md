@@ -648,8 +648,14 @@ described above.
   scroll-plane edge; the right filter rail uses the same custom rail when it
   overflows. Month headers group storylines with domain
   kind badges (Release / Live / Roster / Solo / Milestone), significance tags,
-  key perspectives, collapsed related posts and post links that return to
-  Digest. At ≥73.75rem a sticky right rail has two collapsible cards: Kinds on
+  key perspectives and collapsed related posts. Every citation is one
+  full-row `.notable-cite` link — 28px circular avatar from
+  `archive.blogs.members` (`thumb` → `home` → initial fallback, decorative
+  `alt=""`), two-line body (member · truncating muted angle · right-aligned
+  tabular date, then a 13px `lang="ja"` title) and a trailing right chevron;
+  rows keep a 48px minimum target, use the row hover/press wash instead of a
+  title underline, and return to Digest (`from=notable`). At ≥73.75rem a
+  sticky right rail has two collapsible cards: Kinds on
   top (pressed checkboxes with counts, live summary and Reset) and Months below
   (jumps reveal older months past the 4-month page and scroll the feed while
   tracking the active month). Below that breakpoint the header funnel (with

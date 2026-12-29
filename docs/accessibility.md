@@ -103,7 +103,11 @@ the same IDs commit messages have always used.
   the tab order and accessibility tree. Below the cards a muted **Digest
   generated** line exposes a machine-readable `<time datetime="…">` with the
   local formatted stamp (`fmtFull`, 11px floor, `tabular-nums`), omitted until
-  a valid per-site timestamp is present. The shell's **Display Settings** (desktop
+  a valid per-site timestamp is present. Key/related post citations are
+  full-row 48px+ links whose decorative avatar is `aria-hidden`/`alt=""`,
+  whose metadata reads in DOM order (member, angle, date, title), and whose
+  Japanese post title carries `lang="ja"`; the related `<details>` body keeps
+  its inert/visibility-hidden closed state. The shell's **Display Settings** (desktop
   `NavRail` disclosure with `aria-expanded`/`aria-controls`; phone Menu sheet)
   exposes Theme as a 3-way Light / Dark / System `aria-pressed` group, Reading
   as five `aria-pressed` size pills, and Account as its own labelled section
@@ -357,7 +361,9 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   accessible labels), the four outline volume states via the voice toggle,
   zero `.fa-solid` markup and zero Font Awesome font/asset requests; the
   `icons.test.ts` unit spec checks the eight new stroke SVGs and the
-  `aria-hidden` wrapper. Scrollbar specs cover custom rails on the
+  `aria-hidden` wrapper. Digest citation coverage (`notable.spec.ts`) checks
+  the 390px full-width 48px+ row target, avatar/fallback initial, 13px
+  `lang="ja"` title, tabular date, row hover wash and related-row parity. Scrollbar specs cover custom rails on the
   screen plane, overflowing Digest right rail (with `.sb-hit` absent and native
   scrollbars hidden), left-rail conversation list, search results, blog and
   Digest filter drawers, dialog sheet bodies (Menu/Info/Month/Confirm), login
