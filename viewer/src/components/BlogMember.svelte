@@ -41,8 +41,12 @@
   import { showUndo } from '../lib/undo.svelte'
   import { clickOutside, fitGap, screenFocus } from '../lib/actions'
   import { scale } from 'svelte/transition'
-  import { popoverScale } from '../lib/motion.svelte'
-  import { onDestroy } from 'svelte'
+  import { popoverScale, prefersReducedMotion } from '../lib/motion.svelte'
+  import { onDestroy, tick, untrack } from 'svelte'
+  import BlogSkeletonRows from './BlogSkeletonRows.svelte'
+  import BlogSkeletonPager from './BlogSkeletonPager.svelte'
+  import BlogStripPlaceholder from './BlogStripPlaceholder.svelte'
+  import MemberDigestsSkeleton from './MemberDigestsSkeleton.svelte'
 
   let { archive }: { archive: Archive } = $props()
 
@@ -80,10 +84,17 @@
 
   let entries = $state<BlogEntry[] | null>(null)
   let total = $state(0)
+  let loadedPage = $state(1)
   let error = $state('')
+  let loading = $state(false)
+  let refreshing = $state(false)
+  let status = $state('')
+  let retryTick = $state(0)
+  let listIdentity = ''
+  let loadSeq = 0
+  let pendingPagerTarget: number | null = null
   let colW = $state(0) // .col width — picks the numbered-window size
   let months = $state<{ month: string; count: number }[]>([])
-  let monthsKey = ''
   const postCount = (n: number) => `${n} ${n === 1 ? 'post' : 'posts'}`
   const selectedCount = $derived(
     ui.blogMonth ? (months.find((m) => m.month === ui.blogMonth)?.count ?? total) : 0,
@@ -102,6 +113,7 @@
   let calOpen = $state(false)
   let calYear = $state('')
   let calBtn = $state<HTMLButtonElement>()
+  let headCalBtn = $state<HTMLButtonElement>()
   function toggleCalendar() {
     if (calOpen) {
       calOpen = false
@@ -121,6 +133,7 @@
   }
   function pickMonth(month: string | null) {
     calOpen = false
+    pendingPagerTarget = null
     if (ui.blogMonth !== month) {
       ui.blogMonth = month
       ui.blogPage = 1
@@ -133,19 +146,73 @@
 
   /* shared monthly digests + card (Phase 2): loaded once per member; the
      timeline chips and month-filter panel react to ui.blogMonth locally.
-     Public like the blog archive (the endpoint is open); a missing DB or a
-     failed request returns null and simply hides the digest surfaces. */
+     Public like the blog archive (the endpoint is open). 4.3: while the
+     request is in flight a matched-height skeleton reserves the slot; an
+     empty or failed payload collapses the slot smoothly and then removes it,
+     so rows above/below land at their final position. */
   let digests = $state<MemberDigestsData | null>(null)
+  let digestLoading = $state(false)
+  let digestMounted = $state(false)
+  let digestOpen = $state(false)
+  let digestSeq = 0
+  let digestCloseTimer: ReturnType<typeof setTimeout> | undefined
+  function hasDigestContent(d: MemberDigestsData | null): d is MemberDigestsData {
+    return !!d && Boolean(d.facts || d.card || d.months.length)
+  }
+  function unmountDigestSlot() {
+    if (!digestMounted || digestOpen) return
+    digestMounted = false
+    if (digestCloseTimer) {
+      clearTimeout(digestCloseTimer)
+      digestCloseTimer = undefined
+    }
+  }
+  function onDigestDiscEnd(e: TransitionEvent) {
+    if (e.propertyName === 'grid-template-rows' && !digestOpen) unmountDigestSlot()
+  }
   $effect(() => {
     const k = key
-    digests = null
-    if (!k) return
-    let alive = true
-    loadMemberDigests(k).then((d) => {
-      if (alive && k === ui.blogMember) digests = d
+    const site = ui.site
+    const seq = ++digestSeq
+    untrack(() => {
+      if (digestCloseTimer) {
+        clearTimeout(digestCloseTimer)
+        digestCloseTimer = undefined
+      }
+      digests = null
+      digestLoading = false
+      digestOpen = false
+      digestMounted = false
+      if (!k) return
+      digestMounted = true
+      digestOpen = true
+      digestLoading = true
+      loadMemberDigests(k).then((d) => {
+        if (seq !== digestSeq || k !== ui.blogMember || site !== ui.site) return
+        digestLoading = false
+        if (hasDigestContent(d)) {
+          digests = d
+          digestOpen = true
+          return
+        }
+        digests = null
+        digestOpen = false
+        if (prefersReducedMotion()) {
+          unmountDigestSlot()
+        } else {
+          digestCloseTimer = setTimeout(() => {
+            digestCloseTimer = undefined
+            if (seq === digestSeq) unmountDigestSlot()
+          }, 220)
+        }
+      })
     })
     return () => {
-      alive = false
+      if (digestSeq === seq) digestSeq++
+      if (digestCloseTimer) {
+        clearTimeout(digestCloseTimer)
+        digestCloseTimer = undefined
+      }
     }
   })
 
@@ -161,6 +228,17 @@
     if (!ui.blogMonth) return
     ui.blogMonth = null
     ui.blogPage = 1
+    pendingPagerTarget = null
+    /* the chip button unmounts with the filter; hand focus to the month
+       trigger (desktop pill / phone header calendar) instead of dropping it
+       to <body> */
+    void tick().then(() => {
+      const target =
+        typeof matchMedia === 'function' && matchMedia('(min-width: 45rem)').matches
+          ? calBtn
+          : headCalBtn
+      target?.focus({ preventScroll: true })
+    })
     /* push, not replace: the filtered list came from a ?month= link (often
        the rail calendar), so clearing must keep that page in history — Back
        restores the filtered month, Forward returns here */
@@ -286,57 +364,123 @@
     selState.closeCtx()
   }
 
-  const loadStatus = $derived(!entries && !error ? 'Loading posts' : '')
+  const pageAnnouncement = (pg: number, totalN: number, count: number) => {
+    const pageCount = Math.max(1, Math.ceil(totalN / PER_PAGE))
+    return `Page ${pg} of ${pageCount}, ${count} ${count === 1 ? 'post' : 'posts'}`
+  }
+  const emptyAnnouncement = (month: string | null) =>
+    month ? `No posts in ${fmtMonthKey(month)}` : 'No posts yet'
   const pages = $derived(Math.max(1, Math.ceil(total / PER_PAGE)))
-  /* "Showing 1-25 of N blogs" strip under the search bar */
-  const countStart = $derived((ui.blogPage - 1) * PER_PAGE + 1)
-  const countEnd = $derived(Math.min(ui.blogPage * PER_PAGE, total))
+  /* "Showing 1-25 of N blogs" strip under the search bar — uses the page
+     whose rows are actually on screen (the old page while refreshing) */
+  const countStart = $derived((loadedPage - 1) * PER_PAGE + 1)
+  const countEnd = $derived(Math.min(loadedPage * PER_PAGE, total))
   /* 2.2: compact phone count summary — single page shows the total, a
      multi-page list keeps its current range; read progress stays member-wide
-     and names the denominator when a month filter narrows `total`. */
-  const compactCount = $derived(
-    (() => {
-      const read =
-        progressTotal === total
-          ? `${readCount} read`
-          : `${readCount}/${progressTotal} read`
-      return pages === 1
-        ? `${total} ${total === 1 ? 'post' : 'posts'} · ${read}`
-        : `${countStart}–${countEnd} of ${total} · ${read}`
-    })(),
+     and names the denominator when a month filter narrows `total`. During a
+     stale refresh the read part yields to the muted Updating… suffix so the
+     strip never overflows a 360px phone. */
+  const compactRange = $derived(
+    pages === 1
+      ? `${total} ${total === 1 ? 'post' : 'posts'}`
+      : `${countStart}–${countEnd} of ${total}`,
   )
+  const compactRead = $derived(
+    progressTotal === total ? `${readCount} read` : `${readCount}/${progressTotal} read`,
+  )
+  const compactCount = $derived(`${compactRange} · ${compactRead}`)
 
   let screen = $state<HTMLElement | null>(null)
-  $effect(() => {
-    const k = key
-    if (monthsKey !== k) {
-      monthsKey = k
+  function notePagerClick(e: MouseEvent) {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    const a = (e.target as Element | null)?.closest?.('a[data-page]')
+    if (!a || !a.closest('.blog-pager')) return
+    const n = Number((a as HTMLElement).dataset.page)
+    if (Number.isFinite(n)) pendingPagerTarget = n
+  }
+  function focusPagerCurrent() {
+    screen?.querySelector<HTMLElement>('.rows-region .pg-num.cur')?.focus({ preventScroll: true })
+  }
+  function startLoad(
+    req: { k: string; site: string; pg: number; order: MemberSort; month: string | null },
+    id: number,
+  ) {
+    const identity = `${req.site}:${req.k}`
+    const sameList = identity === listIdentity
+    const hadStale = sameList && !!entries && entries.length > 0
+    if (!sameList) {
+      listIdentity = identity
+      pendingPagerTarget = null
       months = []
       calOpen = false
     }
-    const pg = ui.blogPage
-    const order = ui.blogMemberSort
-    const month = ui.blogMonth
-    screen?.scrollTo(0, 0) // a page change lands at the top, like a fresh tap
-    entries = null
+    if (!hadStale) {
+      entries = null
+      total = 0
+      loadedPage = req.pg
+    }
+    if (pendingPagerTarget !== null && pendingPagerTarget !== req.pg) pendingPagerTarget = null
+    const pageChanged = loadedPage !== req.pg
     error = ''
+    loading = true
+    refreshing = hadStale
+    status = hadStale
+      ? pageChanged
+        ? `Refreshing page ${req.pg}`
+        : 'Refreshing posts'
+      : 'Loading posts'
+    screen?.scrollTo(0, 0) // a page change lands at the top, like a fresh tap
     fetch(
-      `/api/blog/${encodeURIComponent(k)}?limit=${PER_PAGE}&offset=${(pg - 1) * PER_PAGE}` +
-        (order === 'oldest' ? '&order=asc' : '') +
-        (month ? `&month=${encodeURIComponent(month)}` : ''),
+      `/api/blog/${encodeURIComponent(req.k)}?limit=${PER_PAGE}&offset=${(req.pg - 1) * PER_PAGE}` +
+        (req.order === 'oldest' ? '&order=asc' : '') +
+        (req.month ? `&month=${encodeURIComponent(req.month)}` : ''),
     )
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then((d: { entries: BlogEntry[]; total: number; months?: { month: string; count: number }[] }) => {
-        if (k !== ui.blogMember || order !== ui.blogMemberSort || month !== ui.blogMonth) return // raced
+        if (id !== loadSeq) return
+        loading = false
+        refreshing = false
+        error = ''
         entries = d.entries
         total = d.total
+        loadedPage = req.pg
         if (d.months) months = d.months
         selState.resetAnchor() // a new page is a new range anchor; the old page's hovered row is gone
+        if (d.entries.length) {
+          status = pageAnnouncement(req.pg, d.total, d.entries.length)
+          if (pendingPagerTarget === req.pg) {
+            void tick().then(() => {
+              if (id === loadSeq) focusPagerCurrent()
+            })
+            pendingPagerTarget = null
+          }
+        } else {
+          status = emptyAnnouncement(req.month)
+          if (pendingPagerTarget === req.pg) pendingPagerTarget = null
+        }
       })
       .catch((e) => {
-        if (k === ui.blogMember && order === ui.blogMemberSort && month === ui.blogMonth)
-          error = String(e)
+        if (id !== loadSeq) return
+        loading = false
+        refreshing = false
+        error = e instanceof Error ? e.message : String(e)
+        status = ''
       })
+  }
+  $effect(() => {
+    const req = {
+      k: key,
+      site: ui.site,
+      pg: ui.blogPage,
+      order: ui.blogMemberSort,
+      month: ui.blogMonth,
+    }
+    void retryTick
+    const id = ++loadSeq
+    untrack(() => startLoad(req, id))
+    return () => {
+      if (loadSeq === id) loadSeq++
+    }
   })
 
   /* post rows are real <a href> anchors — middle-/ctrl-click opens the post
@@ -377,6 +521,7 @@
       aria-haspopup="dialog"
       aria-expanded={monthSheet.open}
       aria-controls="blog-month-sheet"
+      bind:this={headCalBtn}
       onclick={openMobileMonthPicker}
     >
       {@html icon('calendar')}
@@ -433,7 +578,7 @@
     </div>
   {/if}
   <div class="col blog-member" class:selmode={selState.selMode} bind:clientWidth={colW}>
-    <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{loadStatus}</p>
+    <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{status}</p>
     <Scrollbar />
     <!-- 2.2: search + month chip + count strip live inside the scroll plane
          so they scroll away on phones; CSS pins this block sticky at ≥45rem. -->
@@ -506,8 +651,12 @@
 
       {#if entries && total > 0}
         <div class="blog-count blog-count-strip">
-          <span class="strip-wide">Showing {countStart}-{countEnd} of {total} blogs</span>
-          <span class="strip-compact">{compactCount}</span>
+          <span class="strip-wide">
+            Showing {countStart}-{countEnd} of {total} blogs{#if refreshing}<span class="loading-suffix">{' · Updating…'}</span>{/if}
+          </span>
+          <span class="strip-compact">
+            {compactRange}{#if !refreshing}<span class="compact-read">{' · '}{compactRead}</span>{/if}{#if refreshing}<span class="loading-suffix">{' · Updating…'}</span>{/if}
+          </span>
           <span class="rd-progress" title="{readCount} of {progressTotal} read">
             {readCount}/{progressTotal} read
           </span>
@@ -523,18 +672,51 @@
             </span>
           {/if}
         </div>
+      {:else if loading && !entries && !error}
+        <BlogStripPlaceholder />
       {/if}
+      <div class="load-bar" class:on={refreshing && !error} aria-hidden="true"><i></i></div>
     </div>
-  {#if digests}<MemberDigests digest={digests} />{/if}
+  {#if digestMounted}
+    <div
+      class="digest-slot"
+      class:closing={!digestOpen}
+      aria-busy={digestLoading ? 'true' : undefined}
+    >
+      <div class="disc" class:open={digestOpen} ontransitionend={onDigestDiscEnd}>
+        <div class="disc-inner">
+          {#if digests && digestOpen}
+            <MemberDigests digest={digests} />
+          {:else}
+            <MemberDigestsSkeleton />
+          {/if}
+        </div>
+      </div>
+    </div>
+  {/if}
+  <div
+    class="rows-region"
+    class:is-stale={refreshing}
+    aria-busy={loading ? 'true' : undefined}
+    onclickcapture={notePagerClick}
+  >
   {#if error}
-    <div class="muted-note" role="alert">Could not load — {error}</div>
-  {:else if !entries}
-    <div class="muted-note">Loading…</div>
-  {:else if !total}
-    <div class="muted-note">
-      {ui.blogMonth ? `No posts in ${fmtMonthKey(ui.blogMonth)}.` : 'No posts yet.'}
+    <div class="stale-alert" role="alert">
+      <span>
+        Could not load — {error}{#if entries && entries.length}. Showing page {loadedPage}.{/if}
+      </span>
+      <button type="button" class="retry-btn" onclick={() => (retryTick += 1)}>Retry</button>
     </div>
-  {:else}
+  {/if}
+  {#if loading && !entries}
+    <BlogSkeletonRows />
+    <BlogSkeletonPager compact={colW > 0 && colW < 32 * 16} />
+  {:else if entries}
+    {#if !entries.length}
+      <div class="muted-note">
+        {ui.blogMonth ? `No posts in ${fmtMonthKey(ui.blogMonth)}.` : 'No posts yet.'}
+      </div>
+    {:else}
     {#each entries as e, i (e.id)}
       <!-- split-anchor row (same layout the feed uses) so the checkbox can
            live OUTSIDE the links: a plain click opens the post, a checkbox
@@ -598,12 +780,14 @@
       </div>
     {/each}
     <BlogPager
-      page={ui.blogPage}
+      page={loadedPage}
       {pages}
       {colW}
       hrefFor={(p) => blogHash({ ...ui, blogPage: p, blogPost: null })}
     />
+    {/if}
   {/if}
+  </div>
   </div>
 </div>
 

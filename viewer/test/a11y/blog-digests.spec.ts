@@ -154,7 +154,7 @@ test('career facts render independently before any card or monthly digest exists
   await expect(facts).toContainText('Test Single')
 })
 
-test('a member with no digests, card or facts shows the empty state', async ({ page }) => {
+test('a member with no digests, card or facts collapses the reserved slot', async ({ page }) => {
   await mockBackend(page)
   await page.route('**/api/digests/member/**', (route) =>
     route.fulfill({
@@ -168,7 +168,9 @@ test('a member with no digests, card or facts shows the empty state', async ({ p
   )
   await page.goto('/#/blog/nogizaka46/test-member?month=2026-11')
   await page.locator('.blog-post-row').first().waitFor()
-  await expect(page.locator('.digest-empty')).toHaveText('No digests or member card yet.')
+  await expect(page.locator('.digest-slot')).toHaveCount(0)
+  await expect(page.locator('.member-digests')).toHaveCount(0)
+  await expect(page.locator('.digest-empty')).toHaveCount(0)
   await expect(page.locator('.digest-timeline')).toHaveCount(0)
   await expect(page.locator('.digest-panel')).toHaveCount(0)
   await expect(page.locator('.facts-panel')).toHaveCount(0)

@@ -122,6 +122,20 @@ the same IDs commit messages have always used.
 - Sort and context popovers are plain named button groups with
   `aria-expanded`/`aria-controls` and Esc-to-trigger, not fake `role="menu"`
   patterns (M7).
+- List loading states stay announced and navigable (4.3): each Blog/BlogMember
+  screen keeps one polite `role="status"` region outside the busy subtree
+  (`Loading posts`, `Refreshing page 2` / `Refreshing posts`, `Page 2 of 5,
+  25 posts`, `No posts yet` / `No posts in YYYY.MM.`). `aria-busy="true"` sits
+  on `.rows-region` (cold skeleton or stale refresh) and on the reserved
+  `.digest-slot` while its skeleton is showing, never on the live region.
+  Skeleton cards, strip/pager placeholders, the progress bar and the digest
+  skeleton are `aria-hidden`. Stale rows stay in the accessibility tree and
+  clickable during a refresh (dimmed only). Refresh failures render an inline
+  `role="alert"` banner with a real **Retry** button; empty/failed digest
+  payloads collapse and remove the reserved slot. A pager-triggered refresh
+  puts focus on the new `.pg-num.cur` marker (`tabindex="-1"`,
+  `preventScroll`), and clearing the month chip moves focus to the month
+  trigger / header calendar button instead of losing it to `<body>`.
 - Accordion/disclosure surfaces are native `<details>/<summary>` (MemberDigests
   facts/profile/month digest, blog filter generations, post-rail calendar,
   Digest rail cards and related posts). Summaries keep native keyboard and
@@ -162,7 +176,10 @@ the same IDs commit messages have always used.
   grid-row wrapper over 180ms on `--e-view`; every anchored popover/context
   menu (sort menus, member month picker, message kebab, row menu, Display
   Settings) grows from its origin corner via shared `popoverScale()` (110ms
-  scale + opacity). Reduced motion collapses both to instant. Hover/
+  scale + opacity). Loading states use skeleton blocks / a 3px progress sweep
+  only while busy; under reduced motion both become static (flat block, 35%
+  accent bar) and dims are instant, while the same state still reads through
+  `aria-busy`, the live status and the Retry button. Hover/
   press feedback itself — timings, press scales, which control gets which
   wash — is the vocabulary in **`docs/interaction.md`**.
 - Theme follows the stored preference: explicit `light` / `dark`, or `system`
@@ -284,7 +301,11 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   `<details>` grid-row disclosures (inert/visibility + `::details-content`),
   expand/collapse-all, and the shared 110ms anchored scale/origin for every
   popover and context menu including clamped right-click origins and reduced
-  motion. Member month-picker specs cover the phone
+  motion. Loading-state specs cover cold skeleton geometry and digest-slot
+  reservation (390/1440), stale-while-revalidate member/feed refreshes with
+  pager focus and live announcements, inline failure alerts + Retry (cold and
+  refresh), explicit empty states, digest slot collapse, month-chip focus
+  handoff, and static reduced-motion skeleton/bar styles. Member month-picker specs cover the phone
   bottom sheet (3-column grid, ≥44px controls, focus return, chip/badge
   filtering, Esc/backdrop) and the desktop anchored popover (4-column grid,
   year switching, active-month state, All months, outside/Esc close), plus

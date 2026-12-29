@@ -510,6 +510,42 @@ everywhere else.
   instead of from off-screen. The message kebab replaces its 90ms fade; the
   member sort menu and row menu gain the same transition they were missing.
 
+### Loading, refresh & failure states (4.3)
+
+- **Cold load** shows four `.blog-post-row.is-skel` cards in the real card box
+  (106px thumb, title/lead lines), a `.blog-count-strip.is-placeholder` with
+  hidden action pills preserving the strip height, and a `.skel-pager` footer;
+  the `MemberDigests` slot shows a matched-height facts/profile/timeline
+  skeleton (extra wrapped meta line on phones) with `aria-busy` on the slot.
+  Skeleton shimmer fades `--bubble`/`--ink` mixes over 1.35s; everything is
+  static under reduced motion. Rows/status swap in place without a container
+  fade or slide.
+- **Stale-while-revalidate** refreshes keep the previous rows, count strip,
+  pager and chrome mounted only when the list identity is unchanged (same
+  member, or same site + feed sort); member/site changes show skeletons. Rows
+  dim to 55% opacity (`--t-state`, no `pointer-events`/cursor change, still
+  clickable) while a 3px `.load-bar` under the sticky chrome sweeps a 38% accent
+  segment (1.05s ease; static 35% bar under reduced motion). The count strip
+  keeps the loaded page's range and adds a muted `· Updating…` suffix; on
+  phones the compact summary drops its read fragment while updating so the
+  strip fits 360px. The pager keeps the old current marker during flight and
+  on a pager-triggered settle moves focus to the new `.pg-num.cur`
+  (`tabindex="-1"`, `preventScroll`) so focus stays in the pagination
+  landmark while the list scrolls to the top. Clearing the month chip hands
+  focus to `.month-trigger` (desktop) or the header calendar button (phone).
+- **Empty and error** are explicit: empty shows `No posts yet.` / `No posts in
+  YYYY.MM.` with `aria-busy` cleared; a failed refresh keeps the old rows under
+  an inline `.stale-alert[role="alert"]` banner (accepted one-time banner
+  height shift) with **Retry** targeting the failed page; a cold failure shows
+  the alert alone. Retry replays the failed request and clears the banner on
+  success. Empty or failed digest payloads collapse the reserved slot through
+  the shared `.disc` grid-row transition (180ms `--e-disclose`) with a
+  compensating bottom-margin tween, then unmount it with no persistent line.
+- **Announcements:** each screen's polite `role="status"` region speaks
+  `Loading posts`, `Refreshing page N` / `Refreshing posts`, then
+  `Page N of M, K posts` (or the empty message); `aria-busy` is only on
+  `.rows-region` / `.digest-slot`, not on the live region.
+
 ## Verifying
 
 `./deploy.sh` ships what is committed: CI builds the images from the pushed

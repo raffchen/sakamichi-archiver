@@ -61,10 +61,10 @@
 {#if pages > 1}
   <nav class="blog-pager" class:compact aria-label={label}>
     {#if page > 1}
-      <a class="pg-btn" href={hrefFor(1)} aria-label="first page">
+      <a class="pg-btn" data-page={1} href={hrefFor(1)} aria-label="first page">
         <i class="fa-solid fa-angles-left"></i>
       </a>
-      <a class="pg-btn" href={hrefFor(page - 1)} aria-label="previous page">
+      <a class="pg-btn" data-page={page - 1} href={hrefFor(page - 1)} aria-label="previous page">
         <i class="fa-solid fa-chevron-left"></i>
       </a>
     {:else}
@@ -78,16 +78,16 @@
       {#if n === '…'}
         <span class="pg-dots">…</span>
       {:else if n === page}
-        <span class="pg-num cur" aria-current="page">{n}</span>
+        <span class="pg-num cur" data-page={n} aria-current="page" tabindex="-1">{n}</span>
       {:else}
-        <a class="pg-num" href={hrefFor(n)}>{n}</a>
+        <a class="pg-num" data-page={n} href={hrefFor(n)}>{n}</a>
       {/if}
     {/each}
     {#if page < pages}
-      <a class="pg-btn" href={hrefFor(page + 1)} aria-label="next page">
+      <a class="pg-btn" data-page={page + 1} href={hrefFor(page + 1)} aria-label="next page">
         <i class="fa-solid fa-chevron-right"></i>
       </a>
-      <a class="pg-btn" href={hrefFor(pages)} aria-label="last page">
+      <a class="pg-btn" data-page={pages} href={hrefFor(pages)} aria-label="last page">
         <i class="fa-solid fa-angles-right"></i>
       </a>
     {:else}

@@ -41,10 +41,13 @@
   import { showUndo } from '../lib/undo.svelte'
   import { blogFilter, closeBlogFilterSheet, openBlogFilterSheet, restoreBlogFilterOpener } from '../lib/store.svelte'
   import { fitGap, screenFocus } from '../lib/actions'
-  import { onDestroy, tick } from 'svelte'
+  import { onDestroy, tick, untrack } from 'svelte'
   import Scrollbar from './Scrollbar.svelte'
   import BlogMember from './BlogMember.svelte'
   import BlogPager from './BlogPager.svelte'
+  import BlogSkeletonRows from './BlogSkeletonRows.svelte'
+  import BlogSkeletonPager from './BlogSkeletonPager.svelte'
+  import BlogStripPlaceholder from './BlogStripPlaceholder.svelte'
   import BlogPost from './BlogPost.svelte'
   import SelectionBar from './SelectionBar.svelte'
   import MobileMenuButton from './MobileMenuButton.svelte'
@@ -163,8 +166,16 @@
     lead: string | null
   }
   let latest = $state<LatestPost[] | null>(null)
-  let latestErr = $state('')
   let latestTotal = $state(0) // visible posts across ALL pages (drives the pager)
+  let feedLoadedPage = $state(1)
+  let feedError = $state('')
+  let feedRequesting = $state(false)
+  let feedRefreshing = $state(false)
+  let feedStatus = $state('')
+  let feedRetryTick = $state(0)
+  let feedListIdentity = ''
+  let feedSeq = 0
+  let pendingFeedPager: number | null = null
   /* the feed fetch excludes hiddenFeedKeys; serialize it so the fetch effect
      tracks the set's CONTENT, not the Set instance. A reindex swaps the
      archive and re-derives hiddenFeedKeys on every sync — depending on the
@@ -177,61 +188,121 @@
   let dirScreen = $state<HTMLElement | null>(null)
 
   /* "Showing x-y of N blogs", pager math shared with the member list */
-  const feedLoading = $derived(
-    (ui.blogSort === 'latest' || ui.blogSort === 'oldest') && !latest && !latestErr,
-  )
   const feedPages = $derived(Math.max(1, Math.ceil(latestTotal / BLOG_PER_PAGE)))
-  const feedStart = $derived((ui.blogFeedPage - 1) * BLOG_PER_PAGE + 1)
-  const feedEnd = $derived(Math.min(ui.blogFeedPage * BLOG_PER_PAGE, latestTotal))
-
+  const feedStart = $derived((feedLoadedPage - 1) * BLOG_PER_PAGE + 1)
+  const feedEnd = $derived(Math.min(feedLoadedPage * BLOG_PER_PAGE, latestTotal))
+  const feedPageAnnouncement = (pg: number, totalN: number, count: number) => {
+    const pageCount = Math.max(1, Math.ceil(totalN / BLOG_PER_PAGE))
+    return `Page ${pg} of ${pageCount}, ${count} ${count === 1 ? 'post' : 'posts'}`
+  }
+  /* belt-and-braces client-side filter on a response (the server excludes
+     hidden members too — see hiddenFeedKeys). Applied at settle so the
+     displayed rows stay mounted and unchanged while a refresh is in flight. */
+  function visibleFeedPosts(posts: LatestPost[]): LatestPost[] {
+    return posts.filter((p) => {
+      if (memberHidden.has(p.key)) return false
+      return !genHidden.has(genSettingKey(ui.site, genByKey.get(p.key) ?? null))
+    })
+  }
+  function noteFeedPagerClick(e: MouseEvent) {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    const a = (e.target as Element | null)?.closest?.('a[data-page]')
+    if (!a || !a.closest('.blog-pager')) return
+    const n = Number((a as HTMLElement).dataset.page)
+    if (Number.isFinite(n)) pendingFeedPager = n
+  }
+  function focusFeedPagerCurrent() {
+    dirScreen
+      ?.querySelector<HTMLElement>('.rows-region .pg-num.cur')
+      ?.focus({ preventScroll: true })
+  }
+  function startFeedLoad(
+    req: { site: string; sort: BlogSort; page: number; exclude: string },
+    id: number,
+  ) {
+    const identity = `${req.site}:${req.sort}`
+    const sameList = identity === feedListIdentity
+    const hadStale = sameList && !!latest && latest.length > 0
+    if (!sameList) {
+      feedListIdentity = identity
+      pendingFeedPager = null
+    }
+    if (!hadStale) {
+      latest = null
+      latestTotal = 0
+      feedLoadedPage = req.page
+    }
+    if (pendingFeedPager !== null && pendingFeedPager !== req.page) pendingFeedPager = null
+    const pageChanged = feedLoadedPage !== req.page
+    feedError = ''
+    feedRequesting = true
+    feedRefreshing = hadStale
+    feedStatus = hadStale
+      ? pageChanged
+        ? `Refreshing page ${req.page}`
+        : 'Refreshing posts'
+      : 'Loading posts'
+    dirScreen?.scrollTo(0, 0) // a page/sort/site change lands at the top
+    const exclude = req.exclude ? req.exclude.split(',') : []
+    fetch(
+      `/api/blog?site=${encodeURIComponent(req.site)}&limit=${BLOG_PER_PAGE}` +
+        `&offset=${(req.page - 1) * BLOG_PER_PAGE}` +
+        (req.sort === 'oldest' ? '&order=asc' : '') +
+        (exclude.length ? `&exclude=${encodeURIComponent(exclude.join(','))}` : ''),
+    )
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((d: { posts: LatestPost[]; total: number }) => {
+        if (id !== feedSeq) return
+        if (!d.posts.length && req.page > 1) {
+          /* the visible set shrank past this page (settings toggle) — fall
+             back to page 1 instead of a dead empty page */
+          ui.blogFeedPage = 1
+          return
+        }
+        feedRequesting = false
+        feedRefreshing = false
+        feedError = ''
+        latest = visibleFeedPosts(d.posts)
+        latestTotal = d.total
+        feedLoadedPage = req.page
+        feedSel.resetAnchor() // a new page is a new range anchor; the old page's hovered row is gone
+        if (latest.length) {
+          feedStatus = feedPageAnnouncement(req.page, d.total, latest.length)
+          if (pendingFeedPager === req.page) {
+            void tick().then(() => {
+              if (id === feedSeq) focusFeedPagerCurrent()
+            })
+            pendingFeedPager = null
+          }
+        } else {
+          feedStatus = 'No posts yet'
+          if (pendingFeedPager === req.page) pendingFeedPager = null
+        }
+      })
+      .catch((e) => {
+        if (id !== feedSeq) return
+        feedRequesting = false
+        feedRefreshing = false
+        feedError = e instanceof Error ? e.message : String(e)
+        feedStatus = ''
+      })
+  }
   $effect(() => {
     if (!ui.blogMember && (ui.blogSort === 'latest' || ui.blogSort === 'oldest')) {
-      const site = ui.site
-      const sort = ui.blogSort
-      const page = ui.blogFeedPage
-      const exclude = hiddenFeedParam ? hiddenFeedParam.split(',') : []
-      latest = null
-      latestErr = ''
-      dirScreen?.scrollTo(0, 0) // a page/sort/site change lands at the top
-      fetch(
-        `/api/blog?site=${encodeURIComponent(site)}&limit=${BLOG_PER_PAGE}` +
-          `&offset=${(page - 1) * BLOG_PER_PAGE}` +
-          (sort === 'oldest' ? '&order=asc' : '') +
-          (exclude.length ? `&exclude=${encodeURIComponent(exclude.join(','))}` : ''),
-      )
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-        .then((d: { posts: LatestPost[]; total: number }) => {
-          if (site !== ui.site || ui.blogMember || sort !== ui.blogSort || page !== ui.blogFeedPage)
-            return // raced: context switched mid-flight
-          if (!d.posts.length && page > 1) {
-            /* the visible set shrank past this page (settings toggle) — fall
-               back to page 1 instead of a dead empty page */
-            ui.blogFeedPage = 1
-            return
-          }
-          latest = d.posts
-          latestTotal = d.total
-          feedSel.resetAnchor() // a new page is a new range anchor; the old page's hovered row is gone
-        })
-        .catch((e) => {
-          if (site === ui.site && !ui.blogMember && sort === ui.blogSort && page === ui.blogFeedPage)
-            latestErr = String(e)
-        })
+      const req = {
+        site: ui.site,
+        sort: ui.blogSort as BlogSort,
+        page: ui.blogFeedPage,
+        exclude: hiddenFeedParam,
+      }
+      void feedRetryTick
+      const id = ++feedSeq
+      untrack(() => startFeedLoad(req, id))
+      return () => {
+        if (feedSeq === id) feedSeq++
+      }
     }
   })
-
-  /* the feed is ALSO filtered client-side: belt-and-braces against a stale
-     response landing after a settings toggle (the server excludes hidden
-     members too — see hiddenFeedKeys), and it reshapes what's already here
-     while the re-fetch is in flight. */
-  const latestShown = $derived(
-    latest
-      ? latest.filter((p) => {
-          if (memberHidden.has(p.key)) return false
-          return !genHidden.has(genSettingKey(ui.site, genByKey.get(p.key) ?? null))
-        })
-      : latest,
-  )
 
   /* the directory's per-site read progress (the strip under the search bar;
      computed from the index's per-member counts + lib/blogRead — no post
@@ -247,11 +318,12 @@
   const dirCompact = $derived(
     `${dirStats.total} ${dirStats.total === 1 ? 'post' : 'posts'} · ${dirStats.read} read`,
   )
-  const feedCompact = $derived(
+  const feedRange = $derived(
     feedPages === 1
-      ? `${latestTotal} ${latestTotal === 1 ? 'post' : 'posts'} · ${dirStats.read} read`
-      : `${feedStart}–${feedEnd} of ${latestTotal} · ${dirStats.read} read`,
+      ? `${latestTotal} ${latestTotal === 1 ? 'post' : 'posts'}`
+      : `${feedStart}–${feedEnd} of ${latestTotal}`,
   )
+  const feedCompact = $derived(`${feedRange} · ${dirStats.read} read`)
 
   /* feed selection + read actions (shared engine, lib/rowSelection) --
      The feed rows select exactly like the member list's: long-press
@@ -265,8 +337,8 @@
   const feedSel = createRowSelection({
     screen: () => dirScreen,
     rows: () =>
-      !ui.blogMember && (ui.blogSort === 'latest' || ui.blogSort === 'oldest') && latestShown
-        ? latestShown.map((p) => `${p.key}:${p.id}`)
+      !ui.blogMember && (ui.blogSort === 'latest' || ui.blogSort === 'oldest') && latest
+        ? latest.map((p) => `${p.key}:${p.id}`)
         : [],
   })
   onDestroy(() => feedSel.destroy())
@@ -552,9 +624,7 @@
       </div>
     {/if}
     <div class="col blog-directory" class:selmode={feedSel.selMode} bind:clientWidth={colW}>
-    <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">
-      {feedLoading ? 'Loading posts' : ''}
-    </p>
+    <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{feedStatus}</p>
     <Scrollbar />
     <!-- 2.2: search + progress/count strips live inside the scroll plane so
          they scroll away on phones; at ≥45rem CSS pins this block sticky at
@@ -589,8 +659,12 @@
            posts via their wildcards; filtered-out members are never touched. -->
       {#if (ui.blogSort === 'latest' || ui.blogSort === 'oldest') && latest && latestTotal > 0}
         <div class="blog-count blog-count-strip">
-          <span class="strip-wide">Showing {feedStart}-{feedEnd} of {latestTotal} blogs</span>
-          <span class="strip-compact">{feedCompact}</span>
+          <span class="strip-wide">
+            Showing {feedStart}-{feedEnd} of {latestTotal} blogs{#if feedRefreshing}<span class="loading-suffix">{' · Updating…'}</span>{/if}
+          </span>
+          <span class="strip-compact">
+            {feedRange}{#if !feedRefreshing}<span class="compact-read">{' · '}{dirStats.read} read</span>{/if}{#if feedRefreshing}<span class="loading-suffix">{' · Updating…'}</span>{/if}
+          </span>
           <span class="rd-progress" title="{dirStats.read} of {dirStats.total} read">
             {dirStats.read}/{dirStats.total} read
           </span>
@@ -606,7 +680,10 @@
             </span>
           {/if}
         </div>
+      {:else if (ui.blogSort === 'latest' || ui.blogSort === 'oldest') && feedRequesting && !latest && !feedError}
+        <BlogStripPlaceholder />
       {/if}
+      <div class="load-bar" class:on={feedRefreshing && !feedError} aria-hidden="true"><i></i></div>
     </div>
     {#snippet card(b: BlogMemberInfo)}
       <!-- an <a href> for archived members so middle-/ctrl-click and the
@@ -658,13 +735,27 @@
         No archived blogs to show
       </p>
     {:else if ui.blogSort === 'latest' || ui.blogSort === 'oldest'}
-      {#if latestErr}
-        <div class="muted-note" role="alert">Could not load — {latestErr}</div>
-      {:else if !latestShown}
-        <div class="muted-note">Loading…</div>
-      {:else}
+      <div
+        class="rows-region"
+        class:is-stale={feedRefreshing}
+        aria-busy={feedRequesting ? 'true' : undefined}
+        onclickcapture={noteFeedPagerClick}
+      >
+      {#if feedError}
+        <div class="stale-alert" role="alert">
+          <span>
+            Could not load — {feedError}{#if latest && latest.length}. Showing page {feedLoadedPage}.{/if}
+          </span>
+          <button type="button" class="retry-btn" onclick={() => (feedRetryTick += 1)}>Retry</button>
+        </div>
+      {/if}
+      {#if feedRequesting && !latest}
+        <div class="blog-latest"><BlogSkeletonRows /></div>
+        <BlogSkeletonPager compact={colW > 0 && colW < 32 * 16} />
+      {:else if latest}
+        {#if latest.length}
         <div class="blog-latest">
-          {#each latestShown as p, i (p.key + '/' + p.id)}
+          {#each latest as p, i (p.key + '/' + p.id)}
             {@const tok = `${p.key}:${p.id}`}
             <!-- the feed row is a split-anchor row like the member list's
                  (SelectionBar/brush parity): the checkbox lives OUTSIDE the
@@ -761,13 +852,17 @@
           {/each}
         </div>
         <BlogPager
-          page={ui.blogFeedPage}
+          page={feedLoadedPage}
           pages={feedPages}
           {colW}
           label="feed pagination"
           hrefFor={(p) => blogHash({ ...ui, blogMember: null, blogPost: null, blogFeedPage: p })}
         />
+        {:else}
+          <div class="muted-note">No posts yet.</div>
+        {/if}
       {/if}
+      </div>
     {:else if ui.blogSort === 'name-asc' || ui.blogSort === 'name-desc'}
       <div class="blog-grid name-grid">
         {#each byName as b (b.uuid)}

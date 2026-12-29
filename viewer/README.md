@@ -265,6 +265,32 @@ header item count).
   clamped viewport edges), and Display Settings. Reduced motion makes both
   disclosures and popovers instant.
 
+### Loading states & stale-while-revalidate (4.3)
+
+- Cold loads show matched `--bubble`/`--line` skeleton cards (106px thumb box),
+  a count-strip placeholder and a pager placeholder; no list ever flashes a
+  bare `Loading…` note. The `MemberDigests` slot is reserved with a
+  matched-height facts/profile/timeline skeleton before rows paint, so the
+  rows land at their final y; an empty or failed digest payload collapses the
+  slot smoothly over the disclosure timing and removes it.
+- Page/filter refreshes use stale-while-revalidate only within the same list
+  identity (same member, or same site + feed sort): previous rows, count strip
+  and pager stay mounted while rows dim to 55% and a 3px accent bar runs under
+  the chrome. Member/site switches fall back to skeletons. The count strip
+  keeps the loaded page's range and appends a muted `· Updating…` suffix
+  (phone compact summaries temporarily drop the read part to fit 360px); old
+  rows stay clickable. A pager-triggered refresh moves focus to the new current
+  page marker (`tabindex="-1"`, `preventScroll`); clearing the month chip hands
+  focus to `.month-trigger` on desktop or the header calendar button on phone.
+- Empty results show the explicit `No posts yet.` / `No posts in YYYY.MM.`
+  note with `aria-busy` cleared. Refresh failures keep stale rows under an
+  inline `role="alert"` banner with a **Retry** button targeting the failed
+  page; cold failures show the alert alone. Each screen's polite status region
+  announces loading, refreshing, settled pages (`Page 2 of 5, 25 posts`) and
+  empty states; `aria-busy` sits on the rows region / digest slot, not the live
+  region. Under `prefers-reduced-motion` the skeleton shimmer and bar sweep
+  become static blocks/bar.
+
 ## Configuration — `archive.config.json`
 
 The archive folders are named `山川_宇衣` and carry no site attribution, so the
