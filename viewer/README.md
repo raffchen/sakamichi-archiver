@@ -444,8 +444,10 @@ header item count).
   The 5.6 proposal's direct copy icon was declined; `Message.svelte` shares
   one `messageMenu` snippet. Group starts render it in `.who-row`; grouped
   follow-ups put the same `.menu-anchor` + `.kebab` + `.menu` in
-  `.msg-overlay-menu`, absolutely positioned at the bubble's top-right (30px
-  circular surface chip, 44×44 hit area via `::after`). Every message's
+  `.msg-overlay-menu`, absolutely positioned at the bubble's top-right. Every
+  message kebab trigger shares one 30px circular surface-chip look (border +
+  soft shadow, 44×44 hit area via `::after`), whether in a group-start header
+  or a follow-up overlay. Every message's
   `.msg .menu-anchor` starts hidden (`opacity: 0; pointer-events: none`, no
   layout shift). On hover-capable pointers (`@media (hover: hover)`) row hover
   reveals the trigger; keyboard `:focus-visible` reveals it via

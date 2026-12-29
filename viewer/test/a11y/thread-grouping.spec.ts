@@ -107,6 +107,25 @@ test('same-minute follow-ups group under one header and keep their own kebab men
   await expect(page.locator('#m-11 .menu-anchor')).toHaveCSS('opacity', '0')
   await expect(page.locator('#m-12 .msg-overlay-menu .kebab')).toHaveCount(1)
   await expect(page.locator('#m-12 .msg-overlay-menu .menu-anchor')).toHaveCSS('opacity', '0')
+  // header and grouped triggers share the exact same circular chip look
+  const chipStyles = await page.evaluate(() => {
+    const pick = (sel: string) => {
+      const s = getComputedStyle(document.querySelector(sel)!)
+      const svg = document.querySelector(`${sel} svg`)
+      const svgStyle = svg ? getComputedStyle(svg) : null
+      return {
+        width: s.width,
+        height: s.height,
+        radius: s.borderRadius,
+        bg: s.backgroundColor,
+        shadow: s.boxShadow,
+        svgW: svgStyle?.width,
+        svgH: svgStyle?.height,
+      }
+    }
+    return { header: pick('#m-11 .kebab'), grouped: pick('#m-12 .msg-overlay-menu .kebab') }
+  })
+  expect(chipStyles.header).toEqual(chipStyles.grouped)
   await expect(page.locator('#m-13 .ava')).toHaveCount(0)
   await expect(page.locator('#m-13 .bubble.media .cap')).toHaveText('写真です')
   await expect(page.locator('#m-13 .msg-overlay-menu .kebab')).toHaveCount(1)

@@ -106,7 +106,7 @@ test.describe('touch phone shell', () => {
       const s = getComputedStyle(el, '::after')
       return { top: s.top, right: s.right, bottom: s.bottom, left: s.left }
     })
-    expect(after).toEqual({ top: '-10px', right: '-8.5px', bottom: '-10px', left: '-8.5px' })
+    expect(after).toEqual({ top: '-7px', right: '-7px', bottom: '-7px', left: '-7px' })
 
     // BlogMember: month-clear target inside the chip and compact pager controls
     await page.route('**/api/blog/test-member*', (route) =>

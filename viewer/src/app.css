@@ -1091,39 +1091,48 @@ img {
   pointer-events: auto;
 }
 .msg .kebab {
-  color: var(--muted);
-  padding: 0 4px;
-  min-height: 24px;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
   display: flex;
   align-items: center;
-  border-radius: 6px;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.16),
+    0 0 0 1px var(--line);
+  color: var(--muted);
   line-height: 0;
   position: relative;
   transition: background-color var(--t-state), color var(--t-state), transform var(--t-move);
 }
-/* 27×24 visual → 44×44 hit area */
+/* 30×30 visual → 44×44 hit area; group-start header triggers and grouped
+   follow-up overlays share this exact circular-chip look */
 .msg .kebab::after {
   content: '';
   position: absolute;
-  inset: -10px -8.5px;
+  inset: -7px;
 }
 .msg .kebab svg {
-  width: 19px;
-  height: 19px;
+  width: 18px;
+  height: 18px;
 }
 .msg .kebab[aria-expanded='true'] {
   color: var(--ink);
-  background: var(--press);
+  background: var(--surface-hover-bg);
 }
 @media (hover: hover) {
   .msg .kebab:hover {
     color: var(--ink);
-    background: var(--press);
+    background: var(--surface-hover-bg);
   }
 }
 .msg .kebab:active {
   color: var(--ink);
-  background: var(--press);
+  background: var(--surface-hover-bg);
   transform: scale(var(--tap));
 }
 .msg .menu {
@@ -1198,25 +1207,6 @@ img {
 }
 .msg.grouped .msg-overlay-menu .menu-anchor {
   margin-left: 0;
-}
-.msg.grouped .msg-overlay-menu .kebab {
-  width: 30px;
-  height: 30px;
-  min-height: 30px;
-  padding: 0;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--surface);
-  box-shadow:
-    0 1px 4px rgba(0, 0, 0, 0.16),
-    0 0 0 1px var(--line);
-}
-.msg.grouped .msg-overlay-menu .kebab::after {
-  inset: -7px;
-}
-.msg.grouped .msg-overlay-menu .kebab svg {
-  width: 18px;
-  height: 18px;
 }
 .msg-followup-fav {
   position: absolute;

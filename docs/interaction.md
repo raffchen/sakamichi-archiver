@@ -694,7 +694,9 @@ everywhere else.
   default** (the direct-copy-button prototype idea was dropped). Group starts
   render `messageMenu` in the header `.who-row`; grouped follow-ups place the
   same snippet in `.msg-overlay-menu`, absolutely positioned at the bubble's
-  top-right (30px circular surface chip, 44×44 hit area via `::after`). Every
+  top-right. All message kebab triggers share the same 30px circular surface
+  chip (border + soft shadow, 44×44 hit area via `::after`), in header or
+  overlay. Every
   `.msg .menu-anchor` starts hidden (`opacity: 0; pointer-events: none`, so no
   layout shift and no visible buttons at rest). On hover-capable pointers
   (`@media (hover: hover)`) row hover reveals the trigger; keyboard
