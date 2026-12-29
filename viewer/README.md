@@ -317,6 +317,52 @@ header item count).
   clickability; links/buttons inside keep their own feedback. Reduced motion
   collapses the hover transitions to instant.
 
+### Typography, font stack & numerals (5.3)
+
+- **Latin-first font stack.** `body` (and the `<noscript>` fallback) uses
+  `system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI Variable',
+  'Segoe UI', 'Inter', Roboto, 'Helvetica Neue', Arial, 'Hiragino Sans',
+  'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', 'Noto Sans JP',
+  sans-serif`. Latin UI and digits resolve to the OS UI face (SF / Segoe UI
+  Variable / Segoe UI / Roboto); kanji fall through to Hiragino Sans / Yu
+  Gothic UI / Noto Sans JP only for missing glyphs. No webfont is bundled.
+- **11px floor, 12px meta.** Every former sub-11px declaration now sits at
+  11px (caps, badges, dates, counts, compact controls, kbd keycaps, chart
+  labels) or 12px (rail notes/links, Digest meta/stats, notable angles and
+  related toggles, Display Settings hints). Existing 11–11.5px text
+  (`.rail-sub`, `.rail-mini-title`, `.digest-month-chip`,
+  `.notable-key-post`, `.notable-kind-summary`) stays put. The smallest
+  climbers: `.rail-cal-n` 8.5→11px, search `.badge`/`.sim` and Info `.tlabel`
+  9→11px, `.head .cal-badge`/`.rail-cal-count`/`.rail-mini-date`/
+  `.notable-kind`/`.digest-kind`/`.card-item-seen` 9.5→11px, `.rail-card h3`
+  / dropdown/calendar/list caps 10→11px, `.rail-btn`/`.rail-progress-line`
+  10.5→11.5px, `.rail-note`/`.rail-link`/`.notable-angle`/
+  `.notable-related-toggle`/`.digest-meta`/`.card-stats` 10.5→12px. Search
+  hit badges/sim values, `.sp-esc` and footer keycaps share the 11px floor;
+  mobile/desktop `kbd` hints are 11px monospace.
+- **Tabular numerals.** `font-variant-numeric: tabular-nums` covers unread/
+  count/read badges (`.count-badge`, `.site-unread`, `.pill`,
+  `.rail-nav-count`, `.rail-conv-count`, `.rail-cal-count`, `.rail-cal-n`,
+  `.blog-card .unread-badge`, `.rd-chip`), timestamps/dates (`.bp-date`,
+  `.rail-mini-date`, `.blog-card .dt`, `.blog-post-row .dt`, `.msg .when`,
+  `.notable-date`, `.notable-post-date`, `.digest-meta`, `.card-stats`,
+  `.card-item-seen`, `.digest-cite`), progress/stats/count strips
+  (`.rail-progress-line`, `.rail-prefs-txt span`, `.rail-profile-text span`,
+  `.blog-count`, `.blog-count-strip .rd-progress`, `.notable-month-count`,
+  `.notable-kind-summary`), search meta/count (`.sp-meta`, `.sp-count`),
+  Info chart/table values (`.tlabel`, `.ycount`, `.xlab`, `.sheet td.r`) and
+  filter counts (`.notable-month-jump-count`, `.notable-kind-filter-count`,
+  `.month-trigger .mt-count`, `.head .cal-badge`). Prose numbers stay
+  proportional; pager/notable counts already had it.
+- **Geometry kept in step:** `.rail-cal-grid button` grows
+  `min-height: 32 → 38px` (gap 2px, padding 4px 2px), `.rail-cal-count`
+  18→20px pill, `.head .cal-badge` 16→18px, `.rail-nav-count`/`.rail-conv-count`
+  20–21px; InfoSheet chart gutter grows `38 → 48px` (`.chart`/`.tline`/
+  `.xlabels` 48px, `.grid` left −48px, `.tlabel` width 44px, `.xlabels`
+  height 16px, `.ycount` padding 3×6px); the MemberDigests skeleton's phone
+  wrapped-meta spacing tracks the 12px/1.5 meta line so the reserved digest
+  slot still settles with no shift.
+
 ## Configuration — `archive.config.json`
 
 The archive folders are named `山川_宇衣` and carry no site attribution, so the

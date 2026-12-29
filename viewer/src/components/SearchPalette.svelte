@@ -570,7 +570,7 @@
   .sp-esc {
     display: none;
     flex: none;
-    font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+    font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace;
     padding: 2px 5px;
     border-radius: 4px;
     border: 1px solid var(--line);
@@ -657,6 +657,7 @@
     margin: 10px 14px 0;
     font-size: 12px;
     color: var(--muted);
+    font-variant-numeric: tabular-nums;
   }
   .sp-results :global(.section-label) {
     margin: 10px 14px 4px;
@@ -668,7 +669,7 @@
   }
   .sp-results :global(.sub-label) {
     margin: 8px 14px 2px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
     color: var(--muted);
   }
@@ -686,14 +687,15 @@
   }
   .sp-results :global(.hit .badge) {
     display: inline-block;
-    padding: 0 5px;
+    padding: 1px 6px;
     margin-right: 4px;
     border-radius: 4px;
     background: var(--bubble);
     color: var(--accent-ink);
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.03em;
+    line-height: 1.4;
     vertical-align: 1px;
   }
   .sp-results :global(.hit .badge.blog) {
@@ -702,12 +704,14 @@
   .sp-results :global(.hit .sim) {
     display: inline-block;
     margin-top: 2px;
-    padding: 0 5px;
+    padding: 1px 6px;
     border-radius: 4px;
     background: var(--accent);
     color: var(--on-accent);
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 700;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
   }
   .sp-results :global(.hit mark) {
     background: var(--mark-bg);
@@ -764,6 +768,7 @@
   }
   .sp-count {
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
   .sp-keys {
     display: none;
@@ -775,7 +780,7 @@
     border: 1px solid var(--line);
     border-radius: 4px;
     padding: 0 4px;
-    font: 600 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+    font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace;
   }
 
   @media (min-width: 45rem) {

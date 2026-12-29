@@ -241,8 +241,9 @@ body {
 body {
   background: var(--desk);
   color: var(--ink);
-  font: 15px/1.45 -apple-system, BlinkMacSystemFont, 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI',
-    'Meiryo', system-ui, 'Segoe UI', Roboto, sans-serif;
+  font: 15px/1.45 system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI Variable', 'Segoe UI',
+    'Inter', Roboto, 'Helvetica Neue', Arial, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN',
+    'Yu Gothic UI', 'Meiryo', 'Noto Sans JP', sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 button {
@@ -635,7 +636,7 @@ img {
   place-items: center;
   background: var(--unread-bg, var(--badge));
   color: #fff;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1;
   box-shadow: 0 0 0 2px var(--page);
@@ -951,7 +952,7 @@ img {
   gap: 4px;
 }
 .kbd-hints kbd {
-  font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace;
   line-height: 1.4;
   padding: 1px 5px;
   border: 1px solid var(--line);
@@ -3079,7 +3080,7 @@ img {
    card's .sub line, scaled to the sheet */
 .bfs-chip .sub {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3373,7 +3374,9 @@ img {
 }
 .digest-skeleton .card-meta .extra {
   display: none;
-  margin: 2.875px 0;
+  /* one 12px/1.5 wrapped line box (18px) minus the 10px skeleton bar:
+     keeps the phone card header the same height as the loaded panel */
+  margin: 4px 0;
 }
 @media (max-width: 44.999rem) {
   .digest-skeleton .card-meta .extra {
@@ -3646,15 +3649,15 @@ a.vthumb,
   position: absolute;
   top: -1px;
   right: -1px;
-  min-width: 16px;
-  height: 16px;
+  min-width: 18px;
+  height: 18px;
   padding: 0 4px;
-  border-radius: 8px;
+  border-radius: 9px;
   display: grid;
   place-items: center;
   background: #fff;
   color: #1c1c1e;
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 800;
   line-height: 1;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
@@ -3727,7 +3730,7 @@ a.vthumb,
   place-items: center;
   background: color-mix(in srgb, var(--accent) 16%, var(--bubble));
   color: var(--accent-ink);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
 }
 @media (hover: hover) {
@@ -3797,7 +3800,7 @@ a.vthumb,
   gap: 2px;
 }
 .month-sheet .rail-cal-n {
-  font-size: 10.5px;
+  font-size: 11px;
 }
 .month-sheet .rail-cal-latest {
   min-height: 46px;
@@ -4261,7 +4264,7 @@ a.vthumb,
 }
 .bp-nav-btn .lbl {
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 11px;
 }
 .bp-nav-btn .ttl {
   color: var(--accent-ink);
@@ -4319,7 +4322,7 @@ a.vthumb,
   border-radius: 999px;
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1.5;
   flex: none;
@@ -4361,7 +4364,7 @@ a.vthumb,
      surface exception, like the header) — non-count foregrounds use
      --on-accent */
   color: #fff;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   text-align: center;
   line-height: 1.4;
@@ -5240,9 +5243,9 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
 }
 .rail-card h3 {
   margin: 0 0 10px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -5291,7 +5294,7 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   border-radius: 8px;
   background: var(--bubble);
   color: var(--accent-ink);
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 600;
   text-decoration: none;
   transition: background-color var(--t-state), transform var(--t-move);
@@ -5307,7 +5310,7 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
 .rail-progress-line {
   display: flex;
   justify-content: space-between;
-  font-size: 10.5px;
+  font-size: 11.5px;
   color: var(--muted);
   margin-bottom: 6px;
 }
@@ -5326,7 +5329,7 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
 }
 .rail-note {
   margin: 8px 0 0;
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.45;
   color: var(--muted);
 }
@@ -5365,15 +5368,15 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   white-space: nowrap;
 }
 .rail-cal-count {
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 9px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
   display: grid;
   place-items: center;
   background: color-mix(in srgb, var(--accent) 14%, var(--bubble));
   color: var(--accent-ink);
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 700;
 }
 .rail-cal-chev {
@@ -5477,13 +5480,13 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
-  min-height: 32px;
-  padding: 3px 2px;
+  gap: 2px;
+  min-height: 38px;
+  padding: 4px 2px;
   border-radius: 7px;
   background: var(--bubble);
   color: var(--ink);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   cursor: pointer;
   transition: background-color var(--t-state), color var(--t-state), transform var(--t-move);
@@ -5513,10 +5516,10 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   line-height: 1.15;
 }
 .rail-cal-n {
-  font-size: 8.5px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--muted);
-  line-height: 1;
+  line-height: 1.15;
 }
 .rail-cal-grid button.on .rail-cal-n {
   color: var(--accent-ink);
@@ -5524,11 +5527,11 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
 .rail-cal-latest {
   width: 100%;
   margin-top: 6px;
-  padding: 5px 8px;
+  padding: 6px 8px;
   border-radius: 7px;
   background: transparent;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   cursor: pointer;
   transition: background-color var(--t-state), color var(--t-state), transform var(--t-move);
@@ -5585,7 +5588,7 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   overflow: hidden;
 }
 .rail-mini-date {
-  font-size: 9.5px;
+  font-size: 11px;
   color: var(--muted);
 }
 @media (hover: hover) {
@@ -5596,7 +5599,7 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
 .rail-link {
   display: inline-block;
   margin-top: 10px;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--accent-ink);
   text-decoration: none;
@@ -5678,7 +5681,7 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
 }
 .rail-heading {
   margin: 0 0 0 8px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -5729,15 +5732,15 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   text-overflow: ellipsis;
 }
 .rail-conv-count {
-  min-width: 18px;
-  height: 18px;
+  min-width: 20px;
+  height: 20px;
   padding: 0 5px;
   display: grid;
   place-items: center;
-  border-radius: 9px;
+  border-radius: 10px;
   background: color-mix(in srgb, var(--accent) 14%, var(--bubble));
   color: var(--accent-ink);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
 }
 
@@ -5859,19 +5862,19 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     min-width: 18px;
     height: 18px;
     padding: 0 5px;
-    font-size: 10px;
+    font-size: 11px;
   }
   .rail-nav-count {
     margin-left: auto;
-    min-width: 20px;
-    height: 20px;
+    min-width: 21px;
+    height: 21px;
     padding: 0 6px;
     display: grid;
     place-items: center;
     border-radius: 10px;
     background: var(--badge);
     color: #fff;
-    font-size: 10.5px;
+    font-size: 11px;
     font-weight: 700;
   }
   /* 3.5: Display Settings row + anchored panel + profile share the pinned
@@ -5928,7 +5931,7 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   }
   .rail-prefs-txt span {
     color: var(--muted);
-    font-size: 10px;
+    font-size: 11px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -5980,7 +5983,7 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   .ds-h {
     margin: 0 0 6px;
     color: var(--muted);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 800;
     letter-spacing: 0.09em;
     text-transform: uppercase;
@@ -6003,7 +6006,7 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     padding: 4px 2px;
     border-radius: 8px;
     color: var(--filter-ink, var(--muted));
-    font-size: 10.5px;
+    font-size: 11.5px;
     font-weight: 700;
     transition: background-color var(--t-state), color var(--t-state),
       transform var(--t-move);
@@ -6035,7 +6038,7 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   .ds-hint {
     margin: 6px 0 0;
     color: var(--muted);
-    font-size: 10.5px;
+    font-size: 12px;
     line-height: 1.35;
   }
   .ds-scale {
@@ -6063,7 +6066,7 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   .ds-note {
     margin: 7px 0 0;
     color: var(--muted);
-    font-size: 10px;
+    font-size: 11px;
     line-height: 1.4;
   }
   .ds-section label {
@@ -6497,7 +6500,7 @@ details.acc > summary::-webkit-details-marker {
 }
 .digest-timeline-label {
   flex: none;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -6556,7 +6559,7 @@ details.acc > summary::-webkit-details-marker {
   gap: 2px;
 }
 .digest-month {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -6571,7 +6574,7 @@ details.acc > summary::-webkit-details-marker {
 }
 .digest-meta {
   margin: 0;
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 .digest-summary {
@@ -6601,7 +6604,7 @@ details.acc > summary::-webkit-details-marker {
 .digest-cites a,
 .digest-cite {
   color: var(--accent-ink);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -6617,12 +6620,13 @@ details.acc > summary::-webkit-details-marker {
 }
 .digest-kind {
   flex: none;
-  padding: 1px 6px;
+  padding: 2px 7px;
   border-radius: 999px;
   background: var(--pill-bg);
   border: 1px solid var(--line);
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 700;
+  line-height: 1.45;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--muted);
@@ -6677,12 +6681,12 @@ details.acc > summary::-webkit-details-marker {
 .card-stats {
   display: block;
   margin: 0;
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 .card-section h3 {
   margin: 0 0 4px;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -6690,7 +6694,7 @@ details.acc > summary::-webkit-details-marker {
 }
 .card-item-seen {
   margin-left: 4px;
-  font-size: 9.5px;
+  font-size: 11px;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -6742,7 +6746,7 @@ html[data-theme='dark'] {
   color: var(--accent-ink);
 }
 .notable-month-count {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--muted);
@@ -6776,12 +6780,13 @@ html[data-theme='dark'] {
 }
 .notable-kind {
   flex: none;
-  padding: 1px 7px;
+  padding: 2px 7px;
   border-radius: 999px;
   background: var(--pill-bg);
   border: 1px solid var(--line);
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 700;
+  line-height: 1.45;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--muted);
@@ -6806,14 +6811,14 @@ html[data-theme='dark'] {
   border-radius: 999px;
   background: var(--pill-bg);
   border: 1px dashed var(--line);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 1.5;
   color: var(--muted);
 }
 .notable-date {
   margin-left: auto;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--muted);
   white-space: nowrap;
@@ -6857,7 +6862,7 @@ html[data-theme='dark'] {
 }
 .notable-angle {
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 .notable-post-link {
   color: var(--accent-ink);
@@ -6873,7 +6878,7 @@ html[data-theme='dark'] {
 }
 .notable-post-date {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
   white-space: nowrap;
 }
 .notable-related {
@@ -6887,7 +6892,7 @@ html[data-theme='dark'] {
   gap: 8px;
   cursor: pointer;
   list-style: none;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -7090,7 +7095,7 @@ details[open] .panel-chev {
 .notable-kind-filter-count {
   flex: none;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -7247,7 +7252,7 @@ details[open] .panel-chev {
 }
 .dfs-section h3 {
   margin: 0 0 8px;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -7291,4 +7296,44 @@ details[open] .panel-chev {
 .dfs-done:active {
   filter: brightness(0.94);
   transform: scale(var(--chip));
+}
+
+/* 5.3: tabular numerals where numbers align — dates, timestamps, counts,
+   percentages, unread/read badges, calendar counts and chart/table values.
+   Prose numbers inside sentences stay proportional. */
+.count-badge,
+.site-unread,
+.pill,
+.rail-nav-count,
+.rail-conv-count,
+.rail-cal-count,
+.rail-cal-n,
+.rail-cal-grid button,
+.rail-progress-line,
+.rail-mini-date,
+.rail-prefs-txt span,
+.rail-profile-text span,
+.head .cal-badge,
+.month-trigger .mt-count,
+.blog-card .unread-badge,
+.blog-card .dt,
+.rd-chip,
+.blog-count,
+.blog-count-strip .rd-progress,
+.bp-date,
+.blog-post-row .dt,
+.msg .when,
+.notable-date,
+.notable-post-date,
+.notable-month-count,
+.notable-kind-summary,
+.notable-month-jump-count,
+.notable-kind-filter-count,
+.digest-meta,
+.card-stats,
+.card-item-seen,
+.digest-cite,
+.digest-cites a,
+.sheet td.r {
+  font-variant-numeric: tabular-nums;
 }

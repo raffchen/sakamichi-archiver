@@ -602,11 +602,41 @@ everywhere else.
   keep the accent fill for the current page; search hits stay flat rows
    on the canvas.
 
+### Typography floor, font stack & tabular numerals (5.3)
+
+- `body` (and the `<noscript>` fallback) uses the Latin-first stack
+  `system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI Variable',
+  'Segoe UI', 'Inter', Roboto, 'Helvetica Neue', Arial, 'Hiragino Sans',
+  'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', 'Noto Sans JP',
+  sans-serif`. Latin labels/digits resolve to the OS UI face; CJK glyphs fall
+  through to Hiragino Sans / Yu Gothic UI / Noto Sans JP. No webfont is
+  bundled; monospace `kbd` hints (`.kbd-hints kbd`, `.sp-esc`, `.sp-keys kbd`)
+  sit at the 11px floor too.
+- Every former sub-11px declaration is raised to **11px** for compact caps,
+  badges, dates, counts, controls and chart labels, or **12px** for readable
+  meta/prose/notes (rail notes/links, Digest meta/stats, notable angles and
+  related toggles, Display Settings hints). Highlights: `.rail-cal-n` 8.5→11,
+  search `.hit .badge`/`.sim` and Info `.tlabel` 9→11, `.rail-card h3` 10→11,
+  `.rail-note`/`.rail-link`/`.rail-btn` 10.5→12/11.5. Existing 11–11.5px
+  labels stay put. Interaction rules are unchanged — no hover/press vocabulary
+  moved, and keycaps stay keyboard hints.
+- `font-variant-numeric: tabular-nums` is applied to dates/timestamps, unread/
+  read/count badges, calendar numbers, percentages, rail/Digest/search stats
+  and Info chart/table values; prose numbers stay proportional. Pager numbers
+  and Digest filter counts already had it.
+- Geometry: `.rail-cal-grid button` `min-height: 32 → 38px` (gap 2px, padding
+  4px 2px); `.rail-cal-count`/`.rail-nav-count`/`.rail-conv-count`/
+  `.head .cal-badge` pills grow 1–2px; InfoSheet chart gutter `38 → 48px`
+  (`.tlabel` width 44px, `.grid` left −48px, `.xlabels` height 16px,
+  `.ycount` padding 3×6px). The MemberDigests skeleton's phone wrapped-meta
+  margin matches the new 12px/1.5 line box so the reserved digest slot keeps
+  zero settle shift.
+
 ## Verifying
 
 `./deploy.sh` ships what is committed: CI builds the images from the pushed
 commit, so an uncommitted CSS tweak is not in the build you are looking at. The
-viewer has no CSS tests, so the check
+viewer has no visual-regression suite, so the check
 is visual: one pass in light and dark, one at the 430px floor, and one with
 `prefers-reduced-motion: reduce` (the transitions collapse, the states must
 still read). The runbook's CDP recipes cover the headless route — note that

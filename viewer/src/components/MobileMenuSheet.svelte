@@ -329,7 +329,7 @@
   }
   .ms-h {
     margin: 0 0 7px 2px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 800;
     letter-spacing: 0.09em;
     text-transform: uppercase;

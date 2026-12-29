@@ -566,11 +566,11 @@
   }
   .chart {
     position: relative;
-    margin: 22px 0 0 38px;
+    margin: 22px 0 0 48px;
   }
   .grid {
     position: absolute;
-    left: -38px;
+    left: -48px;
     right: 0;
     top: 0;
     bottom: 0;
@@ -587,18 +587,19 @@
   .tlabel {
     position: absolute;
     left: 0;
-    width: 34px;
+    width: 44px;
     text-align: right;
-    font-size: 9px;
+    font-size: 11px;
     line-height: 1;
     color: var(--muted);
+    font-variant-numeric: tabular-nums;
     /* the label's box top starts at the anchor (a 0-height element), so
        centering on the line means shifting UP half the box, not down */
     transform: translateY(-50%);
   }
   .tline {
     position: absolute;
-    left: 38px;
+    left: 48px;
     right: 0;
     top: 0;
     border-top: 1px solid var(--line);
@@ -658,9 +659,10 @@
     bottom: calc(var(--h) + 4px);
     left: 50%;
     transform: translateX(-50%);
-    font-size: 10px;
+    font-size: 11px;
     line-height: 1;
-    padding: 3px 5px;
+    padding: 3px 6px;
+    font-variant-numeric: tabular-nums;
     border-radius: 8px;
     background: var(--raise, #fff);
     border: 1px solid var(--line);
@@ -693,8 +695,8 @@
   .xlabels {
     display: flex;
     gap: 6px;
-    margin: 3px 0 12px 38px;
-    height: 14px;
+    margin: 3px 0 12px 48px;
+    height: 16px;
   }
   .xslot {
     flex: 1;
@@ -706,9 +708,10 @@
     top: 0;
     left: 50%;
     transform: translateX(-50%);
-    font-size: 10px;
+    font-size: 11px;
     line-height: 1.4;
     color: var(--muted);
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
   /* Only the dense ranges need the edge clamp: their labels are date strings

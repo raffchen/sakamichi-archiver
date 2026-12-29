@@ -199,6 +199,15 @@ the same IDs commit messages have always used.
   non-interactive card is clickable. The 5.1 card surface/canvas tokens keep
   the existing ink/muted contrast ratios; `--bubble` remains the chat-bubble and
   pill surface.
+- Typography has an **11px floor** (12px for meta/prose) across chrome,
+  rails, Digest, member digests, the search palette and Info chart labels;
+  keycaps/`kbd` hints are 11px monospace. `body` stacks Latin UI faces
+  (`system-ui`, Segoe UI Variable/Segoe UI, Roboto, Inter) before CJK
+  fallbacks (`Hiragino Sans`, `Yu Gothic UI`, `Meiryo`, `Noto Sans JP`), so
+  Windows Latin text is not rendered in Yu Gothic UI while kanji still fall
+  back to Japanese faces. Dates, counts, percentages and chart/table numbers
+  use tabular numerals; the post body keeps the reader's `--post-scale`
+  typography unchanged.
 
 ### Touch and input methods
 
@@ -321,7 +330,12 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   handoff, and static reduced-motion skeleton/bar styles. Card-surface specs
   cover the light/dark canvas + surface tokens, interactive-only row hover
   (wash + accent border + elevation; stronger dark wash), unchanged static
-  Digest/member/rail cards on hover, and bubble/pill retention. Member month-picker specs cover the phone
+  Digest/member/rail cards on hover, and bubble/pill retention. Typography
+  specs cover the Latin-first stack order, the 11px/12px sizes on the post
+  rail, Digest and member digests, search hit badges/percentages/keycaps and
+  Info chart labels, tabular numerals, 38px calendar cells and the 48px chart
+  gutter, plus a computed sweep confirming no visible text under 11px on
+  representative screens. Member month-picker specs cover the phone
   bottom sheet (3-column grid, ≥44px controls, focus return, chip/badge
   filtering, Esc/backdrop) and the desktop anchored popover (4-column grid,
   year switching, active-month state, All months, outside/Esc close), plus

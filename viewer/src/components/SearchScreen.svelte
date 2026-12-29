@@ -345,31 +345,34 @@
   }
   .sub-label {
     margin: 8px 14px 2px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
     color: var(--muted);
   }
   .badge {
     display: inline-block;
-    padding: 0 5px;
+    padding: 1px 6px;
     margin-right: 4px;
     border-radius: 4px;
     background: var(--bubble);
     color: var(--accent-ink);
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.03em;
+    line-height: 1.4;
     vertical-align: 1px;
   }
   .sim {
     display: inline-block;
     margin-top: 2px;
-    padding: 0 5px;
+    padding: 1px 6px;
     border-radius: 4px;
     background: var(--accent);
     color: var(--on-accent);
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 700;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
   }
   .spin {
     opacity: 0.5;
