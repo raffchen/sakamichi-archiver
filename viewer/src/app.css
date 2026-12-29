@@ -4388,9 +4388,24 @@ a.vthumb,
     display: none;
   }
   .blog-chrome .strip-compact {
-    display: inline;
+    display: flex;
+    align-items: baseline;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
     color: var(--muted);
     font-weight: 600;
+    white-space: nowrap;
+  }
+  .blog-chrome .strip-compact .compact-range {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .blog-chrome .strip-compact .compact-read,
+  .blog-chrome .strip-compact .loading-suffix {
+    flex: none;
     white-space: nowrap;
   }
   .blog-count-strip {

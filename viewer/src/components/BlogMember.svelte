@@ -655,7 +655,7 @@
             Showing {countStart}-{countEnd} of {total} blogs{#if refreshing}<span class="loading-suffix">{' · Updating…'}</span>{/if}
           </span>
           <span class="strip-compact">
-            {compactRange}{#if !refreshing}<span class="compact-read">{' · '}{compactRead}</span>{/if}{#if refreshing}<span class="loading-suffix">{' · Updating…'}</span>{/if}
+            <span class="compact-range">{compactRange}</span>{#if !refreshing}<span class="compact-read">{' · '}{compactRead}</span>{/if}{#if refreshing}<span class="loading-suffix">{' · Updating…'}</span>{/if}
           </span>
           <span class="rd-progress" title="{readCount} of {progressTotal} read">
             {readCount}/{progressTotal} read

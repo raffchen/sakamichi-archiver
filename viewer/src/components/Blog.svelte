@@ -663,7 +663,7 @@
             Showing {feedStart}-{feedEnd} of {latestTotal} blogs{#if feedRefreshing}<span class="loading-suffix">{' · Updating…'}</span>{/if}
           </span>
           <span class="strip-compact">
-            {feedRange}{#if !feedRefreshing}<span class="compact-read">{' · '}{dirStats.read} read</span>{/if}{#if feedRefreshing}<span class="loading-suffix">{' · Updating…'}</span>{/if}
+            <span class="compact-range">{feedRange}</span>{#if !feedRefreshing}<span class="compact-read">{' · '}{dirStats.read} read</span>{/if}{#if feedRefreshing}<span class="loading-suffix">{' · Updating…'}</span>{/if}
           </span>
           <span class="rd-progress" title="{dirStats.read} of {dirStats.total} read">
             {dirStats.read}/{dirStats.total} read

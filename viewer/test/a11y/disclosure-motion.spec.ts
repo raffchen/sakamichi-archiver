@@ -105,7 +105,18 @@ async function mockMemberMonths(page: Page) {
 async function lastAnimFor(page: Page, needle: string) {
   return page.evaluate((n) => {
     const list = (window as unknown as { __waapi: Record<string, unknown>[] }).__waapi
-    return [...list].reverse().find((a) => String(a.cls).includes(n) || String(a.id).includes(n)) ?? null
+    /* Svelte's WAAPI transition pipeline creates a zero-duration dummy
+       animation before the real one; ignore it so a fast read can't latch
+       onto the dummy on a slower CI worker. */
+    return (
+      [...list]
+        .reverse()
+        .find(
+          (a) =>
+            Number(a.duration) > 0 &&
+            (String(a.cls).includes(n) || String(a.id).includes(n)),
+        ) ?? null
+    )
   }, needle)
 }
 
