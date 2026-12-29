@@ -78,7 +78,7 @@ every other button, and the hover growth at 0.1s is not perceptibly harder.
 
 | Family | Hover | Press | Examples |
 | --- | --- | --- | --- |
-| Content row | ink 4–5 % into its base | ink 8–10 % into its base | `.hit`, `.vrow`, `.blog-post-row` |
+| Content row / interactive card | ink 4–5 % into its base; cards add accent border + `--surface-hover-shadow` | ink 8–10 % into its base | `.hit`, `.vrow`, `.blog-post-row`, `.bp-nav-btn` |
 | Menu row | `--bubble` (or `--press` on a sheet card) | ink 8 % + `scale(--card)` | `.msg .menu button`, `.row-ctx button`, `.blog-sort-menu button`, `.bfs-row`, `.notable-month-jump`, `.notable-kind-filter`, `.ms-row` |
 | Chip / button | state colour or accent wash | wash deepened + `scale(--chip)` | `.sel-btn`, `.confirm-cancel`, `.mark-all`, `.bfs-apply` |
 | Accent CTA | `brightness(1.06)` | `brightness(0.94)` + `scale(--chip)` | `.confirm-ok`, `.sel-btn.primary`, `.bfs-done`, `.dfs-done`, `.ds-save`, `.ms-save` |
@@ -89,8 +89,11 @@ every other button, and the hover growth at 0.1s is not perceptibly harder.
 | Message media | — (see below) | `scale(--card)` / `scale(--tap)` | `.shot-btn`, `.play` |
 
 Rows are the one place where the percentages differ by base: an ink mix is
-relative, so a row on `--bubble` (already a shade off the page) takes 5/10 to
-land on the same luminance step as a row on `--page` at 4/8.
+relative, so a row on `--surface` takes the card hover tokens (6% light / 12%
+dark) plus an accent border and elevated shadow to land on a clear luminance
+step against the tinted canvas; flat rows on the canvas keep the 4/8 wash.
+Static cards (`.facts-panel`, `.card-panel`, `.digest-panel`,
+`.notable-storyline`, `.rail-card`) intentionally have no card hover.
 
 Icon buttons that sit *inside* another control rather than beside it
 (`.vol-toggle` in the voice player, `.msg .translate` in a bubble) take the
@@ -571,6 +574,33 @@ everywhere else.
   the fallback. Touch drag/flick thresholds, swipe-down dismiss, zoom, keyboard
   arrows and clamped ends are unchanged; the separate dismiss/zoom timers are
   out of scope.
+
+### Card surfaces, canvas & interactive hover (5.1)
+
+- The app canvas uses `--canvas` (`#f9f9fb` light / `#121216` dark; `--page` is
+  a legacy alias) across `.screen`/`.col`, `.blog-chrome`, `.blog-count`,
+  `.searchbar`, `.sites`, `.tabs-row` and the desktop `.phone` base; the left
+  and right rails and `.tabs`/`.sel-bar` use `--bar` (`#f2f3f7` / `#19191f`).
+  Popovers, sheets and menus keep `--raise`; search palette panels and the
+  month sheet use `--raise`.
+- Elevation comes from `--surface` (`#ffffff` / `#1c1c22`), crisp `--line`
+  (`#e5e7ed` / `#2e2f38`), `--surface-shadow` (`0 1px 2px…`) and rounded
+  surfaces on `.blog-post-row`, `.facts-panel`/`.card-panel`/`.digest-panel`,
+  `.notable-storyline`, `.rail-card`, `.bp-nav-btn`, `.blog-pager .pg-btn`/
+  `.pg-num`, `.search-trigger`, `.rail-cal-panel`, `.rail-prefs-btn` and the
+  mobile Menu groups. `--bubble` stays reserved for `.bubble`/`.bubble-en` and
+  subtle pills/chips/buttons (month/timeline chips, `.mark-all`, compact
+  triggers, menu hover rows, rail action pills); placeholders use `--ph`.
+- Only interactive cards hover: `.blog-post-row` and `.bp-nav-btn` take
+  `--surface-hover-bg` (`--ink` mixed 6% light / 12% dark into `--surface`),
+  `--surface-hover-border` (accent-ink mixed into `--line`), and
+  `--surface-hover-shadow` (light `0 5px 16px…`; dark adds a 1px accent rim and
+  `0 8px 22px rgba(0,0,0,.55)`), with no translate. Static digest panels,
+  storylines, rail cards and calendar panels have no card hover — inner links
+  and buttons keep their own feedback. Selected rows keep the accent
+  outline/tint on the card surface; pager circles use `--surface` + border and
+  keep the accent fill for the current page; search hits stay flat rows
+   on the canvas.
 
 ## Verifying
 

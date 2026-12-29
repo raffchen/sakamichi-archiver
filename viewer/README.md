@@ -270,7 +270,7 @@ header item count).
 
 ### Loading states & stale-while-revalidate (4.3)
 
-- Cold loads show matched `--bubble`/`--line` skeleton cards (106px thumb box),
+- Cold loads show matched `--surface`/`--line` skeleton cards (106px thumb box),
   a count-strip placeholder and a pager placeholder; no list ever flashes a
   bare `Loading…` note. The `MemberDigests` slot is reserved with a
   matched-height facts/profile/timeline skeleton before rows paint, so the
@@ -293,6 +293,29 @@ header item count).
   empty states; `aria-busy` sits on the rows region / digest slot, not the live
   region. Under `prefers-reduced-motion` the skeleton shimmer and bar sweep
   become static blocks/bar.
+
+### Surfaces, canvas & cards (5.1)
+
+- Tokens: `--canvas` (`#f9f9fb` light / `#121216` dark) is the tinted screen,
+  column, chrome, search, rail and count-strip canvas (`--page` remains a legacy
+  alias for it); `--surface` (`#ffffff` / `#1c1c22`) is the elevated content-card
+  surface with crisp `--line` border (`#e5e7ed` / `#2e2f38`), 12px radius and
+  `--surface-shadow`. `--bar` is `#f2f3f7` / `#19191f`; `--pill-bg` is
+  `#eef0f4` / `#252630`. (`--card: 0.98` is the existing press-scale token, so
+  the surface token is deliberately named `--surface`.)
+- Card surfaces: `.blog-post-row`, member digest panels (`.facts-panel`,
+  `.card-panel`, `.digest-panel`), Digest `.notable-storyline`, `.rail-card`,
+  `.bp-nav-btn`, search triggers and pager circles. `--bubble` stays reserved
+  for chat bubbles and subtle pills/chips (month/timeline chips, mark-all,
+  compact triggers, menu rows); placeholders use `--ph`. Search hits remain flat
+  rows on the canvas, and directory/gallery tiles stay art-first.
+- Hover elevation is interactive-only: clickable `.blog-post-row` and
+  `.bp-nav-btn` cards get an ink surface wash + accent-mixed border + elevated
+  shadow (6% light / 12% dark wash; dark adds an accent rim and deeper shadow),
+  no movement. Static cards — member digest panels, Digest storylines, rail
+  cards, calendar panels — stay at rest with no card hover, so they do not imply
+  clickability; links/buttons inside keep their own feedback. Reduced motion
+  collapses the hover transitions to instant.
 
 ## Configuration — `archive.config.json`
 

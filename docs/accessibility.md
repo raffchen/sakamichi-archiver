@@ -193,6 +193,12 @@ the same IDs commit messages have always used.
   `Aa` shortcut.
 - Overflowing lightbox captions become real keyboard scroll stops, and short
   ones stay out of the tab order (L8).
+- Static content cards (member digest panels, Digest storylines, rail cards and
+  calendar panels) have no hover treatment — only clickable `.blog-post-row` /
+  `.bp-nav-btn` cards and controls react on hover — so hover never suggests a
+  non-interactive card is clickable. The 5.1 card surface/canvas tokens keep
+  the existing ink/muted contrast ratios; `--bubble` remains the chat-bubble and
+  pill surface.
 
 ### Touch and input methods
 
@@ -312,7 +318,10 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   reservation (390/1440), stale-while-revalidate member/feed refreshes with
   pager focus and live announcements, inline failure alerts + Retry (cold and
   refresh), explicit empty states, digest slot collapse, month-chip focus
-  handoff, and static reduced-motion skeleton/bar styles. Member month-picker specs cover the phone
+  handoff, and static reduced-motion skeleton/bar styles. Card-surface specs
+  cover the light/dark canvas + surface tokens, interactive-only row hover
+  (wash + accent border + elevation; stronger dark wash), unchanged static
+  Digest/member/rail cards on hover, and bubble/pill retention. Member month-picker specs cover the phone
   bottom sheet (3-column grid, ≥44px controls, focus return, chip/badge
   filtering, Esc/backdrop) and the desktop anchored popover (4-column grid,
   year switching, active-month state, All months, outside/Esc close), plus

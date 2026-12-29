@@ -97,7 +97,7 @@ test('cold load shows skeleton rows and reserves the digest slot with no settle 
   expect(Math.round(skelThumb!.width)).toBe(106)
   expect(Math.round(skelThumb!.height)).toBe(106)
   const skelRow = await page.locator('.rows-region .blog-post-row.is-skel').first().boundingBox()
-  expect(Math.round(skelRow!.height)).toBe(130)
+  expect(Math.round(skelRow!.height)).toBe(132)
   await expect(page.locator('.col.blog-member > p[role="status"]')).toHaveText('Loading posts')
 
   // digest skeleton holds the slot before any digest content arrives

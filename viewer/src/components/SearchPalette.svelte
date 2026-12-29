@@ -482,7 +482,7 @@
   .sp-panel {
     position: absolute;
     inset: 12px 0 0 0;
-    background: var(--page);
+    background: var(--raise);
     border-radius: 18px 18px 0 0;
     display: flex;
     flex-direction: column;
@@ -672,8 +672,16 @@
     font-weight: 600;
     color: var(--muted);
   }
+  @media (hover: hover) {
+    .sp-results :global(.hit:hover) {
+      background: color-mix(in srgb, var(--ink) 4%, var(--raise));
+    }
+  }
+  .sp-results :global(.hit:active) {
+    background: color-mix(in srgb, var(--ink) 8%, var(--raise));
+  }
   .sp-results :global(.hit.active) {
-    background: color-mix(in srgb, var(--accent) 9%, var(--page));
+    background: color-mix(in srgb, var(--accent) 9%, var(--raise));
     box-shadow: inset 3px 0 0 var(--accent);
   }
   .sp-results :global(.hit .badge) {
@@ -689,7 +697,7 @@
     vertical-align: 1px;
   }
   .sp-results :global(.hit .badge.blog) {
-    background: color-mix(in srgb, var(--accent) 15%, var(--page));
+    background: color-mix(in srgb, var(--accent) 15%, var(--raise));
   }
   .sp-results :global(.hit .sim) {
     display: inline-block;
@@ -750,7 +758,7 @@
     gap: 10px;
     padding: 8px 14px calc(8px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--line);
-    background: var(--page);
+    background: var(--raise);
     font-size: 11.5px;
     color: var(--muted);
   }

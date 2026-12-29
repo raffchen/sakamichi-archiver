@@ -304,7 +304,7 @@
     width: 46px;
     height: 46px;
     border-radius: 50%;
-    background: color-mix(in srgb, var(--accent) 18%, var(--page));
+    background: color-mix(in srgb, var(--accent) 18%, var(--raise));
     border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
     color: var(--accent-ink);
     font-size: 17px;
@@ -414,7 +414,7 @@
     border: 1px solid var(--line);
     border-radius: 12px;
     overflow: hidden;
-    background: var(--page);
+    background: var(--surface);
   }
   .ms-row {
     display: flex;

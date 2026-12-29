@@ -29,24 +29,32 @@
      and capped so huge windows don't stretch them silly */
   --bubble-w: max(300px, min(62%, 460px));
   --bubble-media-w: max(300px, min(62%, 420px));
-  --page: #ffffff;
+  /* 5.1: tinted app canvas + elevated content-card surface; --page stays as
+     the legacy canvas alias for rules that still name the scroll plane. */
+  --canvas: #f9f9fb;
+  --surface: #ffffff;
+  --page: var(--canvas);
+  --surface-shadow: 0 1px 2px rgba(20, 24, 36, 0.04);
+  --surface-hover-bg: color-mix(in srgb, var(--ink) 6%, var(--surface));
+  --surface-hover-border: color-mix(in srgb, var(--accent-ink) 55%, var(--line));
+  --surface-hover-shadow: 0 5px 16px rgba(20, 24, 36, 0.10);
   --ink: #1c1c1e;
-  /* secondary text — tuned for contrast on --page (~5.5:1, from the filter
-     sheet prototype); the dark value matches it already */
+  /* secondary text — tuned for contrast on --canvas/--surface (~5.5:1) */
   --muted: #6b6b71;
+  /* reserved for chat bubbles and subtle pills/chips */
   --bubble: #f1f3f6;
   --bubble-ink: #232326;
-  --line: #ececef;
+  --line: #e5e7ed;
   --desk: #e8e8ee;
-  --bar: #f8f8f9;
-  /* elevated surfaces (menus, sheet cards, popovers) — sit above --page */
+  --bar: #f2f3f7;
+  /* elevated surfaces (menus, sheet cards, popovers) — sit above --surface */
   --raise: #ffffff;
   /* site-switch pills */
-  --pill-bg: #f1f1f4;
-  /* 4.70:1 on --pill-bg (13.5px bold needs 4.5) */
+  --pill-bg: #eef0f4;
+  /* 4.64:1 on --pill-bg (13.5px bold needs 4.5) */
   --pill-ink: #6b6b71;
   /* search input */
-  --input-bg: #f6f6f8;
+  --input-bg: #ffffff;
   /* secondary-chip ink (the filter sheet's group toggles) */
   --filter-ink: #5c5c62;
   /* pressed/hover feedback on chrome */
@@ -79,7 +87,7 @@
   --chip: 0.96;
   --card: 0.98;
   /* image placeholder / loading tile */
-  --ph: #dcdce2;
+  --ph: #dfe2e9;
   /* slider & scrubber unfilled track */
   --track: #d9dce3;
   /* search-hit highlight */
@@ -183,21 +191,29 @@ html[data-site='hinatazaka46'] {
    official-app colors in both themes. color-scheme follows so native
    scrollbars/controls do too. */
 html[data-theme='dark'] {
-  --page: #19191d;
+  --canvas: #121216;
+  --surface: #1c1c22;
+  --page: var(--canvas);
+  --surface-shadow: 0 1px 2px rgba(0, 0, 0, 0.38);
+  --surface-hover-bg: color-mix(in srgb, var(--ink) 12%, var(--surface));
+  --surface-hover-border: color-mix(in srgb, var(--accent-ink) 65%, var(--line));
+  --surface-hover-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent-ink) 22%, transparent),
+    0 8px 22px rgba(0, 0, 0, 0.55);
   --ink: #e8e8ee;
   --muted: #96969e;
   --bubble: #26262c;
   --bubble-ink: #e4e4ea;
-  --line: #2c2c32;
+  --line: #2e2f38;
   --desk: #0b0b0e;
-  --bar: #202026;
+  --bar: #19191f;
   --raise: #24242b;
-  --pill-bg: #2c2c33;
+  --pill-bg: #252630;
   --pill-ink: #9c9ca4;
-  --input-bg: #24242b;
+  --input-bg: #1c1c22;
   --filter-ink: #b8b8c0;
   --press: rgba(255, 255, 255, 0.08);
-  --ph: #33333a;
+  --ph: #32333d;
   --track: #3c3c44;
   --mark-bg: #64511a;
   --tab-ink: #8e8e96;
@@ -633,6 +649,7 @@ img {
 .screen {
   flex: 1;
   overflow-y: auto;
+  background: var(--canvas);
   overflow-x: hidden; /* fractional layouts can phantom-overflow horizontally */
   /* NO overscroll-behavior: contain here — it would sever the gesture chain
      the browser uses to pan a pinch-zoomed page (the zoom lens never moves:
@@ -668,7 +685,7 @@ img {
   width: min(100%, var(--phone-w));
   min-height: 100%;
   margin-inline: auto;
-  background: var(--page);
+  background: var(--canvas);
   position: relative;
 }
 /* chrome bars center themselves in the window to line up with the column */
@@ -683,7 +700,7 @@ img {
 /* bars that were transparent over the (white) frame need their own page bg */
 .searchbar,
 .sites {
-  background: var(--page);
+  background: var(--canvas);
 }
 /* floating jump-to-newest chip (official-app parity). Renders inside .screen
    but its containing block is .phone (position:relative), so it escapes the
@@ -1669,7 +1686,7 @@ img {
   flex: none;
   display: flex;
   border-bottom: 1px solid var(--line);
-  background: var(--page);
+  background: var(--canvas);
   /* the active underline is positioned against the row (see .tabs-mark) */
   position: relative;
 }
@@ -3284,7 +3301,9 @@ img {
   cursor: default;
 }
 .blog-post-row.is-skel:hover {
-  background: var(--bubble);
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: var(--surface-shadow);
 }
 .skel-pager {
   pointer-events: none;
@@ -3462,7 +3481,7 @@ a.vthumb,
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: 10px;
-  background: var(--bubble);
+  background: var(--ph);
   display: block;
 }
 /* the directory cards are anchors. Lift the card and step the muted
@@ -3529,7 +3548,7 @@ a.vthumb,
   width: min(100%, var(--phone-w));
   margin-inline: auto;
   padding: 6px 16px 10px;
-  background: var(--page);
+  background: var(--canvas);
   text-align: right;
   font-size: 12px;
   color: var(--muted);
@@ -3538,7 +3557,7 @@ a.vthumb,
    Below 45rem it scrolls away with the list; desktop pins it sticky. */
 .blog-chrome {
   position: relative;
-  background: var(--page);
+  background: var(--canvas);
   margin-inline: -14px;
 }
 .blog-chrome .strip-compact {
@@ -3587,7 +3606,7 @@ a.vthumb,
   height: 20px;
   border-radius: 50%;
   border: 1px solid var(--line);
-  background: var(--page);
+  background: var(--surface);
   color: var(--accent-ink);
   line-height: 1;
   cursor: pointer;
@@ -3736,7 +3755,7 @@ a.vthumb,
 /* mobile month bottom sheet: larger 3-column cells and 44px+ controls */
 .month-sheet .card {
   padding: 10px 16px calc(18px + env(safe-area-inset-bottom));
-  background: var(--page);
+  background: var(--raise);
 }
 .month-sheet .rail-cal-head {
   margin-bottom: 10px;
@@ -3790,7 +3809,7 @@ a.vthumb,
   font-weight: 700;
 }
 .month-sheet .rail-cal-latest.on {
-  background: color-mix(in srgb, var(--accent) 12%, var(--page));
+  background: color-mix(in srgb, var(--accent) 12%, var(--raise));
   color: var(--accent-ink);
 }
 
@@ -3816,21 +3835,28 @@ a.vthumb,
 .blog-post-row {
   /* flat link grid (see Blog.svelte): thumb spans both rows, the text link
      fills row 1, and the by-line (member-name link + stamp) is row 2 — the
-     same bottom-right corner the old wrapped-anchor layout painted */
+     same bottom-right corner the old wrapped-anchor layout painted.
+     5.1: elevated content card on the tinted canvas; only clickable rows get
+     the hover wash/border/elevation treatment. */
   display: grid;
   grid-template-columns: 106px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
   column-gap: 12px;
   row-gap: 4px;
-  background: var(--bubble); /* gray cards on the white screen */
-  border: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 12px;
+  box-shadow: var(--surface-shadow);
   padding: 12px;
   text-align: left;
   cursor: pointer;
   align-items: stretch;
   min-width: 0;
-  transition: background-color var(--t-state), opacity var(--t-state);
+  transition:
+    background-color var(--t-state),
+    border-color var(--t-state),
+    box-shadow var(--t-state),
+    opacity var(--t-state);
 }
 .blog-post-row .row-thumb {
   grid-column: 1;
@@ -3843,7 +3869,7 @@ a.vthumb,
   object-fit: cover;
   border-radius: 8px;
   flex: none;
-  background: var(--line);
+  background: var(--ph);
 }
 .blog-post-row .row-text {
   grid-column: 2;
@@ -3862,7 +3888,7 @@ a.vthumb,
   object-fit: cover;
   border-radius: 8px;
   flex: none;
-  background: var(--line);
+  background: var(--ph);
 }
 .blog-post-row .tx {
   display: flex;
@@ -3919,7 +3945,8 @@ a.vthumb,
   height: 36px;
   border-radius: 50%;
   border: 1px solid var(--line);
-  background: var(--bubble);
+  background: var(--surface);
+  box-shadow: var(--surface-shadow);
   color: var(--accent-ink);
   cursor: pointer;
 }
@@ -3939,9 +3966,10 @@ a.vthumb,
   width: 36px;
   height: 36px;
   padding: 0;
-  border: 0;
+  border: 1px solid var(--line);
   border-radius: 50%;
-  background: none;
+  background: var(--surface);
+  box-shadow: var(--surface-shadow);
   color: var(--accent-ink);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
@@ -3949,6 +3977,7 @@ a.vthumb,
 }
 .blog-pager .pg-num.cur {
   background: var(--accent);
+  border-color: var(--accent);
   color: var(--on-accent);
   cursor: default;
 }
@@ -3976,19 +4005,21 @@ a.vthumb,
 @media (hover: hover) {
   .blog-pager .pg-btn:not(.off):hover {
     border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 8%, var(--bubble));
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface));
   }
   .blog-pager .pg-num:not(.cur):hover {
-    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface));
   }
 }
 .blog-pager .pg-btn:not(.off):active {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, var(--bubble));
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
   transform: scale(var(--tap));
 }
 .blog-pager .pg-num:not(.cur):active {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
   transform: scale(var(--tap));
 }
 .blog-pager .pg-dots {
@@ -4041,10 +4072,9 @@ a.vthumb,
      wears the pill shape of the count strip's actions ("First unread" /
      "Mark all read") at all times — the two now rhyme on screen, which is
      what tells the by-line apart from the card's own target. The fill is one
-     step of ink over the card rather than --raise: that surface exists in
-     light but sits within a shade of --bubble in dark, so a token fill would
-     vanish in one theme. --press lands on the same colours, but its job is
-     hover feedback; this is a resting surface.
+     step of ink over the card surface (--surface), so it stays visible on the
+     elevated card in both themes; --press lands on the same colours, but its
+     job is hover feedback; this is a resting surface.
      The vertical negative margin cancels the padding+border, keeping the
      by-line's height and the name/stamp baseline alignment as they were; the
      horizontal padding pushes the text left inside the pill instead, so the
@@ -4054,7 +4084,7 @@ a.vthumb,
   padding: 2px 8px;
   border: 1px solid transparent;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--ink) 8%, var(--bubble));
+  background: color-mix(in srgb, var(--ink) 8%, var(--surface));
   margin: -3px 0;
   transition:
     border-color var(--t-state),
@@ -4073,8 +4103,11 @@ a.vthumb,
    Gated to hover-capable pointers: an ungated :hover sticks to a tap on
    touch. */
 @media (hover: hover) {
-  .blog-post-row:not(.sel):hover {
-    background: color-mix(in srgb, var(--ink) 5%, var(--bubble));
+  .blog-post-row:not(.sel):not(.is-skel):hover,
+  .bp-nav-btn:hover {
+    background: var(--surface-hover-bg);
+    border-color: var(--surface-hover-border);
+    box-shadow: var(--surface-hover-shadow);
   }
   .blog-post-row .by .nm:hover {
     border-color: var(--accent);
@@ -4082,7 +4115,7 @@ a.vthumb,
 }
 .blog-post-row .by .nm:active {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--ink) 14%, var(--bubble));
+  background: color-mix(in srgb, var(--ink) 14%, var(--surface));
   transform: scale(var(--chip));
 }
 /* press: the row is a div, so it has no :active state of its own — mirror
@@ -4090,7 +4123,7 @@ a.vthumb,
    the row. The byline's member link is a different destination and keeps only
    its own hover tell. */
 .blog-post-row:has(.row-thumb:active, .row-text:active) {
-  background: color-mix(in srgb, var(--ink) 10%, var(--bubble));
+  background: color-mix(in srgb, var(--ink) 10%, var(--surface));
 }
 .blog-post-row .by .dt {
   margin-top: 0;
@@ -4187,13 +4220,18 @@ a.vthumb,
   align-items: center;
   gap: 8px;
   padding: 10px 12px;
-  border: 0;
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: var(--bubble);
+  background: var(--surface);
+  box-shadow: var(--surface-shadow);
   cursor: pointer;
   min-width: 0;
   text-align: left;
-  transition: background-color var(--t-state), transform var(--t-move);
+  transition:
+    background-color var(--t-state),
+    border-color var(--t-state),
+    box-shadow var(--t-state),
+    transform var(--t-move);
 }
 .bp-nav-btn i {
   color: var(--accent-ink);
@@ -4204,9 +4242,6 @@ a.vthumb,
 /* the cards are the post's sibling links: take the feed-row wash, and nudge
    the chevron toward the direction it already points. */
 @media (hover: hover) {
-  .bp-nav-btn:hover {
-    background: color-mix(in srgb, var(--ink) 5%, var(--bubble));
-  }
   .bp-nav-btn:not(.right):hover i {
     transform: translateX(-2px);
   }
@@ -4215,7 +4250,7 @@ a.vthumb,
   }
 }
 .bp-nav-btn:active {
-  background: color-mix(in srgb, var(--ink) 10%, var(--bubble));
+  background: color-mix(in srgb, var(--ink) 10%, var(--surface));
   transform: scale(var(--card));
 }
 .bp-nav-btn .txt {
@@ -4455,7 +4490,7 @@ a.vthumb,
   margin: 0;
   border-radius: 50%;
   border: 2px solid var(--muted);
-  background-color: var(--page);
+  background-color: var(--surface);
   background-repeat: no-repeat;
   background-position: center;
   background-size: 62%;
@@ -4521,9 +4556,10 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
 }
 /* a selected row wears an accent ring and a faint accent wash */
 .blog-post-row.sel {
+  border-color: var(--accent);
   outline: 2px solid var(--accent);
   outline-offset: -2px;
-  background: color-mix(in srgb, var(--accent) 7%, var(--bubble));
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
 }
 
 /* the selection action bar — floats OVER the list's bottom edge (mail-app
@@ -4655,14 +4691,14 @@ html[data-site='hinatazaka46'] .blog-post-row .row-check:checked {
    (hover:hover gates it off for touch, where :hover sticks to taps) */
 @media (hover: hover) {
   .col.selmode .blog-post-row:hover {
-    background: color-mix(in srgb, var(--accent) 4%, var(--bubble));
+    background: color-mix(in srgb, var(--accent) 4%, var(--surface));
   }
 }
 /* the shift-preview: rows between the anchor and the hovered one get a
    deeper wash but no outline — the solid ring stays the mark of rows that
    are actually selected. Skips already-selected rows so their style wins. */
 .col.selmode .blog-post-row.range:not(.sel) {
-  background: color-mix(in srgb, var(--accent) 12%, var(--bubble));
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
 }
 
 /* confirmation + undo (L4) */
@@ -5195,7 +5231,8 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
 .rail-card {
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: var(--page);
+  background: var(--surface);
+  box-shadow: var(--surface-shadow);
   padding: 12px;
 }
 .rail-card + .rail-card {
@@ -5358,7 +5395,7 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   padding: 8px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--page);
+  background: var(--surface);
 }
 .rail-cal-head {
   display: flex;
@@ -5467,7 +5504,7 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   transform: scale(var(--chip));
 }
 .rail-cal-grid button.on {
-  background: color-mix(in srgb, var(--accent) 12%, var(--page));
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
   color: var(--accent-ink);
   font-weight: 700;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
@@ -5506,7 +5543,7 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
   transform: scale(var(--chip));
 }
 .rail-cal-latest.on {
-  background: color-mix(in srgb, var(--accent) 12%, var(--page));
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
   color: var(--accent-ink);
   font-weight: 700;
 }
@@ -5711,7 +5748,7 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
    the only navigation when the rail is hidden. */
 @media (min-width: 45rem) {
   .phone {
-    background: var(--page);
+    background: var(--canvas);
     box-shadow: none;
   }
   /* the phone Menu / Profile trigger disappears once the rail takes over */
@@ -5856,7 +5893,8 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     padding: 8px 9px;
     border: 1px solid var(--line);
     border-radius: 10px;
-    background: var(--page);
+    background: var(--surface);
+    box-shadow: var(--surface-shadow);
     color: var(--ink);
     text-align: left;
     transition: background-color var(--t-state), border-color var(--t-state),
@@ -6243,7 +6281,7 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     position: sticky;
     top: 0;
     z-index: 5;
-    background: var(--page);
+    background: var(--canvas);
   }
   .jump-bottom {
     right: calc(max(0px, (100% - var(--shell-max)) / 2) + 14px);
@@ -6506,10 +6544,11 @@ details.acc > summary::-webkit-details-marker {
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: var(--bubble);
-  color: var(--bubble-ink);
+  background: var(--surface);
+  color: var(--ink);
   font-size: 12px;
   line-height: 1.5;
+  box-shadow: var(--surface-shadow);
 }
 .digest-head {
   display: flex;
@@ -6580,7 +6619,7 @@ details.acc > summary::-webkit-details-marker {
   flex: none;
   padding: 1px 6px;
   border-radius: 999px;
-  background: var(--page);
+  background: var(--pill-bg);
   border: 1px solid var(--line);
   font-size: 9.5px;
   font-weight: 700;
@@ -6607,10 +6646,11 @@ details.acc > summary::-webkit-details-marker {
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: var(--bubble);
-  color: var(--bubble-ink);
+  background: var(--surface);
+  color: var(--ink);
   font-size: 12px;
   line-height: 1.5;
+  box-shadow: var(--surface-shadow);
 }
 .facts-list {
   margin: 0;
@@ -6723,9 +6763,10 @@ html[data-theme='dark'] {
   min-width: 0;
   padding: 12px 14px;
   border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--bubble);
-  color: var(--bubble-ink);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--surface-shadow);
 }
 .notable-storyline-head {
   display: flex;
@@ -6737,7 +6778,7 @@ html[data-theme='dark'] {
   flex: none;
   padding: 1px 7px;
   border-radius: 999px;
-  background: var(--page);
+  background: var(--pill-bg);
   border: 1px solid var(--line);
   font-size: 9.5px;
   font-weight: 700;
@@ -6763,7 +6804,7 @@ html[data-theme='dark'] {
 .notable-significance {
   padding: 1px 7px;
   border-radius: 999px;
-  background: var(--page);
+  background: var(--pill-bg);
   border: 1px dashed var(--line);
   font-size: 10px;
   font-weight: 600;
@@ -7087,7 +7128,7 @@ details[open] .panel-chev {
   place-items: center;
   border-radius: 4px;
   border: 1.5px solid color-mix(in srgb, var(--ink) 22%, var(--line));
-  background: var(--page);
+  background: var(--canvas);
   color: transparent;
 }
 .notable-kind-check svg {
