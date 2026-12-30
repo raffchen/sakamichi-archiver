@@ -40,6 +40,14 @@
   ensureNotableFeed(ui.site)
   let screen = $state<HTMLElement | null>(null)
   let spyRaf = 0
+  /* 6.8: months appended by the Show older months button get a one-shot
+     arrival animation; only that handler fills this map (initial load, month
+     jumps, filter resets and 6.4 restore land instantly). */
+  let arrivingMonths = $state<Record<string, number>>({})
+  let arrivalTimer: ReturnType<typeof setTimeout> | undefined
+  let olderStatus = $state('')
+  const ARRIVAL_MS = 220
+  const ARRIVAL_STAGGER_MS = 28
 
   const siteKeys = $derived(Object.keys(archive.sites))
   const siteMonths = $derived(siteNotableMonths(ui.site))
@@ -57,6 +65,7 @@
   let restoredSite = ''
   onDestroy(() => {
     if (spyRaf) cancelAnimationFrame(spyRaf)
+    if (arrivalTimer) clearTimeout(arrivalTimer)
     /* don't re-read screen.scrollTop here: teardown detaches the scroll plane
        and resets it to 0; onDigestScroll already saved every real scroll */
     leaveNotableView()
@@ -66,6 +75,12 @@
     const site = ui.site
     if (site === boundSite) return
     boundSite = site
+    if (arrivalTimer) {
+      clearTimeout(arrivalTimer)
+      arrivalTimer = undefined
+    }
+    arrivingMonths = {}
+    olderStatus = ''
     untrack(() => syncNotableViewSite(site))
     ensureNotableFeed(site)
   })
@@ -124,6 +139,46 @@
       if (idx >= notableView.monthLimit) notableView.monthLimit = idx + 1
     }
   })
+
+  /* 6.8: reveal the next slice with an arrival motion, then anchor the first
+     new month at the top of the scroll plane and hand focus to its heading so
+     keyboard/screen-reader reading order continues in the newly added months.
+     Reduced motion skips the animation and scrolls instantly. */
+  function showOlderMonths() {
+    const next = visibleMonths.slice(shownMonths.length, shownMonths.length + 4)
+    if (!next.length) return
+    const reduced = prefersReducedMotion()
+    if (arrivalTimer) {
+      clearTimeout(arrivalTimer)
+      arrivalTimer = undefined
+    }
+    if (reduced) {
+      arrivingMonths = {}
+    } else {
+      const marks: Record<string, number> = {}
+      next.forEach((m, i) => (marks[m.month] = i))
+      arrivingMonths = marks
+      const total = ARRIVAL_MS + (next.length - 1) * ARRIVAL_STAGGER_MS
+      arrivalTimer = setTimeout(() => {
+        arrivingMonths = {}
+        arrivalTimer = undefined
+      }, total + 80)
+    }
+    notableView.monthLimit += 4
+    const firstMonth = next[0].month
+    const firstLabel = notableMonthLabel(firstMonth)
+    olderStatus = `Showed ${next.length} older ${next.length === 1 ? 'month' : 'months'}, starting ${firstLabel}`
+    void tick().then(() => {
+      if (ui.site !== notableView.site) return
+      const el = document.getElementById(`notable-month-${firstMonth}`)
+      if (!el) return
+      el.scrollIntoView({
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+        block: 'start',
+      })
+      el.querySelector<HTMLElement>('.notable-month-head')?.focus({ preventScroll: true })
+    })
+  }
 
   function onDigestScroll() {
     /* record synchronously so a click that lands before the spy rAF still
@@ -241,6 +296,7 @@
     <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">
       {!notableView.payload && !notableView.error ? 'Loading happenings' : ''}
     </p>
+    <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{olderStatus}</p>
     <Scrollbar screenEdge />
     {#if notableView.payload}
       <div class="notable-count">
@@ -262,11 +318,15 @@
       {#each shownMonths as month (month.month)}
         <section
           class="notable-month"
+          class:arriving={month.month in arrivingMonths}
+          style={month.month in arrivingMonths
+            ? `--arrive-i:${arrivingMonths[month.month]}`
+            : undefined}
           id={`notable-month-${month.month}`}
           data-month={month.month}
           aria-labelledby={`notable-month-head-${month.month}`}
         >
-          <h2 class="notable-month-head" id={`notable-month-head-${month.month}`}>
+          <h2 class="notable-month-head" id={`notable-month-head-${month.month}`} tabindex="-1">
             <span>{notableMonthLabel(month.month)}</span>
             <span class="notable-month-count">
               {month.storylines.length} {month.storylines.length === 1 ? 'happening' : 'happenings'}
@@ -321,10 +381,7 @@
         </section>
       {/each}
       {#if visibleMonths.length > shownMonths.length}
-        <button
-          class="notable-more"
-          type="button"
-          onclick={() => (notableView.monthLimit += 4)}
+        <button class="notable-more" type="button" onclick={showOlderMonths}
         >Show older months</button>
       {/if}
     {/if}

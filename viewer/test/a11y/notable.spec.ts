@@ -609,6 +609,173 @@ test('Digest fetches only the active site feed and caches each site separately (
   expect(requests).toHaveLength(2)
 })
 
+test('Show older months animates arrivals, anchors the first new month and keeps focus (6.8)', async ({
+  page,
+}) => {
+  await mockBackend(page)
+  await page.setViewportSize({ width: 390, height: 600 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const makeMonth = (month: string, i: number) => {
+    const key = {
+      post_id: String(100 + i),
+      member_key: 'test-member',
+      member_name: 'Hana Test',
+      site: 'nogizaka46',
+      at: `${month}/15 10:00:00`,
+      title: `Post ${month}`,
+      angle: 'Key angle',
+      attached: false,
+    }
+    const related = {
+      ...key,
+      post_id: String(200 + i),
+      title: `Related ${month}`,
+      angle: 'Related angle',
+      attached: true,
+    }
+    return {
+      month,
+      start: `${month}-01`,
+      end: `${month}-28`,
+      generated_at: '2027-06-01T00:00:00Z',
+      storylines: [
+        {
+          id: `nogizaka46:${month}`,
+          site: 'nogizaka46',
+          month,
+          kind: 'live',
+          title: `Happening ${month}`,
+          summary: 'Summary.',
+          significance: 'Why chosen',
+          anchor_post_id: key.post_id,
+          anchor_at: key.at,
+          first_at: key.at,
+          last_at: related.at,
+          date_range: { start: key.at, end: related.at },
+          post_count: 2,
+          post_ids: [key.post_id, related.post_id],
+          key_posts: [key],
+          posts: [key, related],
+        },
+      ],
+    }
+  }
+  const months = [
+    '2027-05',
+    '2027-04',
+    '2027-03',
+    '2027-02',
+    '2027-01',
+    '2026-12',
+    '2026-11',
+    '2026-10',
+  ].map(makeMonth)
+  await page.route('**/api/digests/notable*', (route) =>
+    route.fulfill({
+      json: {
+        months,
+        generated: { months: 8, storylines: 8, entries: 16, latest_at: '2027-06-01T00:00:00Z' },
+      },
+    }),
+  )
+  await page.goto('/#/digest/nogizaka46')
+  await expect(page.locator('.notable-month')).toHaveCount(4)
+  await expect(page.locator('.notable-month.arriving')).toHaveCount(0)
+
+  // 6.8 disclosure half is already handled by the shared 4.2 .disc recipe
+  const related = page.locator('details.notable-related').first()
+  const disc = related.locator(':scope > .disc')
+  await expect(disc).toHaveAttribute('inert', '')
+  const recipe = await disc.evaluate((el) => {
+    const s = getComputedStyle(el)
+    const chev = el.closest('details')!.querySelector('.notable-related-chevron')!
+    const cs = getComputedStyle(chev)
+    return {
+      property: s.transitionProperty,
+      duration: parseFloat(s.transitionDuration),
+      chevron: parseFloat(cs.transitionDuration),
+    }
+  })
+  expect(recipe.property).toContain('grid-template-rows')
+  expect(recipe.duration).toBeCloseTo(0.18, 2)
+  expect(recipe.chevron).toBeCloseTo(0.18, 2)
+  await related.locator('summary').click()
+  await expect(related).toHaveJSProperty('open', true)
+  await expect(disc).not.toHaveAttribute('inert', '')
+  await related.locator('summary').click()
+  await expect(related).toHaveJSProperty('open', false)
+  await expect(disc).toHaveAttribute('inert', '')
+
+  // click from inside the page so the transient arrival animation can be read
+  const arrival = await page
+    .getByRole('button', { name: 'Show older months' })
+    .evaluate(async (btn) => {
+      ;(btn as HTMLButtonElement).click()
+      await new Promise((r) => requestAnimationFrame(() => r(null)))
+      return [...document.querySelectorAll<HTMLElement>('.notable-month.arriving')].map((el) => {
+        const cs = getComputedStyle(el)
+        return {
+          month: el.dataset.month,
+          name: cs.animationName,
+          duration: Math.round(parseFloat(cs.animationDuration) * 1000),
+          delay: Math.round(parseFloat(cs.animationDelay) * 1000),
+        }
+      })
+    })
+  expect(arrival.map((a) => a.month)).toEqual([
+    '2027-01',
+    '2026-12',
+    '2026-11',
+    '2026-10',
+  ])
+  expect(arrival.every((a) => a.name === 'notable-month-in')).toBe(true)
+  expect(arrival.map((a) => a.duration)).toEqual([220, 220, 220, 220])
+  expect(arrival.map((a) => a.delay)).toEqual([0, 28, 56, 84])
+
+  await expect(page.locator('.notable-month')).toHaveCount(8)
+  await expect(page.getByRole('button', { name: 'Show older months' })).toHaveCount(0)
+  await expect(page.locator('#notable-month-head-2027-01')).toBeFocused()
+  await expect(page.locator('#notable-month-head-2027-01')).toHaveAttribute('tabindex', '-1')
+  await expect(
+    page.locator('.notable-col > p[role="status"]').filter({ hasText: 'Showed 4 older months' }),
+  ).toHaveText('Showed 4 older months, starting January 2027')
+  await expect.poll(() => page.locator('.notable-month.arriving').count()).toBe(0)
+  // the first newly revealed month is anchored near the top of the scroll plane
+  await expect
+    .poll(() =>
+      page.locator('#notable-month-2027-01').evaluate((el) => {
+        const main = document.querySelector('#main')!
+        const top = el.getBoundingClientRect().top - main.getBoundingClientRect().top
+        return top >= -12 && top <= 48
+      }),
+    )
+    .toBe(true)
+
+  // reduced motion skips the arrival class and lands without animation
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/#/digest/nogizaka46')
+  await page.reload()
+  await expect(page.locator('.notable-month')).toHaveCount(4)
+  const reducedArrival = await page
+    .getByRole('button', { name: 'Show older months' })
+    .evaluate(async (btn) => {
+      ;(btn as HTMLButtonElement).click()
+      await new Promise((r) => requestAnimationFrame(() => r(null)))
+      return document.querySelectorAll('.notable-month.arriving').length
+    })
+  expect(reducedArrival).toBe(0)
+  await expect(page.locator('#notable-month-head-2027-01')).toBeFocused()
+  await expect
+    .poll(() =>
+      page.locator('#notable-month-2027-01').evaluate((el) => {
+        const main = document.querySelector('#main')!
+        const top = el.getBoundingClientRect().top - main.getBoundingClientRect().top
+        return top >= -12 && top <= 48
+      }),
+    )
+    .toBe(true)
+})
+
 test('a legacy #/notable URL redirects to the canonical #/digest route', async ({ page }) => {
   await mockBackend(page)
   await page.goto('/#/notable/nogizaka46')

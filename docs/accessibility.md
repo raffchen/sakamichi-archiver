@@ -197,7 +197,11 @@ the same IDs commit messages have always used.
   drawers x, phone bottom sheets y, 240ms cubicOut) rather than animating
   layout height/padding; reduced motion makes open and close instant. Native
   `<details>` disclosures animate their bodies through the shared `.disc`
-  grid-row wrapper over 180ms on `--e-view`; every anchored popover/context
+  grid-row wrapper over 180ms on `--e-view`; Digest's Show older months
+  arrival uses fade + 6px rise over 220ms with a 28ms stagger, is skipped
+  under reduced motion (instant scroll too), moves programmatic focus to the
+  first new month's `tabindex="-1"` heading and announces the count via a
+  polite live status; every anchored popover/context
   menu (sort menus, member month picker, message kebab, row menu, Display
   Settings) grows from its origin corner via shared `popoverScale()` (110ms
   scale + opacity). Loading states use skeleton blocks / a 3px progress sweep
@@ -353,7 +357,8 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   phone y-axis bottom sheets including Menu close-out, wrapper fade and
   instant reduced motion). Disclosure-motion specs cover the native
   `<details>` grid-row disclosures (inert/visibility + `::details-content`),
-  expand/collapse-all, and the shared 110ms anchored scale/origin for every
+  expand/collapse-all, Digest older-month arrival/focus/reduced-motion, and
+  the shared 110ms anchored scale/origin for every
   popover and context menu including clamped right-click origins and reduced
   motion. Lightbox-settle specs cover commit-on-transitionend with target and
   transform-property filtering (ignored child/non-transform events), rapid

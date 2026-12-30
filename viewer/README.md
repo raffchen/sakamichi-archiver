@@ -668,7 +668,13 @@ described above.
   sticky right rail has two collapsible cards: Kinds on
   top (pressed checkboxes with counts, live summary and Reset) and Months below
   (jumps reveal older months past the 4-month page and scroll the feed while
-  tracking the active month). Below that breakpoint the header funnel (with
+  tracking the active month). `Show older months` appends the next 4-month
+  slice with a one-shot arrival motion (opacity + 6px rise, 220ms `--e-view`,
+  28ms stagger), anchors the first new month 12px below the top of the scroll
+  plane, moves programmatic focus to its `tabindex="-1"` `h2` heading, and
+  announces the added months through a polite status. Reduced motion skips the
+  animation and scrolls instantly; initial load, month jumps, filter changes
+  and Back restoration never animate. Below that breakpoint the header funnel (with
   active-filter count badge) opens the same controls in a phone bottom sheet or
   a 45rem+ right-side drawer; choosing a month closes the sheet and jumps the
   feed. The fetched payload and per-site UI state (kind filters, `monthLimit`,

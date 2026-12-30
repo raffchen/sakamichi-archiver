@@ -598,6 +598,30 @@ everywhere else.
   opens picks the current axis. Reduced motion collapses the duration to 0.
   `ConfirmSheet`, `Login` and `SearchPalette` keep their own treatments.
 
+### Digest older-month arrival (6.8)
+
+- `Notable.svelte`'s `Show older months` handler (`showOlderMonths`) is the
+  only place that fills `arrivingMonths` (month key → 0-based stagger index).
+  It reveals the next 4 months, marks them for one shot with `--arrive-i`, and
+  clears the map after `220ms + (count - 1) * 28ms + 80ms` (also cleared on
+  site switch/unmount). Initial load, month jumps, filter changes and 6.4
+  restoration never set the marker.
+- `.notable-month.arriving` runs the `notable-month-in` keyframes: opacity
+  `0 → 1` and `translateY(6px) → 0`, `220ms var(--e-view)`, delay
+  `calc(var(--arrive-i, 0) * 28ms)`, `animation-fill-mode: both`. The global
+  reduced-motion rule collapses the keyframes if the OS preference flips
+  mid-flight, and JS checks `prefersReducedMotion()` before adding the marker
+  so reduced-motion users get no `arriving` class at all.
+- After the DOM update (next `tick()`), the first newly revealed month is
+  scrolled into view with `block: 'start'` (`behavior: 'smooth'` unless reduced
+  motion) and `scroll-margin-top: 12px`, then its `h2.notable-month-head`
+  (`tabindex="-1"`) receives `focus({ preventScroll: true })`. A polite
+  `aria-live` status announces `Showed N older months, starting <Month Year>`
+  so screen-reader/keyboard users continue inside the new content; the inline
+  button remains after them while more pages exist. Focus-visible on the
+  heading uses the accent outline. Related-post `<details>` keep the shared
+  4.2 `.disc` height recipe and chevron timing unchanged.
+
 ### Native disclosures & anchored popovers (4.2)
 
 - **One disclosure recipe.** Every accordion panel is a native

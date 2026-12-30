@@ -6869,6 +6869,28 @@ html[data-theme='dark'] {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  /* 6.8: Show older months anchors the first new month just below the top of
+     the scroll plane (month jumps use the same inset) */
+  scroll-margin-top: 12px;
+}
+/* 6.8: arrival motion for months appended by the Show older months button.
+   The marker class is set only by that handler and removed after the last
+   staggered month settles; reduced motion skips the class in JS and the
+   global reduced-motion rule collapses the keyframes if the preference flips
+   mid-animation. */
+.notable-month.arriving {
+  animation: notable-month-in 220ms var(--e-view) both;
+  animation-delay: calc(var(--arrive-i, 0) * 28ms);
+}
+@keyframes notable-month-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 .notable-month-head {
   margin: 0;
@@ -6879,6 +6901,14 @@ html[data-theme='dark'] {
   font-size: 12px;
   font-weight: 700;
   color: var(--accent-ink);
+}
+.notable-month-head:focus {
+  outline: none;
+}
+.notable-month-head:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 .notable-month-count {
   font-size: 11px;
