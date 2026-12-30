@@ -870,9 +870,18 @@ everywhere else.
   group-start width (300px at 390px) with no wrapped action row or
   `.bubble-content` width workaround; pictures/videos/voice group like text and
   keep captions/translation chips in their normal positions.
+- Translation blocks stay attached to their own message inside the group:
+  `Message.svelte` wraps `.bubble-row` + `.bubble-en` in `.bubble-stack` (so
+  the 文A chip still holds the original bubble's bottom-right corner and the
+  chip never moves when the translation appears). `.bubble-en` is inset 14px,
+  sits only 3px below the original bubble (vs the 6px same-minute group gap),
+  uses a `4px 14px 14px 14px` radius with a subtle `--line` outline on a
+  slightly lifted `--bubble`/`--surface` mix, and draws an L-shaped accent
+  elbow (`::before`) from the original bubble's bottom-left to the
+  translation's left edge. Each message keeps its own translation; no new
+  animation was added.
 - Group starts use the same hide-at-rest / hover-focus / long-press rules on
-  their header kebab; translation chips, media lightboxes and deep-link
-  scrolling are unchanged, and no new animation was added.
+  their header kebab; media lightboxes and deep-link scrolling are unchanged.
 
 ## Verifying
 

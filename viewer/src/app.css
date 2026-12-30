@@ -1195,6 +1195,14 @@ img {
   align-items: flex-end;
   gap: 8px;
 }
+/* original bubble + its translation are one message unit: the original row
+   keeps full width (so media bubbles resolve their % widths as before), while
+   the translation tucks under it inset and linked by a connector. */
+.msg .bubble-stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
 /* 5.6 follow-up actions do not occupy layout space: the favourite star sits
    in the empty avatar gutter and the kebab is a hover/focus overlay at the
    bubble's top-right (hidden at rest on touch; long-press opens the same menu).
@@ -1256,23 +1264,43 @@ img {
 }
 /* the English translation is its own block under the original bubble: the
    original bubble's height (and therefore the anchored chip) stays fixed when
-   it appears. Same surface language as a message bubble, but the label marks
-   it as an annotation rather than another message. */
+   it appears. It reads as an annotation attached to that bubble rather than a
+   sibling message in a same-minute group: tucked closer (3px vs 6px group
+   spacing), inset from the bubble edge, joined by an accent elbow, and given
+   a subtle outline + lighter surface so it cannot be mistaken for the next
+   message's bubble. */
 .msg .bubble-en {
+  position: relative;
+  align-self: flex-start;
   display: flex;
   flex-direction: column;
   gap: 3px;
   width: fit-content;
-  max-width: var(--bubble-w);
-  margin-top: 7px;
-  background: var(--bubble);
+  max-width: calc(min(var(--bubble-w), 100%) - 14px);
+  margin: 3px 0 0 14px;
+  background: color-mix(in srgb, var(--bubble) 78%, var(--surface));
   color: var(--bubble-ink);
-  border-radius: 12px;
-  padding: 10px 14px;
+  border-radius: 4px 14px 14px 14px;
+  padding: 9px 13px;
+  box-shadow: inset 0 0 0 1px var(--line);
   white-space: pre-wrap;
   word-break: break-word;
   font-size: 15px;
   line-height: 1.55;
+}
+/* L-shaped connector from the original bubble's bottom-left down into the
+   translation's left edge — the visible tie between the two blocks. */
+.msg .bubble-en::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: -5px;
+  width: 12px;
+  height: calc(50% + 5px);
+  border-left: 2px solid color-mix(in srgb, var(--accent-ink) 55%, var(--line));
+  border-bottom: 2px solid color-mix(in srgb, var(--accent-ink) 55%, var(--line));
+  border-bottom-left-radius: 8px;
+  pointer-events: none;
 }
 .msg .bubble-en-label {
   font-size: 11.5px;

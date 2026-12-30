@@ -486,7 +486,13 @@ header item count).
   Full-width follow-ups stay 300px on 390px phones, equal to the group-start
   and caption picture bubbles, with no wrapped action row and no width hack on
   `.bubble-content`/media wrappers. Translations stay anchored at the bubble's
-  corner; captioned pictures keep their captions inside the bubble.
+  corner and visually attached to their own message: `.bubble-stack` wraps the
+  bubble row + translation, and `.bubble-en` sits inset 14px under the bubble
+  with a 3px gap, a 4px/14px top-left corner, a subtle `--line` outline and an
+  accent elbow (`::before`) from the original bubble's bottom-left. Since the
+  gap to the next grouped message is still 6px, a translation can no longer
+  read as the follow-up's bubble. Captioned pictures keep their captions
+  inside the bubble.
 - **Coverage:** `viewer/test/a11y/thread-grouping.spec.ts` covers five same-day
   messages spanning two clock minutes (text follow-up with fav, captioned
   picture follow-up, next-minute group + follow-up) at 390px: class flags,
@@ -495,8 +501,10 @@ header item count).
   hidden-at-rest/focus-hover-revealed overlay kebab opening the same one-item
   menu + Esc focus, touch long-press (scroll cancellation, release-click
   suppression on a photo, overlay visible), and deep-link highlight alignment.
-  `format.test.ts` covers `minuteKey` / `isSameMinute` including seconds inside
-  the same minute.
+  `translate.spec.ts` covers the attached translation geometry (3px gap vs 6px
+  to the next grouped bubble, 14px inset, elbow connector present, chip stays
+  fixed) for same-minute grouped messages. `format.test.ts` covers `minuteKey`
+  / `isSameMinute` including seconds inside the same minute.
 
 ## Configuration — `archive.config.json`
 
@@ -608,8 +616,10 @@ described above.
   bar. Every message with a stored English translation gets the chat-app
   **文A toggle** anchored to the original bubble's bottom-right corner — one
   tap appends the machine translation as its own block beneath (so the chip
-  never moves) and the label names the model that produced it (Gemma 4
-  backfill vs FuguMT filler); with the
+  never moves), inset from the bubble edge and joined to it by an accent
+  elbow with a 3px gap (tighter than the 6px same-minute group spacing) so
+  the annotation stays attached to its original bubble; the label names the
+  model that produced it (Gemma 4 backfill vs FuguMT filler); with the
   original still visible and `%%%` expanded to the reader's name. Playback
   **volume persists across reloads** (localStorage, a device preference)
   while the **per-clip position is session-scoped** (in-memory — closing the

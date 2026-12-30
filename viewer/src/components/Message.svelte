@@ -245,60 +245,66 @@
 
     {#if m.type === 'text'}
       {#if body}
-        <div class="bubble-row">
-          <div class="bubble" lang="ja">{body}</div>
-          {@render translateToggle()}
+        <div class="bubble-stack">
+          <div class="bubble-row">
+            <div class="bubble" lang="ja">{body}</div>
+            {@render translateToggle()}
+          </div>
+          {@render translatedBody()}
         </div>
-        {@render translatedBody()}
       {:else}
         <div class="missing">Empty message</div>
       {/if}
     {:else if m.type === 'picture'}
-      <div class="bubble-row">
-        <div class="bubble media">
-          {#if m.file}
-            <button
-              class="shot-btn"
-              onclick={(e) => onOpenMedia(m, mediaSource(e))}
-              aria-label={`Open photo — ${whoLabel ?? who} — ${fmtStamp(m.at)}`}
-            >
-              <img class="shot" style={style} src={m.thumb ?? m.file} alt="" loading="lazy" />
-            </button>
-          {:else}
-            <div class="missing">📷 Image not archived</div>
-          {/if}
-          {#if body}<div class="cap" lang="ja">{body}</div>{/if}
-        </div>
-        {@render translateToggle()}
-      </div>
-      {@render translatedBody()}
-    {:else if m.type === 'video'}
-      <div class="bubble-row">
-        <div class="bubble media">
-          {#if m.file}
-            <div class="video-wrap">
-              {#if m.poster}
-                <img class="poster" style={style} src={m.poster} alt="" loading="lazy" />
-              {:else}
-                <video class="poster" src={m.file} preload="metadata" muted playsinline></video>
-              {/if}
+      <div class="bubble-stack">
+        <div class="bubble-row">
+          <div class="bubble media">
+            {#if m.file}
               <button
-                class="play"
+                class="shot-btn"
                 onclick={(e) => onOpenMedia(m, mediaSource(e))}
-                aria-label={`Play video — ${whoLabel ?? who} — ${fmtStamp(m.at)}`}
+                aria-label={`Open photo — ${whoLabel ?? who} — ${fmtStamp(m.at)}`}
               >
-                <i>{@html icon('play')}</i>
+                <img class="shot" style={style} src={m.thumb ?? m.file} alt="" loading="lazy" />
               </button>
-              {#if m.silent}<span class="no-audio">🔇 This video has no audio</span>{/if}
-            </div>
-          {:else}
-            <div class="missing">🎬 Video not archived</div>
-          {/if}
-          {#if body}<div class="cap" lang="ja">{body}</div>{/if}
+            {:else}
+              <div class="missing">📷 Image not archived</div>
+            {/if}
+            {#if body}<div class="cap" lang="ja">{body}</div>{/if}
+          </div>
+          {@render translateToggle()}
         </div>
-        {@render translateToggle()}
+        {@render translatedBody()}
       </div>
-      {@render translatedBody()}
+    {:else if m.type === 'video'}
+      <div class="bubble-stack">
+        <div class="bubble-row">
+          <div class="bubble media">
+            {#if m.file}
+              <div class="video-wrap">
+                {#if m.poster}
+                  <img class="poster" style={style} src={m.poster} alt="" loading="lazy" />
+                {:else}
+                  <video class="poster" src={m.file} preload="metadata" muted playsinline></video>
+                {/if}
+                <button
+                  class="play"
+                  onclick={(e) => onOpenMedia(m, mediaSource(e))}
+                  aria-label={`Play video — ${whoLabel ?? who} — ${fmtStamp(m.at)}`}
+                >
+                  <i>{@html icon('play')}</i>
+                </button>
+                {#if m.silent}<span class="no-audio">🔇 This video has no audio</span>{/if}
+              </div>
+            {:else}
+              <div class="missing">🎬 Video not archived</div>
+            {/if}
+            {#if body}<div class="cap" lang="ja">{body}</div>{/if}
+          </div>
+          {@render translateToggle()}
+        </div>
+        {@render translatedBody()}
+      </div>
     {:else if m.type === 'voice'}
       <VoiceMsg {m} />
     {:else}

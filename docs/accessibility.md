@@ -402,7 +402,9 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   overlay) revealed on hover/focus and opening the same one-item copy-link
   menu (Esc returns focus), touch long-press with scroll cancellation +
   suppressed release click (no accidental lightbox) and deep-link highlight
-  alignment without lost content; the `format.test.ts`
+  alignment without lost content; `translate.spec.ts` covers translation
+  attachment (14px inset, 3px gap tighter than the 6px next-message gap, elbow
+  connector present, chip position fixed) in same-minute groups; the `format.test.ts`
   unit spec covers local clock-minute bucketing including seconds within a
   minute. Every message still keeps its own kebab trigger (focusable even when
   the follow-up overlay is visually hidden; each opens its own
