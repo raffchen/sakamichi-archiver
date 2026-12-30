@@ -546,7 +546,7 @@ img {
 .sites {
   display: flex;
   gap: 8px;
-  padding: 10px 12px 0;
+  padding: 10px 12px;
 }
 .sites a {
   /* the pills are links (the site is part of the route) — the flex box and
