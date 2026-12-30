@@ -21,6 +21,7 @@
   } from '../lib/notables'
   import {
     activeNotableKindFilters,
+    currentNotableUrlState,
     ensureNotableFeed,
     leaveNotableView,
     notableView,
@@ -89,6 +90,9 @@
   $effect(() => {
     const nonce = notableView.jumpNonce
     if (!nonce || nonce === handledJump) return
+    /* deep links arrive before the feed payload; wait rather than consume
+       the jump against an empty month list */
+    if (!notableView.payload) return
     handledJump = nonce
     const month = untrack(() => notableView.jumpMonth)
     untrack(() => {
@@ -114,6 +118,9 @@
       if (cur !== null) notableView.activeMonth = null
     } else if (!cur || !months.includes(cur)) {
       notableView.activeMonth = months[0]
+    } else {
+      const idx = months.indexOf(cur)
+      if (idx >= notableView.monthLimit) notableView.monthLimit = idx + 1
     }
   })
 
@@ -146,8 +153,11 @@
   }
 
   const siteLabel = (key: string) => archive.sites[key]?.roman ?? archive.sites[key]?.name ?? key
+  /* 6.5: carry the canonical Digest kind/month query on each citation link so
+     the post's back chevron returns to the same filtered address */
+  const digestReturn = $derived(currentNotableUrlState(ui.site))
   const entryHref = (p: { member_key: string; post_id: string; site: string | null }) =>
-    notableEntryHref(ui, p)
+    notableEntryHref(ui, p, digestReturn)
   const relatedOf = (story: NotableStoryline) => relatedNotablePosts(story)
 
   /* 6.2: citation avatars use the member's single artwork (`home`, mirrored

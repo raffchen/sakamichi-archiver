@@ -5,6 +5,13 @@
    produces post links that carry from=notable so the post's back chevron
    returns to this page. */
 import { blogHash, type BlogUrlState } from './blog-hash'
+import {
+  normalizeMonthKey,
+  parseKindQuery,
+  parseMonthQuery,
+  serializeKindParam,
+  sortNotableKinds,
+} from './notable-params'
 import type {
   NotableKeyPost,
   NotableMonth,
@@ -12,6 +19,8 @@ import type {
   NotablePost,
   NotableStoryline,
 } from './types'
+
+export { normalizeMonthKey } from './notable-params'
 
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MONTHS_LONG = [
@@ -43,16 +52,41 @@ const parseDateParts = (s: string | null | undefined): { y: number; m: number; d
 const isoDay = (p: { y: number; m: number; d: number }) =>
   `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`
 
-/** Canonical site-scoped Digest route: `#/digest/<site>`. */
-export function notableHash(site: string): string {
-  return `#/digest/${encodeURIComponent(site)}`
+/** Canonical site-scoped Digest route: `#/digest/<site>` plus the optional
+ *  shareable view state: `?kind=<visible kinds>&month=YYYY-MM`. `kind` is
+ *  omitted when every kind is visible and `month` is omitted by callers when
+ *  the newest visible month is active (6.5). */
+export type NotableUrlState = {
+  visibleKinds?: string[] | null
+  month?: string | null
 }
 
-export type NotableRoute = { site: string | null; stale: boolean }
+export function notableHash(site: string, state: NotableUrlState = {}): string {
+  const base = `#/digest/${encodeURIComponent(site)}`
+  const ps: string[] = []
+  if (state.visibleKinds != null) {
+    const kind = serializeKindParam(sortNotableKinds(state.visibleKinds))
+    if (kind !== null) ps.push(`kind=${kind}`)
+  }
+  const month = normalizeMonthKey(state.month)
+  if (month) ps.push(`month=${month}`)
+  return ps.length ? `${base}?${ps.join('&')}` : base
+}
 
-/** Parse `#/digest/<site>` (bare `#/digest` adopts the current site and is
+export type NotableRoute = {
+  site: string | null
+  /* null = all kinds visible; [] = ?kind=none; array = visible subset */
+  visibleKinds: string[] | null
+  month: string | null
+  stale: boolean
+}
+
+/** Parse `#/digest/<site>` plus `?kind=` / `?month=` (and the search
+ *  palette's q/scope params). Bare `#/digest` adopts the current site and is
  *  rewritten; the legacy `#/notable` prefix is accepted and canonically
- *  rewritten to `#/digest`, as are extra path/query tails). */
+ *  rewritten to `#/digest`. Unknown query keys, duplicate or invalid values
+ *  and non-canonical spellings mark `stale` so App rewrites the address in
+ *  place without leaving a history entry. */
 export function parseNotableHash(hash: string): NotableRoute | null {
   const qi = hash.indexOf('?')
   const parts = (qi >= 0 ? hash.slice(0, qi) : hash).replace(/^#\/?/, '').split('/')
@@ -66,21 +100,26 @@ export function parseNotableHash(hash: string): NotableRoute | null {
       site = null
     }
   }
-  /* the search palette (3.2) rides its q/scope query params on the current
-     route; they are not stale digest tails, but any other query still is */
   const qs = new URLSearchParams(qi >= 0 ? hash.slice(qi + 1) : '')
-  const paletteQuery = [...qs.keys()].every((k) => k === 'q' || k === 'scope')
-  return {
-    site,
-    stale: parts.length > 2 || (qi >= 0 && !paletteQuery) || section !== 'digest',
-  }
-}
+  const allowed = new Set(['q', 'scope', 'kind', 'month'])
+  let stale = parts.length > 2 || section !== 'digest'
+  for (const key of qs.keys()) if (!allowed.has(key)) stale = true
 
-/** Accepts YYYY-MM or YYYY/MM; returns YYYY-MM or null. */
-export function normalizeMonthKey(value: string | null | undefined): string | null {
-  const m = /^(\d{4})[/-](\d{2})$/.exec(String(value ?? '').trim())
-  if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) return null
-  return `${m[1]}-${m[2]}`
+  let visibleKinds: string[] | null = null
+  if (qs.has('kind')) {
+    if (qs.getAll('kind').length > 1) stale = true
+    const parsed = parseKindQuery(qs.get('kind'))
+    visibleKinds = parsed.visibleKinds
+    if (!parsed.valid || !parsed.canonical) stale = true
+  }
+  let month: string | null = null
+  if (qs.has('month')) {
+    if (qs.getAll('month').length > 1) stale = true
+    const parsed = parseMonthQuery(qs.get('month'))
+    month = parsed.month
+    if (!parsed.valid || !parsed.canonical) stale = true
+  }
+  return { site, visibleKinds, month, stale }
 }
 
 function monthBounds(month: string): { start: string; end: string } {
@@ -140,10 +179,13 @@ export function notableDateSpanLabel(
   return `${left}, ${a.y} – ${right}, ${b.y}`
 }
 
-/** One post's address; from=notable makes the post's back target this page. */
+/** One post's address; from=notable makes the post's back target this page
+ *  and carries the Digest view state (kind/month) so the post's back chevron
+ *  returns to the same filtered Digest address even from a new tab/reload. */
 export function notableEntryHref(
   state: BlogUrlState,
   entry: Pick<NotablePost | NotableKeyPost, 'member_key' | 'post_id' | 'site'>,
+  digestState: NotableUrlState = {},
 ): string {
   return blogHash({
     ...state,
@@ -152,6 +194,8 @@ export function notableEntryHref(
     blogPost: Number(entry.post_id),
     blogPostFrom: 'notable',
     blogMonth: null,
+    blogNotableKinds: digestState.visibleKinds ?? null,
+    blogNotableMonth: normalizeMonthKey(digestState.month),
   })
 }
 
@@ -347,6 +391,19 @@ export function filterNotableMonthsByKinds(
 ): NotableMonth[] {
   return months
     .map((m) => ({ ...m, storylines: m.storylines.filter((s) => !hiddenKinds[s.kind]) }))
+    .filter((m) => m.storylines.length > 0)
+}
+
+/** Keep only storylines whose kind is in the visible list. `null` = all kinds
+ *  visible; `[]` (URL ?kind=none) hides every kind. */
+export function filterNotableMonthsToKinds(
+  months: NotableMonth[],
+  visibleKinds: string[] | null,
+): NotableMonth[] {
+  if (visibleKinds === null) return months
+  const allowed = new Set(visibleKinds)
+  return months
+    .map((m) => ({ ...m, storylines: m.storylines.filter((s) => allowed.has(s.kind)) }))
     .filter((m) => m.storylines.length > 0)
 }
 

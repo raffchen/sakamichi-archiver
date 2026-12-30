@@ -1,4 +1,5 @@
 import { BLOG_SORT_IDS, type BlogPostFrom, type BlogSort, type MemberSort } from './store.svelte'
+import { normalizeMonthKey, parseKindQuery, parseMonthQuery, serializeKindParam } from './notable-params'
 
 /* Blog tab URL forms — hash query params (docs/blog-feed-navigation.md §2).
    Every route names its site (step 5 of docs/site-url-standardization.md):
@@ -86,6 +87,10 @@ export type BlogRoute =
       page: number // the embedded listing page (the feed's when from=feed)
       month?: string // member-list month context (member-form post URLs)
       from: BlogPostFrom | null // absent = the member's list
+      /* from=notable only: the Digest view to return to (also carried on
+         the post URL itself so a new tab / reload keeps the filtered view) */
+      notableKinds?: string[] | null
+      notableMonth?: string | null
       hiddenGens: (number | null)[]
       hiddenMembers: string[]
       filtersNamed: boolean
@@ -108,6 +113,10 @@ export type BlogUrlState = {
   blogHiddenGens: string[] // genSettingKey entries: "<site>:<gen>", gen null → "other"
   blogHiddenMembers: string[] // memberSettingKey entries: "<site>:<key>"
   blogPostFrom: BlogPostFrom | null
+  /* from=notable post URLs embed the Digest kind/month query — the back
+     chevron reconstructs the filtered Digest address from these */
+  blogNotableKinds?: string[] | null
+  blogNotableMonth?: string | null
 }
 
 /* "3" → 3; junk, 0 and negatives → null (absent = default) */
@@ -208,6 +217,12 @@ export function parseBlogHash(hash: string): BlogRoute {
       /* month only belongs to the member-list context, not feed/search chains */
       ...(month && !from ? { month } : {}),
       from,
+      ...(from === 'notable'
+        ? {
+            notableKinds: parseKindQuery(qs.get('kind')).visibleKinds,
+            notableMonth: parseMonthQuery(qs.get('month')).month,
+          }
+        : {}),
       hiddenGens: qGens(qs),
       hiddenMembers: qMembers(qs),
       filtersNamed: filtersNamed(qs),
@@ -309,6 +324,14 @@ export function blogHash(s: BlogUrlState): string {
       const ps = [`sort=${encodeURIComponent(s.blogSort)}`, ...filterParams(s)]
       if (s.blogFeedPage > 1) ps.push(`p=${s.blogFeedPage}`)
       ps.push(`post=${s.blogPost}`, 'from=feed')
+      return `${m}?${ps.join('&')}`
+    }
+    if (s.blogPostFrom === 'notable') {
+      const ps = [`post=${s.blogPost}`, 'from=notable']
+      const kind = serializeKindParam(s.blogNotableKinds ?? null)
+      if (kind !== null) ps.push(`kind=${kind}`)
+      const notableM = normalizeMonthKey(s.blogNotableMonth)
+      if (notableM) ps.push(`month=${notableM}`)
       return `${m}?${ps.join('&')}`
     }
     if (s.blogPostFrom) return `${m}?post=${s.blogPost}&from=${s.blogPostFrom}`

@@ -138,6 +138,10 @@ export const ui = $state({
   blogPage: 1 as number, // member-list page (1-based); baked into the URL as #/blog/<key>?p=<n> (bare = 1)
   blogMonth: null as string | null, // member-list month filter (#/blog/<key>?month=YYYY-MM; bare = all months)
   blogPostFrom: null as BlogPostFrom | null,
+  /* from=notable only: the Digest kind/month query carried on the post URL
+     so its back chevron returns to the filtered Digest view (6.5) */
+  blogNotableKinds: null as string[] | null,
+  blogNotableMonth: null as string | null,
   /* directory sort (the official ⇅ menu) */
   blogSort: 'gen-asc' as BlogSort,
   blogFeedPage: 1 as number, // cross-member feed page (1-based); #/blog/<site>?sort=<id>&p=<n>

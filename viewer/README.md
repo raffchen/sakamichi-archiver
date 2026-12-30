@@ -514,9 +514,11 @@ src/assets/site-logos/      normalized 240×300 group marks for the desktop rail
 src/lib/store.svelte.ts     shared $state: view/slug/site, lightbox, "seen" markers,
                             on-demand full-text member cache
 src/lib/notableView.svelte.ts  shared Digest feed/filter state: loaded payload,
-                            per-site UI snapshots (hidden kinds, active month,
+                            per-site UI snapshots (visible kinds, active month,
                             month limit, expanded related lists, scroll offset),
-                            month jump, sheet open
+                            URL-ready state, month jump, sheet open
+src/lib/notable-params.ts    Digest query grammar: canonical kind order,
+                            ?kind= visible-subset parser/serializer + month keys
 src/lib/auth.svelte.ts      login-gate state (user/name) — asks /api/auth once
 src/lib/readerScope.ts      per-reader localStorage namespace + guest adoption
 src/lib/readerName.ts       runtime %%% expansion with the preferred name
@@ -672,7 +674,15 @@ described above.
   expanded related disclosures, scroll offset) stay cached in `notableView`:
   opening a cited post and pressing Back restores the exact Digest position
   instantaneously without refetching, and switching sites keeps independent
-  per-site snapshots
+  per-site snapshots. The view state is also in the address (6.5):
+  `#/digest/<site>` carries `?kind=` (the visible kinds in fixed order, omitted
+  when all are visible; `kind=none` when none) and `?month=YYYY-MM` (the active
+  month, synced with the scroll spy and omitted for the newest visible month).
+  Deep links apply the filter, reveal a month past the 4-month page and scroll
+  to it; control changes replace the current history entry; citation links
+  carry the query through `from=notable` so the post back chevron returns to the
+  same filtered Digest address, while the Digest tab and site links stay bare
+  (default all-kinds/newest).
 - **Info sheet** — per-member counts and date ranges; opened from the desktop
   rail's Info entry or the phone Menu sheet's Archive info row (the sheet
   mirrors the side it was opened from: message stats on Talk views, blog stats

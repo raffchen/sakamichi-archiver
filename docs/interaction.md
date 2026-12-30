@@ -307,7 +307,7 @@ thing the control shows.
 ### Digest state restoration (6.4)
 
 - `notableView.svelte.ts` keeps the loaded payload plus per-site UI snapshots
-  (`hiddenKinds`, `activeMonth`, `monthLimit`, `expanded` storyline ids, and
+  (`visibleKinds`, `activeMonth`, `monthLimit`, `expanded` storyline ids, and
   `scrollTop`) in `notableView.sites`; the active fields mirror the current
   site. `syncNotableViewSite(site)` saves the previous site and restores the
   target snapshot on mount/site switch (same-site re-entry leaves the live
@@ -325,6 +325,42 @@ thing the control shows.
   are restored together. `monthLimit` restoration keeps the whole `Show older
   months` expansion, and per-site snapshots keep each site's filters/paging/
   scroll independent.
+
+### Digest URL state (6.5)
+
+- The Digest address is `#/digest/<site>` plus optional shareable view state:
+  `?kind=` lists the **visible** kinds in canonical order (`NOTABLE_KIND_ORDER`
+  first, extras alphabetically; `?kind=live`, `?kind=release,roster`), omitted
+  when every present kind is visible; all kinds off is `?kind=none`; `?month=`
+  is the active `YYYY-MM`. `notable-params.ts` owns the token grammar;
+  `notables.ts` (`notableHash` / `parseNotableHash`) serializes and parses it,
+  while the search palette's `q`/`scope` params continue to ride alongside.
+- `parseNotableHash` accepts valid `kind`/`month` params without marking the
+  route stale; unknown keys, duplicate/invalid values and non-canonical
+  spellings set `stale` so App rewrites them in place. `applyNotableRouteState`
+  runs from `parseHashNow` for every Digest address (site switch, back/forward,
+  deep link or bare link): it binds the active site snapshot, applies the URL's
+  `visibleKinds` (null = all, [] = none, array = subset) and `activeMonth`
+  (bare clears both to defaults), and queues a jump when the URL names a month
+  that wasn't already active. `Notable.svelte`'s jump effect waits for the feed
+  payload before revealing `monthLimit` and scrolling; deep links past the
+  4-month page therefore land on the target month.
+- User changes write the URL through App's hash effect (`currentNotableUrlState`
+  feeds `notableHash`): toggling kinds and month jumps/scroll-spy updates
+  replace the current history entry (`replaceForNotable`), never pushing a
+  Back step. `month=` follows the active-month marker, omitted when the first
+  visible month is active; `kind=` is derived from the present site kinds so
+  an all-visible subset canonicalizes back to the bare route. Bare Digest tab /
+  site links reset kind/month to all-kinds/newest, while 6.4's in-session
+  snapshot still restores expanded related rows, monthLimit and scroll.
+- Citation links call `notableEntryHref(..., currentNotableUrlState())`;
+  `blog-hash.ts` embeds the Digest query on a `from=notable` post URL
+  (`post=<id>&from=notable&kind=…&month=…`), parses it into
+  `notableKinds`/`notableMonth`, and `postBackHref` reconstructs the filtered
+  Digest address, so the back chevron returns to the same view even from a new
+  tab or reload. Browser Back also returns to the history entry carrying the
+  query. `blogHash` keeps the params through prev/next chains; non-notable post
+  forms are unchanged.
 
 ## Adding feedback to a new control
 

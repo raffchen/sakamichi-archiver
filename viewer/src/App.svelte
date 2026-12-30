@@ -36,7 +36,12 @@
     withPaletteParams,
   } from './lib/searchPalette'
   import { notableHash, parseNotableHash } from './lib/notables'
-  import { closeNotableFilterSheet, notableView } from './lib/notableView.svelte'
+  import {
+    applyNotableRouteState,
+    closeNotableFilterSheet,
+    currentNotableUrlState,
+    notableView,
+  } from './lib/notableView.svelte'
   import { SITE_CHROME } from './lib/site-colors'
   import Gallery from './components/Gallery.svelte'
   import Blog from './components/Blog.svelte'
@@ -521,6 +526,7 @@
       const route_ = parseNotableHash(location.hash)
       if (route_?.site && !archive.sites[route_.site]) {
         deadAddress('notable', ui.site, 'Unknown site. Showing Digest.')
+        applyNotableRouteState(ui.site, { visibleKinds: null, month: null })
       } else {
         if (!route_?.site) hashStale = true
         else ui.site = route_.site
@@ -532,6 +538,10 @@
         ui.blogMember = null
         ui.blogPost = null
         ui.blogMonth = null
+        applyNotableRouteState(ui.site, {
+          visibleKinds: route_?.visibleKinds ?? null,
+          month: route_?.month ?? null,
+        })
       }
       closeLightbox({ morph: false })
     } else if (talk) {
@@ -672,6 +682,20 @@
              and an unconditional assignment would retrigger BlogPost's
              fetch effect on the second, no-op parse. */
           if (ui.blogPostFrom !== route_.from) ui.blogPostFrom = route_.from
+          if (route_.from === 'notable') {
+            const nk = route_.notableKinds ?? null
+            const cur = ui.blogNotableKinds ?? null
+            const sameKinds =
+              nk === null
+                ? cur === null
+                : cur !== null && cur.length === nk.length && cur.every((v, i) => v === nk[i])
+            if (!sameKinds) ui.blogNotableKinds = nk ? [...nk] : null
+            const nm = route_.notableMonth ?? null
+            if (ui.blogNotableMonth !== nm) ui.blogNotableMonth = nm
+          } else {
+            if (ui.blogNotableKinds !== null) ui.blogNotableKinds = null
+            if (ui.blogNotableMonth !== null) ui.blogNotableMonth = null
+          }
           if (route_.from === 'feed') {
             /* same rule as the directory: name it and it's the truth,
                silent and it inherits the site's saved/in-session defaults
@@ -688,6 +712,8 @@
           ui.blogMonth = route_.month ?? null
           ui.blogPage = route_.page
           if (ui.blogPostFrom !== null) ui.blogPostFrom = null
+          if (ui.blogNotableKinds !== null) ui.blogNotableKinds = null
+          if (ui.blogNotableMonth !== null) ui.blogNotableMonth = null
         }
       }
     } else if (search) {
@@ -868,7 +894,7 @@
         : ui.view === 'search'
           ? searchUrl()
           : ui.view === 'notable'
-            ? notableHash(ui.site)
+            ? notableHash(ui.site, currentNotableUrlState(ui.site))
             : talkUrl()
     /* 3.2: the palette's q/scope ride the current route as query params. They
        are not route state — the base address stays identical — so palette
@@ -886,6 +912,15 @@
     const replaceNext = consumeBlogHashReplace()
     const stale = hashStale
     hashStale = false
+    const currentNotableRoute =
+      ui.view === 'notable' ? parseNotableHash(location.hash) : null
+    /* Digest kind/month are view adjustments on the same screen (and URL
+       canonicalization of a pasted digest address), so their writes replace
+       the current entry rather than pushing a Back step per toggle/jump. */
+    const replaceForNotable =
+      ui.view === 'notable' &&
+      !!currentNotableRoute &&
+      (currentNotableRoute.site === null || currentNotableRoute.site === ui.site)
     if (location.hash === want) return
     /* the palette-only state change: same route base, just updated q/scope */
     if (stripPaletteParams(location.hash) === baseWant) {
@@ -923,7 +958,7 @@
        member/site disagreement, a retired-path blog URL, or a sort/filter view
        adjustment. A redirect, not a push: pushing would leave the old link in
        history, and Back would land on it forever. */
-    if (replaceNext || blogLegacy || stale) {
+    if (replaceNext || blogLegacy || stale || replaceForNotable) {
       blogLegacy = false
       history.replaceState(null, '', want)
       parsedHash = want

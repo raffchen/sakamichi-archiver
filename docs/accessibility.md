@@ -114,7 +114,12 @@ the same IDs commit messages have always used.
   Digest from a cited post restores the per-site kind filters (`aria-pressed`),
   active month (`aria-current`), expanded related `<details>` (and matching
   non-inert bodies), paging limit and scroll offset, so control state stays
-  consistent after Back without refetching the feed. The shell's **Display Settings** (desktop
+  consistent after Back without refetching the feed. Digest views are also
+  shareable via `#/digest/<site>?kind=…&month=YYYY-MM`: reloading or opening
+  such a link applies the visible-kind subset and active month to the same
+  `aria-pressed`/`aria-current` controls, reveals a deep-linked month past the
+  4-month page, and keeps the address canonical (invalid/unknown query tails
+  are rewritten in place). The shell's **Display Settings** (desktop
   `NavRail` disclosure with `aria-expanded`/`aria-controls`; phone Menu sheet)
   exposes Theme as a 3-way Light / Dark / System `aria-pressed` group, Reading
   as five `aria-pressed` size pills, and Account as its own labelled section

@@ -1,25 +1,26 @@
 import type { NotableMonth, NotablePayload } from './types'
 import {
   filterNotableMonths,
-  filterNotableMonthsByKinds,
+  filterNotableMonthsToKinds,
   loadNotableFeed,
 } from './notables'
+import { NOTABLE_KIND_ORDER, sortNotableKinds } from './notable-params'
+
+export { NOTABLE_KIND_ORDER } from './notable-params'
 
 /* Shared Digest (/digest) state. The feed component, the desktop right rail
-   and the mobile/2-pane filter sheet all read the same kind filters, active
-   month and loaded payload; the rail and sheet live outside .phone, so this
-   module is the hand-off between them and Notable.svelte. */
+   and the mobile/2-pane filter sheet all read the same identifier/month state
+   and loaded payload; the rail and sheet live outside .phone, so this module
+   is the hand-off between them and Notable.svelte.
 
-export const NOTABLE_KIND_ORDER = [
-  'release',
-  'live',
-  'roster',
-  'solo',
-  'milestone',
-] as const
+   6.5: URL-addressable state is a visible-kind subset (`visibleKinds`: null =
+   all kinds, [] = ?kind=none, array = visible subset) and `activeMonth`.
+   App's parser applies the route into these fields before the screen mounts;
+   the hash effect writes them back out as ?kind=/?month= and the post links
+   carry the same state through from=notable. */
 
 export type NotableSiteUIState = {
-  hiddenKinds: Record<string, boolean>
+  visibleKinds: string[] | null
   activeMonth: string | null
   monthLimit: number
   expanded: Record<string, boolean>
@@ -35,8 +36,8 @@ export const notableView = $state({
      post -> Back remount and switching sites */
   site: null as string | null,
   sites: {} as Record<string, NotableSiteUIState>,
-  /* true means the kind is hidden; missing/false keeps it visible */
-  hiddenKinds: {} as Record<string, boolean>,
+  /* null = all kinds visible; [] = ?kind=none (all off); array = visible kinds */
+  visibleKinds: null as string[] | null,
   activeMonth: null as string | null,
   monthLimit: 4,
   expanded: {} as Record<string, boolean>,
@@ -65,7 +66,7 @@ export function ensureNotableFeed(): void {
 }
 
 const freshSiteUI = (): NotableSiteUIState => ({
-  hiddenKinds: {},
+  visibleKinds: null,
   activeMonth: null,
   monthLimit: 4,
   expanded: {},
@@ -76,7 +77,8 @@ function persistNotableSite(): void {
   const site = notableView.site
   if (!site) return
   notableView.sites[site] = {
-    hiddenKinds: { ...notableView.hiddenKinds },
+    visibleKinds:
+      notableView.visibleKinds === null ? null : [...notableView.visibleKinds],
     activeMonth: notableView.activeMonth,
     monthLimit: notableView.monthLimit,
     expanded: { ...notableView.expanded },
@@ -84,23 +86,62 @@ function persistNotableSite(): void {
   }
 }
 
-/* Bind the active Digest UI fields to a site, saving the previous site's
-   state and restoring the target's cached snapshot (fresh on first visit).
-   Re-entering the same site leaves the live fields untouched, so opening a
-   cited post and pressing Back restores paging, filters, expanded related
-   lists and scroll position without refetching the feed. */
-export function syncNotableViewSite(site: string): void {
-  if (notableView.site === site) return
-  persistNotableSite()
-  notableView.site = site
+function loadNotableSite(site: string): void {
   const state = notableView.sites[site] ?? freshSiteUI()
-  notableView.hiddenKinds = { ...state.hiddenKinds }
+  notableView.visibleKinds =
+    state.visibleKinds === null ? null : [...state.visibleKinds]
   notableView.activeMonth = state.activeMonth
   notableView.monthLimit = state.monthLimit
   notableView.expanded = { ...state.expanded }
   notableView.scrollTop = state.scrollTop
+}
+
+/* Bind the active Digest UI fields to a site, saving the previous site's
+   state and restoring the target's cached snapshot (fresh on first visit).
+   Re-entering the same site leaves the live fields untouched, so opening a
+   cited post and pressing Back restores paging/expanded lists/scroll without
+   refetching the feed. */
+export function syncNotableViewSite(site: string): void {
+  if (notableView.site === site) return
+  persistNotableSite()
+  notableView.site = site
+  loadNotableSite(site)
   notableView.jumpMonth = ''
   notableView.sheetOpen = false
+}
+
+export type NotableRouteState = {
+  visibleKinds?: string[] | null
+  month?: string | null
+}
+
+/* App's route parser calls this for every Digest address (including bare
+   links, back/forward and deep links). It switches the active site first
+   (persisting the leaving site's snapshot), then applies the URL's kind and
+   month state over the in-memory snapshot. A month in the URL that wasn't
+   already active queues a jump/reveal once the screen and payload are ready;
+   a bare URL clears kind/month to defaults (all kinds visible, newest month)
+   while the rest of the per-site 6.4 snapshot still restores. */
+export function applyNotableRouteState(site: string, state: NotableRouteState): void {
+  const targetKinds =
+    state.visibleKinds === undefined || state.visibleKinds === null
+      ? null
+      : sortNotableKinds(state.visibleKinds)
+  const targetMonth = state.month ?? null
+  const siteChanged = notableView.site !== site
+  if (siteChanged) {
+    persistNotableSite()
+    notableView.site = site
+    loadNotableSite(site)
+    notableView.sheetOpen = false
+  }
+  const monthChanged = notableView.activeMonth !== targetMonth
+  notableView.visibleKinds = targetKinds
+  notableView.activeMonth = targetMonth
+  if (targetMonth && (siteChanged || monthChanged)) {
+    notableView.jumpMonth = targetMonth
+    notableView.jumpNonce += 1
+  }
 }
 
 export function rememberNotableScroll(scrollTop: number): void {
@@ -122,9 +163,41 @@ export function siteNotableMonths(site: string): NotableMonth[] {
 
 export function visibleNotableMonths(
   months: NotableMonth[],
-  hiddenKinds: Record<string, boolean | undefined> = notableView.hiddenKinds,
+  visibleKinds: string[] | null = notableView.visibleKinds,
 ): NotableMonth[] {
-  return filterNotableMonthsByKinds(months, hiddenKinds)
+  return filterNotableMonthsToKinds(months, visibleKinds)
+}
+
+/** The URL-ready view state for the active site (6.5): visible kinds are
+ *  omitted (null) when every kind present in the site's feed is visible,
+ *  `none`/[] when none are; month is omitted when it is the newest visible
+ *  month (or nothing is visible). Used by App's hash writer and the citation
+ *  links' from=notable return context. */
+export function currentNotableUrlState(
+  site: string | null = notableView.site,
+): { visibleKinds: string[] | null; month: string | null } {
+  if (!site || notableView.site !== site) return { visibleKinds: null, month: null }
+  const months = siteNotableMonths(site)
+  const present = notableView.payload ? notableKindsFor(months) : null
+  const vis = notableView.visibleKinds
+  let visibleKinds: string[] | null = null
+  if (vis !== null) {
+    const sorted = sortNotableKinds(vis)
+    if (present) {
+      const visible = present.filter((k) => sorted.includes(k))
+      if (visible.length === present.length && present.length > 0) visibleKinds = null
+      else visibleKinds = visible
+    } else {
+      visibleKinds = sorted.length ? sorted : []
+    }
+  }
+  let month = notableView.activeMonth
+  if (month && present) {
+    const visibleMonths = filterNotableMonthsToKinds(months, vis)
+    const top = visibleMonths[0]?.month ?? null
+    if (!top || month === top) month = null
+  }
+  return { visibleKinds, month }
 }
 
 /** Kinds present in the site's feed, known domain kinds in their fixed order
@@ -139,6 +212,12 @@ export function notableKindsFor(months: NotableMonth[]): string[] {
   return [...known, ...extras]
 }
 
+function currentSiteKinds(): string[] {
+  const site = notableView.site
+  if (site && notableView.payload) return notableKindsFor(siteNotableMonths(site))
+  return [...NOTABLE_KIND_ORDER]
+}
+
 export function notableKindCounts(months: NotableMonth[]): Record<string, number> {
   const counts: Record<string, number> = {}
   for (const m of months) {
@@ -148,19 +227,30 @@ export function notableKindCounts(months: NotableMonth[]): Record<string, number
 }
 
 export function notableKindHidden(kind: string): boolean {
-  return !!notableView.hiddenKinds[kind]
+  return notableView.visibleKinds !== null && !notableView.visibleKinds.includes(kind)
 }
 
 export function toggleNotableKind(kind: string): void {
-  notableView.hiddenKinds[kind] = !notableView.hiddenKinds[kind]
+  const all = currentSiteKinds()
+  const visible =
+    notableView.visibleKinds === null
+      ? all
+      : all.filter((k) => notableView.visibleKinds!.includes(k))
+  const next = new Set(visible)
+  if (next.has(kind)) next.delete(kind)
+  else next.add(kind)
+  const ordered = all.filter((k) => next.has(k))
+  notableView.visibleKinds = ordered.length === all.length ? null : ordered
 }
 
 export function resetNotableKinds(): void {
-  notableView.hiddenKinds = {}
+  notableView.visibleKinds = null
 }
 
 export function activeNotableKindFilters(): number {
-  return Object.values(notableView.hiddenKinds).filter(Boolean).length
+  if (notableView.visibleKinds === null) return 0
+  const all = currentSiteKinds()
+  return all.filter((k) => !notableView.visibleKinds!.includes(k)).length
 }
 
 export function openNotableFilterSheet(): void {

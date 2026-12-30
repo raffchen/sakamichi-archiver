@@ -83,7 +83,11 @@ export function postBackHref(s: BlogUrlState): string {
       slug: null,
       blogMember: s.blogMember,
     })
-  if (s.blogPostFrom === 'notable') return notableHash(s.site)
+  if (s.blogPostFrom === 'notable')
+    return notableHash(s.site, {
+      visibleKinds: s.blogNotableKinds ?? null,
+      month: s.blogNotableMonth ?? null,
+    })
   return memberListHref(s)
 }
 

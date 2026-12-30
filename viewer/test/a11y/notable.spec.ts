@@ -342,7 +342,7 @@ test('Back from a cited post restores Digest paging, filters, expanded lists and
   await expect(page.locator('.bp-title')).toHaveText('はじめまして')
 
   await page.goBack()
-  await expect(page).toHaveURL(/#\/digest\/nogizaka46$/)
+  await expect(page).toHaveURL(/#\/digest\/nogizaka46\?kind=release&month=2026-09$/)
   await expect(page.locator('.notable-month')).toHaveCount(4)
   expect(feedFetches).toBe(1)
   await expect(live).toHaveAttribute('aria-pressed', 'false')
@@ -369,6 +369,158 @@ test('Back from a cited post restores Digest paging, filters, expanded lists and
     .poll(() => page.locator('#main').evaluate((el, target) => Math.abs(el.scrollTop - target), kept))
     .toBeLessThanOrEqual(2)
   expect(feedFetches).toBe(1)
+})
+
+test('Digest kind and month state is shareable, canonical and updates the URL in place (6.5)', async ({
+  page,
+}) => {
+  await mockBackend(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const makePost = (month: string, id: string) => ({
+    post_id: id,
+    member_key: 'test-member',
+    member_name: 'Hana Test',
+    site: 'nogizaka46',
+    at: `${month}/15 10:00:00`,
+    title: `Post ${id}`,
+    angle: '',
+    attached: false,
+  })
+  const kinds = ['live', 'release', 'live', 'release', 'live']
+  const months = ['2027-01', '2026-12', '2026-11', '2026-10', '2026-09'].map((month, i) => {
+    const key = { ...makePost(month, '1'), angle: 'Key angle' }
+    const related = { ...makePost(month, '2'), angle: 'Related angle', attached: true }
+    return {
+      month,
+      start: `${month}-01`,
+      end: `${month}-28`,
+      generated_at: `${month}-28T00:00:00Z`,
+      storylines: [
+        {
+          id: `nogizaka46:${70 + i}`,
+          site: 'nogizaka46',
+          month,
+          kind: kinds[i],
+          title: `${month} ${kinds[i]}`,
+          summary: 'Summary text. '.repeat(30),
+          significance: 'Why chosen',
+          anchor_post_id: '1',
+          anchor_at: key.at,
+          first_at: key.at,
+          last_at: related.at,
+          date_range: { start: key.at, end: related.at },
+          post_count: 2,
+          post_ids: ['1', '2'],
+          key_posts: [key],
+          posts: [key, related],
+        },
+      ],
+    }
+  })
+  await page.route('**/api/digests/notable', (route) =>
+    route.fulfill({
+      json: {
+        months,
+        generated: { months: 5, storylines: 5, entries: 10, latest_at: '2027-01-28T00:00:00Z' },
+      },
+    }),
+  )
+
+  await page.goto('/#/digest/nogizaka46')
+  await expect(page.locator('.notable-month')).toHaveCount(4)
+  const live = page.locator('aside.rail-right .notable-kind-filter').filter({ hasText: 'Live' })
+  await live.click()
+  await expect(page).toHaveURL(/#\/digest\/nogizaka46\?kind=release$/)
+  await expect(page.locator('.notable-month')).toHaveCount(2)
+
+  await page.locator('aside.rail-right .notable-month-jump[data-month="2026-10"]').click()
+  await expect(page).toHaveURL(/#\/digest\/nogizaka46\?kind=release&month=2026-10$/)
+  await expect(page.locator('.notable-month-jump[data-month="2026-10"]')).toHaveAttribute(
+    'aria-current',
+    'true',
+  )
+
+  // citation links carry the Digest query; the back chevron returns to it
+  const cite = page.locator('#notable-month-2026-10 .notable-key-post .notable-cite')
+  await expect(cite).toHaveAttribute(
+    'href',
+    '#/blog/nogizaka46/test-member?post=1&from=notable&kind=release&month=2026-10',
+  )
+  await cite.click()
+  await expect(page.locator('.bp-title')).toHaveText('はじめまして')
+  await expect(page.locator('a.ic.back')).toHaveAttribute(
+    'href',
+    '#/digest/nogizaka46?kind=release&month=2026-10',
+  )
+  // the return context survives a reload / new tab, not just in-memory state
+  await page.reload()
+  await expect(page.locator('.bp-title')).toHaveText('はじめまして')
+  await expect(page.locator('a.ic.back')).toHaveAttribute(
+    'href',
+    '#/digest/nogizaka46?kind=release&month=2026-10',
+  )
+  await page.locator('a.ic.back').click()
+  await expect(page).toHaveURL(/#\/digest\/nogizaka46\?kind=release&month=2026-10$/)
+  await expect(page.locator('.notable-month')).toHaveCount(2)
+  await expect(page.locator('.notable-month-jump[data-month="2026-10"]')).toHaveAttribute(
+    'aria-current',
+    'true',
+  )
+
+  // deep link to a month past the 4-month page reveals and scrolls to it
+  await page.goto('/#/digest/nogizaka46?month=2026-09')
+  await expect(page).toHaveURL(/#\/digest\/nogizaka46\?month=2026-09$/)
+  await expect(page.locator('.notable-month')).toHaveCount(5)
+  await expect(page.locator('.notable-month-jump[data-month="2026-09"]')).toHaveAttribute(
+    'aria-current',
+    'true',
+  )
+  await expect
+    .poll(() => page.locator('#main').evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0)
+  // scrolling back to the newest visible month drops the month param again
+  await page.locator('#main').evaluate((el) => el.scrollTo(0, 0))
+  await expect(page).toHaveURL(/#\/digest\/nogizaka46$/)
+
+  // combined kind + month deep link; newest visible month omission leaves kind only
+  await page.goto('/#/digest/nogizaka46?kind=live&month=2026-09')
+  await expect(page).toHaveURL(/#\/digest\/nogizaka46\?kind=live&month=2026-09$/)
+  await expect(page.locator('.notable-month')).toHaveCount(3)
+  await expect(
+    page.locator('aside.rail-right .notable-kind-filter[aria-pressed="true"]'),
+  ).toHaveCount(1)
+  await expect(page.locator('.notable-kind-filter[aria-pressed="false"]')).toHaveCount(1)
+
+})
+
+test('Digest all-off filter encodes ?kind=none and Reset returns to the bare default URL', async ({
+  page,
+}) => {
+  await mockBackend(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/#/digest/nogizaka46')
+  await expect(page.locator('.notable-storyline')).toHaveCount(1)
+  const live = page.locator('aside.rail-right .notable-kind-filter').filter({ hasText: 'Live' })
+  await live.click()
+  await expect(page).toHaveURL(/#\/digest\/nogizaka46\?kind=none$/)
+  await expect(page.locator('.notable-filter-empty')).toBeVisible()
+  await page.locator('.notable-filter-empty .notable-more').click()
+  await expect(page).toHaveURL(/#\/digest\/nogizaka46$/)
+  await expect(page.locator('.notable-storyline')).toHaveCount(1)
+  await expect(live).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('Digest filter changes replace the history entry so Back leaves Digest', async ({ page }) => {
+  await mockBackend(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/#/talk/nogizaka46')
+  await page.locator('aside.rail-left').getByRole('link', { name: 'Digest', exact: true }).click()
+  await expect(page.locator('.notable-storyline').first()).toBeVisible()
+  const live = page.locator('aside.rail-right .notable-kind-filter').filter({ hasText: 'Live' })
+  await live.click()
+  await expect(page).toHaveURL(/#\/digest\/nogizaka46\?kind=none$/)
+  await page.goBack()
+  await expect(page).toHaveURL(/#\/talk\/nogizaka46$/)
 })
 
 test('a legacy #/notable URL redirects to the canonical #/digest route', async ({ page }) => {

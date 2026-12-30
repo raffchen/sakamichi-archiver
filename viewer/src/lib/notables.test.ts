@@ -5,6 +5,7 @@ import { postBackHref } from './back-href'
 import {
   filterNotableMonths,
   filterNotableMonthsByKinds,
+  filterNotableMonthsToKinds,
   latestNotableGenerated,
   loadNotableFeed,
   normalizeMonthKey,
@@ -81,19 +82,130 @@ const story = (over = {}) => ({
 })
 
 describe('notable route', () => {
-  it('uses #/digest, accepts legacy #/notable as stale, and marks bare/extra/query shapes stale', () => {
+  it('uses #/digest and accepts legacy #/notable as stale, plus bare/extra/query shapes', () => {
     expect(notableHash('sakurazaka46')).toBe('#/digest/sakurazaka46')
-    expect(parseNotableHash('#/digest/nogizaka46')).toEqual({ site: 'nogizaka46', stale: false })
-    expect(parseNotableHash('#/digest')).toEqual({ site: null, stale: false })
-    expect(parseNotableHash('#/digest/nogizaka46?x=1')).toEqual({ site: 'nogizaka46', stale: true })
-    expect(parseNotableHash('#/digest/nogizaka46?q=ライブ&scope=blogs')).toEqual({
+    expect(parseNotableHash('#/digest/nogizaka46')).toEqual({
       site: 'nogizaka46',
+      visibleKinds: null,
+      month: null,
       stale: false,
     })
-    expect(parseNotableHash('#/digest/nogizaka46/extra')).toEqual({ site: 'nogizaka46', stale: true })
-    expect(parseNotableHash('#/notable/nogizaka46')).toEqual({ site: 'nogizaka46', stale: true })
-    expect(parseNotableHash('#/notable')).toEqual({ site: null, stale: true })
+    expect(parseNotableHash('#/digest')).toEqual({
+      site: null,
+      visibleKinds: null,
+      month: null,
+      stale: false,
+    })
+    expect(parseNotableHash('#/digest/nogizaka46?x=1')).toEqual({
+      site: 'nogizaka46',
+      visibleKinds: null,
+      month: null,
+      stale: true,
+    })
+    expect(parseNotableHash('#/digest/nogizaka46?q=ライブ&scope=blogs')).toEqual({
+      site: 'nogizaka46',
+      visibleKinds: null,
+      month: null,
+      stale: false,
+    })
+    expect(parseNotableHash('#/digest/nogizaka46/extra')).toEqual({
+      site: 'nogizaka46',
+      visibleKinds: null,
+      month: null,
+      stale: true,
+    })
+    expect(parseNotableHash('#/notable/nogizaka46')).toEqual({
+      site: 'nogizaka46',
+      visibleKinds: null,
+      month: null,
+      stale: true,
+    })
+    expect(parseNotableHash('#/notable')).toEqual({
+      site: null,
+      visibleKinds: null,
+      month: null,
+      stale: true,
+    })
     expect(parseNotableHash('#/talk/nogizaka46')).toBeNull()
+  })
+
+  it('parses and canonicalizes kind/month query state (6.5)', () => {
+    expect(parseNotableHash('#/digest/nogizaka46?kind=live')).toEqual({
+      site: 'nogizaka46',
+      visibleKinds: ['live'],
+      month: null,
+      stale: false,
+    })
+    expect(parseNotableHash('#/digest/nogizaka46?kind=roster,live')).toEqual({
+      site: 'nogizaka46',
+      visibleKinds: ['live', 'roster'],
+      month: null,
+      stale: true,
+    })
+    expect(parseNotableHash('#/digest/nogizaka46?kind=release,live&month=2026-10')).toEqual({
+      site: 'nogizaka46',
+      visibleKinds: ['release', 'live'],
+      month: '2026-10',
+      stale: false,
+    })
+    expect(parseNotableHash('#/digest/nogizaka46?kind=none')).toEqual({
+      site: 'nogizaka46',
+      visibleKinds: [],
+      month: null,
+      stale: false,
+    })
+    expect(parseNotableHash('#/digest/nogizaka46?kind=live,live')).toEqual({
+      site: 'nogizaka46',
+      visibleKinds: ['live'],
+      month: null,
+      stale: true,
+    })
+    expect(parseNotableHash('#/digest/nogizaka46?kind=')).toEqual({
+      site: 'nogizaka46',
+      visibleKinds: null,
+      month: null,
+      stale: true,
+    })
+    expect(parseNotableHash('#/digest/nogizaka46?month=2026/09')).toEqual({
+      site: 'nogizaka46',
+      visibleKinds: null,
+      month: '2026-09',
+      stale: true,
+    })
+    expect(parseNotableHash('#/digest/nogizaka46?month=bad')).toEqual({
+      site: 'nogizaka46',
+      visibleKinds: null,
+      month: null,
+      stale: true,
+    })
+    expect(parseNotableHash('#/digest/nogizaka46?kind=live&month=2026-09&q=red&scope=blogs')).toEqual({
+      site: 'nogizaka46',
+      visibleKinds: ['live'],
+      month: '2026-09',
+      stale: false,
+    })
+  })
+
+  it('serializes kind/month state canonically and omits defaults', () => {
+    expect(notableHash('nogizaka46', { visibleKinds: null, month: null })).toBe(
+      '#/digest/nogizaka46',
+    )
+    expect(notableHash('nogizaka46', { visibleKinds: ['live'] })).toBe(
+      '#/digest/nogizaka46?kind=live',
+    )
+    expect(notableHash('nogizaka46', { visibleKinds: ['roster', 'release'] })).toBe(
+      '#/digest/nogizaka46?kind=release,roster',
+    )
+    expect(notableHash('nogizaka46', { visibleKinds: [] })).toBe(
+      '#/digest/nogizaka46?kind=none',
+    )
+    expect(
+      notableHash('nogizaka46', { visibleKinds: ['live'], month: '2026-09' }),
+    ).toBe('#/digest/nogizaka46?kind=live&month=2026-09')
+    expect(notableHash('nogizaka46', { month: '2026/10' })).toBe(
+      '#/digest/nogizaka46?month=2026-10',
+    )
+    expect(notableHash('nogizaka46', { month: 'bad' })).toBe('#/digest/nogizaka46')
   })
 })
 
@@ -160,6 +272,46 @@ describe('post href', () => {
         blogPostFrom: 'notable',
       }),
     ).toBe('#/digest/hinatazaka46')
+  })
+
+  it('carries the Digest kind/month query through from=notable links and back hrefs', () => {
+    const href = notableEntryHref(base, post(), {
+      visibleKinds: ['live'],
+      month: '2026-12',
+    })
+    expect(href).toBe(
+      '#/blog/hinatazaka46/%E4%B8%8A%E6%9D%91_%E3%81%B2%E3%81%AA%E3%81%AE?post=72105&from=notable&kind=live&month=2026-12',
+    )
+    expect(parseBlogHash(href)).toMatchObject({
+      kind: 'post',
+      site: 'hinatazaka46',
+      post: 72105,
+      from: 'notable',
+      notableKinds: ['live'],
+      notableMonth: '2026-12',
+    })
+    expect(
+      postBackHref({
+        ...base,
+        site: 'hinatazaka46',
+        blogPost: 72105,
+        blogMember: '上村_ひなの',
+        blogPostFrom: 'notable',
+        blogNotableKinds: ['live'],
+        blogNotableMonth: '2026-12',
+      }),
+    ).toBe('#/digest/hinatazaka46?kind=live&month=2026-12')
+    expect(
+      postBackHref({
+        ...base,
+        site: 'hinatazaka46',
+        blogPost: 72105,
+        blogMember: '上村_ひなの',
+        blogPostFrom: 'notable',
+        blogNotableKinds: [],
+        blogNotableMonth: null,
+      }),
+    ).toBe('#/digest/hinatazaka46?kind=none')
   })
 })
 
@@ -274,6 +426,21 @@ describe('sanitize + filter + load', () => {
     })
     expect(none).toEqual([])
     expect(filterNotableMonthsByKinds(feed.months, {})).toHaveLength(2)
+  })
+
+  it('filters months to a visible kind subset (null = all, [] = none)', () => {
+    const feed = sanitizeNotablePayload(payload)
+    expect(filterNotableMonthsToKinds(feed.months, null)).toBe(feed.months)
+    expect(filterNotableMonthsToKinds(feed.months, [])).toEqual([])
+    const release = filterNotableMonthsToKinds(feed.months, ['release'])
+    expect(release.map((m) => m.month)).toEqual(['2026-12'])
+    expect(release[0].storylines.map((s) => s.id)).toEqual(['hinatazaka46:72105'])
+    const extra = filterNotableMonthsToKinds(feed.months, ['milestone', 'live'])
+    expect(extra.map((m) => m.month)).toEqual(['2026-12', '2025-12'])
+    expect(extra.flatMap((m) => m.storylines.map((s) => s.id))).toEqual([
+      'sakurazaka46:99',
+      'nogizaka46:10',
+    ])
   })
 
   it('derives the newest valid generated stamp for a set of site months', () => {
