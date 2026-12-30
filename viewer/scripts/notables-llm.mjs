@@ -35,7 +35,7 @@ export {
   notableStorylineId,
 }
 
-export const NOTABLE_PROMPT_ID = 'notable-pass-v5'
+export const NOTABLE_PROMPT_ID = 'notable-pass-v6'
 
 /* The group-level Digest feed taxonomy. Order is also the display/rank order
    inside a month (release, live, roster, solo, milestone). */
@@ -77,7 +77,10 @@ export const NOTABLE_INSTR =
   '"celebrates 5th anniversary" or "five years as a member"; use anniversary/N full years only when the ' +
   'source explicitly says anniversary/周年 or N completed years. ' +
   'For same-event posts, choose 1-3 key posts with a short member angle or role and ' +
-  'put every other related post in post_ids. When a post from this month is a late reflection on an ' +
+  'put every other related post in post_ids. For every post in post_ids that is not a key_post, ' +
+  'add a short non-empty angle to the post_angles object keyed by its bare post_id string ' +
+  '(for example {"40319": "Reflected on the ceremony"}, at most 160 characters); ' +
+  'never leave a related post without an angle. When a post from this month is a late reflection on an ' +
   'earlier open storyline, put it in attachments instead of creating a duplicate storyline. ' +
   'Every storyline needs a short significance phrase explaining why it was chosen. ' +
   'Output one compact JSON object with exactly these keys: ' +
@@ -85,6 +88,7 @@ export const NOTABLE_INSTR =
   '"title": short English headline at most 12 words, "summary": 1-2 English sentences describing the ' +
   'happening as a whole, "significance": short English phrase stating why it was chosen, ' +
   '"anchor_post_id": string, "post_ids": [string, ...], ' +
+  '"post_angles": {post_id: short angle, ...}, ' +
   '"key_posts": [{"post_id": string, "member_name": string, "angle": short role or angle}, ...]}) and ' +
   '"attachments" (array of {"storyline_id": string, "post_id": string, "member_key": string, "angle": short role or angle}). ' +
   'Every claim must come from the provided candidate summaries and open storylines; never invent facts, ' +
@@ -111,6 +115,10 @@ export const NOTABLE_SCHEMA = {
           significance: { type: 'string' },
           anchor_post_id: { type: 'string' },
           post_ids: { type: 'array', minItems: 1, maxItems: 40, items: { type: 'string' } },
+          post_angles: {
+            type: 'object',
+            additionalProperties: { type: 'string' },
+          },
           key_posts: {
             type: 'array',
             minItems: 1,
@@ -127,7 +135,7 @@ export const NOTABLE_SCHEMA = {
             },
           },
         },
-        required: ['kind', 'title', 'summary', 'significance', 'anchor_post_id', 'post_ids', 'key_posts'],
+        required: ['kind', 'title', 'summary', 'significance', 'anchor_post_id', 'post_ids', 'post_angles', 'key_posts'],
         additionalProperties: false,
       },
     },
@@ -238,6 +246,7 @@ export function notableMonthInputHash(site, month, candidates = [], openStorylin
 export class NotableValidationError extends DigestValidationError {}
 
 const trimStr = (v) => (typeof v === 'string' ? v.trim() : '')
+const ANGLE_MAX_CHARS = 160
 
 /** Deterministic post-validation guards: canonical song titles and the
  *  member-name roster/source guard (shared with the monthly digest
@@ -260,7 +269,13 @@ const NON_MV_FORMATS = [
 ]
 
 const storyOutputText = (s) =>
-  [s.title, s.summary, s.significance, ...(s.key_posts ?? []).map((k) => k.angle ?? '')].join(' ')
+  [
+    s.title,
+    s.summary,
+    s.significance,
+    ...Object.values(s.post_angles ?? {}),
+    ...(s.key_posts ?? []).map((k) => k.angle ?? ''),
+  ].join(' ')
 
 /** Reject upgrading a non-MV source clip (for example a dance practice
  *  video) to a "music video" claim. Candidate blurbs are the source of truth
@@ -376,6 +391,7 @@ export const notablePassOutputText = (result) =>
       s.title,
       s.summary,
       s.significance,
+      ...Object.values(s.post_angles ?? {}),
       ...(s.key_posts ?? []).map((k) => `${k.member_name ?? ''} ${k.angle ?? ''}`),
     ]),
     ...(result?.attachments ?? []).map((a) => a.angle ?? ''),
@@ -445,6 +461,23 @@ export function validateNotablePass(
     const postIds = rawIds.filter((id) => !usedPosts.has(id))
     if (!postIds.includes(anchor)) postIds.unshift(anchor)
     if (!postIds.length) continue
+    const rawPostAngles = s.post_angles ?? {}
+    if (typeof rawPostAngles !== 'object' || Array.isArray(rawPostAngles))
+      throw new NotableValidationError(`${where}: post_angles must be an object`)
+    const postAngles = {}
+    for (const [rawKey, rawValue] of Object.entries(rawPostAngles)) {
+      const pid = normalizePostId(rawKey)
+      if (!pid || !postIds.includes(pid)) continue
+      if (Object.prototype.hasOwnProperty.call(postAngles, pid)) continue
+      const angle = trimStr(rawValue)
+      if (!angle)
+        throw new NotableValidationError(`${where}.post_angles: missing non-empty angle for post_id "${pid}"`)
+      if (angle.length > ANGLE_MAX_CHARS)
+        throw new NotableValidationError(
+          `${where}.post_angles: angle for post_id "${pid}" exceeds ${ANGLE_MAX_CHARS} characters`,
+        )
+      postAngles[pid] = angle
+    }
     if (!Array.isArray(s.key_posts)) throw new NotableValidationError(`${where}: key_posts must be an array`)
     const keyPosts = []
     const seenKey = new Set()
@@ -469,9 +502,24 @@ export function validateNotablePass(
       keyPosts.push({ post_id: pid, member_name: memberName, angle: trimStr(kp.angle) })
     }
     if (!keyPosts.length) throw new NotableValidationError(`${where}: at least one key_post required`)
+    const keyIds = new Set(keyPosts.map((k) => k.post_id))
+    for (const pid of postIds) {
+      if (keyIds.has(pid)) continue
+      if (!postAngles[pid])
+        throw new NotableValidationError(`${where}.post_angles: missing non-empty angle for related post_id "${pid}"`)
+    }
     usedAnchors.add(anchor)
     for (const id of postIds) usedPosts.add(id)
-    storylines.push({ kind, title, summary, significance, anchor_post_id: anchor, post_ids: postIds, key_posts: keyPosts })
+    storylines.push({
+      kind,
+      title,
+      summary,
+      significance,
+      anchor_post_id: anchor,
+      post_ids: postIds,
+      post_angles: postAngles,
+      key_posts: keyPosts,
+    })
   }
 
   const rawAttachments = obj.attachments ?? []

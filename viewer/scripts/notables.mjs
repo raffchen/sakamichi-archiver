@@ -214,6 +214,14 @@ export function buildNotableFeed({
       const keyPostsRaw = Array.isArray(raw.key_posts)
         ? raw.key_posts.filter((kp) => kp && kp.post_id != null)
         : []
+      const postAnglesRaw = {}
+      if (raw.post_angles && typeof raw.post_angles === 'object' && !Array.isArray(raw.post_angles)) {
+        for (const [pid, angle] of Object.entries(raw.post_angles)) {
+          const id = String(pid ?? '').trim()
+          const text = String(angle ?? '').trim()
+          if (id && text) postAnglesRaw[id] = text
+        }
+      }
       const story = {
         id,
         site: rowSite,
@@ -226,6 +234,7 @@ export function buildNotableFeed({
         anchor_at: String(raw.anchor_at ?? raw.anchor_date ?? ''),
         basePostIds,
         keyPostsRaw,
+        postAnglesRaw,
         attachments: [],
       }
       storyById.set(id, story)
@@ -272,7 +281,8 @@ export function buildNotableFeed({
       const keyRaw = keyRawById.get(id)
       if (prev) {
         /* duplicate base/attached post_id: merge into the first entry */
-        if (!prev.angle && (keyRaw?.angle || angle)) prev.angle = keyRaw?.angle || angle
+        const nextAngle = keyRaw?.angle || angle
+        if (!prev.angle && nextAngle) prev.angle = cleanText(nextAngle)
         return
       }
       const meta =
@@ -292,11 +302,13 @@ export function buildNotableFeed({
         attached: Boolean(attached),
       })
     }
-    for (const pid of story.basePostIds) addPost({ postId: pid })
+    for (const pid of story.basePostIds) {
+      addPost({ postId: pid, angle: story.postAnglesRaw[pid] ?? '' })
+    }
     for (const att of story.attachments) {
       const prev = postsById.get(att.post_id)
       if (prev) {
-        if (!prev.angle && att.angle) prev.angle = att.angle
+        if (!prev.angle && att.angle) prev.angle = cleanText(att.angle)
         continue
       }
       addPost({ postId: att.post_id, memberKey: att.member_key, angle: att.angle, attached: true })

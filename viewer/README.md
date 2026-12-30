@@ -681,7 +681,8 @@ described above.
   scroll-plane edge; the right filter rail uses the same custom rail when it
   overflows. Month headers group storylines with domain
   kind badges (Release / Live / Roster / Solo / Milestone), significance tags,
-  key perspectives and collapsed related posts. Every citation is one
+  key perspectives and collapsed related posts (every related row carries its
+  Editor Pass angle; older rows without one stay readable). Every citation is one
   full-row `.notable-cite` link — 28px circular avatar from
   `archive.blogs.members` (`home` single artwork → latest post `thumb` →
   initial fallback, decorative `alt=""`), two-line body (member · truncating

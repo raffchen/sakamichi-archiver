@@ -146,6 +146,7 @@ function makeCompletion(body) {
         significance: first.id === '101' ? 'New single formation reveal' : 'Kohaku selection',
         anchor_post_id: first.id,
         post_ids: cands.map((c) => c.id),
+        post_angles: Object.fromEntries(cands.slice(1).map((c) => [c.id, 'Shared the news'])),
         key_posts: [{ post_id: first.id, member_name: memberNames[first.key] ?? first.name, angle: 'Named' }],
       },
     ],
@@ -241,7 +242,7 @@ describe('runCli', () => {
         angle: 'Reflected on Kohaku',
       },
     ])
-    expect(dec.prompt).toBe('notable-pass-v5')
+    expect(dec.prompt).toBe('notable-pass-v6')
     expect(dec.src).toBe('e4b')
     const nov = store.notableMonthRows({ site: 'nogizaka46', month: '2026/11' })[0]
     expect(nov.payload.storylines[0]).toMatchObject({

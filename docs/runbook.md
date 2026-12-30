@@ -347,11 +347,13 @@ tag can only ever name something that was built and tested.
   weighted member cards (`member_cards`, prompt `card-v2`), verbatim fan-wiki
   career facts (`member_facts`, mirrored from the syncer's v2
   `logs/wiki-members-*.json` behind `wiki_sig`), and month-grouped group Digest
-  happenings (`notable_months`, keyed `(site, month)`, prompt `notable-pass-v5`).
+  happenings (`notable_months`, keyed `(site, month)`, prompt `notable-pass-v6`).
   The Editor Pass (`generate-notables.mjs`) turns each site/month's non-`other`
   member-digest notables into **storylines** with five domain kinds
   (`release`/`live`/`roster`/`solo`/`milestone`), a `significance` why-chosen
-  phrase, 1-3 `key_posts` and all supporting `post_ids`; each month receives
+  phrase, 1-3 `key_posts`, all supporting `post_ids`, and a `post_angles` map
+  (short non-empty angle for every related non-key post, ≤160 chars; old rows
+  without it still serve with blank related angles); each month receives
   the previous two months' stored storylines so late posts attach across
   months (`attachments`), and the read model folds those attachments in. The
   v16 migration drops the old ISO-week `notable_weeks` table. All monthly

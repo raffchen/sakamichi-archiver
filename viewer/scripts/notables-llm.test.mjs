@@ -37,6 +37,7 @@ const validPass = {
       significance: 'New single formation reveal',
       anchor_post_id: '1',
       post_ids: ['1', '2', '2'],
+      post_angles: { '2': 'Reacted to the announcement' },
       key_posts: [{ post_id: '1', member_name: 'Nagi Inoue', angle: 'Named center' }],
     },
   ],
@@ -52,8 +53,8 @@ const validPass = {
 
 describe('frozen Editor Pass prompt + taxonomy', () => {
   it('pins the prompt id and prompt text hash', () => {
-    expect(NOTABLE_PROMPT_ID).toBe('notable-pass-v5')
-    expect(sha(NOTABLE_INSTR)).toBe('d1c01fb6a8a2f6d23a27b6085a7fafc197f956884aba8bb88dc21a1816ee2b7b')
+    expect(NOTABLE_PROMPT_ID).toBe('notable-pass-v6')
+    expect(sha(NOTABLE_INSTR)).toBe('1e602f5de8e97458f9f8814c6c21c05a50ea993e6e330ee3e556d0280f77310e')
   })
 
   it('defines the five domain kinds in display/rank order', () => {
@@ -91,15 +92,31 @@ describe('frozen Editor Pass prompt + taxonomy', () => {
     expect(NOTABLE_INSTR).toMatch(/attribute MC\/host\/regular roles to the specific show rather than its network\/channel/i)
     expect(NOTABLE_INSTR).toMatch(/Distinguish "Nth year" \/ N年目 from an Nth anniversary/i)
     expect(NOTABLE_INSTR).toMatch(/never .*"celebrates 5th anniversary" or "five years as a member"/i)
+    expect(NOTABLE_INSTR).toMatch(/post_angles object keyed by its bare post_id string/i)
+    expect(NOTABLE_INSTR).toMatch(/at most 160 characters/i)
+    expect(NOTABLE_INSTR).toMatch(/never leave a related post without an angle/i)
   })
 
   it('JSON schema matches the contract and kinds', () => {
     expect(NOTABLE_SCHEMA.required).toEqual(['storylines', 'attachments'])
     expect(NOTABLE_SCHEMA.additionalProperties).toBe(false)
     const st = NOTABLE_SCHEMA.properties.storylines.items
-    expect(st.required).toEqual(['kind', 'title', 'summary', 'significance', 'anchor_post_id', 'post_ids', 'key_posts'])
+    expect(st.required).toEqual([
+      'kind',
+      'title',
+      'summary',
+      'significance',
+      'anchor_post_id',
+      'post_ids',
+      'post_angles',
+      'key_posts',
+    ])
     expect(st.properties.kind.enum).toEqual(NOTABLE_KINDS)
     expect(st.properties.post_ids.minItems).toBe(1)
+    expect(st.properties.post_angles).toEqual({
+      type: 'object',
+      additionalProperties: { type: 'string' },
+    })
     expect(st.properties.key_posts.minItems).toBe(1)
     expect(st.properties.key_posts.maxItems).toBe(3)
     expect(st.additionalProperties).toBe(false)
@@ -196,6 +213,7 @@ describe('validateNotablePass', () => {
       significance: 'New single formation reveal',
       anchor_post_id: '1',
       post_ids: ['1', '2'],
+      post_angles: { '2': 'Reacted to the announcement' },
       key_posts: [{ post_id: '1', member_name: 'Nagi Inoue', angle: 'Named center' }],
     })
     expect(out.attachments).toEqual([
@@ -207,6 +225,7 @@ describe('validateNotablePass', () => {
       },
     ])
     expect(notablePassOutputText(out)).toContain('Nagi Inoue Named center')
+    expect(notablePassOutputText(out)).toContain('Reacted to the announcement')
     expect(notablePassOutputText(out)).toContain('Reflected on the ceremony')
 
     const missingAnchor = validateNotablePass(
@@ -310,6 +329,41 @@ describe('validateNotablePass', () => {
     ).toThrow(/missing member_key/)
   })
 
+  it('requires short non-empty post_angles for every related post', () => {
+    const withAngles = (post_angles) => ({
+      storylines: [{ ...validPass.storylines[0], post_angles }],
+      attachments: [],
+    })
+    expect(() => validateNotablePass(withAngles({}), baseOpts)).toThrow(
+      /post_angles: missing non-empty angle for related post_id "2"/,
+    )
+    expect(() => validateNotablePass(withAngles({ 2: '   ' }), baseOpts)).toThrow(
+      /post_angles: missing non-empty angle for post_id "2"/,
+    )
+    expect(() => validateNotablePass(withAngles({ 2: 'x'.repeat(161) }), baseOpts)).toThrow(
+      /post_angles: angle for post_id "2" exceeds 160 characters/,
+    )
+    expect(() =>
+      validateNotablePass({ storylines: [{ ...validPass.storylines[0], post_angles: [] }], attachments: [] }, baseOpts),
+    ).toThrow(/post_angles must be an object/)
+    // only related (non-key) posts need an explicit angle entry
+    const oneKeyOnly = validateNotablePass(
+      {
+        storylines: [
+          {
+            ...validPass.storylines[0],
+            post_ids: ['1'],
+            post_angles: {},
+            key_posts: [{ post_id: '1', member_name: 'Nagi Inoue', angle: 'Named center' }],
+          },
+        ],
+        attachments: [],
+      },
+      baseOpts,
+    )
+    expect(oneKeyOnly.storylines[0].post_angles).toEqual({})
+  })
+
   it('rejects malformed key_posts', () => {
     expect(() =>
       validateNotablePass(
@@ -338,6 +392,7 @@ describe('validateNotablePass', () => {
           {
             ...validPass.storylines[0],
             post_ids: ['1'],
+            post_angles: { '1': 'Announced the formation', '2': 'Shared the news' },
             key_posts: [{ post_id: '2', member_name: 'Someone', angle: '' }],
           },
         ],
@@ -554,5 +609,15 @@ describe('guardNotablePass', () => {
       { sourceText: 'Member A went with Member B', members, site: 'nogizaka46' },
     )
     expect(guarded.storylines[0].key_posts[0].member_name).toBe('Member B')
+  })
+
+  it('includes post_angles in the guard output text', () => {
+    const pass = {
+      ...out,
+      storylines: [{ ...out.storylines[0], post_angles: { 2: 'Mentioned Member B' } }],
+    }
+    expect(() =>
+      guardNotablePass(pass, { sourceText: 'Member A wrote', members, site: 'nogizaka46' }),
+    ).toThrow(/Member B/)
   })
 })

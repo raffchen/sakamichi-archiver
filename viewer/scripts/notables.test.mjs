@@ -150,6 +150,7 @@ describe('buildNotableFeed', () => {
             anchor_post_id: '102',
             anchor_at: '2026/11/13 10:00:00',
             post_ids: ['102', '201'],
+            post_angles: { '201': 'Also shared the news' },
             key_posts: [{ post_id: '102', member_name: 'Airi Taniguchi', angle: 'Shared the news' }],
           }),
         ],
@@ -259,6 +260,7 @@ describe('buildNotableFeed', () => {
     expect(live.posts.find((p) => p.post_id === '201')).toMatchObject({
       member_name: 'Konomi Asai',
       attached: false,
+      angle: 'Also shared the news',
     })
     expect(live.posts.find((p) => p.post_id === '103')).toMatchObject({
       member_key: 'member_a',
@@ -287,6 +289,32 @@ describe('buildNotableFeed', () => {
       entries: 5,
       latest_at: '2026-12-05T00:00:00Z',
     })
+  })
+
+  it('keeps old rows without post_angles readable with blank related angles', () => {
+    const feed = buildNotableFeed({
+      rows: [
+        {
+          site: 'nogizaka46',
+          month: '2026/11',
+          generated_at: 't',
+          payload: {
+            storylines: [
+              story({
+                id: 'nogizaka46:101',
+                post_ids: ['101', '201'],
+                key_posts: [{ post_id: '101', member_name: 'Airi Taniguchi', angle: 'Named center' }],
+              }),
+            ],
+            attachments: [],
+          },
+        },
+      ],
+      posts,
+      memberNames,
+    })
+    const related = feed.months[0].storylines[0].posts.find((p) => p.post_id === '201')
+    expect(related).toMatchObject({ post_id: '201', angle: '' })
   })
 
   it('orders storylines by notable date newest first regardless of kind', () => {
