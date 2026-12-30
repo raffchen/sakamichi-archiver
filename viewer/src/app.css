@@ -5962,6 +5962,10 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     display: block;
     pointer-events: none;
     user-select: none;
+    /* the normalized lockups have a right-aligned wordmark under a diagonal
+       mark, so their visual weight sits right of the geometric bbox; nudge
+       them left to optically center inside the circle */
+    transform: translateX(-1.5px);
   }
   .rail-sites .rail-site-fallback {
     color: var(--ink);
