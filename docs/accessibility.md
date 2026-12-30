@@ -119,7 +119,10 @@ the same IDs commit messages have always used.
   such a link applies the visible-kind subset and active month to the same
   `aria-pressed`/`aria-current` controls, reveals a deep-linked month past the
   4-month page, and keeps the address canonical (invalid/unknown query tails
-  are rewritten in place). The shell's **Display Settings** (desktop
+  are rewritten in place). The Digest feed is fetched per active group
+  (`?site=<site>`), so its loading status, empty state and error alert always
+  describe the group on screen rather than another site's cached storylines.
+  The shell's **Display Settings** (desktop
   `NavRail` disclosure with `aria-expanded`/`aria-controls`; phone Menu sheet)
   exposes Theme as a 3-way Light / Dark / System `aria-pressed` group, Reading
   as five `aria-pressed` size pills, and Account as its own labelled section

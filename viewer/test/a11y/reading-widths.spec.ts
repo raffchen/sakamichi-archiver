@@ -75,7 +75,7 @@ const filterFeed = {
 }
 
 async function routeFilterFeed(page: import('@playwright/test').Page) {
-  await page.route('**/api/digests/notable', (route) => route.fulfill({ json: filterFeed }))
+  await page.route('**/api/digests/notable*', (route) => route.fulfill({ json: filterFeed }))
 }
 
 /* Playwright's setViewportSize can return before Chromium finishes the

@@ -9,6 +9,8 @@ import {
   latestNotableGenerated,
   loadNotableFeed,
   normalizeMonthKey,
+  notableFeedStamp,
+  notableFeedUrl,
   notableDateLabel,
   notableDateSpanLabel,
   notableEntryHref,
@@ -464,14 +466,25 @@ describe('sanitize + filter + load', () => {
     expect(relatedNotablePosts(hina).map((p) => p.post_id)).toEqual(['72106'])
   })
 
-  it('loads and sanitizes; surfaces HTTP errors', async () => {
+  it('loads site-scoped feeds and surfaces HTTP errors', async () => {
+    expect(notableFeedUrl()).toBe('/api/digests/notable')
+    expect(notableFeedUrl('nogizaka46')).toBe('/api/digests/notable?site=nogizaka46')
+    const urls: string[] = []
     const f = vi.fn(async (url: string) => {
-      expect(url).toBe('/api/digests/notable')
+      urls.push(url)
       return new Response(JSON.stringify(payload), { status: 200 })
     })
-    const out = await loadNotableFeed(f as unknown as typeof fetch)
+    const out = await loadNotableFeed('sakurazaka46', f as unknown as typeof fetch)
+    expect(urls).toEqual(['/api/digests/notable?site=sakurazaka46'])
     expect(out.months).toHaveLength(2)
+    expect(notableFeedStamp(out)).toBe('2026-12-31T00:00:00Z')
+    // legacy fetch-only form still fetches the unscoped endpoint for callers/tests
+    const legacy = await loadNotableFeed(f as unknown as typeof fetch)
+    expect(urls[1]).toBe('/api/digests/notable')
+    expect(legacy.months).toHaveLength(2)
     const bad = vi.fn(async () => new Response('{}', { status: 503 }))
-    await expect(loadNotableFeed(bad as unknown as typeof fetch)).rejects.toThrow(/HTTP 503/)
+    await expect(loadNotableFeed('nogizaka46', bad as unknown as typeof fetch)).rejects.toThrow(
+      /HTTP 503/,
+    )
   })
 })

@@ -3,6 +3,7 @@ import {
   filterNotableMonths,
   filterNotableMonthsToKinds,
   loadNotableFeed,
+  notableFeedStamp,
 } from './notables'
 import { NOTABLE_KIND_ORDER, sortNotableKinds } from './notable-params'
 
@@ -47,22 +48,56 @@ export const notableView = $state({
   sheetOpen: false,
 })
 
-let loadingPromise: Promise<void> | null = null
+/* 6.7: per-site feed cache. Each site gets its own `?site=<site>` request and
+   cached payload keyed by the site + its generated stamp; switching back to a
+   visited group activates the cached payload immediately (no refetch), while
+   the active site's payload/loaded/error mirror `notableView.site`. */
+type SiteFeedEntry = { payload: NotablePayload; stamp: string | null }
+const siteFeeds = new Map<string, SiteFeedEntry>()
+const loadingSites = new Map<string, Promise<void>>()
 
-export function ensureNotableFeed(): void {
-  if (notableView.loaded || loadingPromise) return
+function activateNotableFeed(site: string): void {
+  const entry = siteFeeds.get(site)
+  notableView.payload = entry?.payload ?? null
+  notableView.loaded = !!entry
   notableView.error = ''
-  loadingPromise = loadNotableFeed()
-    .then((payload) => {
-      notableView.payload = payload
+}
+
+export function ensureNotableFeed(site: string | null = notableView.site): void {
+  if (!site) return
+  const cached = siteFeeds.get(site)
+  if (cached) {
+    if (notableView.site === site && notableView.payload !== cached.payload) {
+      notableView.payload = cached.payload
       notableView.loaded = true
+      notableView.error = ''
+    }
+    return
+  }
+  if (loadingSites.has(site)) return
+  if (notableView.site === site) {
+    if (notableView.loaded && notableView.payload) return
+    notableView.error = ''
+  }
+  const pending = loadNotableFeed(site)
+    .then((payload) => {
+      siteFeeds.set(site, { payload, stamp: notableFeedStamp(payload) })
+      if (notableView.site === site) {
+        notableView.payload = payload
+        notableView.loaded = true
+        notableView.error = ''
+      }
     })
     .catch((err) => {
-      notableView.error = String(err?.message ?? err)
+      if (notableView.site === site) {
+        notableView.error = String(err?.message ?? err)
+        notableView.loaded = false
+      }
     })
     .finally(() => {
-      loadingPromise = null
+      loadingSites.delete(site)
     })
+  loadingSites.set(site, pending)
 }
 
 const freshSiteUI = (): NotableSiteUIState => ({
@@ -106,6 +141,7 @@ export function syncNotableViewSite(site: string): void {
   persistNotableSite()
   notableView.site = site
   loadNotableSite(site)
+  activateNotableFeed(site)
   notableView.jumpMonth = ''
   notableView.sheetOpen = false
 }
@@ -133,6 +169,7 @@ export function applyNotableRouteState(site: string, state: NotableRouteState): 
     persistNotableSite()
     notableView.site = site
     loadNotableSite(site)
+    activateNotableFeed(site)
     notableView.sheetOpen = false
   }
   const monthChanged = notableView.activeMonth !== targetMonth

@@ -50,7 +50,7 @@ test('Digest right rail and main plane use the custom scrollbar with no hit band
   page,
 }) => {
   await mockBackend(page)
-  await page.route('**/api/digests/notable', (route) =>
+  await page.route('**/api/digests/notable*', (route) =>
     route.fulfill({ json: manyMonthsFeed }),
   )
   await page.setViewportSize({ width: 1440, height: 500 })

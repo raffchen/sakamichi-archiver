@@ -37,7 +37,7 @@
 
   let { archive }: { archive: Archive } = $props()
 
-  ensureNotableFeed()
+  ensureNotableFeed(ui.site)
   let screen = $state<HTMLElement | null>(null)
   let spyRaf = 0
 
@@ -67,6 +67,7 @@
     if (site === boundSite) return
     boundSite = site
     untrack(() => syncNotableViewSite(site))
+    ensureNotableFeed(site)
   })
 
   $effect(() => {

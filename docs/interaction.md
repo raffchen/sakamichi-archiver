@@ -312,8 +312,9 @@ thing the control shows.
   site. `syncNotableViewSite(site)` saves the previous site and restores the
   target snapshot on mount/site switch (same-site re-entry leaves the live
   fields untouched); `leaveNotableView()` clears the transient filter-sheet and
-  month-jump state while persisting the current snapshot. Site switches and
-  cited-post → Back never refetch `/api/digests/notable` once loaded.
+  month-jump state while persisting the current snapshot. Cited-post → Back
+  and returning to a visited site never refetch `/api/digests/notable` once
+  that site's feed is cached (6.7).
 - `Notable.svelte` records the scroll plane offset synchronously in
   `onDigestScroll` (the active-month spy stays rAF-throttled) and ignores clamp
   events fired between `ui.site` changing and the site-sync effect binding the
@@ -361,6 +362,30 @@ thing the control shows.
   tab or reload. Browser Back also returns to the history entry carrying the
   query. `blogHash` keeps the params through prev/next chains; non-notable post
   forms are unchanged.
+
+### Digest site-scoped feed cache (6.7)
+
+- `notables.ts` `loadNotableFeed(site)` requests
+  `/api/digests/notable?site=<site>` (the legacy fetch-only call still serves
+  tests); `notableFeedUrl` encodes the site and `notableFeedStamp` derives the
+  cache stamp from the payload's `generated.latest_at`. No unscoped
+  multi-site Digest payload is fetched by the viewer.
+- `notableView.svelte.ts` keeps a module-level `siteFeeds` map of
+  `{ payload, stamp }` per site plus an in-flight `loadingSites` map for
+  deduplication. `applyNotableRouteState` / `syncNotableViewSite` activate the
+  target site's cached payload (or clear `payload`/`error`/`loaded` for an
+  uncached site) alongside its UI snapshot. `ensureNotableFeed(site)` starts
+  one `?site=` request only when the site has no cache entry, stores the
+  payload + stamp, and commits `notableView.payload` / `loaded` / `error` only
+  when that site is still active — rapid site switches cannot paint a stale
+  group's storylines. A failed request leaves no cache entry and retries on
+  re-entry; cached payloads never refetch.
+- `Notable.svelte` calls `ensureNotableFeed` on mount and in the site-change
+  effect. Switching to a visited group activates its cached feed immediately
+  with no loading flash; switching to a new group shows that group's loading /
+  empty / error state, while 6.5 deep links (`?kind=`/`?month=`) still fetch
+  only the target site and still apply/reveal against that site's payload once
+  it lands.
 
 ## Adding feedback to a new control
 

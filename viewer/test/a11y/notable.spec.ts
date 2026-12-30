@@ -99,7 +99,7 @@ test('Digest reuses the shared site selector and switches site in place', async 
 
 test('an empty Digest feed for the site shows the empty state', async ({ page }) => {
   await mockBackend(page)
-  await page.route('**/api/digests/notable', (route) =>
+  await page.route('**/api/digests/notable*', (route) =>
     route.fulfill({
       json: {
         months: [],
@@ -156,7 +156,7 @@ test('domain badges, blank-title trimming and older-month paging work', async ({
       ],
     }
   })
-  await page.route('**/api/digests/notable', (route) =>
+  await page.route('**/api/digests/notable*', (route) =>
     route.fulfill({
       json: {
         months,
@@ -312,7 +312,7 @@ test('Back from a cited post restores Digest paging, filters, expanded lists and
     generated: { months: 6, storylines: 6, entries: 12, latest_at: '2027-01-28T00:00:00Z' },
   }
   let feedFetches = 0
-  await page.route('**/api/digests/notable', (route) => {
+  await page.route('**/api/digests/notable*', (route) => {
     feedFetches += 1
     return route.fulfill({ json: feed })
   })
@@ -368,7 +368,9 @@ test('Back from a cited post restores Digest paging, filters, expanded lists and
   await expect
     .poll(() => page.locator('#main').evaluate((el, target) => Math.abs(el.scrollTop - target), kept))
     .toBeLessThanOrEqual(2)
-  expect(feedFetches).toBe(1)
+  // one request per visited site (nogi initially, sakura on the site switch);
+  // returning to nogi uses its per-site cache
+  expect(feedFetches).toBe(2)
 })
 
 test('Digest kind and month state is shareable, canonical and updates the URL in place (6.5)', async ({
@@ -417,7 +419,7 @@ test('Digest kind and month state is shareable, canonical and updates the URL in
       ],
     }
   })
-  await page.route('**/api/digests/notable', (route) =>
+  await page.route('**/api/digests/notable*', (route) =>
     route.fulfill({
       json: {
         months,
@@ -521,6 +523,90 @@ test('Digest filter changes replace the history entry so Back leaves Digest', as
   await expect(page).toHaveURL(/#\/digest\/nogizaka46\?kind=none$/)
   await page.goBack()
   await expect(page).toHaveURL(/#\/talk\/nogizaka46$/)
+})
+
+test('Digest fetches only the active site feed and caches each site separately (6.7)', async ({
+  page,
+}) => {
+  await mockBackend(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const makeFeed = (site: string, month: string, title: string, latest: string) => {
+    const key = {
+      post_id: site === 'nogizaka46' ? '1' : '99',
+      member_key: site === 'nogizaka46' ? 'test-member' : 'sakura-member',
+      member_name: site === 'nogizaka46' ? 'Hana Test' : 'Sakura Test',
+      site,
+      at: `${month}/15 10:00:00`,
+      title: `Post ${month}`,
+      angle: 'Key angle',
+    }
+    return {
+      months: [
+        {
+          month,
+          start: `${month}-01`,
+          end: `${month}-28`,
+          generated_at: latest,
+          storylines: [
+            {
+              id: `${site}:${month}`,
+              site,
+              month,
+              kind: 'live',
+              title,
+              summary: 'Summary.',
+              significance: 'Why chosen',
+              anchor_post_id: key.post_id,
+              anchor_at: key.at,
+              first_at: key.at,
+              last_at: key.at,
+              date_range: { start: key.at, end: key.at },
+              post_count: 1,
+              post_ids: [key.post_id],
+              key_posts: [key],
+              posts: [{ ...key, attached: false }],
+            },
+          ],
+        },
+      ],
+      generated: { months: 1, storylines: 1, entries: 1, latest_at: latest },
+    }
+  }
+  const feeds: Record<string, unknown> = {
+    nogizaka46: makeFeed('nogizaka46', '2026-12', 'Nogizaka storyline', '2026-12-31T00:00:00Z'),
+    sakurazaka46: makeFeed('sakurazaka46', '2026-11', 'Sakura storyline', '2026-11-30T00:00:00Z'),
+  }
+  const requests: string[] = []
+  await page.route(/\/api\/digests\/notable(?:\?|$)/, (route) => {
+    const url = new URL(route.request().url())
+    requests.push(url.pathname + url.search)
+    const site = url.searchParams.get('site')
+    return route.fulfill({
+      json:
+        feeds[site ?? 'nogizaka46'] ?? {
+          months: [],
+          generated: { months: 0, storylines: 0, entries: 0, latest_at: null },
+        },
+    })
+  })
+
+  await page.goto('/#/digest/nogizaka46')
+  await expect(page.locator('.notable-headline')).toHaveText('Nogizaka storyline')
+  await expect(page.locator('.notable-count')).toContainText('1 happening · 1 month')
+  expect(requests).toEqual(['/api/digests/notable?site=nogizaka46'])
+
+  await page.locator('.rail-sites a[href="#/digest/sakurazaka46"]').click()
+  await expect(page.locator('.notable-headline')).toHaveText('Sakura storyline')
+  await expect(page.locator('.notable-count')).toContainText('1 happening · 1 month')
+  expect(requests).toEqual([
+    '/api/digests/notable?site=nogizaka46',
+    '/api/digests/notable?site=sakurazaka46',
+  ])
+
+  // returning to a visited group activates its cached site feed — no refetch
+  await page.locator('.rail-sites a[href="#/digest/nogizaka46"]').click()
+  await expect(page.locator('.notable-headline')).toHaveText('Nogizaka storyline')
+  expect(requests).toHaveLength(2)
 })
 
 test('a legacy #/notable URL redirects to the canonical #/digest route', async ({ page }) => {

@@ -513,10 +513,11 @@ src/App.svelte              hash router + which screen is mounted
 src/assets/site-logos/      normalized 240×300 group marks for the desktop rail bubbles
 src/lib/store.svelte.ts     shared $state: view/slug/site, lightbox, "seen" markers,
                             on-demand full-text member cache
-src/lib/notableView.svelte.ts  shared Digest feed/filter state: loaded payload,
-                            per-site UI snapshots (visible kinds, active month,
-                            month limit, expanded related lists, scroll offset),
-                            URL-ready state, month jump, sheet open
+src/lib/notableView.svelte.ts  shared Digest feed/filter state: active-site
+                            payload + per-site feed cache (site + generated
+                            stamp), per-site UI snapshots (visible kinds, active
+                            month, month limit, expanded related lists, scroll
+                            offset), URL-ready state, month jump, sheet open
 src/lib/notable-params.ts    Digest query grammar: canonical kind order,
                             ?kind= visible-subset parser/serializer + month keys
 src/lib/auth.svelte.ts      login-gate state (user/name) — asks /api/auth once
@@ -682,7 +683,12 @@ described above.
   to it; control changes replace the current history entry; citation links
   carry the query through `from=notable` so the post back chevron returns to the
   same filtered Digest address, while the Digest tab and site links stay bare
-  (default all-kinds/newest).
+  (default all-kinds/newest). The feed itself is fetched per group
+  (`GET /api/digests/notable?site=<site>`) and cached per site with its
+  `generated.latest_at` stamp: switching sites downloads only that group,
+  revisiting a visited group activates its cached payload without refetching,
+  in-flight requests are deduped per site, and the active payload/loading/error
+  mirror `ui.site`.
 - **Info sheet** — per-member counts and date ranges; opened from the desktop
   rail's Info entry or the phone Menu sheet's Archive info row (the sheet
   mirrors the side it was opened from: message stats on Talk views, blog stats

@@ -426,8 +426,28 @@ export function relatedNotablePosts(storyline: NotableStoryline): NotablePost[] 
   return storyline.posts.filter((p) => !keyIds.has(p.post_id))
 }
 
-export async function loadNotableFeed(fetchImpl: typeof fetch = fetch): Promise<NotablePayload> {
-  const r = await fetchImpl('/api/digests/notable')
+/** URL for the group Digest feed, scoped to one site when given (6.7: the
+ *  viewer only downloads the active group's months/posts, not every site). */
+export function notableFeedUrl(site: string | null = null): string {
+  const s = String(site ?? '').trim().toLowerCase()
+  return s ? `/api/digests/notable?site=${encodeURIComponent(s)}` : '/api/digests/notable'
+}
+
+/** Per-site cache stamp: the server's newest month generation time for the
+ *  returned site payload. */
+export function notableFeedStamp(payload: NotablePayload): string | null {
+  return payload.generated.latest_at ?? null
+}
+
+/* Accepts either the new `(site, fetchImpl)` form or the legacy
+   `(fetchImpl)` form used by older unit tests/callers. */
+export async function loadNotableFeed(
+  siteOrFetch: string | null | typeof fetch = null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<NotablePayload> {
+  const site = typeof siteOrFetch === 'function' ? null : siteOrFetch
+  const doFetch = typeof siteOrFetch === 'function' ? siteOrFetch : fetchImpl
+  const r = await doFetch(notableFeedUrl(site))
   if (!r.ok) throw new Error(`HTTP ${r.status}`)
   return sanitizeNotablePayload(await r.json())
 }
