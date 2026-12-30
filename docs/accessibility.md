@@ -235,7 +235,11 @@ the same IDs commit messages have always used.
   Windows Latin text is not rendered in Yu Gothic UI while kanji still fall
   back to Japanese faces. Dates, counts, percentages and chart/table numbers
   use tabular numerals; the post body keeps the reader's `--post-scale`
-  typography unchanged.
+  typography unchanged. Digest's month headings lead at 18px (sticky within
+  their own month with a translucent canvas/blur wash), headlines at 16px,
+  summaries at 13.5px and meta/badges at 12px; the sticky heading stays
+  programmatically focusable (`tabindex="-1"`) for 6.8 arrivals and never
+  obscures the next month heading.
 - All UI icons are inline stroke SVGs from `lib/icons.ts`; `icon()` marks
   every SVG `aria-hidden="true"` so icon-only links/buttons take their
   accessible name from the control's `aria-label`/`title` (never from CSS
@@ -357,8 +361,9 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   phone y-axis bottom sheets including Menu close-out, wrapper fade and
   instant reduced motion). Disclosure-motion specs cover the native
   `<details>` grid-row disclosures (inert/visibility + `::details-content`),
-  expand/collapse-all, Digest older-month arrival/focus/reduced-motion, and
-  the shared 110ms anchored scale/origin for every
+  expand/collapse-all, Digest older-month arrival/focus/reduced-motion, Digest
+  hierarchy/sticky-heading CSS (including the typography-floor spec), and the
+  shared 110ms anchored scale/origin for every
   popover and context menu including clamped right-click origins and reduced
   motion. Lightbox-settle specs cover commit-on-transitionend with target and
   transform-property filtering (ignored child/non-transform events), rapid

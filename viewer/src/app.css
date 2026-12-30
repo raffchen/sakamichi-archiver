@@ -6893,14 +6893,26 @@ html[data-theme='dark'] {
   }
 }
 .notable-month-head {
-  margin: 0;
+  /* 6.11: month headings lead the hierarchy (18px > 16px headlines) and
+     stick within their own month while its cards scroll past, with a
+     translucent canvas wash + blur so content stays legible behind it. */
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: -6px 0;
+  padding: 6px 0;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12px;
+  font-size: 18px;
+  line-height: 1.25;
   font-weight: 700;
+  letter-spacing: -0.01em;
   color: var(--accent-ink);
+  background: color-mix(in srgb, var(--canvas) 88%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
 }
 .notable-month-head:focus {
   outline: none;
@@ -6911,7 +6923,7 @@ html[data-theme='dark'] {
   border-radius: 4px;
 }
 .notable-month-count {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--muted);
@@ -6945,11 +6957,11 @@ html[data-theme='dark'] {
 }
 .notable-kind {
   flex: none;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
   background: var(--pill-bg);
   border: 1px solid var(--line);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1.45;
   letter-spacing: 0.04em;
@@ -6972,25 +6984,25 @@ html[data-theme='dark'] {
   color: var(--notable-milestone);
 }
 .notable-significance {
-  padding: 1px 7px;
+  padding: 1px 8px;
   border-radius: 999px;
   background: var(--pill-bg);
   border: 1px dashed var(--line);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.5;
   color: var(--muted);
 }
 .notable-date {
   margin-left: auto;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--muted);
   white-space: nowrap;
 }
 .notable-headline {
   margin: 0;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
   line-height: 1.35;
   color: var(--ink);
@@ -6998,8 +7010,8 @@ html[data-theme='dark'] {
 }
 .notable-summary {
   margin: 0;
-  font-size: 12px;
-  line-height: 1.55;
+  font-size: 13.5px;
+  line-height: 1.6;
   color: var(--ink);
 }
 .notable-key-list,
@@ -7105,7 +7117,7 @@ html[data-theme='dark'] {
 }
 .notable-post-date {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -7153,7 +7165,7 @@ html[data-theme='dark'] {
   gap: 8px;
   cursor: pointer;
   list-style: none;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -7189,12 +7201,12 @@ html[data-theme='dark'] {
 }
 .notable-more {
   align-self: center;
-  padding: 7px 14px;
+  padding: 8px 16px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--bubble);
   color: var(--accent-ink);
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 600;
   transition: border-color var(--t-state), transform var(--t-move);
 }

@@ -370,6 +370,22 @@ header item count).
   wrapped-meta spacing tracks the 12px/1.5 meta line so the reserved digest
   slot still settles with no shift.
 
+### Digest typography hierarchy (6.11)
+
+- Digest's month `<h2>` now leads the type scale at **18px / 1.25, 700**
+  (accent-ink), followed by storyline `<h3>` at **16px / 1.35** and summaries
+  at **13.5px / 1.6**; citation titles stay 13px, and month counts, kind
+  badges, significance kickers, date spans, post dates and citation meta sit
+  at **12px** (related toggle and Show older months at 12.5px). This fixes the
+  inverted 12px month heading / 14px headline hierarchy while keeping 5.3's
+  11px floor and tabular numerals intact.
+- `.notable-month-head` is sticky (`position: sticky; top: 0; z-index: 1`)
+  with `margin: -6px 0; padding: 6px 0` (layout height unchanged), a translucent
+  `color-mix(in srgb, var(--canvas) 88%, transparent)` wash and a 10px
+  `backdrop-filter` blur. It pins only while its own month is in view and is
+  pushed out by the next month heading; the 6.8 arrival focus ring and
+  `scroll-margin-top: 12px` landing pad remain.
+
 ### Icon set & Font Awesome removal (5.4)
 
 - **One inline SVG icon set.** `lib/icons.ts` is the single source for UI

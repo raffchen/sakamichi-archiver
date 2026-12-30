@@ -69,17 +69,29 @@ test('Digest and member digest fine print meets the floor with tabular dates/cou
   await page.goto('/#/digest/nogizaka46')
   await page.locator('.notable-storyline').first().waitFor()
 
-  await expect(page.locator('.notable-kind').first()).toHaveCSS('font-size', '11px')
-  await expect(page.locator('.notable-significance').first()).toHaveCSS('font-size', '11px')
-  await expect(page.locator('.notable-date').first()).toHaveCSS('font-size', '11px')
-  await expect(page.locator('.notable-post-date').first()).toHaveCSS('font-size', '11px')
+  // 6.11: month h2 18px > headline h3 16px > summary 13.5px > metadata 12px
+  // (5.3's 11px floor still holds for the rail/filter/badge micro-text)
+  await expect(page.locator('.notable-month-head').first()).toHaveCSS('font-size', '18px')
+  await expect(page.locator('.notable-headline').first()).toHaveCSS('font-size', '16px')
+  await expect(page.locator('.notable-summary').first()).toHaveCSS('font-size', '13.5px')
+  await expect(page.locator('.notable-cite-title').first()).toHaveCSS('font-size', '13px')
+  await expect(page.locator('.notable-month-count').first()).toHaveCSS('font-size', '12px')
+  await expect(page.locator('.notable-kind').first()).toHaveCSS('font-size', '12px')
+  await expect(page.locator('.notable-significance').first()).toHaveCSS('font-size', '12px')
+  await expect(page.locator('.notable-date').first()).toHaveCSS('font-size', '12px')
+  await expect(page.locator('.notable-post-date').first()).toHaveCSS('font-size', '12px')
   await expect(page.locator('.notable-angle').first()).toHaveCSS('font-size', '12px')
-  await expect(page.locator('.notable-related-toggle').first()).toHaveCSS('font-size', '12px')
+  await expect(page.locator('.notable-related-toggle').first()).toHaveCSS('font-size', '12.5px')
   await expect(page.locator('.rail-right .rail-card h3').first()).toHaveCSS('font-size', '11px')
   await expect(page.locator('.notable-kind-filter-count').first()).toHaveCSS('font-size', '11px')
   for (const sel of ['.notable-date', '.notable-post-date', '.notable-kind-filter-count']) {
     expect(await style(page, sel, 'font-variant-numeric')).toBe('tabular-nums')
   }
+  // sticky month heading with translucent canvas + blur wash
+  const monthHead = page.locator('.notable-month-head').first()
+  await expect(monthHead).toHaveCSS('position', 'sticky')
+  await expect(monthHead).toHaveCSS('top', '0px')
+  expect(await style(page, '.notable-month-head', 'backdrop-filter')).toContain('blur(10px)')
 
   await page.goto('/#/blog/nogizaka46/test-member?month=2026-11')
   await page.locator('.blog-post-row').first().waitFor()

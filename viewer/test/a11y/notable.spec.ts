@@ -681,6 +681,10 @@ test('Show older months animates arrivals, anchors the first new month and keeps
   await page.goto('/#/digest/nogizaka46')
   await expect(page.locator('.notable-month')).toHaveCount(4)
   await expect(page.locator('.notable-month.arriving')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Show older months' })).toHaveCSS(
+    'font-size',
+    '12.5px',
+  )
 
   // 6.8 disclosure half is already handled by the shared 4.2 .disc recipe
   const related = page.locator('details.notable-related').first()

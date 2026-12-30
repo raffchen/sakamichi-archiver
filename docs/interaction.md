@@ -622,6 +622,22 @@ everywhere else.
   heading uses the accent outline. Related-post `<details>` keep the shared
   4.2 `.disc` height recipe and chevron timing unchanged.
 
+### Digest typography & sticky month headings (6.11)
+
+- Digest month headings lead the feed hierarchy: `.notable-month-head` is
+  18px/1.25 at weight 700 in `--accent-ink`, `.notable-headline` is
+  16px/1.35, `.notable-summary` is 13.5px/1.6, citation titles stay 13px, and
+  `.notable-month-count`, `.notable-kind`, `.notable-significance`,
+  `.notable-date`, `.notable-post-date` and citation meta are 12px;
+  `.notable-related-toggle` and `.notable-more` are 12.5px. No colors/pills or
+  card structure change (6.12 owns those); tabular numerals stay on dates and
+  counts and nothing drops below 5.3's 11px floor.
+- The month heading is sticky within its own month (`position: sticky;
+  top: 0; z-index: 1`) with `margin: -6px 0; padding: 6px 0` so its layout
+  height is unchanged, plus an 88% canvas wash and 10px backdrop blur so cards
+  passing underneath stay legible. The next month heading pushes it out; 6.8's
+  `scroll-margin-top` landing pad and focus-visible outline are unchanged.
+
 ### Native disclosures & anchored popovers (4.2)
 
 - **One disclosure recipe.** Every accordion panel is a native
