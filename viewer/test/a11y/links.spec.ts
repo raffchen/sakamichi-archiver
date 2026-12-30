@@ -511,6 +511,36 @@ test('inactive site pills badge unread messages on other sites', async ({ page }
   await expect(rail.locator('.rail-sites a[href="#/talk/sakurazaka46"] .site-unread')).toHaveCount(0)
 })
 
+test('site switches do not shift the rail navigation rows', async ({ page }) => {
+  await mockBackend(page)
+  await routeCrossSiteArchive(page, otherOnlyArchive)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/#/talk/nogizaka46')
+  const rail = page.locator('aside.rail-left')
+  const rows = rail.locator('.rail-nav a, .rail-nav button')
+  await expect(rail.locator('.rail-sites a.on')).toHaveAttribute('href', '#/talk/nogizaka46')
+  await expect(rail.locator('.rail-nav-count')).toHaveCount(0)
+  const before = await rows.evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect()
+      return { y: r.y, h: r.height }
+    }),
+  )
+
+  // Sakurazaka has 2 unread, so the Talk row gains its count badge; the rows
+  // below must stay put instead of being pushed down.
+  await rail.locator('.rail-sites a[href="#/talk/sakurazaka46"]').click()
+  await expect(page).toHaveURL(/#\/talk\/sakurazaka46$/)
+  await expect(rail.locator('.rail-nav-count')).toHaveText('2')
+  const after = await rows.evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect()
+      return { y: r.y, h: r.height }
+    }),
+  )
+  expect(after).toEqual(before)
+})
+
 test('mobile site pills and the Talk tab surface unread on other sites', async ({ page }) => {
   await mockBackend(page)
   await routeCrossSiteArchive(page, crossSiteArchive)

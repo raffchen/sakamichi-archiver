@@ -6313,6 +6313,10 @@ html[data-vt-media='close']::view-transition-group(tab-mark) {
     align-items: center;
     gap: 10px;
     width: 100%;
+    /* reserve the row height that a 21px unread count + 8px padding needs,
+       so showing/hiding the count never resizes the row and nudges the nav
+       items below it when switching to a site with no unread messages */
+    min-height: 37px;
     padding: 8px 10px;
     border-radius: 9px;
     color: var(--pill-ink);
