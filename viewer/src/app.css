@@ -5121,8 +5121,9 @@ html[data-vt-route]::view-transition-new(root) {
 }
 
 /* Site switches are a theme/scope swap: the content swaps instantly with no
-   move or fade. The only motion is the active site pill's fill traveling
-   horizontally between the pills while the labels stay fixed. */
+   move or fade. On phones the active site pill's fill travels horizontally
+   between the pills while the labels stay fixed; on desktop the active rail
+   ring simply appears on the selected bubble. */
 /* the stage/head names exist at every width for a site switch (desktop also
    names them for every route); the root background/shell swaps statically */
 html[data-vt-route][data-vt-kind='site'] .app-stage {
@@ -5167,9 +5168,11 @@ html[data-vt-route][data-vt-kind='site']::view-transition-new(vt-head) {
   animation: none;
   mix-blend-mode: normal;
 }
-/* the active site pill's FILL is the shared element: only the accent fill
-   travels from the old pill's box to the new one. The old snapshot is hidden
-   so the new-site fill slides into place instead of crossfading. */
+/* the active site pill's FILL is the shared element on phones: only the
+   accent fill travels from the old pill's box to the new one. The old
+   snapshot is hidden so the new-site fill slides into place instead of
+   crossfading. Desktop does not name its ring as site-mark — the selected
+   bubble's ring appears instantly with the new rail state. */
 html[data-vt-route][data-vt-kind='site']::view-transition-group(site-mark) {
   animation-duration: var(--t-site);
   animation-timing-function: var(--e-view);
@@ -5234,11 +5237,8 @@ html[data-vt-route][data-vt-kind='site'] .sites a {
   transition: none;
 }
 @media (min-width: 45rem) {
-  /* desktop rail site bubbles: only the active ring travels between bubbles
-     (the labels are sr-only now, so no label layers here) */
-  html[data-vt-route][data-vt-kind='site'] .rail-sites a.on .site-fill {
-    view-transition-name: site-mark;
-  }
+  /* desktop rail site bubbles: the logos stay fixed and the selected
+     bubble's active ring appears instantly (no site-mark layer, no travel) */
   html[data-vt-route][data-vt-kind='site']::view-transition-group(vt-rail) {
     z-index: 3;
   }

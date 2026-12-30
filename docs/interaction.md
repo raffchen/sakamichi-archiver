@@ -58,7 +58,7 @@ Defined in `viewer/src/app.css` `:root`, next to `--press`.
 | `--t-move` | `0.1s ease` | a transform that answers a press |
 | `--t-view` | `240ms` | a route change's arrival settle, and the tab/rail marker's travel |
 | `--t-view-out` | `110ms` | the outgoing screen's press-away on a route change |
-| `--t-site` | `180ms` | the site-marker travel on a site switch |
+| `--t-site` | `180ms` | the phone site-marker travel on a site switch |
 | `--t-disclose` | `180ms` | native `<details>` height reveal and matching chevron rotation |
 | `--e-disclose` | `var(--e-view)` | settle curve for disclosures (same as `--e-view`) |
 | `--e-view` | `cubic-bezier(.25, 1, .4, 1)` | the settle curve for arrivals and marker travel — settle-out, not a plain ease |
@@ -451,8 +451,8 @@ How it looks (CSS, `app.css`):
   their slots above the fill, crossfading between inactive ink and white as
   the fill passes underneath. At `45rem` and up the rail switcher is circular
   group-logo bubbles: the logos stay fixed and the active ring (`.site-fill`
-  on the bubble) is the same `site-mark` layer, sliding from the old bubble to
-  the new one over the same timing.
+  on the bubble) appears immediately on the selected bubble with no travel
+  animation.
 - **The horizontal push survives only where the bottom bar exists.** Below
   `45rem`, Talk sits left of Blog in the bar, so a tab switch still pushes the
   page (`fwd` / `back`: outgoing 24px, incoming 32px, asymmetric on purpose)

@@ -208,10 +208,11 @@ breakpoints. The blog pager's numbered window is sized from the measured
 column width, not the viewport.
 - **Desktop site-logo bubbles**: the left rail switcher shows each group's
 logo in a 52px circular bubble (Talk-home avatar language) with a sr-only
-name, corner unread badge, and an active ring that travels between bubbles
-on site switches. The marks live in `src/assets/site-logos/` normalized to a
-shared 240×300 viewBox (equal wordmark height, aligned mark bottom-right
-corner); mobile keeps the inline text site pills.
+name, corner unread badge, and an active ring that appears on the selected
+bubble immediately on a site switch. The marks live in
+`src/assets/site-logos/` normalized to a shared 240×300 viewBox (equal
+wordmark height, aligned mark bottom-right corner); mobile keeps the inline
+text site pills.
 - **Context rails by view**: a blog post's right rail holds the member
 profile, Blog list / Talk links (Gallery belongs to Talk, not Blog), reading
 state and a Recent posts card with a compact calendar month picker. A talk
