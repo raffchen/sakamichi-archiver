@@ -13,6 +13,7 @@ const SOURCE_LABELS: Record<string, string> = {
   gemma4: 'Gemma 4 26B A4B',
   e2b: 'Gemma 4 E2B',
   e4b: 'Gemma 4 E4B',
+  'glm-5.3-flash': 'GLM-5.3-Flash',
   fugumt: 'FuguMT',
 }
 

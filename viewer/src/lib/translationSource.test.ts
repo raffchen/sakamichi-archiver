@@ -6,6 +6,7 @@ describe('translationSourceLabel', () => {
     expect(translationSourceLabel('gemma4')).toBe('Gemma 4 26B A4B')
     expect(translationSourceLabel('e2b')).toBe('Gemma 4 E2B')
     expect(translationSourceLabel('e4b')).toBe('Gemma 4 E4B')
+    expect(translationSourceLabel('glm-5.3-flash')).toBe('GLM-5.3-Flash')
     expect(translationSourceLabel('fugumt')).toBe('FuguMT')
   })
 

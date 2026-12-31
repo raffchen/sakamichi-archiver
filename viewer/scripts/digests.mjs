@@ -37,8 +37,10 @@ import { yearOrdinalError } from './anniversaries.mjs'
 /* Matches the translation filler's tier ladder (search-db.md §7.1): a
    stronger label may replace a weaker one; a weaker generator never
    downgrades a stronger row. `gemma4` is the file/off-box tier; the server
-   sidecar writes TRANSLATE_SRC (e2b/e4b). */
-export const DIGEST_SRC_RANK = { fugumt: 1, e2b: 2, e4b: 3, gemma4: 4 }
+   sidecar writes TRANSLATE_SRC (e2b/e4b). `glm-5.3-flash` is the hosted-API
+   fallback used for buckets the 26B off-box model cannot validate; it ranks
+   above gemma4 so a later gemma4 pass does not re-pick and overwrite it. */
+export const DIGEST_SRC_RANK = { fugumt: 1, e2b: 2, e4b: 3, gemma4: 4, 'glm-5.3-flash': 5 }
 export const digestSrcRank = (src) => DIGEST_SRC_RANK[String(src ?? '').trim()] ?? 0
 
 export class DigestGenerationError extends Error {}

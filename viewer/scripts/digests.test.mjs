@@ -110,6 +110,21 @@ describe('selectPendingDigests', () => {
         src: 'e4b',
       }),
     ).toHaveLength(1)
+    // Hosted fallback rows rank above gemma4 so a later gemma4 pass leaves them alone.
+    expect(
+      selectPendingDigests({
+        buckets: [b],
+        existing: [{ ...existing[0], src: 'glm-5.3-flash' }],
+        src: 'gemma4',
+      }),
+    ).toHaveLength(0)
+    expect(
+      selectPendingDigests({
+        buckets: [b],
+        existing: [{ ...existing[0], src: 'glm-5.3-flash' }],
+        src: 'glm-5.3-flash',
+      }),
+    ).toHaveLength(0)
   })
 
   it('applies member/site/month filters and limit', () => {

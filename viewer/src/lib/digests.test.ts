@@ -61,6 +61,7 @@ describe('labels', () => {
   it('names the model from translationSourceLabel and falls back to the raw src', () => {
     expect(digestModelLabel('e4b')).toBe('Gemma 4 E4B')
     expect(digestModelLabel('gemma4')).toBe('Gemma 4 26B A4B')
+    expect(digestModelLabel('glm-5.3-flash')).toBe('GLM-5.3-Flash')
     expect(digestModelLabel('custom-model')).toBe('custom-model')
     expect(digestModelLabel('')).toBe('')
   })
