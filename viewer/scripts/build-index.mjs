@@ -24,6 +24,7 @@ import { buildTokenizer } from './tokenize.mjs'
 import { buildEmbedder, EN_MODEL_ID } from './embed.mjs'
 import { buildFuguMTFiller } from './translate-fugumt.mjs'
 import { buildLlmFiller, probeTranslator } from './translate-llm.mjs'
+import { TRANSLATION_FILLER_RANK } from './translation-src.mjs'
 import { buildTranslationRoster } from './names.mjs'
 import { buildRoster, createDigestGenerator, selectPendingDigests } from './digests.mjs'
 import { createCardGenerator, pendingCardsFromStore } from './cards.mjs'
@@ -93,8 +94,9 @@ const TRANSLATE_CONCURRENCY = Math.max(
 const FILLER_CONCURRENCY = TRANSLATE_URL ? TRANSLATE_CONCURRENCY : 1
 const TRANSLATE_CONTEXT_CHARS = Number(process.env.TRANSLATE_CONTEXT_CHARS ?? 2500)
 /* filler ranking: a filler may upgrade rows from lower-ranked fillers, never
-   from a higher one (gemma4 is the file tier and is never a filler target) */
-const FILLER_RANK = { fugumt: 1, e2b: 2, e4b: 3 }
+   from a higher one (file-tier rows — gemma4, hosted models — are never
+   filler targets; see translation-src.mjs) */
+const FILLER_RANK = TRANSLATION_FILLER_RANK
 const FILLER_SRC = TRANSLATE_URL ? TRANSLATE_SRC : 'fugumt'
 const UPGRADE_FROM = Object.keys(FILLER_RANK).filter(
   (s) => (FILLER_RANK[s] ?? 0) < (FILLER_RANK[FILLER_SRC] ?? 0),
@@ -1104,9 +1106,9 @@ if (
       }
       // EN filler (§7.1) for posts, and (§7 item 8) for messages: with
       // TRANSLATE_URL set that is the Gemma E-tier sidecar (search-db.md §3.2),
-      // otherwise FuguMT. One translator serves both kinds; the file tier
-      // (gemma4) always wins, and a stronger filler re-translates a weaker
-      // one's rows through UPGRADE_FROM.
+      // otherwise FuguMT. One translator serves both kinds; file-tier rows
+      // (gemma4, hosted models) always win, and a stronger filler re-translates
+      // a weaker one's rows through UPGRADE_FROM.
       // Messages are short casual texts (avg ~40 chars) — the whole corpus is
       // minutes of translation, so MSG_FILLER_MAX just bounds one build.
       let fillerTranslated = 0
@@ -1114,7 +1116,7 @@ if (
       if (EN_FILLER) {
         const { todo, staleGemma } = db.enFillerTargets({ upgradeFrom: UPGRADE_FROM })
         const msgTodo = db.msgFillerTargets({ upgradeFrom: UPGRADE_FROM })
-        if (staleGemma) say(`en filler: ${staleGemma} stale gemma4 rows left to the next file refresh`)
+        if (staleGemma) say(`en filler: ${staleGemma} stale file-tier rows left to the next file refresh`)
         // targets first — a filler is only worth loading when there is work
         if (todo.length || msgTodo.length) {
           /* the sidecar may still be loading its GGUF when the viewer boots

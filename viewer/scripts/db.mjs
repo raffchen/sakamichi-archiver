@@ -13,6 +13,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { EMBED_DIM, EMBED_MODEL, EN_DIM, EN_MODEL_ID } from './embed.mjs'
 import { hasTranslatableJapanese } from './translate-llm.mjs'
+import { TRANSLATION_FILLER_SRCS } from './translation-src.mjs'
 
 export const SCHEMA_VERSION = 16
 
@@ -21,6 +22,7 @@ export const SCHEMA_VERSION = 16
    build-index compares this against the DB's stored build_sig to decide. */
 export const dbSignature = () => `v${SCHEMA_VERSION}:${EMBED_MODEL}:${EMBED_DIM}`
 const md5 = (s) => createHash('md5').update(s ?? '').digest('hex')
+const fillerSrcIn = TRANSLATION_FILLER_SRCS.map(() => '?').join(',')
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS posts (
@@ -1530,11 +1532,12 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
       },
       /**
        * Posts needing filler translation (search-db.md §7.1): no post_trans
-       * row, a filler row whose recorded body_md5 no longer matches the post
-       * (edited after translating), or — when the caller has upgraded its
-       * filler — a row from a weaker filler to re-translate. Stale gemma4 rows
-       * are counted but NOT returned: the file tier must not be downgraded;
-       * the next Gemma file refresh re-confirms them via syncTranslations.
+       * row, a server-filler row whose recorded body_md5 no longer matches
+       * the post (edited after translating), or — when the caller has
+       * upgraded its filler — a row from a weaker filler to re-translate.
+       * Stale file-tier rows (gemma4, hosted models) are counted but NOT
+       * returned: the file tier must not be downgraded; the next file refresh
+       * re-confirms them via syncTranslations.
        *
        * `upgradeFrom` names the srcs the current filler outranks (e.g. an e2b
        * sidecar upgrades ['fugumt']); passing [] never re-translates a current
@@ -1547,17 +1550,17 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
             `SELECT p.rowid, p.member_key, p.post_id, p.title, p.body
              FROM posts p LEFT JOIN post_trans t ON t.post_rowid = p.rowid
              WHERE t.post_rowid IS NULL
-                OR (t.body_md5 IS NOT p.body_md5 AND t.src != 'gemma4')
+                OR (t.body_md5 IS NOT p.body_md5 AND t.src IN (${fillerSrcIn}))
                 ${up.length ? `OR (t.body_md5 IS p.body_md5 AND t.src IN (${up.map(() => '?').join(',')}))` : ''}
              ORDER BY p.rowid`,
           )
-          .all(...up)
+          .all(...TRANSLATION_FILLER_SRCS, ...up)
         const staleGemma = db
           .prepare(
             `SELECT COUNT(*) c FROM post_trans t JOIN posts p ON p.rowid = t.post_rowid
-             WHERE t.body_md5 IS NOT p.body_md5 AND t.src != 'fugumt'`,
+             WHERE t.body_md5 IS NOT p.body_md5 AND t.src NOT IN (${fillerSrcIn})`,
           )
-          .get().c
+          .get(...TRANSLATION_FILLER_SRCS).c
         return { todo, staleGemma }
       },
       /**
@@ -1629,15 +1632,16 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
       },
       /**
        * Messages needing filler translation (search-db.md §7 item 8): no
-       * message_trans row, or a row whose recorded body_md5 no longer matches
-       * the message (edited after translating). Media-only messages (no text)
-       * are never targets; single-character texts (「ん」,「♡」) and sources
-       * with no translatable Japanese (URL-only, emoji, ASCII/digits) are
-       * skipped too — feeding those to a translator only invites invention
-       * (the 183503/183159 E4B URL hallucinations). Only fillers write this
-       * table (src 'fugumt' | 'e2b' | 'e4b'); gemma4
-       * file rows are never stale-targeted, and `upgradeFrom` re-translates a
-       * weaker filler's rows exactly like enFillerTargets.
+       * message_trans row, or a server-filler row whose recorded body_md5 no
+       * longer matches the message (edited after translating). Media-only
+       * messages (no text) are never targets; single-character texts
+       * (「ん」,「♡」) and sources with no translatable Japanese (URL-only,
+       * emoji, ASCII/digits) are skipped too — feeding those to a translator
+       * only invites invention (the 183503/183159 E4B URL hallucinations).
+       * Only fillers write this table (`fugumt` | `e2b` | `e4b`); file-tier
+       * rows (gemma4, hosted models) are never stale-targeted, and
+       * `upgradeFrom` re-translates a weaker filler's rows exactly like
+       * enFillerTargets.
        */
       msgFillerTargets({ upgradeFrom = [] } = {}) {
         const up = (upgradeFrom ?? []).filter(Boolean)
@@ -1647,11 +1651,11 @@ export async function openSearchDb(dbPath, log = () => {}, tokenize = null, embe
              FROM messages m LEFT JOIN message_trans t ON t.message_rowid = m.rowid
              WHERE m.text IS NOT NULL AND length(trim(m.text)) >= 2
                AND (t.message_rowid IS NULL
-                    OR (t.body_md5 IS NOT m.body_md5 AND t.src != 'gemma4')
+                    OR (t.body_md5 IS NOT m.body_md5 AND t.src IN (${fillerSrcIn}))
                     ${up.length ? `OR (t.body_md5 IS m.body_md5 AND t.src IN (${up.map(() => '?').join(',')}))` : ''})
              ORDER BY m.rowid`,
           )
-          .all(...up)
+          .all(...TRANSLATION_FILLER_SRCS, ...up)
           .filter((r) => hasTranslatableJapanese(r.text))
       },
       /**

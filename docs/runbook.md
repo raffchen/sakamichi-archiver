@@ -782,6 +782,52 @@ tag can only ever name something that was built and tested.
      embedded …` for posts (`msg EN translations mirrored` / `msg EN vectors
      embedded` for messages), and verify `post_trans` / `message_trans` by
      `src` with §6's in-container DB recipe.
+- **Hosted-model translation backfill (no 3090 / same file tier)** — same
+  export → translate → append flow as above, but the client speaks a hosted
+  OpenAI-compatible chat-completions API (bearer key + optional extra headers +
+  `model` in the body) instead of a local llama.cpp server. It reuses the
+  production prompts/guards in `viewer/scripts/translate-llm.mjs` and writes
+  pipeline-ready `{k, en, src}` rows directly. Use this for a backlog when the
+  3090 is offline, for a cheaper/faster model, or to fill the few rows a local
+  model repeatedly fails.
+  1. Export targets exactly as in the previous bullet (`export-posts.mjs` /
+     `export-messages.mjs`). For a small targeted fill, filter the JSONL to the
+     desired `k` rows before translating.
+  2. Run the hosted client:
+     ```bash
+     node viewer/scripts/translate-hosted.mjs /tmp/posts-export.jsonl /tmp/posts-hosted.jsonl \
+       --endpoint https://opencode.ai/inference/go/openai/v1/chat/completions \
+       --model glm-5.3-flash \
+       --api-key "$HOSTED_API_KEY" \
+       --header "x-opencode-session: translate-backfill-$(date +%s)" \
+       --src glm-5.3-flash --concurrency 4
+     ```
+     For messages, pass the `messages-export.jsonl` file and write
+     `messages-hosted.jsonl`; `--context N` sets the ±N neighbour window
+     (default 2; `--context 0` disables it). Useful flags: `--dry-run` counts
+     targets, `--limit N` smoke-tests, reruns resume by skipping keys already in
+     the output file, and failures are not written. `--no-temperature` omits the
+     temperature field for APIs that reject it with reasoning; `--extra-body
+     '{"reasoning_effort":"low"}'` passes provider-specific fields through.
+     `--api-key` defaults to `$HOSTED_TRANSLATE_API_KEY` (or `$OPENAI_API_KEY`);
+     `--model`/`--src` default to `$HOSTED_TRANSLATE_MODEL`/the model id. For
+     OpenCode Go the key lives in `~/.pi/agent/auth.json` under
+     `opencode-go.key`, and every request needs an `x-opencode-session` header;
+     keep keys out of git (`deploy.env`/shell env only).
+  3. Append the output directly to the server translation file — the rows
+     already carry `{k, en, src}`, so no separate tagging step is needed:
+     ```bash
+     ssh "$SSH_TARGET" "cd '$APP_DIR/translations' && cp -p en.jsonl en.jsonl.bak-\$(date -u +%Y%m%dT%H%M%SZ) && cat >> en.jsonl" < /tmp/posts-hosted.jsonl
+     ```
+     Use `messages.jsonl` for message rows. Restart the viewer and verify the
+     mirror/embed log lines and DB `src` counts as in the previous bullet's
+     step 5.
+  4. `--src` must be a model-specific label, not a server filler
+     (`fugumt`/`e2b`/`e4b`). File-tier labels (anything else) are preserved in
+     `post_trans`/`message_trans`, never downgraded or stale-retargeted by the
+     server filler, and skipped by `export-posts.mjs` while current. Add a
+     friendly UI label in `viewer/src/lib/translationSource.ts` for a new model
+     (unknown labels fall back to the raw `src`).
 - **Off-box 3090/26B digest backfill (Phase 5 file tier)**: export pending
   buckets from the server, generate rows off-box, import validated rows back
   (run from repo root after `source deploy.env`; full-history run is ~8–12 h

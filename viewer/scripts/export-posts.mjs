@@ -1,13 +1,15 @@
 /* Export blog posts for off-box translation (docs/search-db.md §7).
    Writes JSONL {k: "<member_key>/<post_id>", kind, title, text} for the
-   26B backfill client (tools/gemma-translate.py). Queries the viewer's search
-   DB, where the full archive already has HTML-stripped bodies and post_trans
-   coverage — run it in the viewer container on the server for the full corpus.
+   off-box clients (tools/gemma-translate.py or translate-hosted.mjs). Queries
+   the viewer's search DB, where the full archive already has HTML-stripped
+   bodies and post_trans coverage — run it in the viewer container on the
+   server for the full corpus.
 
-   Default selection is the blog backlog the 26B backfill should replace:
-   posts with no post_trans row, a non-gemma4 filler row (e4b/e2b/fugumt), or
-   a stale body_md5. The file tier (gemma4) wins in the DB, so tag new rows
-   with src=gemma4 when appending them to translations/en.jsonl.
+   Default selection is the blog backlog the file tier should replace: posts
+   with no post_trans row, a stale body_md5 (including stale file-tier rows),
+   or a server-filler row (fugumt/e2b/e4b). File-tier rows from any model
+   (gemma4, hosted labels) are left alone while current. The file tier wins in
+   the DB, so keep the model's src label when appending to translations/en.jsonl.
 
    Usage: node scripts/export-posts.mjs [out.jsonl] [options]
      --db <path>    search DB (default: $DB_PATH, else viewer/public/index.sqlite)
@@ -19,6 +21,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
+import { TRANSLATION_FILLER_SRCS, isTranslationFillerSrc } from './translation-src.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const VIEWER = path.resolve(HERE, '..')
@@ -87,7 +90,10 @@ if (mode === 'all') {
   where = `t.src IN (${srcs.map(() => '?').join(',')})`
   params = srcs
 } else {
-  where = `(t.post_rowid IS NULL OR t.src <> 'gemma4' OR t.body_md5 IS NOT p.body_md5)`
+  where =
+    `(t.post_rowid IS NULL OR t.body_md5 IS NOT p.body_md5 ` +
+    `OR t.src IN (${TRANSLATION_FILLER_SRCS.map(() => '?').join(',')}))`
+  params = [...TRANSLATION_FILLER_SRCS]
 }
 
 let sql = `SELECT p.member_key, p.post_id, p.title, p.body,
@@ -110,7 +116,8 @@ for (const r of rows) {
   const text = String(r.body ?? '').trim()
   if (!text) continue // defensive: WHERE already excludes blank bodies
   if (r.trans_src == null) missing++
-  else if (r.trans_src !== 'gemma4') filler++
+  else if (Number(r.stale)) stale++
+  else if (isTranslationFillerSrc(r.trans_src)) filler++
   else stale++
   out.write(
     JSON.stringify({
@@ -127,5 +134,5 @@ if (mode === 'all') console.log(`exported ${n} posts (all) → ${outFile}`)
 else if (mode === 'src') console.log(`exported ${n} posts with src in [${srcs.join(', ')}] → ${outFile}`)
 else
   console.log(
-    `exported ${n} posts needing backfill (${missing} missing, ${filler} non-gemma4 filler, ${stale} stale gemma4) → ${outFile}`,
+    `exported ${n} posts needing backfill (${missing} missing, ${filler} server filler, ${stale} stale file tier) → ${outFile}`,
   )

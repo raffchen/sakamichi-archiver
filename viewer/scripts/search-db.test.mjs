@@ -534,6 +534,29 @@ describe('filler targets — src ranking and the message window (§7.1/§3.2)', 
     db.close()
   })
 
+  it('treats hosted model srcs as file tier for both posts and messages', async () => {
+    const p = newDb()
+    const db = await openSearchDb(p, noop)
+    await db.syncBlogPosts(blog('hello'))
+    await db.syncTranslations(new Map([['member_a/1', { en: 'hello', src: 'glm-5.3-flash' }]]))
+    /* fresh hosted row: not a filler target, and a filler cannot upgrade it */
+    expect(db.enFillerTargets().todo).toHaveLength(0)
+    expect(db.enFillerTargets({ upgradeFrom: ['fugumt', 'e2b', 'e4b'] }).todo).toHaveLength(0)
+
+    /* edited post: stale hosted row waits for the next file refresh, not the filler */
+    await db.syncBlogPosts(blog('hello again'))
+    const r = db.enFillerTargets()
+    expect(r.todo).toHaveLength(0)
+    expect(r.staleGemma).toBe(1)
+
+    await db.syncMessages(msgRows(['こんにちは']), sites())
+    await db.syncMessageTranslations(new Map([['member_a/1', { en: 'hello', src: 'glm-5.3-flash' }]]))
+    expect(db.msgFillerTargets()).toHaveLength(0)
+    await db.syncMessages(msgRows(['こんにちは、またね']), sites())
+    expect(db.msgFillerTargets()).toHaveLength(0)
+    db.close()
+  })
+
   it('message targets follow the same ranking, and 1-char / media-only rows never qualify', async () => {
     const p = newDb()
     const db = await openSearchDb(p, noop)

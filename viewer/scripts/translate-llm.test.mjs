@@ -365,6 +365,28 @@ describe('buildLlmFiller retries', () => {
   })
 })
 
+describe('buildLlmFiller injected call transport', () => {
+  it('routes completions through call instead of fetch and keeps the guards', async () => {
+    const calls = []
+    const f = buildLlmFiller({
+      endpoint: 'http://unused/v1/chat/completions',
+      src: 'glm-5.3-flash',
+      members,
+      retries: 1,
+      call: async (messages, opts) => {
+        calls.push({ messages, opts })
+        return 'Airi Taniguchi writes.'
+      },
+    })
+    const r = await f.post({ member_key: '谷口_愛季', post_id: '1', title: '', body: '谷口愛季が書きました' })
+    expect(r).toEqual({ en: 'Airi Taniguchi writes.', src: 'glm-5.3-flash' })
+    expect(calls).toHaveLength(1)
+    expect(calls[0].opts).toMatchObject({ maxTokens: 3000, timeoutMs: 240000 })
+    expect(calls[0].messages[0].content).toContain('Airi Taniguchi')
+  })
+})
+
+
 describe('probeTranslator', () => {
   it('gives up quickly when nothing is listening', async () => {
     globalThis.fetch = vi.fn(async () => {

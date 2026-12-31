@@ -908,6 +908,20 @@ window-leak retries, 11 `%%%` restorations, 5 name repairs — i.e. the guards
 earn their keep on roughly a third of messages. EN re-embed afterwards: 600
 post chunks + 60 message vectors; the sidecar slept back to ~45 MB GTT.
 
+**Hosted-model backfill path (2026-12).** `viewer/scripts/translate-hosted.mjs`
+is the off-box client for a hosted OpenAI-compatible chat-completions API
+(model + bearer key + optional headers, via `--endpoint/--model/--api-key/
+--header`; `--no-temperature`/`--extra-body` cover provider quirks). It imports
+the production prompts/guards from `translate-llm.mjs` through
+`buildLlmFiller`'s injected `call` transport, reads the same export JSONL
+(`export-posts.mjs`/`export-messages.mjs`), and writes `{k, en, src}` rows
+directly for `translations/en.jsonl` or `messages.jsonl`. A runbook recipe is
+in §6. Source labels outside the server fillers (`fugumt`/`e2b`/`e4b`) are
+treated as file tier by `viewer/scripts/translation-src.mjs`: preserved in
+`post_trans`/`message_trans`, never stale-retargeted or downgraded by the build
+filler, and skipped by `export-posts.mjs` while current (stale rows are still
+re-exported for the next file refresh).
+
 **Message window, re-measured for E2B (E34).** The ±6 neighbour window came
 from the 26B client and was ported to `translate-llm.mjs` unchanged, so it ran
 on the 60 backlog messages. On real production messages, blind-judged

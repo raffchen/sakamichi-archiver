@@ -377,6 +377,9 @@ export async function probeTranslator(endpoint, log = () => {}, { budgetMs = 600
  * @param {number} [o.maxChars] longest single request (source chars)
  * @param {number} [o.maxTokens]
  * @param {number} [o.timeoutMs]
+ * @param {(messages: Array, opts: {maxTokens: number, timeoutMs: number}) => Promise<string>} [o.call]
+ *        optional transport override — used by the hosted-model backfill client
+ *        so it shares these prompts/guards without llama.cpp's request body
  * @param {(m: string) => void} [o.log]
  */
 export function buildLlmFiller({
@@ -390,6 +393,7 @@ export function buildLlmFiller({
   maxTokens = 3000,
   timeoutMs = 240000,
   retries = 3,
+  call = null,
   log = () => {},
 }) {
   const formsFor = buildNameForms(members)
@@ -398,6 +402,11 @@ export function buildLlmFiller({
 
   async function complete(messages) {
     stat.requests++
+    if (call) {
+      const content = await call(messages, { maxTokens, timeoutMs })
+      if (typeof content !== 'string') throw new Error('no completion')
+      return content.trim()
+    }
     return chat(
       endpoint,
       {
