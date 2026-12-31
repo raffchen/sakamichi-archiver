@@ -48,4 +48,23 @@ describe('yearOrdinalError', () => {
       /not completed years/,
     )
   })
+
+  it('ignores Nth-year wording that is not about years in service', () => {
+    expect(
+      yearOrdinalError(
+        'She performed for six years as a Tohoku Golden Angels player before joining Nogizaka46.',
+        'I was studying for entrance exams in my third year of junior high school.',
+      ),
+    ).toBeNull()
+    expect(
+      yearOrdinalError(
+        'The next day would mark one year since she met the group and reflected on her 16th year.',
+        'I spent the happiest 16th year in the world.',
+      ),
+    ).toBeNull()
+    // A genuine service-year sentence still triggers the completed-years guard.
+    expect(
+      yearOrdinalError('She reflects on her 3 years as a member.', 'I am now in my third year with Nogizaka46.'),
+    ).toMatch(/not completed years/)
+  })
 })
