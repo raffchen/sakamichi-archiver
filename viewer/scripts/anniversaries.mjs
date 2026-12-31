@@ -11,9 +11,13 @@ const SOURCE_YEAR_EN_RE = new RegExp(
 const SOURCE_YEAR_JP_RE = /(\d+)\s*年目/
 const ANNIVERSARY_RE = /\banniversary\b|周年/i
 const ORDINAL_YEAR_RE = new RegExp(`\\b${ORDINAL}\\s+year\\b`, 'i')
-const CARDINAL_YEARS_RE = /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)[\s-]+years?\b/i
+/* Age compounds like "19-year-olds" are not completed-years claims; don't
+   let the cardinal-years heuristic fire on them when the source mentions an
+   Nth-year reflection elsewhere. */
+const CARDINAL_YEARS_RE =
+  /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)[\s-]+years?\b(?![\s-]*olds?\b)/i
 const CELEBRATE_YEARS_RE =
-  /\b(?:celebrates?|celebrating|marks?|marking|commemorat(?:es?|ing))\b[^.\n]{0,60}\b(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)[\s-]+years?\b/i
+  /\b(?:celebrates?|celebrating|marks?|marking|commemorat(?:es?|ing))\b[^.\n]{0,60}\b(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)[\s-]+years?\b(?![\s-]*olds?\b)/i
 
 /** Return an error message when output turns a "in the Nth year" source into
  *  an Nth anniversary / N-years-completed claim; null when acceptable. */

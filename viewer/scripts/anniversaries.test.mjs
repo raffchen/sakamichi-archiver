@@ -35,4 +35,17 @@ describe('yearOrdinalError', () => {
       ),
     ).toBeNull()
   })
+
+  it('does not treat age compounds like 19-year-olds as completed-year claims', () => {
+    const source = 'She shared that she is now in her 16th year since joining the group.'
+    expect(
+      yearOrdinalError('A trio of 19-year-olds performed SWEET 19 BLUES on the show.', source),
+    ).toBeNull()
+    expect(yearOrdinalError('The group celebrated its 16-year anniversary.', source)).toMatch(
+      /not an anniversary/,
+    )
+    expect(yearOrdinalError('She reflected on her 16 years as a member.', source)).toMatch(
+      /not completed years/,
+    )
+  })
 })
