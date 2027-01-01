@@ -544,6 +544,56 @@ describe('createNotableGenerator', () => {
     expect(row.payload.storylines[0].summary).toContain('Kimi Loss')
   })
 
+  it('does not replay truncated or HTTP 400 output on retry', async () => {
+    const calls = []
+    let n = 0
+    const gen = createNotableGenerator({
+      endpoint: 'http://x/v1/chat/completions',
+      maxAttempts: 2,
+      call: async (endpoint, messages) => {
+        calls.push(messages)
+        n++
+        if (n === 1) throw new Error('http 400')
+        return JSON.stringify({
+          storylines: [
+            {
+              kind: 'live',
+              title: 'Nogizaka46 Selected for 77th Kohaku Uta Gassen',
+              summary: 'Nogizaka46 was selected for the 77th Kohaku Uta Gassen.',
+              significance: 'Kohaku selection',
+              anchor_post_id: '102',
+              post_ids: ['102', '201'],
+              post_angles: { '201': 'Also welcomed the selection' },
+              key_posts: [{ post_id: '102', member_name: 'Airi Taniguchi', angle: 'Shared the news' }],
+            },
+          ],
+          attachments: [],
+        })
+      },
+    })
+    const row = await gen.notableMonth(jobFor())
+    expect(row.payload.storylines).toHaveLength(1)
+    expect(calls).toHaveLength(2)
+    expect(calls[1].some((m) => m.role === 'assistant')).toBe(false)
+    expect(calls[1].at(-1).content).toContain('http 400')
+
+    const truncCalls = []
+    let t = 0
+    const truncGen = createNotableGenerator({
+      endpoint: 'http://x/v1/chat/completions',
+      maxAttempts: 2,
+      call: async (endpoint, messages) => {
+        truncCalls.push(messages)
+        t++
+        if (t === 1) return '{"storylines":[{"title":"cut off'
+        return '{}'
+      },
+    })
+    await expect(truncGen.notableMonth(jobFor())).rejects.toBeInstanceOf(NotableGenerationError)
+    expect(truncCalls).toHaveLength(2)
+    expect(truncCalls[1].some((m) => m.role === 'assistant')).toBe(false)
+  })
+
   it('rejects ungrounded names / Japanese output after retry and throws NotableGenerationError', async () => {
     let n = 0
     const gen = createNotableGenerator({

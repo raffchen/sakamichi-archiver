@@ -357,6 +357,21 @@ function createLimiter(limit) {
 const errText = (e) => String(e?.message ?? e ?? 'failed').replace(/\s+/g, ' ').slice(0, 200)
 const JAPANESE_RE = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/
 
+/** On retry, only replay the previous completion when it parsed as JSON and
+    failed a semantic guard. A truncated/cut-off response, an HTTP 400 (usually
+    context overflow on the sidecar), or a reasoning trace must not be echoed
+    back into the prompt — that makes the retry longer than the one that just
+    failed and can overflow the slot again. */
+function retryAssistantContent(raw, error) {
+  const s = String(raw ?? '')
+  if (!s.trim() || s.length > 12000) return null
+  const msg = errText(error)
+  if (/^http\s+(400|413|422)\b/i.test(msg)) return null
+  if (/unterminated JSON object|invalid JSON|no JSON object|empty completion|no completion|thinking trace/i.test(msg))
+    return null
+  return s
+}
+
 /** Build a generator bound to one sidecar endpoint + src label. */
 export function createNotableGenerator({
   endpoint,
@@ -393,7 +408,7 @@ export function createNotableGenerator({
     const inputHash = job.inputHash ?? notableMonthInputHash(job.site, month, candidates, openStorylines)
     const tag = `${job.site}/${month} notable`
     let lastErr = null
-    let raw = null
+    let retryRaw = null
     let validated = null
 
     for (let attempt = 0; attempt < Math.max(1, maxAttempts); attempt++) {
@@ -409,7 +424,7 @@ export function createNotableGenerator({
           ? base
           : [
               ...base,
-              ...(raw ? [{ role: 'assistant', content: raw }] : []),
+              ...(retryRaw ? [{ role: 'assistant', content: retryRaw }] : []),
               {
                 role: 'user',
                 content:
@@ -419,6 +434,7 @@ export function createNotableGenerator({
                   'mention only member names that appear in the input.',
               },
             ]
+      let raw = null
       try {
         raw = await requestOnce(messages)
         if (!raw) throw new Error('empty completion')
@@ -436,6 +452,7 @@ export function createNotableGenerator({
         break
       } catch (e) {
         lastErr = e
+        retryRaw = retryAssistantContent(raw, e)
         if (attempt < maxAttempts - 1) log(`  ~ ${tag}: ${errText(e)} — retrying once`)
       }
     }
