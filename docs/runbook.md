@@ -865,7 +865,22 @@ tag can only ever name something that was built and tested.
   `generate-notables.mjs --db /data/db/index.sqlite` (processes months
   ascending; `--dry-run`, `--site`, `--month`, `--from/--to`, `--limit`,
   `--force` available). The boot build hook only prunes orphan months
-  deterministically and never calls the model.
+  deterministically and never calls the model. Give the off-box llama-server
+  enough per-slot context for large months (`-c 65536 -np 4` ⇒ 16k tokens per
+  slot; 8k slots overflow on big relay months and truncate JSON). If a few
+  months still fail validation repeatedly, run the same job file through the
+  hosted fallback (it reuses all validation/import guards and writes a
+  model-specific file-tier `--src`):
+  ```bash
+  node viewer/scripts/generate-notables-hosted.mjs \
+    --input /tmp/notables-jobs.jsonl --output /tmp/notables-out.jsonl \
+    --endpoint https://opencode.ai/inference/go/openai/v1/chat/completions \
+    --model glm-5.3-flash --api-key "$HOSTED_API_KEY" \
+    --header "x-opencode-session: notables-mopup" \
+    --extra-body '{"reasoning_effort":"low"}' \
+    --src glm-5.3-flash --concurrency 4
+  ```
+  Import the merged output with `import-notables.mjs` exactly as above.
 - **Sync health**: `ssh … docker logs sakamichiarchive-syncer-1 --tail 20`
   (per-site rounds every 30 min); one-off backfills log to their
   `sakamichiarchive-syncer-run-*` container — `docker logs -f` it.

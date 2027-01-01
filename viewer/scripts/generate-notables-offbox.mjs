@@ -249,7 +249,7 @@ export async function runCli(
     error(`generate-notables-offbox: input not found: ${opts.input}`)
     return 2
   }
-  if (!opts.dryRun && !opts.url) {
+  if (!opts.dryRun && !opts.url && !call) {
     error('generate-notables-offbox: no model URL (set TRANSLATE_URL or pass --url)')
     return 2
   }
@@ -302,10 +302,12 @@ export async function runCli(
     log('generate-notables-offbox: nothing to do')
     return 0
   }
-  const ready = await probeTranslator(opts.url, (m) => log(m), {
-    budgetMs: opts.probeMs,
-    everyMs: Math.min(1500, opts.probeMs),
-  })
+  const ready = call
+    ? true
+    : await probeTranslator(opts.url, (m) => log(m), {
+        budgetMs: opts.probeMs,
+        everyMs: Math.min(1500, opts.probeMs),
+      })
   if (!ready) {
     error('generate-notables-offbox: model server not reachable')
     return 1

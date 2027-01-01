@@ -301,9 +301,11 @@ export function createHostedCaller({
   const reqHeaders = { 'Content-Type': 'application/json', ...headers }
   if (apiKey && !Object.keys(reqHeaders).some((k) => k.toLowerCase() === 'authorization'))
     reqHeaders.Authorization = `Bearer ${apiKey}`
-  return async (messages, { maxTokens } = {}) => {
+  return async (messages, { maxTokens, schema } = {}) => {
     const body = { model, messages, max_tokens: maxTokens, stream: false }
     if (!omitTemperature) body.temperature = temperature
+    if (schema)
+      body.response_format = { type: 'json_schema', json_schema: { name: 'response', strict: true, schema } }
     Object.assign(body, extraBody)
     const res = await fetch(endpoint, {
       method: 'POST',

@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { openDigestStore, openSearchDb } from './db.mjs'
 import { runCli as exportCli } from './export-notables.mjs'
 import { runCli as offboxCli } from './generate-notables-offbox.mjs'
+import { runCli as hostedCli, parseHostedArgs } from './generate-notables-hosted.mjs'
 import { runCli as importCli } from './import-notables.mjs'
 
 let tmp = null
@@ -404,5 +405,74 @@ describe('off-box notable pipeline', () => {
     expect(retried.code).toBe(0)
     expect(calls.filter((c) => c.url.endsWith('/chat/completions'))).toHaveLength(2)
     expect(fs.readFileSync(out, 'utf8').trim().split('\n')).toHaveLength(1)
+  })
+})
+
+describe('hosted notable wrapper', () => {
+  it('separates hosted flags, injects src and calls the hosted API without /health', async () => {
+    const dir = mkTmp()
+    const db = await seededDb(dir)
+    const cfg = writeConfig(dir)
+    const pub = path.join(dir, 'public')
+    fs.mkdirSync(pub)
+    const buckets = path.join(dir, 'notable-jobs.jsonl')
+    const out = path.join(dir, 'hosted-rows.jsonl')
+    expect(exportRun(['--db', db, '--out', buckets, '--config', cfg, '--public-dir', pub]).code).toBe(0)
+    const parsed = parseHostedArgs(
+      ['--input', buckets, '--output', out, '--endpoint', 'https://api.example/v1/chat/completions', '--model', 'glm-5.3-flash', '--api-key', 'k', '--header', 'x-opencode-session: t', '--limit', '1'],
+      {},
+    )
+    expect(parsed.hosted.model).toBe('glm-5.3-flash')
+    expect(parsed.hosted.src).toBe('glm-5.3-flash')
+    expect(parsed.rest).toEqual(['--input', buckets, '--output', out, '--limit', '1'])
+
+    const calls = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, init) => {
+        const body = JSON.parse(init.body)
+        calls.push({ url: String(url), init, body })
+        return new Response(JSON.stringify({ choices: [{ message: { content: makeCompletion(body) } }] }), { status: 200 })
+      }),
+    )
+    const logs = []
+    const errors = []
+    const code = await hostedCli(
+      [
+        '--input', buckets,
+        '--output', out,
+        '--endpoint', 'https://api.example/v1/chat/completions',
+        '--model', 'glm-5.3-flash',
+        '--api-key', 'secret',
+        '--header', 'x-opencode-session: hosted-test',
+        '--extra-body', '{"reasoning_effort":"low"}',
+        '--concurrency', '1',
+        '--limit', '1',
+        '--config', cfg,
+        '--public-dir', pub,
+      ],
+      { env: {}, log: (...a) => logs.push(a.join(' ')), error: (...a) => errors.push(a.join(' ')) },
+    )
+    expect(code).toBe(0)
+    expect(errors).toEqual([])
+    expect(calls).toHaveLength(1) // no /health probe
+    expect(calls[0].url).toBe('https://api.example/v1/chat/completions')
+    expect(calls[0].body.model).toBe('glm-5.3-flash')
+    expect(calls[0].body.temperature).toBe(0)
+    expect(calls[0].body.reasoning_effort).toBe('low')
+    expect(calls[0].body.response_format).toMatchObject({ type: 'json_schema' })
+    expect(calls[0].init.headers).toMatchObject({ Authorization: 'Bearer secret', 'x-opencode-session': 'hosted-test' })
+    const rows = fs.readFileSync(out, 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ src: 'glm-5.3-flash', prompt: 'notable-pass-v6' })
+
+    const badErrors = []
+    const bad = await hostedCli(['--input', buckets, '--output', out, '--model', 'glm-5.3-flash', '--src', 'e4b', '--dry-run'], {
+      env: {},
+      log: () => {},
+      error: (...a) => badErrors.push(a.join(' ')),
+    })
+    expect(bad).toBe(2)
+    expect(badErrors.join('\n')).toMatch(/server filler label/)
   })
 })
