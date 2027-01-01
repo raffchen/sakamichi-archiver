@@ -44,6 +44,7 @@ export const USAGE = `Usage: node scripts/generate-notables-offbox.mjs [options]
   --limit <n>        cap months generated this run
   --concurrency <n>  in-flight calls (default: $TRANSLATE_CONCURRENCY or 4)
   --timeout-ms <n>   per-request timeout (default: $TRANSLATE_TIMEOUT_MS or 900000)
+  --max-tokens <n>   completion max tokens per request (default: $NOTABLES_MAX_TOKENS or 4096)
   --probe-ms <n>     sidecar /health wait budget (default: $TRANSLATE_PROBE_MS or 60000)
   --force            regenerate rows even if the output already has the hash
   --dry-run          print pending months without calling the model
@@ -72,6 +73,7 @@ export function parseArgs(argv, env = process.env) {
     limit: 0,
     concurrency: positiveInt(env.TRANSLATE_CONCURRENCY ?? env.TRANSLATE_SLOTS ?? 4, 'TRANSLATE_CONCURRENCY'),
     timeoutMs: positiveInt(env.TRANSLATE_TIMEOUT_MS ?? 900000, 'TRANSLATE_TIMEOUT_MS'),
+    maxTokens: positiveInt(env.NOTABLES_MAX_TOKENS ?? 4096, 'NOTABLES_MAX_TOKENS'),
     probeMs: positiveInt(env.TRANSLATE_PROBE_MS ?? 60000, 'TRANSLATE_PROBE_MS'),
     force: false,
     dryRun: false,
@@ -110,6 +112,7 @@ export function parseArgs(argv, env = process.env) {
     } else if (a === '--limit') opts.limit = positiveInt(next(), '--limit')
     else if (a === '--concurrency') opts.concurrency = positiveInt(next(), '--concurrency')
     else if (a === '--timeout-ms') opts.timeoutMs = positiveInt(next(), '--timeout-ms')
+    else if (a === '--max-tokens') opts.maxTokens = positiveInt(next(), '--max-tokens')
     else if (a === '--probe-ms') opts.probeMs = positiveInt(next(), '--probe-ms')
     else if (a === '--force') opts.force = true
     else if (a === '--dry-run') opts.dryRun = true
@@ -320,6 +323,7 @@ export async function runCli(
     songs,
     concurrency: opts.concurrency,
     timeoutMs: opts.timeoutMs,
+    maxTokens: opts.maxTokens,
     log,
     call,
   })

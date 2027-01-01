@@ -459,6 +459,7 @@ describe('hosted notable wrapper', () => {
     expect(calls[0].url).toBe('https://api.example/v1/chat/completions')
     expect(calls[0].body.model).toBe('glm-5.3-flash')
     expect(calls[0].body.temperature).toBe(0)
+    expect(calls[0].body.max_tokens).toBe(12000)
     expect(calls[0].body.reasoning_effort).toBe('low')
     expect(calls[0].body.response_format).toMatchObject({ type: 'json_schema' })
     expect(calls[0].init.headers).toMatchObject({ Authorization: 'Bearer secret', 'x-opencode-session': 'hosted-test' })

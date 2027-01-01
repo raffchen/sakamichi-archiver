@@ -33,6 +33,7 @@ export const USAGE = `Usage: node scripts/generate-notables-hosted.mjs [options]
   --no-temperature        omit the temperature field
   --extra-body <json>     extra JSON object merged into every request body
   --timeout-ms <n>        per-request timeout (default: $HOSTED_TRANSLATE_TIMEOUT_MS or 180000)
+  --max-tokens <n>        completion max tokens (default: $NOTABLES_HOSTED_MAX_TOKENS or 12000)
   Plus generate-notables-offbox.mjs flags: --input, --output, --src, --config,
   --public-dir, --site, --month, --from, --to, --limit, --concurrency, --force,
   --dry-run. --src defaults to --model; server filler labels are rejected.`
@@ -66,6 +67,7 @@ export function parseHostedArgs(argv, env = process.env) {
     omitTemperature: false,
     extraBody: env.HOSTED_TRANSLATE_EXTRA_BODY ? JSON.parse(env.HOSTED_TRANSLATE_EXTRA_BODY) : {},
     timeoutMs: positiveInt(env.HOSTED_TRANSLATE_TIMEOUT_MS ?? 180000, 'HOSTED_TRANSLATE_TIMEOUT_MS'),
+    maxTokens: positiveInt(env.NOTABLES_HOSTED_MAX_TOKENS ?? 12000, 'NOTABLES_HOSTED_MAX_TOKENS'),
     help: false,
   }
   const rest = []
@@ -102,6 +104,7 @@ export function parseHostedArgs(argv, env = process.env) {
         throw new Error('--extra-body must be a JSON object')
       hosted.extraBody = { ...hosted.extraBody, ...body }
     } else if (a === '--timeout-ms') hosted.timeoutMs = positiveInt(next(), '--timeout-ms')
+    else if (a === '--max-tokens') hosted.maxTokens = positiveInt(next(), '--max-tokens')
     else rest.push(raw)
   }
   if (!hosted.src) hosted.src = hosted.model
@@ -141,7 +144,8 @@ export async function runCli(
     error(`generate-notables-hosted: --src ${hosted.src} is a server filler label; use a model-specific file-tier label`)
     return 2
   }
-  const finalRest = rest.includes('--src') ? rest : [...rest, '--src', hosted.src]
+  const withSrc = rest.includes('--src') ? rest : [...rest, '--src', hosted.src]
+  const finalRest = [...withSrc, '--max-tokens', String(hosted.maxTokens)]
   const caller = createHostedCaller({
     endpoint: hosted.endpoint,
     model: hosted.model,
