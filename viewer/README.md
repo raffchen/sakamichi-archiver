@@ -133,9 +133,9 @@ On touch the edge arrows stay visible while the chrome is up, a
 top-bar zoom toggle switches fit ↔ 2× (capped at natural), a single tap on a
 photo or a video's picture surface toggles the chrome (header, caption +
 arrows, plus on touch a video's own control bar: play/pause, scrubber, time,
-fullscreen), and a downward swipe on a fitted photo follows the finger with a
-fading backdrop — past ~100px or a downward flick it closes, otherwise it
-snaps back. The open lightbox is the
+mute, fullscreen), and a downward swipe on a fitted photo follows the finger
+with a fading backdrop — past ~100px or a downward flick it closes, otherwise
+it snaps back. The open lightbox is the
 `#/media/…` route, so Back closes it.
 Timestamps are stored UTC and shown in your browser's timezone.
 

@@ -274,10 +274,11 @@ the same IDs commit messages have always used.
   the chrome is up, a top-bar zoom toggle swaps fit ↔ 2× (capped at natural),
   a single tap toggles the chrome/controls on a picture or a video's picture
   surface, touch videos get a lightbox-owned control bar (play/pause,
-  scrubber, time, fullscreen) that hides and returns with the chrome instead
-  of browser-native controls (which mobile browsers auto-hide or fail to
-  paint on open; hidden lightbox controls remain in the tab order and reveal
-  on `:focus-within`), and swiping down a fitted photo moves it with a fading
+  scrubber, time, mute, fullscreen) that hides and returns with the chrome
+  instead of browser-native controls (which mobile browsers auto-hide or fail
+  to paint on open; the mute toggle shares the persisted volume preference,
+  and hidden lightbox controls remain in the tab order and reveal on
+  `:focus-within`), and swiping down a fitted photo moves it with a fading
   backdrop, dismissing past ~100px or a downward flick and snapping back
   otherwise. Reduced motion makes the dismiss instant (H3, L9).
 - The BlogMember month/year archive picker is reachable at every width (3.3):
@@ -326,8 +327,8 @@ The open tracker items are **M12** (parked at maintainer request) and **L1**
   drag target is only the 5→7px thumb and there is no persistent native OS
   scrollbar cue/preference (M12, parked).
 - **Media autoplays when you open it.** Voice and video items start playing
-  on open. The volume popover, the touch mute escape, and OS media controls
-  are the escapes (L6).
+  on open. The volume popover, the touch mute escapes (voice player and
+  lightbox video bar), and OS media controls are the escapes (L6).
 
 ## How we check accessibility
 

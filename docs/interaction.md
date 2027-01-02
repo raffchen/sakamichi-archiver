@@ -224,7 +224,7 @@ thing the control shows.
   double-tap window so the second tap still zooms instead. A video's picture
   surface toggles the same `chromeVisible` on a single tap (immediately — no
   double-tap zoom). On touch, videos use a lightbox-owned `.lb-vctl` control
-  bar (play/pause, scrubber, time, fullscreen) instead of the native
+  bar (play/pause, scrubber, time, mute, fullscreen) instead of the native
   `<video controls>` UI: mobile browsers auto-hide native controls
   independently of the chrome, and Firefox Android never paints them on open.
   The bar is part of the chrome — hiding chrome hides the bar too, and a tap

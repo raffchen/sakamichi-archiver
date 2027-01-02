@@ -312,6 +312,19 @@ test.describe('touch phone shell', () => {
     await expect
       .poll(() => video.evaluate((el) => (el as HTMLVideoElement).currentTime))
       .toBeGreaterThan(0.1)
+    // mute is a real control and shares the persisted volume preference
+    const mute = vctl.locator('button[aria-label="Mute video"]')
+    await expect(mute).toBeVisible()
+    await mute.tap()
+    await expect(vctl.locator('button[aria-label="Unmute video"]')).toBeVisible()
+    await expect
+      .poll(() => video.evaluate((el) => (el as HTMLVideoElement).muted))
+      .toBe(true)
+    await vctl.locator('button[aria-label="Unmute video"]').tap()
+    await expect(vctl.locator('button[aria-label="Mute video"]')).toBeVisible()
+    await expect
+      .poll(() => video.evaluate((el) => (el as HTMLVideoElement).muted))
+      .toBe(false)
     await expect(vctl.locator('button').last()).toHaveAttribute('aria-label', 'Fullscreen')
 
     // tapping the bar itself neither closes the viewer nor toggles chrome

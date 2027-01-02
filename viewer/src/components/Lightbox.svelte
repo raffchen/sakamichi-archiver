@@ -232,6 +232,14 @@
     if (el.paused) void el.play().catch(() => {})
     else el.pause()
   }
+  function toggleVideoMute() {
+    if (vidMuted) {
+      lbMuted = false
+      if (lbVol === 0) lbVol = 0.8
+    } else {
+      lbMuted = true
+    }
+  }
   function toggleVideoFullscreen() {
     const el = mediaEl
     if (!el) return
@@ -744,6 +752,10 @@
   const savedVol = loadVolume()
   let lbVol = $state(savedVol.vol)
   let lbMuted = $state(savedVol.muted)
+  /* the video's mute toggle shares the voice player's device-wide volume
+     preference; a persisted zero volume reads as muted and unmuting brings
+     back a comfortable level (same escape as VoiceMsg on touch) */
+  const vidMuted = $derived(lbMuted || lbVol === 0)
   $effect(() => {
     saveVolume(lbVol, lbMuted)
   })
@@ -926,7 +938,7 @@
                   autoplay
                   playsinline
                   aria-label="Video"
-                  muted={s.it.silent}
+                  muted={s.it.silent || vidMuted}
                   bind:volume={lbVol}
                   onloadedmetadata={(e) => {
                     vidDur = e.currentTarget.duration || 0
@@ -1035,6 +1047,14 @@
           <span class="vdur"
             >{vidCur ? fmtDur(vidCur) : '00:00'} / {fmtDur(vidTotal || null)}</span
           >
+          {#if !m.silent}
+            <button
+              class="vctl-btn"
+              aria-label={vidMuted ? 'Unmute video' : 'Mute video'}
+              title={vidMuted ? 'Unmute video' : 'Mute video'}
+              onclick={toggleVideoMute}
+            >{@html icon(vidMuted ? 'volume-xmark' : 'volume-high')}</button>
+          {/if}
           <button
             class="vctl-btn"
             aria-label={vidFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
