@@ -536,8 +536,12 @@ animate":
      thumbnail keeping it after close) would make the next open ambiguous.
      `lightbox.morph` tells the viewer to skip its own fade while the snapshots
      are the animation, and is cleared when the transition settles. It also
-     hides the video's control bar for the duration — controls are part of the
-     element's own rendering, so they would otherwise fly with the snapshot.
+     adds `.lb.morphing`, which hides the video's native controls for the
+     duration — controls are part of the element's own rendering, so they
+     would otherwise fly with the snapshot. The `controls` attribute itself is
+     bound only to `chromeVisible` (not `morph`), so it is on the video from
+     first paint: mobile browsers otherwise fail to initialise the controls
+     when the attribute is added after the open morph.
   2. **The destination must be painted.** The viewer's element is sized by what
      it shows, so it has no box and no pixels at snapshot time until that is
      ready: a picture waits for the full file to decode, a video waits for its

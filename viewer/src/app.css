@@ -2298,6 +2298,15 @@ img {
 .lb-media video.lb-cur {
   view-transition-name: media;
 }
+/* the controls attribute stays on the video from first paint (mobile browsers
+   otherwise fail to initialise the native controls when it is added after the
+   open morph), but the bar must not ride the shared-element snapshot while the
+   morph runs; hide the WebKit/Blink native controls for that window only */
+.lb.morphing video::-webkit-media-controls,
+.lb.morphing video::-webkit-media-controls-enclosure,
+.lb.morphing video::-webkit-media-controls-panel {
+  display: none !important;
+}
 .lb-media img.zoomable {
   cursor: zoom-in;
 }

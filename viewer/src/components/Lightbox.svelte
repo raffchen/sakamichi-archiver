@@ -803,6 +803,7 @@
   class="lb"
   class:chrome-off={!chromeVisible}
   class:dismiss-anim={dismissAnim}
+  class:morphing={lightbox.morph}
   style={lbStyle}
   role="dialog"
   aria-modal="true"
@@ -874,7 +875,7 @@
                   class="lb-cur"
                   src={s.it.file ?? ''}
                   poster={s.it.poster ?? undefined}
-                  controls={!lightbox.morph && chromeVisible}
+                  controls={chromeVisible}
                   autoplay
                   playsinline
                   aria-label="Video"

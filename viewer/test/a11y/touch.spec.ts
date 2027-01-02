@@ -275,15 +275,24 @@ test.describe('touch phone shell', () => {
   })
 
   test('touch lightbox video tap toggles chrome and the player controls', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
     await serveVideo(page)
     await page.goto('/#/talk/nogizaka46/test-member')
     await page.locator('.msg').first().waitFor()
+    // stretch the media morph so the first-paint controls can be asserted
+    // while .lb.morphing is still hiding the bar from the snapshot
+    await page.addStyleTag({
+      content: '::view-transition-group(media) { animation-duration: 1200ms !important; }',
+    })
     await page.locator('.msg .play').first().tap()
     const lb = page.locator('.lb')
     await expect(lb).toBeVisible()
     const video = lb.locator('video.lb-cur')
     await expect(video).toBeVisible()
-    // after the opening morph the player controls belong to the visible chrome
+    // controls are attached from the initial render (not added when morph ends)
+    await expect(lb).toHaveClass(/morphing/)
+    expect(await video.evaluate((el) => (el as HTMLVideoElement).controls)).toBe(true)
+    await expect(lb).not.toHaveClass(/morphing/, { timeout: 5000 })
     await expect(lb.locator('video.lb-cur[controls]')).toHaveCount(1)
     const box = (await video.boundingBox())!
     const cx = box.x + box.width / 2
