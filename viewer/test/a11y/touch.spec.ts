@@ -14,6 +14,11 @@ const PHOTO =
     '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200"><rect width="900" height="1200" fill="#b85c7a"/><circle cx="650" cy="380" r="140" fill="#ffe3a8"/></svg>',
   )
 
+/* 160×120 VP8 webm (0.4s) so the lightbox mounts a real playable video */
+const VIDEO =
+  'data:video/webm;base64,' +
+  'GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAMKEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggL07AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjIuMy4xMDBXQYxMYXZmNjIuMy4xMDBEiYhAeQAAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WIMLsNKZ4DYpacgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QCYloA4JCwgaC6gXiagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYyLjMuMTAwc3PWY8CLY8WIMLsNKZ4DYpZnyKFFo4dFTkNPREVSRIeUTGF2YzYyLjExLjEwMCBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAwLjQwMDAwMDAwMAAfQ7Z1QUvngQCj3IEAAIAQBwCdASqgAHgAAEcIhYWIhYSIAgICdaoD+AIGk5BY1ReWvOGk1znDSa5zhpNc5w0muc4aTXOcNJrnOGk1znDR+AD+5zD//AnfgTvwJ3/gTv/n5nduL+cwo5iBACgAEQIAARAQABgAGFgv9AAIgIEMsACjmIEAUAARAgABEBAAGAAYWC/0AAiAgQywAKOYgQB4ABECAAEQEAAYABhYL/QACICBDLAAo5iBAKAAEQIAARAQABgAGFgv9AAIgIEMsACjmIEAyAARAgABEBAAGAAYWC/0AAiAgQywAKOYgQDwABECAAEQEAAYABhYL/QACICBDLAAo5iBARgAEQIAARAQFGAAYWC/0AAiAgQywACjmIEBQAARAgABEBAAGAAYWC/0AAiAgQywAKOYgQFoABECAAEQEAAYABhYL/QACICBDLAAHFO7a5G7j7OBALeK94EB8YIBo/CBAw=='
+
 function twoPhotoArchive() {
   const base = archive.members[0]!
   const pic = base.messages[1]!
@@ -44,6 +49,41 @@ function twoPhotoArchive() {
 
 async function serveTwoPhotos(page: Page) {
   const data = twoPhotoArchive()
+  await mockBackend(page)
+  await page.route('**/index.json', (route) => route.fulfill({ json: data }))
+  await page.route('**/api/index', (route) => route.fulfill({ json: data }))
+}
+
+function videoArchive() {
+  const base = archive.members[0]!
+  const pic = base.messages[1]!
+  const video = {
+    ...pic,
+    type: 'video' as const,
+    mime: 'video/webm',
+    text: 'video 1',
+    file: VIDEO,
+    thumb: PHOTO,
+    poster: PHOTO,
+    dur: 0.4,
+  }
+  const messages = [base.messages[0]!, video, base.messages[2]!]
+  return {
+    ...archive,
+    totals: { messages: messages.length, media: 1 },
+    members: [
+      {
+        ...base,
+        messages,
+        message_count: messages.length,
+        media_count: 1,
+      },
+    ],
+  }
+}
+
+async function serveVideo(page: Page) {
+  const data = videoArchive()
   await mockBackend(page)
   await page.route('**/index.json', (route) => route.fulfill({ json: data }))
   await page.route('**/api/index', (route) => route.fulfill({ json: data }))
@@ -232,5 +272,45 @@ test.describe('touch phone shell', () => {
     // past threshold: closes the viewer
     await swipe(140)
     await expect(lb).toHaveCount(0)
+  })
+
+  test('touch lightbox video tap toggles chrome and the player controls', async ({ page }) => {
+    await serveVideo(page)
+    await page.goto('/#/talk/nogizaka46/test-member')
+    await page.locator('.msg').first().waitFor()
+    await page.locator('.msg .play').first().tap()
+    const lb = page.locator('.lb')
+    await expect(lb).toBeVisible()
+    const video = lb.locator('video.lb-cur')
+    await expect(video).toBeVisible()
+    // after the opening morph the player controls belong to the visible chrome
+    await expect(lb.locator('video.lb-cur[controls]')).toHaveCount(1)
+    const box = (await video.boundingBox())!
+    const cx = box.x + box.width / 2
+    const cy = box.y + box.height / 2
+    /* the native player's centre play button and bottom control bar consume
+       taps themselves while controls are shown; the upper picture surface is
+       the video's equivalent of tapping a photo */
+    const tapOffY = box.y + box.height * 0.2
+
+    // tap the picture surface: chrome + native controls hide, tap again restores both
+    await page.touchscreen.tap(cx, tapOffY)
+    await expect(lb).toHaveClass(/chrome-off/)
+    await expect(lb.locator('video.lb-cur[controls]')).toHaveCount(0)
+    await expect(lb.locator('.lb-top')).toHaveCSS('opacity', '0')
+    await page.touchscreen.tap(cx, cy)
+    await expect(lb).not.toHaveClass(/chrome-off/)
+    await expect(lb.locator('video.lb-cur[controls]')).toHaveCount(1)
+
+    // the bottom controls strip stays with the player while chrome is up
+    await page.touchscreen.tap(cx, box.y + box.height - 12)
+    await expect(lb).not.toHaveClass(/chrome-off/)
+
+    // with chrome hidden the strip has no controls, so a tap there restores chrome
+    await page.touchscreen.tap(cx, tapOffY)
+    await expect(lb).toHaveClass(/chrome-off/)
+    await page.touchscreen.tap(cx, box.y + box.height - 12)
+    await expect(lb).not.toHaveClass(/chrome-off/)
+    await expect(lb.locator('video.lb-cur[controls]')).toHaveCount(1)
   })
 })

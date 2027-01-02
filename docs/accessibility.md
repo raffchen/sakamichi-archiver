@@ -272,10 +272,12 @@ the same IDs commit messages have always used.
   top-bar controls. See `docs/interaction.md` for the recipe.
 - The touch lightbox exposes non-gesture paths: edge arrows stay visible while
   the chrome is up, a top-bar zoom toggle swaps fit ↔ 2× (capped at natural),
-  a single tap toggles the chrome/controls (hidden controls remain in the tab
-  order and reveal on `:focus-within`), and swiping down a fitted photo moves
-  it with a fading backdrop, dismissing past ~100px or a downward flick and
-  snapping back otherwise. Reduced motion makes the dismiss instant (H3, L9).
+  a single tap toggles the chrome/controls on a picture or a video's picture
+  surface (a video's native player controls hide and return with the chrome;
+  hidden lightbox controls remain in the tab order and reveal on
+  `:focus-within`), and swiping down a fitted photo moves it with a fading
+  backdrop, dismissing past ~100px or a downward flick and snapping back
+  otherwise. Reduced motion makes the dismiss instant (H3, L9).
 - The BlogMember month/year archive picker is reachable at every width (3.3):
   below 45rem a pinned header calendar button (34px visual + 5px invisible
   hit area = 44px, active count badge/aria-expanded) opens a modal bottom
@@ -351,15 +353,15 @@ Three gates run locally via `task verify` and in CI on every push to `main`
   search/count block, compact page-aware summaries (single- and multi-page,
   live read updates), and desktop sticky chrome. Touch specs cover the 44px
   hit areas (header, message controls, month chip, compact pager) plus the
-  touch lightbox arrows, zoom toggle, tap-to-toggle chrome and swipe-down
-  dismiss / snap-back. Search-palette specs cover in-place typing, shareable
-  `?q=&scope=` reloads and bad-scope normalization, scope switches with the
-  Current Member suffix, `⌘K`/`/`/Esc focus handling, arrow-key + Enter hit
-  navigation, and the phone top sheet + Cancel; its axe scan includes the
-  open palette with results. Drawer-motion specs cover the shared sheet
-  flight (desktop x-axis full-height drawers for Info and Digest filters,
-  phone y-axis bottom sheets including Menu close-out, wrapper fade and
-  instant reduced motion). Disclosure-motion specs cover the native
+  touch lightbox arrows, zoom toggle, picture/video tap-to-toggle chrome and
+  swipe-down dismiss / snap-back. Search-palette specs cover in-place typing,
+  shareable `?q=&scope=` reloads and bad-scope normalization, scope switches
+  with the Current Member suffix, `⌘K`/`/`/Esc focus handling, arrow-key +
+  Enter hit navigation, and the phone top sheet + Cancel; its axe scan
+  includes the open palette with results. Drawer-motion specs cover the shared
+  sheet flight (desktop x-axis full-height drawers for Info and Digest
+  filters, phone y-axis bottom sheets including Menu close-out, wrapper fade
+  and instant reduced motion). Disclosure-motion specs cover the native
   `<details>` grid-row disclosures (inert/visibility + `::details-content`),
   expand/collapse-all, Digest older-month arrival/focus/reduced-motion, Digest
   hierarchy/sticky-heading CSS (including the typography-floor spec), and the

@@ -131,9 +131,11 @@ X-style). The slide commit is driven by the track's own transform
 replay one per settle after a frame, and reduced motion flips synchronously.
 On touch the edge arrows stay visible while the chrome is up, a
 top-bar zoom toggle switches fit ↔ 2× (capped at natural), a single tap on a
-photo toggles the chrome (header, caption + arrows), and a downward swipe on a
-fitted photo follows the finger with a fading backdrop — past ~100px or a
-downward flick it closes, otherwise it snaps back. The open lightbox is the
+photo or a video's picture surface (outside the player's own controls)
+toggles the chrome (header, caption + arrows, plus a video's native player
+controls), and a downward swipe on a fitted photo follows the finger with a
+fading backdrop — past ~100px or a downward flick it closes, otherwise it
+snaps back. The open lightbox is the
 `#/media/…` route, so Back closes it.
 Timestamps are stored UTC and shown in your browser's timezone.
 

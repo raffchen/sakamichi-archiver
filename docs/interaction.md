@@ -221,9 +221,15 @@ thing the control shows.
   edge arrows are visible while chrome is up (they sit in their existing
   96×100px click zones and fade out with the header/caption when chrome is
   hidden); a single tap on a picture toggles `chromeVisible`, with a 300ms
-  double-tap window so the second tap still zooms instead. Hidden chrome is
-  translucent/inert, not removed from the tab order: `:focus-within` reveals
-  the header/caption again for keyboard and screen-reader users.
+  double-tap window so the second tap still zooms instead. A video's picture
+  surface toggles the same `chromeVisible` on a single tap (immediately — no
+  double-tap zoom), and the native `<video controls>` strip hides and returns
+  with it, so "just the media" works for videos too. While the chrome is up
+  the native player's own hit regions (bottom controls strip, centre play
+  button) stay reserved for the player — a tap or drag there never toggles
+  chrome; while hidden, a tap anywhere on the video restores both. Hidden
+  chrome is translucent/inert, not removed from the tab order: `:focus-within`
+  reveals the header/caption again for keyboard and screen-reader users.
 - A new top-bar `.zoom` button (same round overlay chip as download/close)
   toggles fit ↔ 2× fit capped at natural, matching double-tap's geometry; it
   only appears for pictures that can zoom (`shrunk || scale > 1`).

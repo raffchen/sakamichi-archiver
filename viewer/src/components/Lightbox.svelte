@@ -156,7 +156,8 @@
   /* touch drag — vertical drags stay with the caption scroll, and touches
      that begin on a button/link never drag the track. Videos DO drag, except
      over their own controls strip (bottom edge of the element): that area is
-     the seek bar, and horizontal drags there must keep seeking. While zoomed
+     the seek bar, and horizontal drags there must keep seeking while the
+     controls are shown (they hide with the lightbox chrome). While zoomed
      a one-finger drag on the image pans it instead of swiping (slides change
      only when fit); two fingers pinch-zoom with the midpoint's content
      pinned; a quick tap pairs with the previous one into a double-tap
@@ -268,7 +269,16 @@
   function noteTap(e: TouchEvent) {
     const t = e.changedTouches[0]
     if (!t) return
-    if (!(e.target as HTMLElement)?.closest?.('.lb-media img')) return
+    const target = e.target as HTMLElement | null
+    /* a tap on a video's picture surface toggles the lightbox chrome (which
+       carries the native controls with it); videos have no double-tap zoom,
+       so the toggle is immediate. The controls strip is reserved in
+       onTouchStart while the controls are shown. */
+    if (target?.closest?.('.lb-media video')) {
+      toggleChrome()
+      return
+    }
+    if (!target?.closest?.('.lb-media img')) return
     const now = performance.now()
     if (now - lastTapT < 300 && Math.hypot(t.clientX - lastTapX, t.clientY - lastTapY) < 30) {
       clearTapTimer()
@@ -308,7 +318,8 @@
     const media = (e.target as HTMLElement)?.closest('video, audio')
     if (media) {
       const r = media.getBoundingClientRect()
-      if (e.touches[0].clientY > r.bottom - Math.max(48, r.height * 0.18)) {
+      const controlsShown = media.tagName === 'AUDIO' || (chromeVisible && !lightbox.morph)
+      if (controlsShown && e.touches[0].clientY > r.bottom - Math.max(48, r.height * 0.18)) {
         mode = 'y'
         return
       }
@@ -863,7 +874,7 @@
                   class="lb-cur"
                   src={s.it.file ?? ''}
                   poster={s.it.poster ?? undefined}
-                  controls={!lightbox.morph}
+                  controls={!lightbox.morph && chromeVisible}
                   autoplay
                   playsinline
                   aria-label="Video"
