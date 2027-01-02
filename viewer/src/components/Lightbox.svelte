@@ -4,7 +4,7 @@
   import { keynav, noPageZoom, scrollFocus } from '../lib/actions'
   import { closeLightbox, claimMedia, releaseMedia, lightbox, stepLightbox } from '../lib/store.svelte'
   import { motionDuration, prefersReducedMotion } from '../lib/motion.svelte'
-  import { fmtFull } from '../lib/format'
+  import { fmtDur, fmtFull } from '../lib/format'
   import { icon } from '../lib/icons'
   import { loadVolume, saveVolume, loadPosition, savePosition, clearPosition } from '../lib/mediaPersist'
   import { expandReaderName } from '../lib/readerName'
@@ -185,6 +185,23 @@
      content and fades the backdrop; past ~100px (or a downward flick) it
      closes, otherwise it springs back. */
   let chromeVisible = $state(true)
+  /* Touch devices get a lightbox-owned video control bar instead of the
+     native `<video controls>` UI: mobile browsers auto-hide native controls
+     independently of the lightbox chrome (and Firefox Android never paints
+     them until a tap), which desyncs the two layers and also swallows the
+     picture taps that toggle the chrome. Desktop keeps native controls. */
+  const touchUi =
+    typeof matchMedia === 'function' &&
+    (matchMedia('(hover: none), (pointer: coarse)').matches ||
+      (!matchMedia('(pointer: fine)').matches &&
+        typeof navigator !== 'undefined' &&
+        navigator.maxTouchPoints > 0))
+  type IosVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void }
+  let vidPlaying = $state(false)
+  let vidCur = $state(0)
+  let vidDur = $state(0)
+  let vidFullscreen = $state(false)
+  const vidTotal = $derived(vidDur || (m?.type === 'video' ? (m.dur ?? 0) : 0))
   let dismissY = $state(0)
   let dismissAnim = $state(false)
   let canDismiss = false
@@ -208,6 +225,29 @@
       if (active && lbEl?.contains(active)) lbEl?.focus({ preventScroll: true })
     }
     chromeVisible = !chromeVisible
+  }
+  function toggleVideoPlay() {
+    const el = mediaEl
+    if (!el) return
+    if (el.paused) void el.play().catch(() => {})
+    else el.pause()
+  }
+  function toggleVideoFullscreen() {
+    const el = mediaEl
+    if (!el) return
+    if (document.fullscreenElement === el) {
+      if (document.exitFullscreen) void document.exitFullscreen().catch(() => {})
+      return
+    }
+    const ios = el as IosVideo
+    if (typeof el.requestFullscreen === 'function') {
+      void el.requestFullscreen().catch(() => ios.webkitEnterFullscreen?.())
+    } else {
+      ios.webkitEnterFullscreen?.()
+    }
+  }
+  function onFullscreenChange() {
+    vidFullscreen = document.fullscreenElement === mediaEl
   }
   function snapBackDismiss() {
     clearTimeout(dismissTimer)
@@ -311,14 +351,15 @@
   function onTouchStart(e: TouchEvent) {
     clearTapTimer()
     canDismiss = false
-    if (settling || (e.target as HTMLElement)?.closest('button, a')) {
+    if (settling || (e.target as HTMLElement)?.closest('button, a, .lb-vctl')) {
       mode = 'y'
       return
     }
     const media = (e.target as HTMLElement)?.closest('video, audio')
     if (media) {
       const r = media.getBoundingClientRect()
-      const controlsShown = media.tagName === 'AUDIO' || (chromeVisible && !lightbox.morph)
+      const controlsShown =
+        media.tagName === 'AUDIO' || (!touchUi && chromeVisible && !lightbox.morph)
       if (controlsShown && e.touches[0].clientY > r.bottom - Math.max(48, r.height * 0.18)) {
         mode = 'y'
         return
@@ -594,6 +635,10 @@
     scale = 1
     zx = 0
     zy = 0
+    vidPlaying = false
+    vidCur = 0
+    vidDur = 0
+    vidFullscreen = false
   })
 
   function zoomDown(e: PointerEvent) {
@@ -735,7 +780,7 @@
   /* clicking the backdrop (anything that isn't the media, the nav buttons or
      the close/download buttons) returns to the thread */
   function onBackdrop(e: MouseEvent) {
-    if ((e.target as HTMLElement)?.closest('button, a, img, video, audio')) return
+    if ((e.target as HTMLElement)?.closest('button, a, img, video, audio, .lb-vctl')) return
     closeLightbox()
   }
 
@@ -749,6 +794,8 @@
 
   onMount(() => {
     lbEl?.focus({ preventScroll: true })
+    document.addEventListener('fullscreenchange', onFullscreenChange)
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange)
   })
 
   /** tabbable controls inside the dialog (visible ones only) */
@@ -875,22 +922,32 @@
                   class="lb-cur"
                   src={s.it.file ?? ''}
                   poster={s.it.poster ?? undefined}
-                  controls={chromeVisible}
+                  controls={!touchUi && chromeVisible}
                   autoplay
                   playsinline
                   aria-label="Video"
                   muted={s.it.silent}
                   bind:volume={lbVol}
-                  onloadedmetadata={(e) => resume(e.currentTarget, s.it)}
+                  onloadedmetadata={(e) => {
+                    vidDur = e.currentTarget.duration || 0
+                    resume(e.currentTarget, s.it)
+                  }}
                   ontimeupdate={(e) => {
+                    vidCur = e.currentTarget.currentTime
                     if (Math.abs(e.currentTarget.currentTime - lastSaved) > 2) persistEl(e.currentTarget, s.it)
                   }}
-                  onplay={(e) => claimMedia(e.currentTarget)}
+                  onplay={(e) => {
+                    vidPlaying = true
+                    claimMedia(e.currentTarget)
+                  }}
                   onpause={(e) => {
+                    vidPlaying = false
                     releaseMedia(e.currentTarget)
                     persistEl(e.currentTarget, s.it)
                   }}
                   onended={(e) => {
+                    vidPlaying = false
+                    vidCur = e.currentTarget.duration || vidTotal
                     releaseMedia(e.currentTarget)
                     clearPosition(s.it.id)
                   }}
@@ -950,6 +1007,41 @@
           <button class="lb-nav r" aria-label="next" onclick={() => step(1)}></button>
           <span class="lb-glyph r" aria-hidden="true">{@html icon('forward')}</span>
         {/if}
+      {/if}
+      {#if touchUi && m.type === 'video'}
+        <!-- lightbox-owned touch controls: shown and hidden only with the
+             lightbox chrome, never auto-hidden by the browser -->
+        <div class="lb-vctl">
+          <button
+            class="vctl-btn"
+            aria-label={vidPlaying ? 'Pause video' : 'Play video'}
+            title={vidPlaying ? 'Pause video' : 'Play video'}
+            onclick={toggleVideoPlay}
+          >{@html icon(vidPlaying ? 'pause' : 'play')}</button>
+          <input
+            class="vscrub"
+            type="range"
+            min="0"
+            max={vidTotal || 1}
+            step="0.1"
+            value={vidCur}
+            oninput={(e) => {
+              vidCur = e.currentTarget.valueAsNumber || 0
+              if (mediaEl && Number.isFinite(mediaEl.duration)) mediaEl.currentTime = vidCur
+            }}
+            style="--p: {vidTotal ? Math.round((vidCur / vidTotal) * 100) : 0}%"
+            aria-label="video position"
+          />
+          <span class="vdur"
+            >{vidCur ? fmtDur(vidCur) : '00:00'} / {fmtDur(vidTotal || null)}</span
+          >
+          <button
+            class="vctl-btn"
+            aria-label={vidFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+            title={vidFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+            onclick={toggleVideoFullscreen}
+          >{@html icon(vidFullscreen ? 'fullscreen-exit' : 'fullscreen')}</button>
+        </div>
       {/if}
     {/if}
   </div>

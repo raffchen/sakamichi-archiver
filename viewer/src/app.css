@@ -2237,21 +2237,25 @@ img {
 /* single-tap chrome toggle: controls fade out but remain in the tab order,
    and :focus-within reveals them for keyboard / screen-reader users */
 .lb.chrome-off .lb-top,
-.lb.chrome-off .lb-cap {
+.lb.chrome-off .lb-cap,
+.lb.chrome-off .lb-vctl {
   opacity: 0;
   pointer-events: none;
 }
 .lb.chrome-off .lb-top *,
-.lb.chrome-off .lb-cap * {
+.lb.chrome-off .lb-cap *,
+.lb.chrome-off .lb-vctl * {
   pointer-events: none;
 }
 .lb.chrome-off .lb-top:focus-within,
-.lb.chrome-off .lb-cap:focus-within {
+.lb.chrome-off .lb-cap:focus-within,
+.lb.chrome-off .lb-vctl:focus-within {
   opacity: 1;
   pointer-events: auto;
 }
 .lb.chrome-off .lb-top:focus-within *,
-.lb.chrome-off .lb-cap:focus-within * {
+.lb.chrome-off .lb-cap:focus-within *,
+.lb.chrome-off .lb-vctl:focus-within * {
   pointer-events: auto;
 }
 .lb.chrome-off .lb-glyph,
@@ -2278,6 +2282,104 @@ img {
 .lb-audio {
   position: relative;
   z-index: 2;
+}
+/* touch video controls: lightbox-owned so their visibility is locked to the
+   chrome (no browser auto-hide desync, and Firefox Android paints them on
+   first open) */
+.lb-vctl {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 12px;
+  z-index: 4;
+  max-width: 640px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(8, 10, 16, 0.6);
+  backdrop-filter: blur(12px) saturate(1.2);
+  color: #fff;
+  opacity: var(--lb-chrome-opacity, 1);
+  transition: opacity var(--t-state);
+}
+.lb-vctl button {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+  transition: background-color var(--t-state), transform var(--t-move);
+}
+/* 34px controls → 44px touch target */
+.lb-vctl button::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+}
+.lb-vctl button svg {
+  width: 17px;
+  height: 17px;
+}
+@media (hover: hover) {
+  .lb-vctl button:hover {
+    background: var(--overlay-wash);
+  }
+}
+.lb-vctl button:active {
+  background: var(--overlay-wash-press);
+  transform: scale(var(--tap));
+}
+/* 28px-high hit strip around a 4px track; --p is the played percentage */
+.lb-vctl .vscrub {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: 14px;
+  background: linear-gradient(to right, #fff var(--p, 0%), rgba(255, 255, 255, 0.28) var(--p, 0%))
+    center / 100% 4px no-repeat;
+  touch-action: none;
+  cursor: pointer;
+}
+.lb-vctl .vscrub::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+.lb-vctl .vscrub::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+.lb-vctl .vscrub::-moz-range-track {
+  background: transparent;
+}
+.lb-vctl .vdur {
+  flex: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.86);
+  white-space: nowrap;
 }
 /* zoom (mouse + touch): a shrunken image invites a click/double-tap; the
    zoomed view pans with the grab cursor and a click without a drag returns

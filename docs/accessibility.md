@@ -273,9 +273,11 @@ the same IDs commit messages have always used.
 - The touch lightbox exposes non-gesture paths: edge arrows stay visible while
   the chrome is up, a top-bar zoom toggle swaps fit ↔ 2× (capped at natural),
   a single tap toggles the chrome/controls on a picture or a video's picture
-  surface (a video's native player controls hide and return with the chrome;
-  hidden lightbox controls remain in the tab order and reveal on
-  `:focus-within`), and swiping down a fitted photo moves it with a fading
+  surface, touch videos get a lightbox-owned control bar (play/pause,
+  scrubber, time, fullscreen) that hides and returns with the chrome instead
+  of browser-native controls (which mobile browsers auto-hide or fail to
+  paint on open; hidden lightbox controls remain in the tab order and reveal
+  on `:focus-within`), and swiping down a fitted photo moves it with a fading
   backdrop, dismissing past ~100px or a downward flick and snapping back
   otherwise. Reduced motion makes the dismiss instant (H3, L9).
 - The BlogMember month/year archive picker is reachable at every width (3.3):

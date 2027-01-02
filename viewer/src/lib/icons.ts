@@ -59,6 +59,9 @@ export const icons: Record<string, string> = {
   /* lightbox zoom toggle (touch + non-gesture path): magnifier with + / − */
   'zoom-in': `<svg ${S} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6"/><path d="m15.3 15.3 4.6 4.6M8.3 10.8h5M10.8 8.3v5"/></svg>`,
   'zoom-out': `<svg ${S} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6"/><path d="m15.3 15.3 4.6 4.6M8.3 10.8h5"/></svg>`,
+  /* touch lightbox video controls: fullscreen enter / exit */
+  fullscreen: `<svg ${S} fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>`,
+  'fullscreen-exit': `<svg ${S} fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg>`,
   'chevron-down': `<svg ${S} fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5v15"/><path d="M6 13.5 12 19.5l6-6"/></svg>`,
   /* pure chevron (no stem) for the filter sheet's accordion rows — the
      stemmed arrow above reads as "scroll down" in Thread, not "expand" */

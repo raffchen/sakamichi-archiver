@@ -223,13 +223,16 @@ thing the control shows.
   hidden); a single tap on a picture toggles `chromeVisible`, with a 300ms
   double-tap window so the second tap still zooms instead. A video's picture
   surface toggles the same `chromeVisible` on a single tap (immediately — no
-  double-tap zoom), and the native `<video controls>` strip hides and returns
-  with it, so "just the media" works for videos too. While the chrome is up
-  the native player's own hit regions (bottom controls strip, centre play
-  button) stay reserved for the player — a tap or drag there never toggles
-  chrome; while hidden, a tap anywhere on the video restores both. Hidden
-  chrome is translucent/inert, not removed from the tab order: `:focus-within`
-  reveals the header/caption again for keyboard and screen-reader users.
+  double-tap zoom). On touch, videos use a lightbox-owned `.lb-vctl` control
+  bar (play/pause, scrubber, time, fullscreen) instead of the native
+  `<video controls>` UI: mobile browsers auto-hide native controls
+  independently of the chrome, and Firefox Android never paints them on open.
+  The bar is part of the chrome — hiding chrome hides the bar too, and a tap
+  anywhere on the video restores both. Taps and drags on the bar belong to the
+  controls and never toggle chrome or close the viewer. Desktop keeps the
+  native player controls. Hidden chrome is translucent/inert, not removed from
+  the tab order: `:focus-within` reveals the header/caption/bar again for
+  keyboard and screen-reader users.
 - A new top-bar `.zoom` button (same round overlay chip as download/close)
   toggles fit ↔ 2× fit capped at natural, matching double-tap's geometry; it
   only appears for pictures that can zoom (`shrunk || scale > 1`).
@@ -536,12 +539,11 @@ animate":
      thumbnail keeping it after close) would make the next open ambiguous.
      `lightbox.morph` tells the viewer to skip its own fade while the snapshots
      are the animation, and is cleared when the transition settles. It also
-     adds `.lb.morphing`, which hides the video's native controls for the
-     duration — controls are part of the element's own rendering, so they
-     would otherwise fly with the snapshot. The `controls` attribute itself is
-     bound only to `chromeVisible` (not `morph`), so it is on the video from
-     first paint: mobile browsers otherwise fail to initialise the controls
-     when the attribute is added after the open morph.
+     adds `.lb.morphing`, which hides the desktop video's native controls for
+     the duration — controls are part of the element's own rendering, so they
+     would otherwise fly with the snapshot. Touch video controls are the
+     lightbox-owned `.lb-vctl` bar, so they mount with the viewer and never
+     depend on native-control initialisation after the morph.
   2. **The destination must be painted.** The viewer's element is sized by what
      it shows, so it has no box and no pixels at snapshot time until that is
      ready: a picture waits for the full file to decode, a video waits for its

@@ -274,13 +274,13 @@ test.describe('touch phone shell', () => {
     await expect(lb).toHaveCount(0)
   })
 
-  test('touch lightbox video tap toggles chrome and the player controls', async ({ page }) => {
+  test('touch lightbox video uses lightbox-owned controls synced to chrome', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await serveVideo(page)
     await page.goto('/#/talk/nogizaka46/test-member')
     await page.locator('.msg').first().waitFor()
     // stretch the media morph so the first-paint controls can be asserted
-    // while .lb.morphing is still hiding the bar from the snapshot
+    // while the transition is still running
     await page.addStyleTag({
       content: '::view-transition-group(media) { animation-duration: 1200ms !important; }',
     })
@@ -289,37 +289,47 @@ test.describe('touch phone shell', () => {
     await expect(lb).toBeVisible()
     const video = lb.locator('video.lb-cur')
     await expect(video).toBeVisible()
-    // controls are attached from the initial render (not added when morph ends)
+    // touch replaces the native controls with the lightbox bar from first paint
     await expect(lb).toHaveClass(/morphing/)
-    expect(await video.evaluate((el) => (el as HTMLVideoElement).controls)).toBe(true)
+    expect(await video.evaluate((el) => (el as HTMLVideoElement).controls)).toBe(false)
+    const vctl = lb.locator('.lb-vctl')
+    await expect(vctl).toBeVisible()
     await expect(lb).not.toHaveClass(/morphing/, { timeout: 5000 })
-    await expect(lb.locator('video.lb-cur[controls]')).toHaveCount(1)
+
+    // play/pause and seek are real controls
+    const play = vctl.locator('button').first()
+    const wasPaused = await video.evaluate((el) => (el as HTMLVideoElement).paused)
+    await play.tap()
+    await expect
+      .poll(() => video.evaluate((el) => (el as HTMLVideoElement).paused))
+      .toBe(!wasPaused)
+    await expect(play).toHaveAttribute('aria-label', wasPaused ? 'Pause video' : 'Play video')
+    await vctl.locator('.vscrub').evaluate((el) => {
+      const input = el as HTMLInputElement
+      input.value = '0.2'
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await expect
+      .poll(() => video.evaluate((el) => (el as HTMLVideoElement).currentTime))
+      .toBeGreaterThan(0.1)
+    await expect(vctl.locator('button').last()).toHaveAttribute('aria-label', 'Fullscreen')
+
+    // tapping the bar itself neither closes the viewer nor toggles chrome
+    await vctl.tap({ position: { x: 3, y: 20 } })
+    await expect(lb).not.toHaveClass(/chrome-off/)
+    await expect(lb).toBeVisible()
+
     const box = (await video.boundingBox())!
     const cx = box.x + box.width / 2
-    const cy = box.y + box.height / 2
-    /* the native player's centre play button and bottom control bar consume
-       taps themselves while controls are shown; the upper picture surface is
-       the video's equivalent of tapping a photo */
-    const tapOffY = box.y + box.height * 0.2
+    const tapY = box.y + box.height * 0.25
 
-    // tap the picture surface: chrome + native controls hide, tap again restores both
-    await page.touchscreen.tap(cx, tapOffY)
+    // tap the picture surface: chrome + custom controls hide, tap restores both
+    await page.touchscreen.tap(cx, tapY)
     await expect(lb).toHaveClass(/chrome-off/)
-    await expect(lb.locator('video.lb-cur[controls]')).toHaveCount(0)
+    await expect(vctl).toHaveCSS('opacity', '0')
     await expect(lb.locator('.lb-top')).toHaveCSS('opacity', '0')
-    await page.touchscreen.tap(cx, cy)
+    await page.touchscreen.tap(cx, box.y + box.height * 0.6)
     await expect(lb).not.toHaveClass(/chrome-off/)
-    await expect(lb.locator('video.lb-cur[controls]')).toHaveCount(1)
-
-    // the bottom controls strip stays with the player while chrome is up
-    await page.touchscreen.tap(cx, box.y + box.height - 12)
-    await expect(lb).not.toHaveClass(/chrome-off/)
-
-    // with chrome hidden the strip has no controls, so a tap there restores chrome
-    await page.touchscreen.tap(cx, tapOffY)
-    await expect(lb).toHaveClass(/chrome-off/)
-    await page.touchscreen.tap(cx, box.y + box.height - 12)
-    await expect(lb).not.toHaveClass(/chrome-off/)
-    await expect(lb.locator('video.lb-cur[controls]')).toHaveCount(1)
+    await expect(vctl).toHaveCSS('opacity', '1')
   })
 })
