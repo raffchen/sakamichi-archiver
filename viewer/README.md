@@ -135,8 +135,9 @@ photo or a video's picture surface toggles the chrome (header, caption +
 arrows, plus on touch a video's own control bar: play/pause, scrubber, time,
 mute, fullscreen), and a downward swipe on a fitted photo follows the finger
 with a fading backdrop — past ~100px or a downward flick it closes, otherwise
-it snaps back. The open lightbox is the
-`#/media/…` route, so Back closes it.
+it snaps back. The caption is a fixed-height one-line strip on every item
+(tap or activate it to read the full text in a dialog); the open lightbox is
+the `#/media/…` route, so Back closes it.
 Timestamps are stored UTC and shown in your browser's timezone.
 
 ## Responsive layout & scaling
@@ -435,8 +436,8 @@ header item count).
   custom; all dialog sheet bodies via `.card.sheet-scrollcard` >
   `.sheet-scrollwrap` > `.sheet-scroll` (InfoSheet, MobileMenuSheet, Login,
   ConfirmSheet, BlogMonthSheet) with the original sheet padding moved onto the
-  inner scroller; Lightbox caption (`.lb-cap-wrap` with light `--sb-thumb`
-  override for the dark scrim). Horizontal chip strips (`sp-scopes`,
+  inner scroller; Lightbox full-caption dialog (`.lb-cap-full-wrap` with light
+  `--sb-thumb` override for the dark scrim). Horizontal chip strips (`sp-scopes`,
   `digest-timeline-chips`) hide their native scrollbars; native thin
   declarations were removed from `.rail-left` / `.rail-conv-list` /
   `.rail-right`.

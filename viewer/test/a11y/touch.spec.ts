@@ -207,6 +207,16 @@ test.describe('touch phone shell', () => {
     await lb.locator('.lb-nav.r').tap()
     await expect(lb.locator('.lb-top')).toContainText('2 / 2')
 
+    // tapping the one-line caption strip opens the full caption dialog without
+    // toggling chrome or closing the viewer
+    await lb.locator('.lb-cap').tap()
+    const capDialog = page.getByRole('dialog', { name: 'Caption' })
+    await expect(capDialog).toBeVisible()
+    await expect(lb).not.toHaveClass(/chrome-off/)
+    await capDialog.locator('.cap-close').tap()
+    await expect(capDialog).toHaveCount(0)
+    await expect(lb).toBeVisible()
+
     // zoom toggle is a real non-gesture control (wait for the new slide's
     // natural size to load so the button is present)
     const zoom = lb.locator('.lb-top .zoom')

@@ -186,7 +186,7 @@ the same IDs commit messages have always used.
   threads cap at 48rem and centre in the main plane, so long lines never run
   edge-to-edge; Thread's 48rem cap applies in the 2-pane range too. Every
   vertical scroller (screens, right rails, conversation list, search results,
-  filter sheets, dialog bodies and the lightbox caption) now uses the same
+  filter sheets, dialog bodies and the lightbox full-caption dialog) now uses the same
   decorative custom overlay scrollbar, while the native scroller remains the
   accessible surface; Digest's screen rail sits at the scroll-plane edge, not
   inside the 48rem column.
@@ -219,8 +219,10 @@ the same IDs commit messages have always used.
   there's no flash. Display Settings is the one shell home for Theme, Reading
   and Account — headers carry no duplicated theme toggles and BlogPost has no
   `Aa` shortcut.
-- Overflowing lightbox captions become real keyboard scroll stops, and short
-  ones stay out of the tab order (L8).
+- The lightbox caption is a fixed one-line strip on every item (no layout
+  shift from caption length); it is a button that opens the full caption
+  dialog, where overflowing text becomes a real keyboard scroll stop and
+  short text stays out of the tab order (L8).
 - Static content cards (member digest panels, Digest storylines, rail cards and
   calendar panels) have no hover treatment — only clickable `.blog-post-row` /
   `.bp-nav-btn` cards and controls react on hover — so hover never suggests a

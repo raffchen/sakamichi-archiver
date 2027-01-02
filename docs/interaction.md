@@ -233,6 +233,14 @@ thing the control shows.
   native player controls. Hidden chrome is translucent/inert, not removed from
   the tab order: `:focus-within` reveals the header/caption/bar again for
   keyboard and screen-reader users.
+- The lightbox caption is a fixed-height (44px + safe area) one-line strip on
+  every item, present even when the item has no caption. Caption length never
+  changes the media box between slides. The strip truncates with an ellipsis;
+  tapping it (or activating it with Enter/Space) opens the full caption in a
+  nested `role="dialog"` sheet above the lightbox, with its own scrollable
+  body and custom `Scrollbar`. Esc, the close button, or the scrim closes only
+  the caption dialog and returns focus to the strip; arrow-key slide stepping
+  is suspended while the dialog is open.
 - A new top-bar `.zoom` button (same round overlay chip as download/close)
   toggles fit ↔ 2× fit capped at natural, matching double-tap's geometry; it
   only appears for pictures that can zoom (`shrunk || scale > 1`).
@@ -838,8 +846,8 @@ everywhere else.
   `.dfs-body` (`.dfs-scrollwrap`), every dialog sheet body via
   `.card.sheet-scrollcard` > `.sheet-scrollwrap` > `.sheet-scroll` (Info,
   Mobile Menu, Login, Confirm, Month) with the sheet padding moved onto the
-  inner scroller, and the Lightbox caption (`.lb-cap-wrap`, with light
-  `--sb-thumb` overrides on the dark `.lb` scrim). Horizontal chip strips
+  inner scroller, and the Lightbox full-caption dialog (`.lb-cap-full-wrap`,
+  with light `--sb-thumb` overrides on the dark `.lb` scrim). Horizontal chip strips
   (`sp-scopes`, `digest-timeline-chips`) hide their native bars; native thin
   declarations were removed from the rails.
 - `MobileMenuSheet`'s close button sits above the wrapped content

@@ -2,6 +2,7 @@
   import { fade } from 'svelte/transition'
   import { onDestroy, onMount } from 'svelte'
   import { keynav, noPageZoom, scrollFocus } from '../lib/actions'
+  import { dialog } from '../lib/dialog'
   import { closeLightbox, claimMedia, releaseMedia, lightbox, stepLightbox } from '../lib/store.svelte'
   import { motionDuration, prefersReducedMotion } from '../lib/motion.svelte'
   import { fmtDur, fmtFull } from '../lib/format'
@@ -359,7 +360,7 @@
   function onTouchStart(e: TouchEvent) {
     clearTapTimer()
     canDismiss = false
-    if (settling || (e.target as HTMLElement)?.closest('button, a, .lb-vctl')) {
+    if (settling || (e.target as HTMLElement)?.closest('button, a, .lb-vctl, .lb-cap-modal')) {
       mode = 'y'
       return
     }
@@ -647,6 +648,7 @@
     vidCur = 0
     vidDur = 0
     vidFullscreen = false
+    capOpen = false
   })
 
   function zoomDown(e: PointerEvent) {
@@ -792,7 +794,12 @@
   /* clicking the backdrop (anything that isn't the media, the nav buttons or
      the close/download buttons) returns to the thread */
   function onBackdrop(e: MouseEvent) {
-    if ((e.target as HTMLElement)?.closest('button, a, img, video, audio, .lb-vctl')) return
+    if (
+      (e.target as HTMLElement)?.closest(
+        'button, a, img, video, audio, .lb-vctl, .lb-cap-wrap, .lb-cap-modal',
+      )
+    )
+      return
     closeLightbox()
   }
 
@@ -802,7 +809,12 @@
      works while the close fade is still playing). Tab stays inside — see
      onDialogKey. */
   let lbEl = $state<HTMLElement>()
-  let capEl = $state<HTMLElement | null>(null)
+  let capBtnEl = $state<HTMLElement | null>(null)
+  let capFullEl = $state<HTMLElement | null>(null)
+  let capOpen = $state(false)
+  function closeCaption() {
+    capOpen = false
+  }
 
   onMount(() => {
     lbEl?.focus({ preventScroll: true })
@@ -824,6 +836,8 @@
   function onDialogKey(e: KeyboardEvent) {
     /* a fading-out viewer (lightbox.open already false) must not trap focus */
     if (!lightbox.open) return
+    /* the nested caption dialog owns its own focus trap (use:dialog) */
+    if (capOpen) return
     if (e.key === 'Tab') {
       const items = focusables()
       if (!items.length) {
@@ -870,7 +884,15 @@
   tabindex="-1"
   bind:this={lbEl}
   transition:fade={{ duration: lightbox.morph ? 0 : motionDuration(130) }}
-  use:keynav={{ onLeft: () => step(-1), onRight: () => step(1), onEsc: () => closeLightbox() }}
+  use:keynav={{
+    onLeft: () => {
+      if (!capOpen) step(-1)
+    },
+    onRight: () => {
+      if (!capOpen) step(1)
+    },
+    onEsc: () => closeLightbox(),
+  }}
   use:noPageZoom
   onclick={onBackdrop}
   onkeydown={onDialogKey}
@@ -1066,10 +1088,41 @@
     {/if}
   </div>
 
-  {#if caption}
-    <div class="lb-cap-wrap">
-      <div class="lb-cap" bind:this={capEl} use:scrollFocus>{caption}</div>
-      <Scrollbar nested scroller={capEl} />
+  <div class="lb-cap-wrap">
+    {#if caption}
+      <button
+        class="lb-cap"
+        bind:this={capBtnEl}
+        aria-haspopup="dialog"
+        title="View full caption"
+        onclick={() => (capOpen = true)}
+      >{caption}</button>
+    {/if}
+  </div>
+
+  {#if capOpen && caption}
+    <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+    <div class="lb-cap-modal" role="presentation">
+      <div class="lb-cap-scrim" onclick={closeCaption}></div>
+      <div
+        class="lb-cap-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Caption"
+        tabindex="-1"
+        use:dialog={{ onClose: closeCaption, focus: 'self', returnFocus: capBtnEl }}
+      >
+        <div class="lb-cap-sheet-head">
+          <span>Caption</span>
+          <button class="cap-close" aria-label="Close caption" onclick={closeCaption}>
+            {@html icon('xmark')}
+          </button>
+        </div>
+        <div class="lb-cap-full-wrap">
+          <div class="lb-cap-full" bind:this={capFullEl} use:scrollFocus>{caption}</div>
+          <Scrollbar nested scroller={capFullEl} />
+        </div>
+      </div>
     </div>
   {/if}
 </div>
